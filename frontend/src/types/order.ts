@@ -1,0 +1,34 @@
+export type OrderStatus = 'pending' | 'cooking' | 'done' | 'cancelled'
+export type KitchenStatus = 'pending' | 'cooking' | 'done'
+
+export interface OrderItem {
+  id: string
+  name: string
+  quantity: number
+}
+
+export interface ActiveOrder {
+  id: string
+  submittedAt: string
+  mealLabel: string
+  status: Exclude<OrderStatus, 'cancelled'>
+  note?: string
+  items: OrderItem[]
+  totalPrice: number
+}
+
+export interface HistoryOrder {
+  id: string
+  day: string
+  month: string
+  summary: string
+  meta: string
+  status: 'done' | 'cancelled'
+}
+
+export interface KitchenOrder {
+  id: string
+  time: string
+  items: string[]
+  note?: string
+}

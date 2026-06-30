@@ -1,0 +1,54 @@
+# Dependencies
+node_modules/
+**/node_modules/
+
+# Build outputs
+dist/
+**/dist/
+build/
+**/build/
+deploy_versions/
+**/deploy_versions/
+.temp/
+**/.temp/
+.rn_temp/
+**/.rn_temp/
+.swc/
+**/.swc/
+
+# Logs and package-manager noise
+logs/
+*.log
+npm-debug.log*
+yarn-debug.log*
+yarn-error.log*
+pnpm-debug.log*
+.npm/
+.pnpm-store/
+
+# Local environment overrides
+.env.local
+.env.*.local
+
+# Taro / mini-program local files
+project.private.config.json
+**/project.private.config.json
+
+# Editor and OS files
+.DS_Store
+Thumbs.db
+.idea/
+.vscode/*
+!.vscode/extensions.json
+!.vscode/settings.json
+
+# Test and coverage output
+coverage/
+**/coverage/
+
+# Local archives and scaffold inspection artifacts
+*.tgz
+/package/
+/taro-cli-inspect/
+
+# Trellis local runtime is also covered by .trellis/.gitignore.

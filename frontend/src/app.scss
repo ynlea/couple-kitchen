@@ -1,0 +1,94 @@
+@use './styles/theme.scss';
+
+page {
+  min-height: 100%;
+  background: #fff9fa;
+  color: #4a2e3a;
+  font-family: 'PingFang SC', 'Hiragino Sans GB', 'Microsoft YaHei', sans-serif;
+}
+
+view,
+text,
+button,
+scroll-view,
+image {
+  box-sizing: border-box;
+}
+
+button {
+  margin: 0;
+  padding: 0;
+  border: 0;
+  background: transparent;
+  line-height: 1;
+}
+
+.app-shell {
+  position: relative;
+  min-height: 100vh;
+  background:
+    repeating-linear-gradient(
+      0deg,
+      transparent,
+      transparent 44rpx,
+      rgba(240, 180, 200, 0.06) 44rpx,
+      rgba(240, 180, 200, 0.06) 46rpx
+    ),
+    var(--bg);
+  overflow: hidden;
+}
+
+.app-shell::before {
+  content: '🌸';
+  position: absolute;
+  top: 12rpx;
+  left: 28rpx;
+  font-size: 24rpx;
+  opacity: 0.3;
+  pointer-events: none;
+  z-index: 1;
+}
+
+.app-shell::after {
+  content: '✿';
+  position: absolute;
+  right: 24rpx;
+  bottom: 124rpx;
+  font-size: 28rpx;
+  opacity: 0.2;
+  pointer-events: none;
+  z-index: 1;
+}
+
+.status-bar {
+  position: relative;
+  z-index: 2;
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  height: 88rpx;
+  padding: 0 40rpx;
+  font-size: 22rpx;
+  font-weight: 600;
+  color: var(--text);
+  font-family: var(--font-body);
+}
+
+.page-scroll {
+  position: relative;
+  z-index: 2;
+  min-height: calc(100vh - 88rpx);
+  padding-bottom: calc(var(--tab-height) + env(safe-area-inset-bottom));
+}
+
+.page-content {
+  position: relative;
+  z-index: 2;
+}
+
+.section-title {
+  padding: 32rpx 32rpx 20rpx;
+  font-size: 36rpx;
+  font-weight: 700;
+  color: var(--text);
+}

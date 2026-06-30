@@ -1,0 +1,82 @@
+.theme-default,
+.theme-sakura,
+.theme-kawaii {
+  min-height: 100vh;
+  color: var(--text);
+  background: var(--bg);
+}
+
+.theme-default {
+  --primary: #e8843d;
+  --primary-light: #f5a36a;
+  --primary-bg: #fff3e0;
+  --bg: #fff8f0;
+  --surface: #fffdf7;
+  --card: #ffffff;
+  --text: #3d2a1a;
+  --text-secondary: #8f7a68;
+  --text-muted: #bbafa0;
+  --border: #f0e8de;
+  --green: #a3d9a5;
+  --green-bg: #e8f5e9;
+  --gray: #d0c8bc;
+  --gray-bg: #f5f2ee;
+  --radius: 28rpx;
+  --radius-sm: 20rpx;
+  --shadow: 0 4rpx 20rpx rgba(0, 0, 0, 0.06);
+  --shadow-sm: 0 2rpx 8rpx rgba(0, 0, 0, 0.04);
+  --shadow-lg: 0 -16rpx 60rpx rgba(0, 0, 0, 0.12);
+  --tab-height: 112rpx;
+  --cart-height: 112rpx;
+  --font-body: -apple-system, BlinkMacSystemFont, 'PingFang SC', 'Helvetica Neue', sans-serif;
+}
+
+.theme-sakura {
+  --primary: #e87a9c;
+  --primary-light: #f5a3be;
+  --primary-bg: #fef0f4;
+  --bg: #fff9fb;
+  --surface: #fffdfe;
+  --card: #ffffff;
+  --text: #4a2d3a;
+  --text-secondary: #a08090;
+  --text-muted: #c8b0bc;
+  --border: #f5e4ea;
+  --green: #c4a8d8;
+  --green-bg: #f3ecf8;
+  --gray: #d8c4ce;
+  --gray-bg: #f8f0f4;
+  --radius: 36rpx;
+  --radius-sm: 24rpx;
+  --shadow: 0 4rpx 24rpx rgba(200, 120, 160, 0.1);
+  --shadow-sm: 0 2rpx 12rpx rgba(200, 120, 160, 0.06);
+  --shadow-lg: 0 -16rpx 60rpx rgba(200, 120, 160, 0.15);
+  --tab-height: 112rpx;
+  --cart-height: 112rpx;
+  --font-body: -apple-system, BlinkMacSystemFont, 'PingFang SC', 'Helvetica Neue', sans-serif;
+}
+
+.theme-kawaii {
+  --primary: #f58ba0;
+  --primary-light: #fbb0c0;
+  --primary-bg: #fff0f3;
+  --bg: #fff9fa;
+  --surface: #fffcfd;
+  --card: #fffdfe;
+  --text: #4a2e3a;
+  --text-secondary: #b08898;
+  --text-muted: #d0b0c0;
+  --border: #f5e0e8;
+  --green: #b8c8a0;
+  --green-bg: #f0f4ea;
+  --gray: #d8c0cc;
+  --gray-bg: #f8f0f4;
+  --radius: 36rpx;
+  --radius-sm: 24rpx;
+  --shadow: 0 4rpx 16rpx rgba(240, 150, 180, 0.1);
+  --shadow-sm: 0 2rpx 8rpx rgba(240, 150, 180, 0.06);
+  --shadow-lg: 0 -12rpx 48rpx rgba(240, 150, 180, 0.12);
+  --tab-height: 112rpx;
+  --cart-height: 112rpx;
+  --font-body: 'KaiTi', 'STKaiti', 'Noto Serif SC', serif;
+}
