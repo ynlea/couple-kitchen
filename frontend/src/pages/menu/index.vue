@@ -64,7 +64,13 @@
             <text class="cart-count">{{ cartStore.totalCount }}</text>
           </button>
           <text class="cart-total">已选择 {{ cartStore.totalCount }} 道菜</text>
-          <button class="btn-submit">提交订单</button>
+          <button
+            class="btn-submit"
+            :class="{ 'btn-submit--disabled': cartStore.totalCount <= 0 }"
+            @tap="submitOrder"
+          >
+            提交订单
+          </button>
         </view>
 
         <view v-if="isCartOpen" class="cart-panel">
@@ -104,14 +110,17 @@
 </template>
 
 <script setup lang="ts">
+import Taro from '@tarojs/taro'
 import { computed, ref } from 'vue'
 import DishCard from '../../components/dish-card/index.vue'
 import LineIcon from '../../components/line-icon/index.vue'
 import PageShell from '../../components/page-shell/index.vue'
 import { menuCategories, menuDate } from '../../mock/menu'
 import { useCartStore } from '../../stores/cart'
+import { useOrderStore } from '../../stores/orders'
 
 const cartStore = useCartStore()
+const orderStore = useOrderStore()
 const categories = menuCategories
 const date = menuDate
 const activeCategoryId = ref(categories[0]?.id ?? '')
@@ -154,6 +163,25 @@ function selectCategory (categoryId: string) {
 
 function toggleCart () {
   isCartOpen.value = !isCartOpen.value
+}
+
+function submitOrder () {
+  if (cartStore.totalCount <= 0) {
+    Taro.showToast({
+      title: '先选几道菜吧',
+      icon: 'none'
+    })
+    return
+  }
+
+  orderStore.submitOrder([...cartStore.cartItems])
+  cartStore.clearCart()
+  isCartOpen.value = false
+  Taro.showToast({
+    title: '订单已提交',
+    icon: 'success'
+  })
+  Taro.redirectTo({ url: '/pages/orders/index' })
 }
 </script>
 
@@ -320,6 +348,12 @@ function toggleCart () {
   font-weight: 600;
   font-family: var(--font-body);
   box-shadow: 4rpx 4rpx 0 rgba(240, 150, 180, 0.15);
+}
+
+.btn-submit--disabled {
+  border-color: var(--gray);
+  color: var(--text-muted);
+  box-shadow: none;
 }
 
 .cart-panel {

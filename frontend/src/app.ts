@@ -3,11 +3,7 @@ import { createApp } from 'vue'
 
 import './app.scss'
 
-const App = createApp({
-  onShow () {
-    console.log('Couple meal app onShow.')
-  }
-})
+const App = createApp({})
 
 App.use(createPinia())
 

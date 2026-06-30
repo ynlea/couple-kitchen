@@ -2,57 +2,63 @@
   <page-shell current-tab="orders">
     <view class="page-header">
       <text class="page-header__title">我的订单</text>
-      <text class="page-header__badge">全部订单 · 12</text>
+      <text class="page-header__badge">本地订单 · {{ orderStore.runtimeOrders.length }}</text>
     </view>
 
-    <view class="active-order">
+    <view v-if="latestOrder" class="active-order">
       <view class="active-order__head">
-        <text class="active-order__id">订单 <text class="active-order__id-value">{{ active.id }}</text></text>
-        <text class="active-order__status">制作中</text>
+        <text class="active-order__id">订单 <text class="active-order__id-value">{{ latestOrder.id }}</text></text>
+        <text class="active-order__status">{{ statusLabel[latestOrder.status] }}</text>
       </view>
 
       <view class="progress-track">
         <view class="progress-step">
-          <view class="progress-step__dot progress-step__dot--done">✓</view>
-          <text class="progress-step__label progress-step__label--done">已提交</text>
+          <view class="progress-step__dot" :class="getStepDotClass('pending')">✓</view>
+          <text class="progress-step__label" :class="getStepLabelClass('pending')">已提交</text>
         </view>
-        <view class="progress-line progress-line--done" />
+        <view class="progress-line" :class="{ 'progress-line--done': latestOrder.status !== 'pending' }" />
         <view class="progress-step">
-          <view class="progress-step__dot progress-step__dot--active">✚</view>
-          <text class="progress-step__label progress-step__label--active">制作中</text>
+          <view class="progress-step__dot" :class="getStepDotClass('cooking')">✓</view>
+          <text class="progress-step__label" :class="getStepLabelClass('cooking')">制作中</text>
         </view>
-        <view class="progress-line" />
+        <view class="progress-line" :class="{ 'progress-line--done': latestOrder.status === 'done' }" />
         <view class="progress-step">
-          <view class="progress-step__dot">✓</view>
-          <text class="progress-step__label">完成</text>
+          <view class="progress-step__dot" :class="getStepDotClass('done')">✓</view>
+          <text class="progress-step__label" :class="getStepLabelClass('done')">完成</text>
         </view>
       </view>
 
       <view class="active-order__body">
-        <view v-for="item in active.items" :key="item.id" class="dish-row">
+        <view v-for="item in latestOrder.items" :key="item.id" class="dish-row">
           <text>{{ item.name }}</text>
-          <text class="dish-row__qty">× {{ item.quantity }}</text>
+          <text class="dish-row__qty">x {{ item.quantity }}</text>
         </view>
         <view class="dish-row dish-row--summary">
           <text>共 {{ totalDishCount }} 道菜</text>
-          <text>¥{{ active.totalPrice }}</text>
+          <text>约 ¥{{ latestOrder.totalPrice }}</text>
         </view>
-        <view v-if="active.note" class="order-note">
+        <view v-if="latestOrder.note" class="order-note">
           <line-icon name="note" size="28rpx" />
-          <text>备注：{{ active.note }}</text>
+          <text>备注：{{ latestOrder.note }}</text>
         </view>
       </view>
 
       <view class="active-order__footer">
         <view class="active-order__time">
           <line-icon name="clock" size="28rpx" />
-          <text>{{ active.submittedAt }} 提交</text>
+          <text>{{ latestOrder.submittedAt }} 提交</text>
         </view>
-        <text class="active-order__remind">催一下 →</text>
+        <text class="active-order__remind">{{ latestOrder.mealLabel }}</text>
       </view>
     </view>
 
-    <section-card title="历史订单" extra="共 12 单" />
+    <view v-else class="orders-empty">
+      <line-icon name="file" size="72rpx" />
+      <text class="orders-empty__title">还没有进行中的订单</text>
+      <text class="orders-empty__desc">从菜单提交后，这里会显示最新进度</text>
+    </view>
+
+    <section-card title="历史订单" :extra="`共 ${history.length} 单`" />
 
     <view
       v-for="order in history"
@@ -68,12 +74,8 @@
         <text class="history-card__meta">{{ order.meta }}</text>
       </view>
       <text class="history-card__status" :class="`history-card__status--${order.status}`">
-        {{ order.status === 'done' ? '✓ 已完成' : '✕ 已取消' }}
+        {{ order.status === 'done' ? '已完成' : '已取消' }}
       </text>
-    </view>
-
-    <view class="history-more">
-      <text>查看更多历史订单 →</text>
     </view>
   </page-shell>
 </template>
@@ -83,14 +85,41 @@ import { computed } from 'vue'
 import LineIcon from '../../components/line-icon/index.vue'
 import PageShell from '../../components/page-shell/index.vue'
 import SectionCard from '../../components/section-card/index.vue'
-import { getActiveOrder, getHistoryOrders } from '../../services/orders'
+import { getHistoryOrders } from '../../services/orders'
+import { useOrderStore } from '../../stores/orders'
+import type { RuntimeOrderStatus } from '../../types/order'
 
-const active = getActiveOrder()
+const orderStore = useOrderStore()
 const history = getHistoryOrders()
+const statusLabel: Record<RuntimeOrderStatus, string> = {
+  pending: '待处理',
+  cooking: '制作中',
+  done: '已完成'
+}
+const statusRank: Record<RuntimeOrderStatus, number> = {
+  pending: 0,
+  cooking: 1,
+  done: 2
+}
 
+const latestOrder = computed(() => orderStore.latestOrder)
 const totalDishCount = computed(() => {
-  return active.items.reduce((sum, item) => sum + item.quantity, 0)
+  return latestOrder.value?.items.reduce((sum, item) => sum + item.quantity, 0) ?? 0
 })
+
+function getStepDotClass (step: RuntimeOrderStatus) {
+  if (!latestOrder.value) return ''
+  if (latestOrder.value.status === step) return 'progress-step__dot--active'
+  if (statusRank[latestOrder.value.status] > statusRank[step]) return 'progress-step__dot--done'
+  return ''
+}
+
+function getStepLabelClass (step: RuntimeOrderStatus) {
+  if (!latestOrder.value) return ''
+  if (latestOrder.value.status === step) return 'progress-step__label--active'
+  if (statusRank[latestOrder.value.status] > statusRank[step]) return 'progress-step__label--done'
+  return ''
+}
 </script>
 
 <style lang="scss">
@@ -289,6 +318,27 @@ const totalDishCount = computed(() => {
   font-weight: 500;
 }
 
+.orders-empty {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 10rpx;
+  margin: 0 32rpx 36rpx;
+  padding: 64rpx 32rpx;
+  color: var(--text-muted);
+  text-align: center;
+}
+
+.orders-empty__title {
+  color: var(--text-secondary);
+  font-size: 28rpx;
+  font-weight: 600;
+}
+
+.orders-empty__desc {
+  font-size: 22rpx;
+}
+
 .history-card {
   position: relative;
   display: flex;
@@ -376,12 +426,5 @@ const totalDishCount = computed(() => {
 .history-card__status--cancelled {
   background: var(--gray-bg);
   color: var(--text-muted);
-}
-
-.history-more {
-  padding: 8rpx 0 32rpx;
-  text-align: center;
-  font-size: 22rpx;
-  color: var(--text-secondary);
 }
 </style>

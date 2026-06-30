@@ -1,5 +1,6 @@
 export type OrderStatus = 'pending' | 'cooking' | 'done' | 'cancelled'
 export type KitchenStatus = 'pending' | 'cooking' | 'done'
+export type RuntimeOrderStatus = KitchenStatus
 
 export interface OrderItem {
   id: string
@@ -31,4 +32,20 @@ export interface KitchenOrder {
   time: string
   items: string[]
   note?: string
+}
+
+export interface RuntimeOrderItem {
+  id: string
+  name: string
+  quantity: number
+}
+
+export interface RuntimeOrder {
+  id: string
+  submittedAt: string
+  mealLabel: string
+  status: RuntimeOrderStatus
+  note?: string
+  items: RuntimeOrderItem[]
+  totalPrice: number
 }

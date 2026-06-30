@@ -14,7 +14,7 @@
           :class="{ 'admin-tab--active': status === activeStatus }"
           @tap="activeStatus = status"
         >
-          {{ statusLabels[status] }}({{ counts[status] }})
+          {{ statusLabels[status] }}({{ orderStore.kitchenCounts[status] }})
         </button>
       </view>
 
@@ -24,7 +24,12 @@
           :key="order.id"
           :order="order"
           :status="activeStatus"
+          @advance="advanceOrder"
         />
+        <view v-if="visibleOrders.length === 0" class="admin-empty">
+          <line-icon name="note" size="64rpx" />
+          <text>{{ emptyText }}</text>
+        </view>
       </view>
     </view>
   </page-shell>
@@ -36,21 +41,31 @@ import { computed, ref } from 'vue'
 import LineIcon from '../../components/line-icon/index.vue'
 import OrderCard from '../../components/order-card/index.vue'
 import PageShell from '../../components/page-shell/index.vue'
-import { getKitchenCounts, getKitchenOrders } from '../../services/orders'
-import type { KitchenStatus } from '../../types/order'
+import { useOrderStore } from '../../stores/orders'
+import type { RuntimeOrderStatus } from '../../types/order'
 
-const kitchenOrders = getKitchenOrders()
-const counts = getKitchenCounts()
-const statuses: KitchenStatus[] = ['pending', 'cooking', 'done']
-const activeStatus = ref<KitchenStatus>('pending')
+const orderStore = useOrderStore()
+const statuses: RuntimeOrderStatus[] = ['pending', 'cooking', 'done']
+const activeStatus = ref<RuntimeOrderStatus>('pending')
 
-const statusLabels: Record<KitchenStatus, string> = {
+const statusLabels: Record<RuntimeOrderStatus, string> = {
   pending: '待处理',
   cooking: '制作中',
   done: '已完成'
 }
 
-const visibleOrders = computed(() => kitchenOrders[activeStatus.value])
+const visibleOrders = computed(() => orderStore.kitchenOrders[activeStatus.value])
+const emptyText = computed(() => `暂无${statusLabels[activeStatus.value]}订单`)
+
+function advanceOrder (orderId: string) {
+  const currentStatus = activeStatus.value
+  orderStore.advanceOrder(orderId)
+  if (currentStatus === 'pending') {
+    activeStatus.value = 'cooking'
+  } else if (currentStatus === 'cooking') {
+    activeStatus.value = 'done'
+  }
+}
 
 function goBack () {
   const pages = Taro.getCurrentPages()
@@ -103,5 +118,15 @@ function goBack () {
 
 .admin-list {
   padding: 24rpx 32rpx;
+}
+
+.admin-empty {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 12rpx;
+  padding: 80rpx 32rpx;
+  color: var(--text-muted);
+  font-size: 26rpx;
 }
 </style>

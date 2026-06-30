@@ -8,46 +8,60 @@
       </text>
     </view>
 
-    <text class="admin-card__items">{{ order.items.join('、') }}</text>
+    <text class="admin-card__items">{{ itemSummary }}</text>
     <view v-if="order.note" class="admin-card__note">
       <line-icon name="note" size="28rpx" />
       <text>{{ order.note }}</text>
     </view>
     <view class="admin-card__time">
       <line-icon name="clock" size="28rpx" />
-      <text>下单时间: {{ order.time }}</text>
+      <text>下单时间: {{ order.submittedAt }}</text>
     </view>
 
     <view class="order-actions">
-      <button v-if="status === 'pending'" class="btn-accept">接单</button>
-      <button v-if="status === 'pending'" class="btn-cook">开始制作</button>
-      <button v-if="status === 'cooking'" class="btn-done">完成</button>
-      <button v-if="status === 'done'" class="btn-finish" disabled>已完成</button>
+      <button v-if="status === 'pending'" class="btn-cook" @tap="emit('advance', order.id)">
+        开始制作
+      </button>
+      <button v-if="status === 'cooking'" class="btn-done" @tap="emit('advance', order.id)">
+        完成
+      </button>
+      <button v-if="status === 'done'" class="btn-finish" disabled>
+        已完成
+      </button>
     </view>
   </view>
 </template>
 
 <script setup lang="ts">
+import { computed } from 'vue'
 import type { IconName } from '../../constants/icons'
-import type { KitchenOrder, KitchenStatus } from '../../types/order'
+import type { RuntimeOrder, RuntimeOrderStatus } from '../../types/order'
 import LineIcon from '../line-icon/index.vue'
 
-defineProps<{
-  order: KitchenOrder
-  status: KitchenStatus
+const props = defineProps<{
+  order: RuntimeOrder
+  status: RuntimeOrderStatus
 }>()
 
-const statusLabel: Record<KitchenStatus, string> = {
+const emit = defineEmits<{
+  advance: [orderId: string]
+}>()
+
+const statusLabel: Record<RuntimeOrderStatus, string> = {
   pending: '待处理',
   cooking: '制作中',
   done: '已完成'
 }
 
-const statusIcon: Record<KitchenStatus, IconName> = {
+const statusIcon: Record<RuntimeOrderStatus, IconName> = {
   pending: 'note',
   cooking: 'kitchen',
   done: 'check'
 }
+
+const itemSummary = computed(() => {
+  return props.order.items.map(item => `${item.name} x ${item.quantity}`).join('、')
+})
 </script>
 
 <style lang="scss">
@@ -141,24 +155,23 @@ const statusIcon: Record<KitchenStatus, IconName> = {
 .order-actions button {
   flex: 1;
   padding: 16rpx 0;
-  border-radius: 20rpx;
   border: 4rpx solid transparent;
+  border-radius: 20rpx;
   color: #fff;
   font-size: 24rpx;
   font-weight: 600;
 }
 
-.btn-accept {
+.btn-cook {
   background: var(--primary);
   border-color: var(--primary);
 }
 
-.btn-cook {
+.btn-done {
   background: var(--green);
   border-color: var(--green);
 }
 
-.btn-done,
 .btn-finish {
   background: var(--gray);
   border-color: var(--gray);

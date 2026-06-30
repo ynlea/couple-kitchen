@@ -1,8 +1,10 @@
+import Taro from '@tarojs/taro'
 import { defineStore } from 'pinia'
 import { computed, ref } from 'vue'
+import { CART_STORAGE_KEY } from '../constants/storage'
 import type { Dish } from '../types/dish'
 
-interface CartItem {
+export interface CartItem {
   id: string
   name: string
   imageUrl: string
@@ -11,8 +13,38 @@ interface CartItem {
 
 const ESTIMATED_DISH_PRICE = 28
 
+function isCartItem (value: unknown): value is CartItem {
+  if (!value || typeof value !== 'object') return false
+
+  const item = value as Partial<CartItem>
+  return typeof item.id === 'string' &&
+    typeof item.name === 'string' &&
+    typeof item.imageUrl === 'string' &&
+    typeof item.quantity === 'number' &&
+    item.quantity > 0
+}
+
+function getInitialCart (): Record<string, CartItem> {
+  try {
+    const stored = Taro.getStorageSync(CART_STORAGE_KEY) as unknown
+    if (!stored || typeof stored !== 'object' || Array.isArray(stored)) {
+      return {}
+    }
+
+    return Object.values(stored as Record<string, unknown>).reduce<Record<string, CartItem>>((items, value) => {
+      if (isCartItem(value)) {
+        items[value.id] = value
+      }
+      return items
+    }, {})
+  } catch (error) {
+    console.warn('Failed to read cart.', error)
+    return {}
+  }
+}
+
 export const useCartStore = defineStore('cart', () => {
-  const itemsById = ref<Record<string, CartItem>>({})
+  const itemsById = ref<Record<string, CartItem>>(getInitialCart())
 
   const cartItems = computed(() => Object.values(itemsById.value))
   const totalCount = computed(() => {
@@ -26,10 +58,15 @@ export const useCartStore = defineStore('cart', () => {
     }, {})
   })
 
+  function persistCart () {
+    Taro.setStorageSync(CART_STORAGE_KEY, itemsById.value)
+  }
+
   function addDish (dish: Dish) {
     const existing = itemsById.value[dish.id]
     if (existing) {
       existing.quantity += 1
+      persistCart()
       return
     }
 
@@ -39,6 +76,7 @@ export const useCartStore = defineStore('cart', () => {
       imageUrl: dish.imageUrl,
       quantity: 1
     }
+    persistCart()
   }
 
   function changeQuantity (dishId: string, delta: number) {
@@ -49,14 +87,17 @@ export const useCartStore = defineStore('cart', () => {
     if (existing.quantity <= 0) {
       delete itemsById.value[dishId]
     }
+    persistCart()
   }
 
   function removeDish (dishId: string) {
     delete itemsById.value[dishId]
+    persistCart()
   }
 
   function clearCart () {
     itemsById.value = {}
+    persistCart()
   }
 
   return {
