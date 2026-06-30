@@ -2,49 +2,68 @@
   <view v-if="open" class="theme-overlay" @tap="emit('close')">
     <view class="theme-sheet" @tap.stop>
       <view class="theme-sheet__header">
-        <view>
+        <view class="theme-sheet__heading">
           <text class="theme-sheet__title">🎨 切换主题</text>
           <text class="theme-sheet__desc">选择你喜欢的视觉风格</text>
         </view>
-        <button class="theme-sheet__close" @tap="emit('close')">×</button>
+        <button class="theme-sheet__close" @tap="emit('close')">
+          <line-icon name="plus" size="32rpx" :stroke-width="2.4" />
+        </button>
       </view>
 
-      <button
-        v-for="option in options"
-        :key="option.name"
-        class="theme-opt"
-        :class="{
-          'theme-opt--active': option.name === currentTheme,
-          'theme-opt--kawaii': option.name === 'kawaii'
-        }"
-        @tap="emit('select', option.name)"
+      <scroll-view
+        :scroll-y="true"
+        :enable-flex="true"
+        class="theme-sheet__body"
+        :style="themeListStyle"
       >
-        <view class="theme-opt__preview" :class="`theme-opt__preview--${option.name}`">
-          <text>{{ option.preview }}</text>
-        </view>
-        <view class="theme-opt__info">
-          <text class="theme-opt__name">{{ option.label }}</text>
-          <text class="theme-opt__text">{{ option.description }}</text>
-        </view>
-        <view class="theme-opt__check" />
-      </button>
+        <view class="theme-sheet__list">
+          <button
+            v-for="option in options"
+            :key="option.name"
+            class="theme-opt"
+            :class="{
+              'theme-opt--active': option.name === currentTheme,
+              'theme-opt--kawaii': option.name === 'kawaii'
+            }"
+            @tap="emit('select', option.name)"
+          >
+            <view class="theme-opt__preview" :class="`theme-opt__preview--${option.name}`">
+              <text>{{ option.preview }}</text>
+            </view>
+            <view class="theme-opt__info">
+              <text class="theme-opt__name">{{ option.label }}</text>
+              <text class="theme-opt__text">{{ option.description }}</text>
+            </view>
+            <view class="theme-opt__check">
+              <line-icon
+                v-if="option.name === currentTheme"
+                name="check"
+                size="26rpx"
+                :stroke-width="3"
+              />
+            </view>
+          </button>
 
-      <view class="theme-opt theme-opt--disabled">
-        <view class="theme-opt__preview theme-opt__preview--coming">
-          <text>🌿</text>
+          <view class="theme-opt theme-opt--disabled">
+            <view class="theme-opt__preview theme-opt__preview--coming">
+              <text>🌲</text>
+            </view>
+            <view class="theme-opt__info">
+              <text class="theme-opt__name">森林物语</text>
+              <text class="theme-opt__text">即将推出</text>
+            </view>
+            <text class="theme-opt__coming">开发中</text>
+          </view>
         </view>
-        <view class="theme-opt__info">
-          <text class="theme-opt__name">森林物语</text>
-          <text class="theme-opt__text">即将推出</text>
-        </view>
-        <text class="theme-opt__coming">开发中</text>
-      </view>
+      </scroll-view>
     </view>
   </view>
 </template>
 
 <script setup lang="ts">
 import { THEME_OPTIONS, type ThemeName } from '../../constants/theme'
+import LineIcon from '../line-icon/index.vue'
 
 defineProps<{
   open: boolean
@@ -57,6 +76,7 @@ const emit = defineEmits<{
 }>()
 
 const options = THEME_OPTIONS
+const themeListStyle = 'height: calc(70vh - 176rpx - env(safe-area-inset-bottom));'
 </script>
 
 <style lang="scss">
@@ -71,10 +91,13 @@ const options = THEME_OPTIONS
 }
 
 .theme-sheet {
+  display: flex;
+  flex-direction: column;
   width: 100%;
-  max-height: 70vh;
-  padding: 32rpx 32rpx 48rpx;
-  overflow-y: auto;
+  height: 70vh;
+  min-height: 0;
+  padding: 32rpx 32rpx calc(32rpx + env(safe-area-inset-bottom));
+  overflow: hidden;
   background: var(--card);
   border: 5rpx solid var(--border);
   border-radius: 32rpx 32rpx 0 0;
@@ -82,33 +105,52 @@ const options = THEME_OPTIONS
 
 .theme-sheet__header {
   display: flex;
+  flex-shrink: 0;
   justify-content: space-between;
   align-items: flex-start;
   gap: 24rpx;
   margin-bottom: 24rpx;
 }
 
+.theme-sheet__heading {
+  flex: 1;
+  min-width: 0;
+}
+
 .theme-sheet__title {
   display: block;
+  color: var(--text);
   font-size: 36rpx;
   font-weight: 700;
-  color: var(--text);
 }
 
 .theme-sheet__desc {
   display: block;
   margin-top: 8rpx;
-  font-size: 24rpx;
   color: var(--text-secondary);
+  font-size: 24rpx;
 }
 
 .theme-sheet__close {
+  display: flex;
   width: 64rpx;
   height: 64rpx;
+  flex-shrink: 0;
+  align-items: center;
+  justify-content: center;
   border-radius: 50%;
   background: var(--gray-bg);
   color: var(--text-secondary);
-  font-size: 36rpx;
+  transform: rotate(45deg);
+}
+
+.theme-sheet__body {
+  flex: 1;
+  min-height: 0;
+}
+
+.theme-sheet__list {
+  padding-bottom: 24rpx;
 }
 
 .theme-opt {
@@ -120,8 +162,8 @@ const options = THEME_OPTIONS
   padding: 28rpx 24rpx;
   margin-bottom: 16rpx;
   border-radius: 24rpx;
-  text-align: left;
   background: var(--surface);
+  text-align: left;
 }
 
 .theme-opt::before {
@@ -139,15 +181,15 @@ const options = THEME_OPTIONS
 }
 
 .theme-opt__preview {
+  display: flex;
   width: 96rpx;
   height: 96rpx;
-  border-radius: 20rpx;
-  display: flex;
+  flex-shrink: 0;
   align-items: center;
   justify-content: center;
-  font-size: 40rpx;
+  border-radius: 20rpx;
   box-shadow: 0 4rpx 12rpx rgba(0, 0, 0, 0.08);
-  flex-shrink: 0;
+  font-size: 40rpx;
 }
 
 .theme-opt__preview--default {
@@ -159,8 +201,8 @@ const options = THEME_OPTIONS
 }
 
 .theme-opt__preview--kawaii {
-  background: linear-gradient(135deg, #fff0f3, #fbb0c0);
   border: 4rpx dashed #f58ba0;
+  background: linear-gradient(135deg, #fff0f3, #fbb0c0);
 }
 
 .theme-opt__preview--coming {
@@ -169,45 +211,38 @@ const options = THEME_OPTIONS
 
 .theme-opt__info {
   flex: 1;
+  min-width: 0;
 }
 
 .theme-opt__name {
   display: block;
+  color: var(--text);
   font-size: 30rpx;
   font-weight: 600;
-  color: var(--text);
 }
 
 .theme-opt__text {
   display: block;
   margin-top: 6rpx;
-  font-size: 22rpx;
   color: var(--text-secondary);
+  font-size: 22rpx;
 }
 
 .theme-opt__check {
+  display: flex;
   width: 48rpx;
   height: 48rpx;
+  flex-shrink: 0;
+  align-items: center;
+  justify-content: center;
   border: 4rpx solid var(--border);
   border-radius: 50%;
-  flex-shrink: 0;
 }
 
 .theme-opt--active .theme-opt__check {
-  background: var(--primary);
   border-color: var(--primary);
-}
-
-.theme-opt--active .theme-opt__check::after {
-  content: '✓';
-  display: flex;
-  width: 100%;
-  height: 100%;
-  align-items: center;
-  justify-content: center;
+  background: var(--primary);
   color: #fff;
-  font-size: 24rpx;
-  font-weight: 700;
 }
 
 .theme-opt--disabled {
@@ -215,10 +250,10 @@ const options = THEME_OPTIONS
 }
 
 .theme-opt__coming {
-  font-size: 20rpx;
-  color: #fff;
-  background: var(--gray);
   padding: 6rpx 16rpx;
   border-radius: 20rpx;
+  background: var(--gray);
+  color: #fff;
+  font-size: 20rpx;
 }
 </style>

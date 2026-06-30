@@ -1,4 +1,15 @@
 @use './styles/theme.scss';
+@import '@taroify/icons/van/index.css';
+
+@font-face {
+  font-display: auto;
+  font-family: vant-icon;
+  font-style: normal;
+  font-weight: 400;
+  src:
+    url('https://at.alicdn.com/t/c/font_2553510_kfwma2yq1rs.woff2?t=1694918397022') format('woff2'),
+    url('https://at.alicdn.com/t/c/font_2553510_kfwma2yq1rs.woff?t=1694918397022') format('woff');
+}
 
 page {
   min-height: 100%;
@@ -21,6 +32,10 @@ button {
   border: 0;
   background: transparent;
   line-height: 1;
+}
+
+button::after {
+  border: 0;
 }
 
 .app-shell {
@@ -60,30 +75,27 @@ button {
   z-index: 1;
 }
 
-.status-bar {
-  position: relative;
-  z-index: 2;
-  display: flex;
-  justify-content: space-between;
-  align-items: center;
-  height: 88rpx;
-  padding: 0 40rpx;
-  font-size: 22rpx;
-  font-weight: 600;
-  color: var(--text);
-  font-family: var(--font-body);
-}
-
 .page-scroll {
   position: relative;
   z-index: 2;
-  min-height: calc(100vh - 88rpx);
+  min-height: 100vh;
   padding-bottom: calc(var(--tab-height) + env(safe-area-inset-bottom));
+}
+
+.page-scroll--fixed {
+  height: 100vh;
+  min-height: 0;
+  overflow: hidden;
 }
 
 .page-content {
   position: relative;
   z-index: 2;
+}
+
+.page-content--fixed {
+  height: 100%;
+  overflow: hidden;
 }
 
 .section-title {

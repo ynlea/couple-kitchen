@@ -1,7 +1,10 @@
 <template>
   <page-shell>
     <view class="admin-container">
-      <button class="back-btn" @tap="goBack">← 返回</button>
+      <button class="back-btn" @tap="goBack">
+        <line-icon name="arrow-left" size="36rpx" :stroke-width="2" />
+        <text>返回</text>
+      </button>
 
       <view class="admin-tabs">
         <button
@@ -30,6 +33,7 @@
 <script setup lang="ts">
 import Taro from '@tarojs/taro'
 import { computed, ref } from 'vue'
+import LineIcon from '../../components/line-icon/index.vue'
 import OrderCard from '../../components/order-card/index.vue'
 import PageShell from '../../components/page-shell/index.vue'
 import { getKitchenCounts, getKitchenOrders } from '../../services/orders'
@@ -69,6 +73,9 @@ function goBack () {
   position: absolute;
   top: 0;
   left: 0;
+  display: flex;
+  align-items: center;
+  gap: 8rpx;
   padding: 24rpx 32rpx;
   color: var(--primary);
   font-size: 28rpx;

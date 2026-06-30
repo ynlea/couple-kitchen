@@ -3,13 +3,20 @@
     <view class="admin-card__header">
       <text>{{ order.id }}</text>
       <text class="admin-card__status" :class="`admin-card__status--${status}`">
-        {{ statusEmoji[status] }} {{ statusLabel[status] }}
+        <line-icon :name="statusIcon[status]" size="26rpx" :stroke-width="2" />
+        <text>{{ statusLabel[status] }}</text>
       </text>
     </view>
 
     <text class="admin-card__items">{{ order.items.join('、') }}</text>
-    <text v-if="order.note" class="admin-card__note">📝 {{ order.note }}</text>
-    <text class="admin-card__time">下单时间: {{ order.time }}</text>
+    <view v-if="order.note" class="admin-card__note">
+      <line-icon name="note" size="28rpx" />
+      <text>{{ order.note }}</text>
+    </view>
+    <view class="admin-card__time">
+      <line-icon name="clock" size="28rpx" />
+      <text>下单时间: {{ order.time }}</text>
+    </view>
 
     <view class="order-actions">
       <button v-if="status === 'pending'" class="btn-accept">接单</button>
@@ -21,7 +28,9 @@
 </template>
 
 <script setup lang="ts">
+import type { IconName } from '../../constants/icons'
 import type { KitchenOrder, KitchenStatus } from '../../types/order'
+import LineIcon from '../line-icon/index.vue'
 
 defineProps<{
   order: KitchenOrder
@@ -34,10 +43,10 @@ const statusLabel: Record<KitchenStatus, string> = {
   done: '已完成'
 }
 
-const statusEmoji: Record<KitchenStatus, string> = {
-  pending: '📋',
-  cooking: '🍳',
-  done: '✅'
+const statusIcon: Record<KitchenStatus, IconName> = {
+  pending: 'note',
+  cooking: 'kitchen',
+  done: 'check'
 }
 </script>
 
@@ -71,6 +80,9 @@ const statusEmoji: Record<KitchenStatus, string> = {
 }
 
 .admin-card__status {
+  display: inline-flex;
+  align-items: center;
+  gap: 6rpx;
   padding: 4rpx 20rpx;
   border-radius: 28rpx;
   font-size: 22rpx;
@@ -109,6 +121,13 @@ const statusEmoji: Record<KitchenStatus, string> = {
   margin-top: 8rpx;
   font-size: 22rpx;
   color: var(--text-secondary);
+}
+
+.admin-card__note,
+.admin-card__time {
+  display: flex;
+  align-items: center;
+  gap: 8rpx;
 }
 
 .order-actions {

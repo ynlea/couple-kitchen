@@ -1,49 +1,66 @@
 <template>
-  <page-shell current-tab="menu">
-    <view class="menu-header">
-      <text class="menu-header__title">今日菜单</text>
-      <text class="menu-header__date">{{ date }}</text>
-      <button class="menu-header__search">⌕</button>
-    </view>
-
-    <view class="menu-layout">
-      <scroll-view scroll-y class="sidebar">
-        <button
-          v-for="category in categories"
-          :key="category.id"
-          class="sidebar-item"
-          :class="{ 'sidebar-item--active': category.id === activeCategoryId }"
-          @tap="activeCategoryId = category.id"
-        >
-          {{ category.name }}
+  <page-shell current-tab="menu" :scrollable="false">
+    <view class="menu-page">
+      <view class="menu-header">
+        <text class="menu-header__title">今日菜单</text>
+        <text class="menu-header__date">{{ date }}</text>
+        <button class="menu-header__search">
+          <line-icon name="search" size="40rpx" :stroke-width="2" />
         </button>
-      </scroll-view>
+      </view>
 
-      <scroll-view scroll-y class="menu-content">
-        <view
-          v-for="category in categories"
-          :key="category.id"
-          class="category-section"
+      <view class="menu-layout" :style="menuScrollStyle">
+        <scroll-view
+          :scroll-y="true"
+          :enable-flex="true"
+          class="sidebar"
+          :style="menuScrollStyle"
         >
-          <text class="category-title">{{ category.name }}</text>
-          <dish-card
-            v-for="dish in category.dishes"
-            :key="dish.id"
-            :dish="dish"
-            :count="countMap[dish.id] ?? 0"
-            @add="addDish"
-            @increase="increaseDish"
-            @decrease="decreaseDish"
-          />
-        </view>
-      </scroll-view>
+          <button
+            v-for="category in categories"
+            :key="category.id"
+            class="sidebar-item"
+            :class="{ 'sidebar-item--active': category.id === activeCategoryId }"
+            @tap="selectCategory(category.id)"
+          >
+            {{ category.name }}
+          </button>
+        </scroll-view>
+
+        <scroll-view
+          :scroll-y="true"
+          :scroll-with-animation="true"
+          :enable-flex="true"
+          class="menu-content"
+          :scroll-into-view="activeSectionId"
+          :style="menuScrollStyle"
+        >
+          <view
+            v-for="category in categories"
+            :key="category.id"
+            :id="`menu-section-${category.id}`"
+            class="category-section"
+          >
+            <text class="category-title">{{ category.name }}</text>
+            <dish-card
+              v-for="dish in category.dishes"
+              :key="dish.id"
+              :dish="dish"
+              :count="countMap[dish.id] ?? 0"
+              @add="addDish"
+              @increase="increaseDish"
+              @decrease="decreaseDish"
+            />
+          </view>
+        </scroll-view>
+      </view>
     </view>
 
     <template #floating>
       <view class="cart-zone">
         <view class="cart-bar">
           <button class="cart-icon" @tap="toggleCart">
-            <text class="cart-icon__emoji">🛒</text>
+            <line-icon class="cart-icon__glyph" name="cart" size="50rpx" />
             <text class="cart-count">{{ cartStore.totalCount }}</text>
           </button>
           <text class="cart-total">已选择 {{ cartStore.totalCount }} 道菜</text>
@@ -76,7 +93,7 @@
             </view>
           </view>
           <view v-else class="empty-state">
-            <text class="empty-state__emoji">🛒</text>
+            <line-icon class="empty-state__icon" name="cart" size="72rpx" />
             <text class="empty-state__title">购物车空空如也</text>
             <text class="empty-state__desc">快去选几道菜吧</text>
           </view>
@@ -89,6 +106,7 @@
 <script setup lang="ts">
 import { computed, ref } from 'vue'
 import DishCard from '../../components/dish-card/index.vue'
+import LineIcon from '../../components/line-icon/index.vue'
 import PageShell from '../../components/page-shell/index.vue'
 import { menuCategories, menuDate } from '../../mock/menu'
 import { useCartStore } from '../../stores/cart'
@@ -98,6 +116,12 @@ const categories = menuCategories
 const date = menuDate
 const activeCategoryId = ref(categories[0]?.id ?? '')
 const isCartOpen = ref(false)
+const menuScrollHeight = 'calc(100vh - 80rpx - 112rpx - 112rpx - env(safe-area-inset-bottom))'
+const menuScrollStyle = `height: ${menuScrollHeight};`
+
+const activeSectionId = computed(() => {
+  return activeCategoryId.value ? `menu-section-${activeCategoryId.value}` : ''
+})
 
 const dishMap = computed(() => {
   return categories.flatMap(category => category.dishes).reduce<Record<string, (typeof categories)[number]['dishes'][number]>>((map, dish) => {
@@ -124,6 +148,10 @@ function decreaseDish (dishId: string) {
   cartStore.changeQuantity(dishId, -1)
 }
 
+function selectCategory (categoryId: string) {
+  activeCategoryId.value = categoryId
+}
+
 function toggleCart () {
   isCartOpen.value = !isCartOpen.value
 }
@@ -131,7 +159,9 @@ function toggleCart () {
 
 <style lang="scss">
 .menu-header {
+  flex-shrink: 0;
   display: flex;
+  height: 72rpx;
   align-items: center;
   justify-content: space-between;
   gap: 16rpx;
@@ -156,19 +186,33 @@ function toggleCart () {
 }
 
 .menu-header__search {
-  width: 40rpx;
+  display: flex;
+  width: 48rpx;
+  height: 48rpx;
+  align-items: center;
+  justify-content: center;
   color: var(--text-secondary);
-  font-size: 32rpx;
+}
+
+.menu-page {
+  display: flex;
+  flex-direction: column;
+  height: calc(100vh - var(--tab-height) - var(--cart-height) - env(safe-area-inset-bottom));
+  min-height: 0;
+  overflow: hidden;
 }
 
 .menu-layout {
   display: flex;
-  min-height: calc(100vh - 88rpx - var(--tab-height) - var(--cart-height));
+  flex: 1;
+  min-height: 0;
   margin-top: 8rpx;
+  overflow: hidden;
 }
 
 .sidebar {
   width: 160rpx;
+  height: 100%;
   flex-shrink: 0;
   padding: 16rpx 0;
   background: var(--surface);
@@ -193,7 +237,10 @@ function toggleCart () {
 
 .menu-content {
   flex: 1;
+  min-width: 0;
+  height: 100%;
   padding: 16rpx 24rpx 32rpx;
+  overflow: hidden;
 }
 
 .category-section {
@@ -232,11 +279,17 @@ function toggleCart () {
 .cart-icon {
   display: flex;
   align-items: center;
-  gap: 12rpx;
+  gap: 10rpx;
+  min-width: 92rpx;
+  min-height: 64rpx;
+  justify-content: flex-start;
+  color: var(--text-secondary);
+  overflow: visible;
 }
 
-.cart-icon__emoji {
-  font-size: 40rpx;
+.cart-icon__glyph {
+  color: var(--text-secondary);
+  overflow: visible;
 }
 
 .cart-count {
@@ -343,6 +396,7 @@ function toggleCart () {
 
 .cart-item__info {
   flex: 1;
+  min-width: 0;
 }
 
 .cart-item__name {
@@ -354,30 +408,45 @@ function toggleCart () {
 .cart-item__actions {
   display: flex;
   align-items: center;
-  gap: 12rpx;
+  gap: 6rpx;
+  flex-shrink: 0;
 }
 
 .qty-btn {
+  display: flex;
   width: 52rpx;
   height: 52rpx;
-  border: 2rpx solid var(--border);
-  border-radius: 50%;
+  align-items: center;
+  justify-content: center;
+  border: 4rpx solid var(--border);
+  border-radius: 12rpx;
   background: var(--card);
-  font-size: 28rpx;
-  color: var(--text);
+  color: var(--primary);
+  font-size: 30rpx;
+  line-height: 1;
 }
 
 .qty-num {
-  width: 32rpx;
-  text-align: center;
-  font-size: 24rpx;
+  width: 34rpx;
+  color: var(--primary);
+  font-size: 26rpx;
   font-weight: 600;
-  color: var(--text);
+  line-height: 52rpx;
+  text-align: center;
 }
 
 .del-btn {
-  font-size: 24rpx;
+  display: flex;
+  width: 52rpx;
+  height: 52rpx;
+  align-items: center;
+  justify-content: center;
+  border: 4rpx solid var(--border);
+  border-radius: 12rpx;
+  background: var(--gray-bg);
   color: var(--gray);
+  font-size: 24rpx;
+  line-height: 1;
 }
 
 .panel-footer {
@@ -405,14 +474,15 @@ function toggleCart () {
   text-align: center;
 }
 
-.empty-state__emoji,
+.empty-state__icon,
 .empty-state__title,
 .empty-state__desc {
   display: block;
 }
 
-.empty-state__emoji {
-  font-size: 64rpx;
+.empty-state__icon {
+  margin: 0 auto;
+  color: var(--text-muted);
 }
 
 .empty-state__title {

@@ -7,7 +7,7 @@
       :class="{ 'tab-item--active': item.key === current }"
       @tap="navigate(item.route, item.key)"
     >
-      <text class="tab-item__icon">{{ item.icon }}</text>
+      <line-icon class="tab-item__icon" :name="item.icon" size="44rpx" />
       <text class="tab-item__label">{{ item.label }}</text>
     </button>
   </view>
@@ -16,6 +16,7 @@
 <script setup lang="ts">
 import Taro from '@tarojs/taro'
 import { PRIMARY_TABS, type PrimaryTabKey } from '../../constants/navigation'
+import LineIcon from '../line-icon/index.vue'
 
 const props = defineProps<{
   current: PrimaryTabKey
@@ -40,7 +41,7 @@ function navigate (route: string, key: PrimaryTabKey) {
   height: calc(var(--tab-height) + env(safe-area-inset-bottom));
   padding: 0 16rpx env(safe-area-inset-bottom);
   background: var(--surface);
-  border-top: 2rpx solid var(--border);
+  border-top: 4rpx solid var(--border);
 }
 
 .tab-item {
@@ -49,8 +50,10 @@ function navigate (route: string, key: PrimaryTabKey) {
   flex-direction: column;
   align-items: center;
   justify-content: center;
-  gap: 6rpx;
+  gap: 4rpx;
   color: var(--text-secondary);
+  font-family: var(--font-body);
+  transition: color 0.15s ease;
 }
 
 .tab-item--active {
@@ -58,8 +61,7 @@ function navigate (route: string, key: PrimaryTabKey) {
 }
 
 .tab-item__icon {
-  font-size: 36rpx;
-  line-height: 1;
+  position: relative;
 }
 
 .tab-item__label {

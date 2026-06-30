@@ -24,14 +24,17 @@
         :class="{ 'menu-item--highlight': item.highlight }"
         @tap="handleAction(item.action)"
       >
-        <text class="menu-item__icon">{{ item.icon }}</text>
+        <line-icon class="menu-item__icon" :name="item.icon" size="40rpx" />
         <text class="menu-item__label">{{ item.label }}</text>
         <text v-if="item.badge" class="menu-item__badge">{{ item.badge }}</text>
-        <text class="menu-item__arrow">›</text>
+        <line-icon class="menu-item__arrow" name="arrow-right" size="32rpx" :stroke-width="2.5" />
       </button>
     </view>
 
-    <button class="profile-logout">⇠ 退出登录</button>
+    <button class="profile-logout">
+      <line-icon name="logout" size="32rpx" :stroke-width="2" />
+      <text>退出登录</text>
+    </button>
 
     <theme-sheet
       :open="isThemeSheetOpen"
@@ -45,6 +48,7 @@
 <script setup lang="ts">
 import Taro from '@tarojs/taro'
 import { ref } from 'vue'
+import LineIcon from '../../components/line-icon/index.vue'
 import ProfileCard from '../../components/profile-card/index.vue'
 import ThemeSheet from '../../components/theme-sheet/index.vue'
 import PageShell from '../../components/page-shell/index.vue'
@@ -106,14 +110,25 @@ function changeTheme (theme: ThemeName) {
 }
 
 .menu-group {
+  position: relative;
   overflow: hidden;
   margin: 0 32rpx 32rpx;
-  border-radius: var(--radius);
   background: var(--card);
-  box-shadow: var(--shadow-sm);
+}
+
+.menu-group::before {
+  content: '';
+  position: absolute;
+  inset: 0;
+  border: 4rpx solid var(--border);
+  border-radius: 12rpx 36rpx 36rpx 12rpx;
+  box-shadow: 4rpx 4rpx 0 rgba(240, 150, 180, 0.08);
+  pointer-events: none;
 }
 
 .menu-group__header {
+  position: relative;
+  z-index: 1;
   display: block;
   padding: 24rpx 32rpx 16rpx;
   border-bottom: 2rpx solid var(--border);
@@ -123,6 +138,8 @@ function changeTheme (theme: ThemeName) {
 }
 
 .menu-item {
+  position: relative;
+  z-index: 1;
   display: flex;
   align-items: center;
   gap: 20rpx;
@@ -148,9 +165,8 @@ function changeTheme (theme: ThemeName) {
 }
 
 .menu-item__icon {
-  width: 32rpx;
-  text-align: center;
-  font-size: 28rpx;
+  width: 40rpx;
+  color: currentColor;
 }
 
 .menu-item__label {
@@ -169,10 +185,13 @@ function changeTheme (theme: ThemeName) {
 
 .menu-item__arrow {
   color: var(--gray);
-  font-size: 32rpx;
 }
 
 .profile-logout {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 12rpx;
   width: 100%;
   padding: 16rpx 0 32rpx;
   color: var(--gray);

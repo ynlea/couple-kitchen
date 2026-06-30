@@ -37,11 +37,17 @@
           <text>共 {{ totalDishCount }} 道菜</text>
           <text>¥{{ active.totalPrice }}</text>
         </view>
-        <text v-if="active.note" class="order-note">📝 备注：{{ active.note }}</text>
+        <view v-if="active.note" class="order-note">
+          <line-icon name="note" size="28rpx" />
+          <text>备注：{{ active.note }}</text>
+        </view>
       </view>
 
       <view class="active-order__footer">
-        <text>🕒 {{ active.submittedAt }} 提交</text>
+        <view class="active-order__time">
+          <line-icon name="clock" size="28rpx" />
+          <text>{{ active.submittedAt }} 提交</text>
+        </view>
         <text class="active-order__remind">催一下 →</text>
       </view>
     </view>
@@ -74,6 +80,7 @@
 
 <script setup lang="ts">
 import { computed } from 'vue'
+import LineIcon from '../../components/line-icon/index.vue'
 import PageShell from '../../components/page-shell/index.vue'
 import SectionCard from '../../components/section-card/index.vue'
 import { getActiveOrder, getHistoryOrders } from '../../services/orders'
@@ -249,7 +256,9 @@ const totalDishCount = computed(() => {
 }
 
 .order-note {
-  display: block;
+  display: flex;
+  align-items: center;
+  gap: 8rpx;
   margin-top: 12rpx;
   padding: 16rpx 20rpx;
   border: 3rpx dashed var(--border);
@@ -269,23 +278,40 @@ const totalDishCount = computed(() => {
   color: var(--text-muted);
 }
 
+.active-order__time {
+  display: flex;
+  align-items: center;
+  gap: 8rpx;
+}
+
 .active-order__remind {
   color: var(--primary);
   font-weight: 500;
 }
 
 .history-card {
+  position: relative;
   display: flex;
   align-items: center;
   gap: 24rpx;
   margin: 0 32rpx 20rpx;
   padding: 24rpx 28rpx;
-  border-radius: var(--radius);
   background: var(--card);
-  box-shadow: var(--shadow-sm);
+}
+
+.history-card::before {
+  content: '';
+  position: absolute;
+  inset: 0;
+  border: 4rpx solid var(--border);
+  border-radius: 12rpx 36rpx 36rpx 12rpx;
+  box-shadow: 4rpx 4rpx 0 rgba(240, 150, 180, 0.08);
+  pointer-events: none;
 }
 
 .history-card__date {
+  position: relative;
+  z-index: 1;
   width: 96rpx;
   text-align: center;
   flex-shrink: 0;
@@ -311,6 +337,8 @@ const totalDishCount = computed(() => {
 }
 
 .history-card__info {
+  position: relative;
+  z-index: 1;
   flex: 1;
   min-width: 0;
 }
@@ -331,6 +359,8 @@ const totalDishCount = computed(() => {
 }
 
 .history-card__status {
+  position: relative;
+  z-index: 1;
   flex-shrink: 0;
   padding: 6rpx 18rpx;
   border-radius: 999rpx;

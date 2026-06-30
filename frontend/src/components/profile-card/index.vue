@@ -1,7 +1,9 @@
 <template>
   <view>
     <view class="profile-hero">
-      <button class="profile-hero__edit">✎</button>
+      <button class="profile-hero__edit">
+        <line-icon name="edit" size="34rpx" />
+      </button>
       <view class="profile-hero__avatar-wrap">
         <view class="profile-hero__avatar">👩‍🍳</view>
         <view class="profile-hero__level">{{ summary.level }}</view>
@@ -12,7 +14,10 @@
 
     <view class="stats-card">
       <view class="stats-card__header">
-        <text class="stats-card__title">♡ 我们一起吃过的饭</text>
+        <view class="stats-card__title">
+          <line-icon name="heart" size="34rpx" />
+          <text>我们一起吃过的饭</text>
+        </view>
         <text class="stats-card__more">查看全部 →</text>
       </view>
       <view class="stats-row">
@@ -27,6 +32,7 @@
 
 <script setup lang="ts">
 import type { ProfileSummary } from '../../types/profile'
+import LineIcon from '../line-icon/index.vue'
 
 defineProps<{
   summary: ProfileSummary
@@ -132,6 +138,9 @@ defineProps<{
 }
 
 .stats-card__title {
+  display: flex;
+  align-items: center;
+  gap: 10rpx;
   font-size: 28rpx;
   font-weight: 700;
   color: var(--text);

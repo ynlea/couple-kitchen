@@ -25,7 +25,7 @@ export interface MoodCard {
 
 export interface ProfileMenuItem {
   id: string
-  icon: string
+  icon: IconName
   label: string
   action: 'favorites' | 'recent' | 'theme' | 'about' | 'kitchen'
   badge?: string
@@ -37,3 +37,4 @@ export interface ProfileMenuGroup {
   title: string
   items: ProfileMenuItem[]
 }
+import type { IconName } from '../constants/icons'

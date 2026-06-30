@@ -12,19 +12,22 @@
       </view>
     </view>
 
-    <view v-if="count > 0" class="stepper">
-      <button class="stepper__button" @tap="emit('decrease', dish.id)">−</button>
-      <text class="stepper__count">{{ count }}</text>
-      <button class="stepper__button" @tap="emit('increase', dish.id)">+</button>
+    <view class="dish-card__action">
+      <view v-if="count > 0" class="stepper">
+        <button class="stepper__button" @tap="emit('decrease', dish.id)">-</button>
+        <text class="stepper__count">{{ count }}</text>
+        <button class="stepper__button" @tap="emit('increase', dish.id)">+</button>
+      </view>
+      <button v-else class="dish-add" @tap="emit('add', dish.id)">
+        <line-icon name="plus" size="34rpx" :stroke-width="3" />
+      </button>
     </view>
-    <button v-else class="dish-add" @tap="emit('add', dish.id)">
-      <text class="dish-add__plus">+</text>
-    </button>
   </view>
 </template>
 
 <script setup lang="ts">
 import type { Dish } from '../../types/dish'
+import LineIcon from '../line-icon/index.vue'
 
 defineProps<{
   dish: Dish
@@ -42,9 +45,11 @@ const emit = defineEmits<{
 .dish-card {
   position: relative;
   display: flex;
+  width: 100%;
+  min-width: 0;
   align-items: center;
-  gap: 24rpx;
-  padding: 20rpx;
+  gap: 16rpx;
+  padding: 18rpx;
   margin-bottom: 20rpx;
   background: var(--card);
 }
@@ -59,12 +64,25 @@ const emit = defineEmits<{
   pointer-events: none;
 }
 
+.dish-card::after {
+  content: '';
+  position: absolute;
+  top: 6rpx;
+  right: -2rpx;
+  bottom: -2rpx;
+  left: 6rpx;
+  z-index: -1;
+  border: 2rpx solid rgba(255, 200, 210, 0.3);
+  border-radius: 12rpx 44rpx 44rpx 12rpx;
+  pointer-events: none;
+}
+
 .dish-card__image-wrap {
   position: relative;
   z-index: 1;
   flex-shrink: 0;
-  width: 160rpx;
-  height: 160rpx;
+  width: 144rpx;
+  height: 144rpx;
   overflow: hidden;
   border: 3rpx solid var(--border);
   border-radius: 8rpx 28rpx 28rpx 8rpx;
@@ -93,11 +111,11 @@ const emit = defineEmits<{
 .dish-card__desc {
   display: block;
   margin-top: 8rpx;
-  font-size: 22rpx;
-  color: var(--text-secondary);
-  white-space: nowrap;
   overflow: hidden;
+  color: var(--text-secondary);
+  font-size: 22rpx;
   text-overflow: ellipsis;
+  white-space: nowrap;
 }
 
 .dish-card__tags {
@@ -112,52 +130,62 @@ const emit = defineEmits<{
   border: 3rpx solid var(--border);
   border-radius: 6rpx 24rpx 24rpx 6rpx;
   background: var(--green-bg);
-  font-size: 20rpx;
   color: var(--text);
+  font-size: 20rpx;
+}
+
+.dish-card__action {
+  position: relative;
+  z-index: 1;
+  display: flex;
+  flex: 0 0 150rpx;
+  min-width: 0;
+  align-items: center;
+  justify-content: flex-end;
 }
 
 .dish-add {
-  position: relative;
-  z-index: 1;
-  flex-shrink: 0;
+  display: flex;
   width: 68rpx;
   height: 68rpx;
+  align-items: center;
+  justify-content: center;
   border: 4rpx solid #fff;
   border-radius: 16rpx;
   background: var(--primary);
   box-shadow: 0 4rpx 12rpx rgba(240, 150, 180, 0.3);
-}
-
-.dish-add__plus {
   color: #fff;
-  font-size: 40rpx;
   line-height: 1;
 }
 
 .stepper {
-  position: relative;
-  z-index: 1;
   display: flex;
+  width: 150rpx;
   align-items: center;
-  gap: 12rpx;
-  flex-shrink: 0;
+  justify-content: flex-end;
+  gap: 6rpx;
 }
 
 .stepper__button {
-  width: 56rpx;
-  height: 56rpx;
+  display: flex;
+  width: 52rpx;
+  height: 52rpx;
+  align-items: center;
+  justify-content: center;
   border: 4rpx solid var(--border);
   border-radius: 12rpx;
   background: var(--card);
   color: var(--primary);
-  font-size: 32rpx;
+  font-size: 30rpx;
+  line-height: 1;
 }
 
 .stepper__count {
-  min-width: 24rpx;
-  font-size: 28rpx;
-  font-weight: 600;
+  width: 34rpx;
   color: var(--primary);
+  font-size: 26rpx;
+  font-weight: 600;
+  line-height: 52rpx;
   text-align: center;
 }
 </style>
