@@ -1,5 +1,5 @@
 <template>
-  <view :class="['app-shell', themeClass]">
+  <view :class="['app-shell', themeClass]" :style="shellStyle">
     <scroll-view v-if="scrollable" scroll-y class="page-scroll">
       <view class="page-content">
         <slot />
@@ -17,6 +17,7 @@
 </template>
 
 <script setup lang="ts">
+import Taro from '@tarojs/taro'
 import { computed } from 'vue'
 import type { PrimaryTabKey } from '../../constants/navigation'
 import { useThemeStore } from '../../stores/theme'
@@ -31,4 +32,16 @@ withDefaults(defineProps<{
 
 const themeStore = useThemeStore()
 const themeClass = computed(() => themeStore.currentThemeOption.className)
+const statusBarHeight = getStatusBarHeight()
+const shellStyle = computed(() => ({
+  '--status-safe-top': `${statusBarHeight}px`
+}))
+
+function getStatusBarHeight () {
+  try {
+    return Taro.getSystemInfoSync().statusBarHeight ?? 0
+  } catch {
+    return 0
+  }
+}
 </script>

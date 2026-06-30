@@ -42,13 +42,13 @@ import LineIcon from '../../components/line-icon/index.vue'
 import OrderCard from '../../components/order-card/index.vue'
 import PageShell from '../../components/page-shell/index.vue'
 import { useOrderStore } from '../../stores/orders'
-import type { RuntimeOrderStatus } from '../../types/order'
+import type { KitchenStatus } from '../../types/order'
 
 const orderStore = useOrderStore()
-const statuses: RuntimeOrderStatus[] = ['pending', 'cooking', 'done']
-const activeStatus = ref<RuntimeOrderStatus>('pending')
+const statuses: KitchenStatus[] = ['pending', 'cooking', 'done']
+const activeStatus = ref<KitchenStatus>('pending')
 
-const statusLabels: Record<RuntimeOrderStatus, string> = {
+const statusLabels: Record<KitchenStatus, string> = {
   pending: '待处理',
   cooking: '制作中',
   done: '已完成'

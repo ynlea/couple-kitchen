@@ -4,6 +4,7 @@ export type IconName =
   | 'cart'
   | 'check'
   | 'clock'
+  | 'close'
   | 'compass'
   | 'edit'
   | 'file'
@@ -24,6 +25,7 @@ export const ICON_CLASS_NAMES: Record<IconName, string> = {
   cart: 'cart-o',
   check: 'success',
   clock: 'clock-o',
+  close: 'cross',
   compass: 'guide-o',
   edit: 'edit',
   file: 'orders-o',

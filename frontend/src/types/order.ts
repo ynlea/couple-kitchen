@@ -1,6 +1,6 @@
 export type OrderStatus = 'pending' | 'cooking' | 'done' | 'cancelled'
 export type KitchenStatus = 'pending' | 'cooking' | 'done'
-export type RuntimeOrderStatus = KitchenStatus
+export type RuntimeOrderStatus = KitchenStatus | 'cancelled'
 
 export interface OrderItem {
   id: string
@@ -37,6 +37,7 @@ export interface KitchenOrder {
 export interface RuntimeOrderItem {
   id: string
   name: string
+  imageUrl?: string
   quantity: number
 }
 

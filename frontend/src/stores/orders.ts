@@ -6,7 +6,8 @@ import type { CartItem } from './cart'
 import type { KitchenStatus, RuntimeOrder, RuntimeOrderItem, RuntimeOrderStatus } from '../types/order'
 
 const ESTIMATED_DISH_PRICE = 28
-const STATUS_FLOW: RuntimeOrderStatus[] = ['pending', 'cooking', 'done']
+const STATUS_FLOW: RuntimeOrderStatus[] = ['pending', 'cooking', 'done', 'cancelled']
+const TERMINAL_STATUSES: RuntimeOrderStatus[] = ['done', 'cancelled']
 
 function isRuntimeOrderItem (value: unknown): value is RuntimeOrderItem {
   if (!value || typeof value !== 'object') return false
@@ -14,6 +15,7 @@ function isRuntimeOrderItem (value: unknown): value is RuntimeOrderItem {
   const item = value as Partial<RuntimeOrderItem>
   return typeof item.id === 'string' &&
     typeof item.name === 'string' &&
+    (typeof item.imageUrl === 'undefined' || typeof item.imageUrl === 'string') &&
     typeof item.quantity === 'number' &&
     item.quantity > 0
 }
@@ -67,6 +69,7 @@ function toOrderItems (cartItems: CartItem[]): RuntimeOrderItem[] {
   return cartItems.map(item => ({
     id: item.id,
     name: item.name,
+    imageUrl: item.imageUrl,
     quantity: item.quantity
   }))
 }
@@ -76,9 +79,12 @@ export const useOrderStore = defineStore('orders', () => {
 
   const runtimeOrders = computed(() => orders.value)
   const activeOrders = computed(() => {
-    return orders.value.filter(order => order.status !== 'done')
+    return orders.value.filter(order => !TERMINAL_STATUSES.includes(order.status))
   })
-  const latestOrder = computed(() => orders.value[0] ?? null)
+  const completedOrders = computed(() => {
+    return orders.value.filter(order => TERMINAL_STATUSES.includes(order.status))
+  })
+  const latestOrder = computed(() => activeOrders.value[0] ?? null)
   const kitchenOrders = computed<Record<KitchenStatus, RuntimeOrder[]>>(() => {
     return {
       pending: orders.value.filter(order => order.status === 'pending'),
@@ -136,14 +142,23 @@ export const useOrderStore = defineStore('orders', () => {
     persistOrders()
   }
 
+  function cancelOrder (orderId: string) {
+    const order = orders.value.find(order => order.id === orderId)
+    if (!order || TERMINAL_STATUSES.includes(order.status)) return
+    order.status = 'cancelled'
+    persistOrders()
+  }
+
   return {
     runtimeOrders,
     activeOrders,
+    completedOrders,
     latestOrder,
     kitchenOrders,
     kitchenCounts,
     submitOrder,
     updateStatus,
-    advanceOrder
+    advanceOrder,
+    cancelOrder
   }
 })

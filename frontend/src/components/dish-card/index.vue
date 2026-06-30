@@ -1,5 +1,5 @@
 <template>
-  <view class="dish-card">
+  <view class="dish-card" @tap="emit('open', dish.id)">
     <view class="dish-card__image-wrap">
       <image class="dish-card__image" :src="dish.imageUrl" mode="aspectFill" />
     </view>
@@ -14,11 +14,11 @@
 
     <view class="dish-card__action">
       <view v-if="count > 0" class="stepper">
-        <button class="stepper__button" @tap="emit('decrease', dish.id)">-</button>
+        <button class="stepper__button" @tap.stop="emit('decrease', dish.id)">-</button>
         <text class="stepper__count">{{ count }}</text>
-        <button class="stepper__button" @tap="emit('increase', dish.id)">+</button>
+        <button class="stepper__button" @tap.stop="emit('increase', dish.id)">+</button>
       </view>
-      <button v-else class="dish-add" @tap="emit('add', dish.id)">
+      <button v-else class="dish-add" @tap.stop="emit('add', dish.id)">
         <line-icon name="plus" size="34rpx" :stroke-width="3" />
       </button>
     </view>
@@ -35,6 +35,7 @@ defineProps<{
 }>()
 
 const emit = defineEmits<{
+  open: [dishId: string]
   add: [dishId: string]
   increase: [dishId: string]
   decrease: [dishId: string]

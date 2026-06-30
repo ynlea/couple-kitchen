@@ -35,25 +35,25 @@
 <script setup lang="ts">
 import { computed } from 'vue'
 import type { IconName } from '../../constants/icons'
-import type { RuntimeOrder, RuntimeOrderStatus } from '../../types/order'
+import type { KitchenStatus, RuntimeOrder } from '../../types/order'
 import LineIcon from '../line-icon/index.vue'
 
 const props = defineProps<{
   order: RuntimeOrder
-  status: RuntimeOrderStatus
+  status: KitchenStatus
 }>()
 
 const emit = defineEmits<{
   advance: [orderId: string]
 }>()
 
-const statusLabel: Record<RuntimeOrderStatus, string> = {
+const statusLabel: Record<KitchenStatus, string> = {
   pending: '待处理',
   cooking: '制作中',
   done: '已完成'
 }
 
-const statusIcon: Record<RuntimeOrderStatus, IconName> = {
+const statusIcon: Record<KitchenStatus, IconName> = {
   pending: 'note',
   cooking: 'kitchen',
   done: 'check'
