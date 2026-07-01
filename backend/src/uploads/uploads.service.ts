@@ -1,0 +1,261 @@
+import {
+  BadRequestException,
+  Injectable,
+  InternalServerErrorException,
+  NotFoundException
+} from '@nestjs/common'
+import {
+  CreateBucketCommand,
+  HeadBucketCommand,
+  PutBucketPolicyCommand,
+  PutObjectCommand,
+  S3Client,
+  S3ServiceException
+} from '@aws-sdk/client-s3'
+import type { Buffer } from 'buffer'
+import { randomUUID } from 'crypto'
+import { CurrentSessionService } from '../auth/current-session.service'
+import { PrismaService } from '../prisma/prisma.service'
+import { UploadedObjectResponseDto } from './dto/uploaded-object-response.dto'
+
+export interface UploadedReviewPhoto {
+  buffer: Buffer
+  mimetype: string
+  originalname: string
+  size: number
+}
+
+const DEFAULT_BUCKET = 'couple-meal'
+const DEFAULT_REGION = 'us-east-1'
+const MAX_UPLOAD_SIZE_BYTES = 5 * 1024 * 1024
+const SUPPORTED_IMAGE_TYPES = new Set([
+  'image/jpeg',
+  'image/png',
+  'image/webp'
+])
+
+@Injectable()
+export class UploadsService {
+  private readonly bucket = process.env.S3_BUCKET ?? DEFAULT_BUCKET
+  private readonly publicAssetsBaseUrl = process.env.PUBLIC_ASSETS_BASE_URL
+  private readonly s3Client = new S3Client({
+    region: process.env.S3_REGION ?? DEFAULT_REGION,
+    endpoint: process.env.S3_ENDPOINT,
+    forcePathStyle: Boolean(process.env.S3_ENDPOINT),
+    credentials: process.env.S3_ACCESS_KEY_ID && process.env.S3_SECRET_ACCESS_KEY
+      ? {
+          accessKeyId: process.env.S3_ACCESS_KEY_ID,
+          secretAccessKey: process.env.S3_SECRET_ACCESS_KEY
+        }
+      : undefined
+  })
+  private bucketReady?: Promise<void>
+
+  constructor (
+    private readonly prisma: PrismaService,
+    private readonly currentSessionService: CurrentSessionService
+  ) {}
+
+  async uploadDishReviewPhoto (
+    userId: string,
+    file: UploadedReviewPhoto | undefined
+  ): Promise<UploadedObjectResponseDto> {
+    const membership = await this.getCurrentMembershipOrThrow(userId)
+    this.validateFile(file)
+
+    const objectKey = this.createObjectKey(membership.householdId, file)
+    await this.putObject(objectKey, file)
+
+    const uploadedObject = await this.prisma.uploadedObject.create({
+      data: {
+        householdId: membership.householdId,
+        ownerUserId: userId,
+        bucket: this.bucket,
+        objectKey,
+        contentType: file.mimetype,
+        size: file.size
+      }
+    })
+
+    return {
+      id: uploadedObject.id,
+      bucket: uploadedObject.bucket,
+      objectKey: uploadedObject.objectKey,
+      url: this.getPublicUrl(uploadedObject.objectKey),
+      contentType: uploadedObject.contentType,
+      size: uploadedObject.size,
+      createdAt: uploadedObject.createdAt.toISOString()
+    }
+  }
+
+  getBucketName () {
+    return this.bucket
+  }
+
+  getPublicUrl (objectKey: string) {
+    const normalizedBase = this.getPublicBaseUrl().replace(/\/$/, '')
+    const encodedKey = objectKey.split('/').map(part => encodeURIComponent(part)).join('/')
+    return `${normalizedBase}/${encodedKey}`
+  }
+
+  async findScopedObject (householdId: string, objectKey: string) {
+    return this.prisma.uploadedObject.findFirst({
+      where: {
+        householdId,
+        bucket: this.bucket,
+        objectKey
+      }
+    })
+  }
+
+  private async getCurrentMembershipOrThrow (userId: string) {
+    const membership = await this.currentSessionService.getCurrentMembershipForUserId(userId)
+
+    if (!membership) {
+      throw new NotFoundException('User does not belong to a household.')
+    }
+
+    return membership
+  }
+
+  private validateFile (file: UploadedReviewPhoto | undefined): asserts file is UploadedReviewPhoto {
+    if (!file) {
+      throw new BadRequestException('Photo file is required.')
+    }
+
+    if (!SUPPORTED_IMAGE_TYPES.has(file.mimetype)) {
+      throw new BadRequestException('Only JPEG, PNG, and WebP images are supported.')
+    }
+
+    if (file.size <= 0 || file.size > MAX_UPLOAD_SIZE_BYTES) {
+      throw new BadRequestException('Photo size must be between 1 byte and 5 MB.')
+    }
+  }
+
+  private async putObject (objectKey: string, file: UploadedReviewPhoto) {
+    await this.ensureBucket()
+
+    const input = {
+      Bucket: this.bucket,
+      Key: objectKey,
+      Body: file.buffer,
+      ContentType: file.mimetype,
+      ACL: 'public-read' as const
+    }
+
+    try {
+      await this.s3Client.send(new PutObjectCommand(input))
+    } catch (error) {
+      if (this.shouldRetryWithoutAcl(error)) {
+        await this.s3Client.send(new PutObjectCommand({
+          Bucket: input.Bucket,
+          Key: input.Key,
+          Body: input.Body,
+          ContentType: input.ContentType
+        }))
+        return
+      }
+
+      throw error
+    }
+  }
+
+  private ensureBucket () {
+    if (!this.bucketReady) {
+      this.bucketReady = this.createBucketIfMissing()
+    }
+
+    return this.bucketReady
+  }
+
+  private async createBucketIfMissing () {
+    try {
+      await this.s3Client.send(new HeadBucketCommand({
+        Bucket: this.bucket
+      }))
+      await this.ensurePublicReadPolicy()
+      return
+    } catch (error) {
+      if (!this.isMissingBucketError(error)) {
+        throw new InternalServerErrorException('Failed to verify object storage bucket.')
+      }
+    }
+
+    try {
+      await this.s3Client.send(new CreateBucketCommand({
+        Bucket: this.bucket
+      }))
+      await this.ensurePublicReadPolicy()
+    } catch (error) {
+      if (!this.isBucketAlreadyOwnedError(error)) {
+        throw new InternalServerErrorException('Failed to create object storage bucket.')
+      }
+      await this.ensurePublicReadPolicy()
+    }
+  }
+
+  private async ensurePublicReadPolicy () {
+    if (process.env.S3_SKIP_BUCKET_POLICY === 'true') {
+      return
+    }
+
+    try {
+      await this.s3Client.send(new PutBucketPolicyCommand({
+        Bucket: this.bucket,
+        Policy: JSON.stringify({
+          Version: '2012-10-17',
+          Statement: [
+            {
+              Effect: 'Allow',
+              Principal: '*',
+              Action: ['s3:GetObject'],
+              Resource: [`arn:aws:s3:::${this.bucket}/*`]
+            }
+          ]
+        })
+      }))
+    } catch {
+      return
+    }
+  }
+
+  private isMissingBucketError (error: unknown) {
+    return error instanceof S3ServiceException &&
+      (error.name === 'NotFound' || error.name === 'NoSuchBucket' || error.$metadata.httpStatusCode === 404)
+  }
+
+  private isBucketAlreadyOwnedError (error: unknown) {
+    return error instanceof S3ServiceException &&
+      (error.name === 'BucketAlreadyOwnedByYou' || error.name === 'BucketAlreadyExists')
+  }
+
+  private shouldRetryWithoutAcl (error: unknown) {
+    return error instanceof S3ServiceException &&
+      (error.name === 'AccessControlListNotSupported' || error.name === 'NotImplemented')
+  }
+
+  private createObjectKey (householdId: string, file: UploadedReviewPhoto) {
+    const now = new Date()
+    const year = now.getFullYear()
+    const month = String(now.getMonth() + 1).padStart(2, '0')
+    return `households/${householdId}/dish-reviews/${year}-${month}/${randomUUID()}${this.getFileExtension(file)}`
+  }
+
+  private getFileExtension (file: UploadedReviewPhoto) {
+    if (file.mimetype === 'image/png') return '.png'
+    if (file.mimetype === 'image/webp') return '.webp'
+    return '.jpg'
+  }
+
+  private getPublicBaseUrl () {
+    if (this.publicAssetsBaseUrl) {
+      return this.publicAssetsBaseUrl
+    }
+
+    if (process.env.S3_ENDPOINT) {
+      return `${process.env.S3_ENDPOINT.replace(/\/$/, '')}/${this.bucket}`
+    }
+
+    throw new InternalServerErrorException('PUBLIC_ASSETS_BASE_URL is required for object URLs.')
+  }
+}

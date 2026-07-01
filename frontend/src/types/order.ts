@@ -1,3 +1,5 @@
+import type { DishReview } from './dish-review'
+
 export type OrderStatus = 'pending' | 'cooking' | 'done' | 'cancelled'
 export type KitchenStatus = 'pending' | 'cooking' | 'done'
 export type RuntimeOrderStatus = KitchenStatus | 'cancelled'
@@ -41,6 +43,7 @@ export interface RuntimeOrderItem {
   imageUrl?: string
   quantity: number
   unitPrice?: number
+  review?: DishReview | null
 }
 
 export interface RuntimeOrder {

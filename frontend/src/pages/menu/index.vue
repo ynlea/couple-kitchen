@@ -79,13 +79,13 @@
                 v-for="review in selectedDishReviews"
                 :key="review.id"
                 class="dish-history__item"
-                :class="{ 'dish-history__item--photo': Boolean(review.photoPath) }"
+                :class="{ 'dish-history__item--photo': Boolean(review.photoUrl) }"
                 @tap="previewDishReview(review)"
               >
                 <image
-                  v-if="review.photoPath"
+                  v-if="review.photoUrl"
                   class="dish-history__photo"
-                  :src="review.photoPath"
+                  :src="review.photoUrl"
                   mode="aspectFill"
                 />
                 <view class="dish-history__body">
@@ -96,7 +96,7 @@
                   <text v-if="review.note" class="dish-history__note">{{ review.note }}</text>
                   <text v-else class="dish-history__note dish-history__note--muted">这次只留下了照片或评分</text>
                 </view>
-                <line-icon v-if="review.photoPath" class="dish-history__arrow" name="arrow-right" size="28rpx" />
+                <line-icon v-if="review.photoUrl" class="dish-history__arrow" name="arrow-right" size="28rpx" />
               </view>
             </view>
             <view v-else class="dish-history-empty">
@@ -245,10 +245,22 @@ function openDishDetail (dishId: string) {
   const dish = dishMap.value[dishId]
   if (!dish) return
   selectedDish.value = dish
+  void loadDishReviewsForDish(dish.id)
 }
 
 function closeDishDetail () {
   selectedDish.value = null
+}
+
+async function loadDishReviewsForDish (dishId: string) {
+  try {
+    await dishReviewStore.loadReviewsForDish(dishId)
+  } catch {
+    Taro.showToast({
+      title: '历史记录加载失败',
+      icon: 'none'
+    })
+  }
 }
 
 function selectCategory (categoryId: string) {
@@ -311,7 +323,7 @@ function formatReviewDate (value: string) {
 }
 
 function previewDishReview (review: DishReview) {
-  if (!review.photoPath) {
+  if (!review.photoUrl) {
     Taro.showToast({
       title: '这条记录没有照片',
       icon: 'none'
@@ -320,11 +332,11 @@ function previewDishReview (review: DishReview) {
   }
 
   const urls = selectedDishReviews.value
-    .map(item => item.photoPath)
-    .filter((photoPath): photoPath is string => Boolean(photoPath))
+    .map(item => item.photoUrl)
+    .filter((photoUrl): photoUrl is string => Boolean(photoUrl))
 
   Taro.previewImage({
-    current: review.photoPath,
+    current: review.photoUrl,
     urls
   })
 }

@@ -1,5 +1,6 @@
 import { ApiProperty, ApiPropertyOptional } from '@nestjs/swagger'
 import { OrderStatus } from '@prisma/client'
+import { DishReviewResponseDto } from '../../dish-reviews/dto/dish-review-response.dto'
 
 export class OrderItemResponseDto {
   @ApiProperty()
@@ -19,6 +20,9 @@ export class OrderItemResponseDto {
 
   @ApiProperty()
   unitPrice: number
+
+  @ApiPropertyOptional({ type: DishReviewResponseDto, nullable: true })
+  review: DishReviewResponseDto | null
 }
 
 export class OrderResponseDto {

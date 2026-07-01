@@ -1,5 +1,5 @@
 import { ConflictException, NotFoundException } from '@nestjs/common'
-import { OrderStatus } from '@prisma/client'
+import { DishReviewRating, OrderStatus } from '@prisma/client'
 import { CurrentSessionService } from '../src/auth/current-session.service'
 import { OrdersService } from '../src/orders/orders.service'
 import { PrismaService } from '../src/prisma/prisma.service'
@@ -103,6 +103,37 @@ describe('OrdersService', () => {
         id: 'order-2',
         householdId: 'household-1'
       }
+    }))
+  })
+
+  it('maps item reviews on order detail responses', async () => {
+    const orderItem = createOrderItem({
+      id: 'item-1',
+      dishId: 'dish-1',
+      dishNameSnapshot: 'Tomato Eggs',
+      dishImageSnapshot: 'https://example.com/dish.jpg',
+      quantity: 1,
+      review: createDishReview()
+    })
+    const prisma = {
+      order: {
+        findFirst: jest.fn().mockResolvedValue(createOrder({
+          items: [orderItem]
+        }))
+      }
+    } as unknown as PrismaService
+    const service = new OrdersService(prisma, createSessionService())
+
+    const result = await service.getOrder('user-1', 'order-1')
+
+    expect(result.items[0].review).toEqual(expect.objectContaining({
+      id: 'review-1',
+      orderItemId: 'item-1',
+      dishId: 'dish-1',
+      dishName: 'Tomato Eggs',
+      dishImageUrl: 'https://example.com/dish.jpg',
+      photoUrl: 'https://example.com/review.jpg',
+      rating: DishReviewRating.like
     }))
   })
 
@@ -214,7 +245,25 @@ function baseOrderItem () {
     dishImageSnapshot: null,
     quantity: 1,
     unitPrice: 28,
+    review: null,
     createdAt: new Date('2026-07-01T12:00:00.000Z'),
     updatedAt: new Date('2026-07-01T12:00:00.000Z')
+  }
+}
+
+function createDishReview (overrides: Record<string, unknown> = {}) {
+  return {
+    id: 'review-1',
+    householdId: 'household-1',
+    orderId: 'order-1',
+    orderItemId: 'item-1',
+    dishId: 'dish-1',
+    photoObjectKey: 'households/household-1/dish-reviews/photo.jpg',
+    photoUrl: 'https://example.com/review.jpg',
+    rating: DishReviewRating.like,
+    note: 'Keep this one.',
+    createdAt: new Date('2026-07-01T12:00:00.000Z'),
+    updatedAt: new Date('2026-07-01T12:30:00.000Z'),
+    ...overrides
   }
 }

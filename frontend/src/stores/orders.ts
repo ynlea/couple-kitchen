@@ -10,7 +10,10 @@ import {
   updateOrderStatus
 } from '../services/orders'
 import { useAuthStore } from './auth'
+import { useDishReviewStore } from './dish-reviews'
 import type { CartItem } from './cart'
+import type { DishReview } from '../types/dish-review'
+import { isDishReview } from '../types/dish-review'
 import type {
   KitchenStatus,
   RuntimeOrder,
@@ -32,7 +35,8 @@ function isRuntimeOrderItem (value: unknown): value is RuntimeOrderItem {
     (typeof item.imageUrl === 'undefined' || typeof item.imageUrl === 'string') &&
     typeof item.quantity === 'number' &&
     item.quantity > 0 &&
-    (typeof item.unitPrice === 'undefined' || typeof item.unitPrice === 'number')
+    (typeof item.unitPrice === 'undefined' || typeof item.unitPrice === 'number') &&
+    (typeof item.review === 'undefined' || item.review === null || isDishReview(item.review))
 }
 
 function isRuntimeOrderStatus (status: unknown): status is RuntimeOrderStatus {
@@ -88,7 +92,8 @@ function toRuntimeOrder (order: OrderResponse): RuntimeOrder {
       name: item.name,
       imageUrl: item.imageUrl ?? undefined,
       quantity: item.quantity,
-      unitPrice: item.unitPrice
+      unitPrice: item.unitPrice,
+      review: item.review
     }))
   }
 }
@@ -127,6 +132,7 @@ export const useOrderStore = defineStore('orders', () => {
       const token = await requireAccessToken()
       const response = await listOrders(token, { scope: 'all' })
       orders.value = response.map(toRuntimeOrder)
+      syncDishReviews()
       persistOrders()
     } catch (error) {
       lastError.value = getErrorMessage(error)
@@ -208,10 +214,36 @@ export const useOrderStore = defineStore('orders', () => {
     }
 
     persistOrders()
+    syncDishReviews()
+  }
+
+  function applyDishReview (review: DishReview) {
+    orders.value = orders.value.map(order => {
+      if (order.id !== review.orderId) return order
+
+      return {
+        ...order,
+        items: order.items.map(item => {
+          return item.id === review.orderItemId
+            ? {
+                ...item,
+                review
+              }
+            : item
+        })
+      }
+    })
+
+    persistOrders()
+    syncDishReviews()
   }
 
   function persistOrders () {
     Taro.setStorageSync(ORDERS_STORAGE_KEY, orders.value)
+  }
+
+  function syncDishReviews () {
+    useDishReviewStore().syncReviewsFromOrders(orders.value)
   }
 
   async function requireAccessToken () {
@@ -246,6 +278,7 @@ export const useOrderStore = defineStore('orders', () => {
     submitOrder,
     updateStatus,
     advanceOrder,
-    cancelOrder
+    cancelOrder,
+    applyDishReview
   }
 })

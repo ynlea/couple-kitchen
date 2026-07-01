@@ -1,4 +1,5 @@
 import { apiRequest } from './http'
+import type { DishReviewResponse } from './dish-reviews'
 import type { RuntimeOrderStatus } from '../types/order'
 
 export type OrderListScope = 'active' | 'history' | 'all'
@@ -23,6 +24,7 @@ export interface OrderItemResponse {
   imageUrl: string | null
   quantity: number
   unitPrice: number
+  review: DishReviewResponse | null
 }
 
 export interface OrderResponse {

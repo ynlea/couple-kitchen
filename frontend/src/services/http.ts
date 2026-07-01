@@ -49,7 +49,7 @@ export async function apiRequest<TResponse> (options: ApiRequestOptions): Promis
   )
 }
 
-function buildApiUrl (path: string) {
+export function buildApiUrl (path: string) {
   const baseUrl = __API_BASE_URL__ || 'http://127.0.0.1:3000/api/v1'
   const normalizedBase = baseUrl.replace(/\/$/, '')
   const normalizedPath = path.startsWith('/') ? path : `/${path}`

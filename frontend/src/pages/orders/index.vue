@@ -128,7 +128,35 @@
           <view v-if="selectedHistoryOrder.items.length > 0" class="history-detail__items">
             <view v-for="item in selectedHistoryOrder.items" :key="item.id" class="history-detail__item">
               <image class="history-detail__thumb" :src="item.imageUrl || selectedHistoryOrder.previewImageUrl" mode="aspectFill" />
-              <text class="history-detail__name">{{ item.name }}</text>
+              <view class="history-detail__item-main">
+                <text class="history-detail__name">{{ item.name }}</text>
+                <view
+                  v-if="getOrderItemReview(selectedHistoryOrder.id, item.id)"
+                  class="history-detail__review"
+                >
+                  <image
+                    v-if="getOrderItemReview(selectedHistoryOrder.id, item.id)?.photoUrl"
+                    class="history-detail__review-photo"
+                    :src="getOrderItemReview(selectedHistoryOrder.id, item.id)?.photoUrl || ''"
+                    mode="aspectFill"
+                    @tap.stop="previewOrderItemReviewPhoto(selectedHistoryOrder.id, item.id)"
+                  />
+                  <view class="history-detail__review-copy">
+                    <text
+                      v-if="getOrderItemReview(selectedHistoryOrder.id, item.id)?.rating"
+                      class="history-detail__review-rating"
+                    >
+                      {{ getReviewRatingLabel(selectedHistoryOrder.id, item.id) }}
+                    </text>
+                    <text
+                      v-if="getOrderItemReview(selectedHistoryOrder.id, item.id)?.note"
+                      class="history-detail__review-note"
+                    >
+                      {{ getOrderItemReview(selectedHistoryOrder.id, item.id)?.note }}
+                    </text>
+                  </view>
+                </view>
+              </view>
               <text class="history-detail__qty">x {{ item.quantity }}</text>
             </view>
           </view>
@@ -215,7 +243,13 @@
             placeholder="写一句下次要记住的小提示"
           />
 
-          <button class="review-save" @tap="saveDishReview">保存记录</button>
+          <button
+            class="review-save"
+            :class="{ 'review-save--disabled': isSavingReview }"
+            @tap="saveDishReview"
+          >
+            {{ isSavingReview ? '保存中' : '保存记录' }}
+          </button>
         </view>
       </view>
     </view>
@@ -228,7 +262,7 @@ import { computed, ref } from 'vue'
 import LineIcon from '../../components/line-icon/index.vue'
 import PageShell from '../../components/page-shell/index.vue'
 import SectionCard from '../../components/section-card/index.vue'
-import { DISH_REVIEW_RATING_OPTIONS } from '../../constants/dish-reviews'
+import { DISH_REVIEW_RATING_LABELS, DISH_REVIEW_RATING_OPTIONS } from '../../constants/dish-reviews'
 import { menuCategories } from '../../mock/menu'
 import { useDishReviewStore } from '../../stores/dish-reviews'
 import { useOrderStore } from '../../stores/orders'
@@ -251,6 +285,7 @@ const orderStore = useOrderStore()
 const dishReviewStore = useDishReviewStore()
 const fallbackPreviewImage = menuCategories[0]?.dishes[0]?.imageUrl ?? ''
 const ratingOptions = DISH_REVIEW_RATING_OPTIONS
+const ratingLabels = DISH_REVIEW_RATING_LABELS
 const statusLabel: Record<RuntimeOrderStatus, string> = {
   pending: '待处理',
   cooking: '制作中',
@@ -269,7 +304,10 @@ const selectedHistoryOrder = ref<HistoryOrderView | null>(null)
 const isReviewPanelOpen = ref(false)
 const editingReviewItem = ref<RuntimeOrderItem | null>(null)
 const reviewPhotoPath = ref('')
-const reviewRating = ref<DishReviewRating | undefined>()
+const reviewPhotoObjectKey = ref('')
+const isReviewPhotoChanged = ref(false)
+const isSavingReview = ref(false)
+const reviewRating = ref<DishReviewRating | null>(null)
 const reviewNote = ref('')
 const totalDishCount = computed(() => {
   return latestOrder.value?.items.reduce((sum, item) => sum + item.quantity, 0) ?? 0
@@ -398,6 +436,11 @@ function getOrderItemReview (orderId: string, orderItemId: string) {
   return dishReviewStore.getReviewForOrderItem(orderId, orderItemId)
 }
 
+function getReviewRatingLabel (orderId: string, orderItemId: string) {
+  const rating = getOrderItemReview(orderId, orderItemId)?.rating
+  return rating ? ratingLabels[rating] : ''
+}
+
 function openReviewPanel () {
   if (!selectedHistoryOrder.value?.reviewable) return
   isReviewPanelOpen.value = true
@@ -414,15 +457,19 @@ function openReviewEditor (item: RuntimeOrderItem) {
 
   const existing = dishReviewStore.getReviewForOrderItem(order.id, item.id)
   editingReviewItem.value = item
-  reviewPhotoPath.value = existing?.photoPath ?? ''
-  reviewRating.value = existing?.rating
+  reviewPhotoPath.value = existing?.photoUrl ?? ''
+  reviewPhotoObjectKey.value = existing?.photoObjectKey ?? ''
+  isReviewPhotoChanged.value = false
+  reviewRating.value = existing?.rating ?? null
   reviewNote.value = existing?.note ?? ''
 }
 
 function closeReviewEditor () {
   editingReviewItem.value = null
   reviewPhotoPath.value = ''
-  reviewRating.value = undefined
+  reviewPhotoObjectKey.value = ''
+  isReviewPhotoChanged.value = false
+  reviewRating.value = null
   reviewNote.value = ''
 }
 
@@ -435,20 +482,18 @@ function chooseReviewPhoto () {
     const tempFilePath = result.tempFilePaths[0]
     if (!tempFilePath) return
 
-    Taro.saveFile({ tempFilePath }).then(file => {
-      reviewPhotoPath.value = file.savedFilePath
-    }).catch(() => {
-      reviewPhotoPath.value = tempFilePath
-    })
+    reviewPhotoPath.value = tempFilePath
+    reviewPhotoObjectKey.value = ''
+    isReviewPhotoChanged.value = true
   })
 }
 
-function saveDishReview () {
+async function saveDishReview () {
   const order = reviewOrder.value
   const item = editingReviewItem.value
-  if (!order || !item) return
+  if (!order || !item || isSavingReview.value) return
 
-  if (!reviewPhotoPath.value && !reviewRating.value && !reviewNote.value.trim()) {
+  if (!reviewPhotoPath.value && !reviewPhotoObjectKey.value && !reviewRating.value && !reviewNote.value.trim()) {
     Taro.showToast({
       title: '至少记录一点内容',
       icon: 'none'
@@ -456,22 +501,59 @@ function saveDishReview () {
     return
   }
 
-  dishReviewStore.saveReview({
-    orderId: order.id,
-    orderItemId: item.id,
-    dishId: item.dishId,
-    dishName: item.name,
-    dishImageUrl: item.imageUrl,
-    quantity: item.quantity,
-    photoPath: reviewPhotoPath.value || undefined,
-    rating: reviewRating.value,
-    note: reviewNote.value
+  isSavingReview.value = true
+  try {
+    let photoObjectKey = reviewPhotoObjectKey.value || undefined
+
+    if (isReviewPhotoChanged.value && reviewPhotoPath.value) {
+      const uploadedPhoto = await dishReviewStore.uploadPhoto(reviewPhotoPath.value)
+      photoObjectKey = uploadedPhoto.objectKey
+    }
+
+    const review = await dishReviewStore.saveReview({
+      orderItemId: item.id,
+      photoObjectKey,
+      rating: reviewRating.value,
+      note: reviewNote.value
+    })
+
+    if (!review) return
+
+    orderStore.applyDishReview(review)
+    refreshSelectedHistoryOrder(review.orderId)
+    Taro.showToast({
+      title: '已记录这道菜',
+      icon: 'success'
+    })
+    closeReviewEditor()
+  } catch {
+    Taro.showToast({
+      title: '保存失败',
+      icon: 'none'
+    })
+  } finally {
+    isSavingReview.value = false
+  }
+}
+
+function refreshSelectedHistoryOrder (orderId: string) {
+  const updatedOrder = orderStore.runtimeOrders.find(order => order.id === orderId)
+  if (!updatedOrder) return
+  selectedHistoryOrder.value = toHistoryOrder(updatedOrder)
+}
+
+function previewOrderItemReviewPhoto (orderId: string, orderItemId: string) {
+  const review = dishReviewStore.getReviewForOrderItem(orderId, orderItemId)
+  if (!review?.photoUrl) return
+
+  const urls = dishReviewStore.getReviewsForOrder(orderId)
+    .map(item => item.photoUrl)
+    .filter((photoUrl): photoUrl is string => Boolean(photoUrl))
+
+  Taro.previewImage({
+    current: review.photoUrl,
+    urls: urls.length > 0 ? urls : [review.photoUrl]
   })
-  Taro.showToast({
-    title: '已记录这道菜',
-    icon: 'success'
-  })
-  closeReviewEditor()
 }
 </script>
 
@@ -941,12 +1023,58 @@ function saveDishReview () {
   background: var(--gray-bg);
 }
 
-.history-detail__name {
+.history-detail__item-main {
   flex: 1;
   min-width: 0;
+}
+
+.history-detail__name {
+  display: block;
   color: var(--text);
   font-size: 26rpx;
   font-weight: 600;
+}
+
+.history-detail__review {
+  display: flex;
+  align-items: center;
+  gap: 12rpx;
+  margin-top: 10rpx;
+  padding: 12rpx;
+  border: 3rpx dashed var(--border);
+  border-radius: 16rpx;
+  background: var(--gray-bg);
+}
+
+.history-detail__review-photo {
+  width: 76rpx;
+  height: 76rpx;
+  flex-shrink: 0;
+  border-radius: 12rpx 22rpx 22rpx 12rpx;
+  background: var(--surface);
+}
+
+.history-detail__review-copy {
+  flex: 1;
+  min-width: 0;
+}
+
+.history-detail__review-rating,
+.history-detail__review-note {
+  display: block;
+}
+
+.history-detail__review-rating {
+  color: var(--primary);
+  font-size: 22rpx;
+  font-weight: 700;
+}
+
+.history-detail__review-note {
+  margin-top: 4rpx;
+  color: var(--text-secondary);
+  font-size: 21rpx;
+  line-height: 1.35;
 }
 
 .history-detail__qty {
@@ -1289,5 +1417,9 @@ function saveDishReview () {
   font-size: 26rpx;
   font-weight: 700;
   font-family: var(--font-body);
+}
+
+.review-save--disabled {
+  opacity: 0.62;
 }
 </style>

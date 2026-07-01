@@ -6,6 +6,7 @@ import {
 } from '@nestjs/common'
 import { OrderStatus, Prisma } from '@prisma/client'
 import { CurrentSessionService } from '../auth/current-session.service'
+import { DishReviewResponseDto } from '../dish-reviews/dto/dish-review-response.dto'
 import { PrismaService } from '../prisma/prisma.service'
 import { CreateOrderDto, CreateOrderItemDto } from './dto/create-order.dto'
 import { OrderQueryDto } from './dto/order-query.dto'
@@ -22,7 +23,11 @@ const TERMINAL_STATUSES = new Set<OrderStatus>([
 
 type OrderWithItems = Prisma.OrderGetPayload<{
   include: {
-    items: true
+    items: {
+      include: {
+        review: true
+      }
+    }
   }
 }>
 
@@ -265,6 +270,9 @@ export class OrdersService {
   private orderInclude () {
     return {
       items: {
+        include: {
+          review: true
+        },
         orderBy: {
           createdAt: 'asc' as const
         }
@@ -287,8 +295,36 @@ export class OrdersService {
         name: item.dishNameSnapshot,
         imageUrl: item.dishImageSnapshot,
         quantity: item.quantity,
-        unitPrice: item.unitPrice ? Number(item.unitPrice) : ESTIMATED_UNIT_PRICE
+        unitPrice: item.unitPrice ? Number(item.unitPrice) : ESTIMATED_UNIT_PRICE,
+        review: item.review
+          ? this.toDishReviewResponse({
+              ...item.review,
+              orderItem: item
+            })
+          : null
       }))
+    }
+  }
+
+  private toDishReviewResponse (
+    review: NonNullable<OrderWithItems['items'][number]['review']> & {
+      orderItem: OrderWithItems['items'][number]
+    }
+  ): DishReviewResponseDto {
+    return {
+      id: review.id,
+      orderId: review.orderId,
+      orderItemId: review.orderItemId,
+      dishId: review.dishId,
+      dishName: review.orderItem.dishNameSnapshot,
+      dishImageUrl: review.orderItem.dishImageSnapshot,
+      quantity: review.orderItem.quantity,
+      photoObjectKey: review.photoObjectKey,
+      photoUrl: review.photoUrl,
+      rating: review.rating,
+      note: review.note,
+      createdAt: review.createdAt.toISOString(),
+      updatedAt: review.updatedAt.toISOString()
     }
   }
 
