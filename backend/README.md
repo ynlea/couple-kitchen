@@ -46,6 +46,41 @@ Ports:
 - MinIO API: `localhost:9000`
 - MinIO console: `localhost:9001`
 
+## Database Initialization
+
+Host-side development uses `127.0.0.1:15432`. Containers use the Compose service
+name `postgres:5432`.
+
+Create or update local migrations from Prisma schema changes:
+
+```bash
+cd backend
+pnpm prisma:migrate:dev --name <migration-name>
+```
+
+Apply committed migrations without creating new ones:
+
+```bash
+cd backend
+pnpm prisma:migrate:deploy
+```
+
+Seed local demo data:
+
+```bash
+cd backend
+pnpm prisma:seed
+```
+
+Local development reset only:
+
+```bash
+cd backend
+pnpm prisma:migrate:reset
+```
+
+Do not use reset against production data.
+
 ## Validation
 
 ```bash
@@ -55,6 +90,8 @@ pnpm typecheck
 pnpm test
 pnpm build
 pnpm prisma:validate
+pnpm prisma:migrate:deploy
+pnpm prisma:seed
 ```
 
 ## Scope

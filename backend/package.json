@@ -13,6 +13,10 @@
     "typecheck": "tsc --noEmit",
     "prisma": "prisma",
     "prisma:generate": "prisma generate",
+    "prisma:migrate:deploy": "prisma migrate deploy",
+    "prisma:migrate:dev": "prisma migrate dev",
+    "prisma:migrate:reset": "prisma migrate reset",
+    "prisma:seed": "prisma db seed",
     "prisma:validate": "cross-env DATABASE_URL=postgresql://couple_meal:couple_meal_password@127.0.0.1:15432/couple_meal?schema=public prisma validate"
   },
   "dependencies": {
@@ -27,17 +31,18 @@
     "rxjs": "^7.8.1"
   },
   "devDependencies": {
+    "@eslint/js": "^9.39.4",
     "@nestjs/cli": "^10.4.9",
     "@nestjs/schematics": "^10.2.3",
     "@nestjs/testing": "^10.4.15",
-    "@eslint/js": "^9.39.4",
     "@types/jest": "^29.5.14",
     "@types/node": "^22.10.2",
     "@typescript-eslint/eslint-plugin": "^8.18.1",
     "@typescript-eslint/parser": "^8.18.1",
+    "cross-env": "^10.1.0",
+    "dotenv": "^17.4.2",
     "eslint": "^9.17.0",
     "eslint-config-prettier": "^9.1.0",
-    "cross-env": "^10.1.0",
     "jest": "^29.7.0",
     "prettier": "^3.4.2",
     "prisma": "^6.1.0",
