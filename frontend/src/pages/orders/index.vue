@@ -1,9 +1,9 @@
 <template>
   <page-shell current-tab="orders">
-    <view class="page-header">
-      <text class="page-header__title">我的订单</text>
-      <text class="page-header__badge">本地订单 · {{ orderStore.runtimeOrders.length }}</text>
-    </view>
+      <view class="page-header">
+        <text class="page-header__title">我的订单</text>
+        <text class="page-header__badge">云端订单 · {{ orderStore.runtimeOrders.length }}</text>
+      </view>
 
     <view v-if="latestOrder" class="active-order">
       <view class="active-order__head">
@@ -230,7 +230,6 @@ import PageShell from '../../components/page-shell/index.vue'
 import SectionCard from '../../components/section-card/index.vue'
 import { DISH_REVIEW_RATING_OPTIONS } from '../../constants/dish-reviews'
 import { menuCategories } from '../../mock/menu'
-import { getHistoryOrders } from '../../services/orders'
 import { useDishReviewStore } from '../../stores/dish-reviews'
 import { useOrderStore } from '../../stores/orders'
 import type { DishReviewRating } from '../../types/dish-review'
@@ -265,10 +264,7 @@ const statusRank: Record<KitchenStatus, number> = {
 }
 
 const latestOrder = computed(() => orderStore.latestOrder)
-const historyOrders = computed(() => [
-  ...orderStore.completedOrders.map(toHistoryOrder),
-  ...getHistoryOrders().map(toSeedHistoryOrder)
-])
+const historyOrders = computed(() => orderStore.completedOrders.map(toHistoryOrder))
 const selectedHistoryOrder = ref<HistoryOrderView | null>(null)
 const isReviewPanelOpen = ref(false)
 const editingReviewItem = ref<RuntimeOrderItem | null>(null)
@@ -281,12 +277,12 @@ const totalDishCount = computed(() => {
 const reviewOrder = computed(() => selectedHistoryOrder.value?.sourceOrder ?? null)
 
 useDidShow(() => {
-  void ensureMainPageAccess()
+  void loadOrders()
 })
 
 function toHistoryOrder (order: RuntimeOrder): HistoryOrderView {
   const itemCount = order.items.reduce((sum, item) => sum + item.quantity, 0)
-  const dateParts = parseOrderDate(order.id)
+  const dateParts = parseOrderDate(order.createdAt)
 
   return {
     id: order.id,
@@ -306,29 +302,15 @@ function toHistoryOrder (order: RuntimeOrder): HistoryOrderView {
   }
 }
 
-function toSeedHistoryOrder (order: HistoryOrder): HistoryOrderView {
-  const totalCount = Number(order.meta.match(/^(\d+)/)?.[1] ?? 0)
-
-  return {
-    ...order,
-    previewImageUrl: getPreviewImageBySummary(order.summary),
-    items: [],
-    totalCount,
-    totalPrice: 0,
-    submittedAt: order.month + order.day,
-    mealLabel: order.meta,
-    reviewable: false
-  }
-}
-
 function getPreviewImageBySummary (summary: string) {
   const dishes = menuCategories.flatMap(category => category.dishes)
   return dishes.find(dish => summary.includes(dish.name))?.imageUrl ?? fallbackPreviewImage
 }
 
-function parseOrderDate (orderId: string) {
-  const match = orderId.match(/^#(\d{4})(\d{2})(\d{2})/)
-  if (!match) {
+function parseOrderDate (createdAt: string) {
+  const date = new Date(createdAt)
+
+  if (Number.isNaN(date.getTime())) {
     return {
       day: '今',
       month: '今天'
@@ -336,8 +318,22 @@ function parseOrderDate (orderId: string) {
   }
 
   return {
-    day: String(Number(match[3])),
-    month: `${Number(match[2])}月`
+    day: String(date.getDate()),
+    month: `${date.getMonth() + 1}月`
+  }
+}
+
+async function loadOrders () {
+  const allowed = await ensureMainPageAccess()
+  if (!allowed) return
+
+  try {
+    await orderStore.loadOrders()
+  } catch {
+    Taro.showToast({
+      title: '订单加载失败',
+      icon: 'none'
+    })
   }
 }
 
@@ -366,13 +362,21 @@ function confirmCancelOrder (orderId: string) {
     confirmText: '取消订单',
     confirmColor: '#f07fa8',
     cancelText: '再想想'
-  }).then(({ confirm }) => {
+  }).then(async ({ confirm }) => {
     if (!confirm) return
-    orderStore.cancelOrder(orderId)
-    Taro.showToast({
-      title: '已取消订单',
-      icon: 'none'
-    })
+
+    try {
+      await orderStore.cancelOrder(orderId)
+      Taro.showToast({
+        title: '已取消订单',
+        icon: 'none'
+      })
+    } catch {
+      Taro.showToast({
+        title: '取消失败',
+        icon: 'none'
+      })
+    }
   })
 }
 
@@ -455,7 +459,7 @@ function saveDishReview () {
   dishReviewStore.saveReview({
     orderId: order.id,
     orderItemId: item.id,
-    dishId: item.id,
+    dishId: item.dishId,
     dishName: item.name,
     dishImageUrl: item.imageUrl,
     quantity: item.quantity,

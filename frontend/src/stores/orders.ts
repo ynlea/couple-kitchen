@@ -2,10 +2,23 @@ import Taro from '@tarojs/taro'
 import { defineStore } from 'pinia'
 import { computed, ref } from 'vue'
 import { ORDERS_STORAGE_KEY } from '../constants/storage'
+import {
+  advanceOrder as advanceOrderRequest,
+  cancelOrder as cancelOrderRequest,
+  createOrder,
+  listOrders,
+  updateOrderStatus
+} from '../services/orders'
+import { useAuthStore } from './auth'
 import type { CartItem } from './cart'
-import type { KitchenStatus, RuntimeOrder, RuntimeOrderItem, RuntimeOrderStatus } from '../types/order'
+import type {
+  KitchenStatus,
+  RuntimeOrder,
+  RuntimeOrderItem,
+  RuntimeOrderStatus
+} from '../types/order'
+import type { OrderResponse } from '../services/orders'
 
-const ESTIMATED_DISH_PRICE = 28
 const STATUS_FLOW: RuntimeOrderStatus[] = ['pending', 'cooking', 'done', 'cancelled']
 const TERMINAL_STATUSES: RuntimeOrderStatus[] = ['done', 'cancelled']
 
@@ -14,10 +27,12 @@ function isRuntimeOrderItem (value: unknown): value is RuntimeOrderItem {
 
   const item = value as Partial<RuntimeOrderItem>
   return typeof item.id === 'string' &&
+    typeof item.dishId === 'string' &&
     typeof item.name === 'string' &&
     (typeof item.imageUrl === 'undefined' || typeof item.imageUrl === 'string') &&
     typeof item.quantity === 'number' &&
-    item.quantity > 0
+    item.quantity > 0 &&
+    (typeof item.unitPrice === 'undefined' || typeof item.unitPrice === 'number')
 }
 
 function isRuntimeOrderStatus (status: unknown): status is RuntimeOrderStatus {
@@ -29,6 +44,7 @@ function isRuntimeOrder (value: unknown): value is RuntimeOrder {
 
   const order = value as Partial<RuntimeOrder>
   return typeof order.id === 'string' &&
+    typeof order.createdAt === 'string' &&
     typeof order.submittedAt === 'string' &&
     typeof order.mealLabel === 'string' &&
     isRuntimeOrderStatus(order.status) &&
@@ -48,34 +64,40 @@ function getInitialOrders (): RuntimeOrder[] {
   }
 }
 
-function formatTime (date: Date) {
-  const hour = String(date.getHours()).padStart(2, '0')
-  const minute = String(date.getMinutes()).padStart(2, '0')
-  return `${hour}:${minute}`
-}
-
-function createOrderId (date: Date) {
-  const year = date.getFullYear()
-  const month = String(date.getMonth() + 1).padStart(2, '0')
-  const day = String(date.getDate()).padStart(2, '0')
-  const hour = String(date.getHours()).padStart(2, '0')
-  const minute = String(date.getMinutes()).padStart(2, '0')
-  const second = String(date.getSeconds()).padStart(2, '0')
-  const millisecond = String(date.getMilliseconds()).padStart(3, '0')
-  return `#${year}${month}${day}${hour}${minute}${second}${millisecond}`
-}
-
-function toOrderItems (cartItems: CartItem[]): RuntimeOrderItem[] {
+function toCreateOrderItems (cartItems: CartItem[]) {
   return cartItems.map(item => ({
-    id: item.id,
+    dishId: item.id,
     name: item.name,
     imageUrl: item.imageUrl,
     quantity: item.quantity
   }))
 }
 
+function toRuntimeOrder (order: OrderResponse): RuntimeOrder {
+  return {
+    id: order.id,
+    createdAt: order.createdAt,
+    submittedAt: order.submittedAt,
+    mealLabel: order.mealLabel,
+    status: order.status,
+    note: order.note ?? undefined,
+    totalPrice: order.totalPrice,
+    items: order.items.map(item => ({
+      id: item.id,
+      dishId: item.dishId,
+      name: item.name,
+      imageUrl: item.imageUrl ?? undefined,
+      quantity: item.quantity,
+      unitPrice: item.unitPrice
+    }))
+  }
+}
+
 export const useOrderStore = defineStore('orders', () => {
   const orders = ref<RuntimeOrder[]>(getInitialOrders())
+  const isLoading = ref(false)
+  const isSubmitting = ref(false)
+  const lastError = ref<string | null>(null)
 
   const runtimeOrders = computed(() => orders.value)
   const activeOrders = computed(() => {
@@ -98,55 +120,116 @@ export const useOrderStore = defineStore('orders', () => {
     done: kitchenOrders.value.done.length
   }))
 
+  async function loadOrders () {
+    isLoading.value = true
+    lastError.value = null
+    try {
+      const token = await requireAccessToken()
+      const response = await listOrders(token, { scope: 'all' })
+      orders.value = response.map(toRuntimeOrder)
+      persistOrders()
+    } catch (error) {
+      lastError.value = getErrorMessage(error)
+      throw error
+    } finally {
+      isLoading.value = false
+    }
+  }
+
+  async function submitOrder (cartItems: CartItem[]) {
+    const totalCount = cartItems.reduce((sum, item) => sum + item.quantity, 0)
+    if (totalCount <= 0) return null
+
+    isSubmitting.value = true
+    lastError.value = null
+    try {
+      const token = await requireAccessToken()
+      const response = await createOrder(token, {
+        mealLabel: '今日点餐',
+        items: toCreateOrderItems(cartItems)
+      })
+      const order = toRuntimeOrder(response)
+      replaceOrder(order)
+      return order
+    } catch (error) {
+      lastError.value = getErrorMessage(error)
+      throw error
+    } finally {
+      isSubmitting.value = false
+    }
+  }
+
+  async function updateStatus (orderId: string, status: RuntimeOrderStatus) {
+    lastError.value = null
+    try {
+      const token = await requireAccessToken()
+      const order = toRuntimeOrder(await updateOrderStatus(token, orderId, status))
+      replaceOrder(order)
+      return order
+    } catch (error) {
+      lastError.value = getErrorMessage(error)
+      throw error
+    }
+  }
+
+  async function advanceOrder (orderId: string) {
+    lastError.value = null
+    try {
+      const token = await requireAccessToken()
+      const order = toRuntimeOrder(await advanceOrderRequest(token, orderId))
+      replaceOrder(order)
+      return order
+    } catch (error) {
+      lastError.value = getErrorMessage(error)
+      throw error
+    }
+  }
+
+  async function cancelOrder (orderId: string) {
+    lastError.value = null
+    try {
+      const token = await requireAccessToken()
+      const order = toRuntimeOrder(await cancelOrderRequest(token, orderId))
+      replaceOrder(order)
+      return order
+    } catch (error) {
+      lastError.value = getErrorMessage(error)
+      throw error
+    }
+  }
+
+  function replaceOrder (nextOrder: RuntimeOrder) {
+    const existingIndex = orders.value.findIndex(order => order.id === nextOrder.id)
+
+    if (existingIndex >= 0) {
+      orders.value = orders.value.map(order => order.id === nextOrder.id ? nextOrder : order)
+    } else {
+      orders.value = [nextOrder, ...orders.value]
+    }
+
+    persistOrders()
+  }
+
   function persistOrders () {
     Taro.setStorageSync(ORDERS_STORAGE_KEY, orders.value)
   }
 
-  function submitOrder (cartItems: CartItem[]) {
-    const now = new Date()
-    const items = toOrderItems(cartItems)
-    const totalCount = items.reduce((sum, item) => sum + item.quantity, 0)
-    if (totalCount <= 0) return null
+  async function requireAccessToken () {
+    const authStore = useAuthStore()
 
-    const order: RuntimeOrder = {
-      id: createOrderId(now),
-      submittedAt: formatTime(now),
-      mealLabel: '今日点餐',
-      status: 'pending',
-      items,
-      totalPrice: totalCount * ESTIMATED_DISH_PRICE
+    if (!authStore.accessToken) {
+      await authStore.bootstrap()
     }
 
-    orders.value = [order, ...orders.value]
-    persistOrders()
-    return order
-  }
-
-  function updateStatus (orderId: string, status: RuntimeOrderStatus) {
-    const order = orders.value.find(order => order.id === orderId)
-    if (!order) return
-    order.status = status
-    persistOrders()
-  }
-
-  function advanceOrder (orderId: string) {
-    const order = orders.value.find(order => order.id === orderId)
-    if (!order) return
-
-    if (order.status === 'pending') {
-      order.status = 'cooking'
-    } else if (order.status === 'cooking') {
-      order.status = 'done'
+    if (!authStore.accessToken) {
+      throw new Error('Authentication is required.')
     }
 
-    persistOrders()
+    return authStore.accessToken
   }
 
-  function cancelOrder (orderId: string) {
-    const order = orders.value.find(order => order.id === orderId)
-    if (!order || TERMINAL_STATUSES.includes(order.status)) return
-    order.status = 'cancelled'
-    persistOrders()
+  function getErrorMessage (error: unknown) {
+    return error instanceof Error ? error.message : 'Request failed.'
   }
 
   return {
@@ -156,6 +239,10 @@ export const useOrderStore = defineStore('orders', () => {
     latestOrder,
     kitchenOrders,
     kitchenCounts,
+    isLoading,
+    isSubmitting,
+    lastError,
+    loadOrders,
     submitOrder,
     updateStatus,
     advanceOrder,

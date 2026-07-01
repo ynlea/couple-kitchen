@@ -36,13 +36,16 @@ export interface KitchenOrder {
 
 export interface RuntimeOrderItem {
   id: string
+  dishId: string
   name: string
   imageUrl?: string
   quantity: number
+  unitPrice?: number
 }
 
 export interface RuntimeOrder {
   id: string
+  createdAt: string
   submittedAt: string
   mealLabel: string
   status: RuntimeOrderStatus

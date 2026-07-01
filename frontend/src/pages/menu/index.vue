@@ -116,7 +116,7 @@
           <text class="cart-total">已选择 {{ cartStore.totalCount }} 道菜</text>
           <button
             class="btn-submit"
-            :class="{ 'btn-submit--disabled': cartStore.totalCount <= 0 }"
+            :class="{ 'btn-submit--disabled': cartStore.totalCount <= 0 || orderStore.isSubmitting }"
             @tap="submitOrder"
           >
             提交订单
@@ -253,8 +253,8 @@ function confirmClearCart () {
   })
 }
 
-function submitOrder () {
-  if (cartStore.totalCount <= 0) {
+async function submitOrder () {
+  if (cartStore.totalCount <= 0 || orderStore.isSubmitting) {
     Taro.showToast({
       title: '先选几道菜吧',
       icon: 'none'
@@ -262,14 +262,23 @@ function submitOrder () {
     return
   }
 
-  orderStore.submitOrder([...cartStore.cartItems])
-  cartStore.clearCart()
-  isCartOpen.value = false
-  Taro.showToast({
-    title: '订单已提交',
-    icon: 'success'
-  })
-  Taro.redirectTo({ url: '/pages/orders/index' })
+  try {
+    const order = await orderStore.submitOrder([...cartStore.cartItems])
+    if (!order) return
+
+    cartStore.clearCart()
+    isCartOpen.value = false
+    Taro.showToast({
+      title: '订单已提交',
+      icon: 'success'
+    })
+    Taro.redirectTo({ url: '/pages/orders/index' })
+  } catch {
+    Taro.showToast({
+      title: '提交失败',
+      icon: 'none'
+    })
+  }
 }
 
 function formatReviewDate (value: string) {

@@ -59,16 +59,38 @@ const visibleOrders = computed(() => orderStore.kitchenOrders[activeStatus.value
 const emptyText = computed(() => `暂无${statusLabels[activeStatus.value]}订单`)
 
 useDidShow(() => {
-  void ensureMainPageAccess()
+  void loadOrders()
 })
 
-function advanceOrder (orderId: string) {
+async function loadOrders () {
+  const allowed = await ensureMainPageAccess()
+  if (!allowed) return
+
+  try {
+    await orderStore.loadOrders()
+  } catch {
+    Taro.showToast({
+      title: '订单加载失败',
+      icon: 'none'
+    })
+  }
+}
+
+async function advanceOrder (orderId: string) {
   const currentStatus = activeStatus.value
-  orderStore.advanceOrder(orderId)
-  if (currentStatus === 'pending') {
-    activeStatus.value = 'cooking'
-  } else if (currentStatus === 'cooking') {
-    activeStatus.value = 'done'
+
+  try {
+    await orderStore.advanceOrder(orderId)
+    if (currentStatus === 'pending') {
+      activeStatus.value = 'cooking'
+    } else if (currentStatus === 'cooking') {
+      activeStatus.value = 'done'
+    }
+  } catch {
+    Taro.showToast({
+      title: '更新失败',
+      icon: 'none'
+    })
   }
 }
 

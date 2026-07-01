@@ -2,6 +2,7 @@ import { Module } from '@nestjs/common'
 import { AuthModule } from './auth/auth.module'
 import { HealthModule } from './health/health.module'
 import { HouseholdsModule } from './households/households.module'
+import { OrdersModule } from './orders/orders.module'
 import { PrismaModule } from './prisma/prisma.module'
 
 @Module({
@@ -9,6 +10,7 @@ import { PrismaModule } from './prisma/prisma.module'
     AuthModule,
     HealthModule,
     HouseholdsModule,
+    OrdersModule,
     PrismaModule
   ]
 })
