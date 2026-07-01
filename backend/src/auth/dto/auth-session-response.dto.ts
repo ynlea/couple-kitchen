@@ -1,0 +1,40 @@
+import { ApiProperty, ApiPropertyOptional } from '@nestjs/swagger'
+import { HouseholdRole } from '@prisma/client'
+
+export class UserSummaryDto {
+  @ApiProperty()
+  id: string
+
+  @ApiPropertyOptional({ nullable: true })
+  nickname: string | null
+
+  @ApiPropertyOptional({ nullable: true })
+  avatarUrl: string | null
+}
+
+export class HouseholdSummaryDto {
+  @ApiProperty()
+  id: string
+
+  @ApiPropertyOptional({ nullable: true })
+  name: string | null
+
+  @ApiProperty({ enum: HouseholdRole })
+  role: HouseholdRole
+
+  @ApiProperty()
+  inviteCode: string
+}
+
+export class SessionSummaryDto {
+  @ApiProperty({ type: UserSummaryDto })
+  user: UserSummaryDto
+
+  @ApiPropertyOptional({ type: HouseholdSummaryDto, nullable: true })
+  household: HouseholdSummaryDto | null
+}
+
+export class AuthSessionResponseDto extends SessionSummaryDto {
+  @ApiProperty()
+  accessToken: string
+}

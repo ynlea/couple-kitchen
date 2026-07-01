@@ -41,9 +41,11 @@ export default [
     files: ['test/**/*.ts', '**/*.spec.ts'],
     languageOptions: {
       globals: {
+        afterEach: 'readonly',
         describe: 'readonly',
         expect: 'readonly',
-        it: 'readonly'
+        it: 'readonly',
+        jest: 'readonly'
       }
     }
   },

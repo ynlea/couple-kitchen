@@ -1,0 +1,59 @@
+import { Body, Controller, Get, Post, UseGuards } from '@nestjs/common'
+import { ApiBearerAuth, ApiCreatedResponse, ApiOkResponse, ApiTags } from '@nestjs/swagger'
+import { CurrentUser } from '../auth/decorators/current-user.decorator'
+import { HouseholdSummaryDto } from '../auth/dto/auth-session-response.dto'
+import { JwtAuthGuard } from '../auth/guards/jwt-auth.guard'
+import { AuthenticatedUser } from '../auth/types/authenticated-user'
+import { CreateHouseholdDto } from './dto/create-household.dto'
+import { JoinHouseholdDto } from './dto/join-household.dto'
+import { HouseholdsService } from './households.service'
+
+@ApiTags('households')
+@ApiBearerAuth()
+@UseGuards(JwtAuthGuard)
+@Controller('households')
+export class HouseholdsController {
+  constructor (private readonly householdsService: HouseholdsService) {}
+
+  @Post()
+  @ApiCreatedResponse({
+    description: 'Created current household for the authenticated user.',
+    type: HouseholdSummaryDto
+  })
+  createHousehold (
+    @CurrentUser() user: AuthenticatedUser,
+    @Body() dto: CreateHouseholdDto
+  ): Promise<HouseholdSummaryDto> {
+    return this.householdsService.createHousehold(user.id, dto)
+  }
+
+  @Get('current')
+  @ApiOkResponse({
+    description: 'Current household for the authenticated user, or null.',
+    type: HouseholdSummaryDto
+  })
+  getCurrentHousehold (@CurrentUser() user: AuthenticatedUser): Promise<HouseholdSummaryDto | null> {
+    return this.householdsService.getCurrentHousehold(user.id)
+  }
+
+  @Post('join')
+  @ApiOkResponse({
+    description: 'Joined a household by invite code.',
+    type: HouseholdSummaryDto
+  })
+  joinHousehold (
+    @CurrentUser() user: AuthenticatedUser,
+    @Body() dto: JoinHouseholdDto
+  ): Promise<HouseholdSummaryDto> {
+    return this.householdsService.joinHousehold(user.id, dto)
+  }
+
+  @Post('invite-code/refresh')
+  @ApiOkResponse({
+    description: 'Refresh the current household invite code. Owner only.',
+    type: HouseholdSummaryDto
+  })
+  refreshInviteCode (@CurrentUser() user: AuthenticatedUser): Promise<HouseholdSummaryDto> {
+    return this.householdsService.refreshInviteCode(user.id)
+  }
+}

@@ -32,6 +32,30 @@ Swagger/OpenAPI docs are available outside production:
 http://localhost:3000/api/docs
 ```
 
+## Authentication
+
+The backend issues its own bearer token after WeChat mini-program login.
+
+Local development can use mock login without real WeChat credentials when
+`AUTH_MOCK_LOGIN_ENABLED=true`:
+
+```bash
+curl -X POST http://localhost:3000/api/v1/auth/wechat-login \
+  -H "Content-Type: application/json" \
+  -d "{\"mockOpenid\":\"local-dev-user-one\",\"nickname\":\"Local User\"}"
+```
+
+Use the returned `accessToken` as a bearer token:
+
+```bash
+curl http://localhost:3000/api/v1/auth/me \
+  -H "Authorization: Bearer <accessToken>"
+```
+
+Production WeChat login requires `WECHAT_APP_ID`, `WECHAT_APP_SECRET`, and a
+non-placeholder `JWT_SECRET`. The backend never returns WeChat `session_key` to
+the mini-program.
+
 ## Local Services
 
 From the repository root:
