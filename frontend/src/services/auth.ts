@@ -1,0 +1,51 @@
+import type {
+  AuthSessionResponse,
+  CreateHouseholdRequest,
+  HouseholdSummary,
+  JoinHouseholdRequest,
+  SessionSummary,
+  WechatLoginRequest
+} from '../types/auth'
+import { apiRequest } from './http'
+
+export function wechatLogin (request: WechatLoginRequest) {
+  return apiRequest<AuthSessionResponse>({
+    path: '/auth/wechat-login',
+    method: 'POST',
+    data: toRequestData(request)
+  })
+}
+
+export function getCurrentSession (token: string) {
+  return apiRequest<SessionSummary>({
+    path: '/auth/me',
+    token
+  })
+}
+
+export function createHousehold (token: string, request: CreateHouseholdRequest) {
+  return apiRequest<HouseholdSummary>({
+    path: '/households',
+    method: 'POST',
+    token,
+    data: toRequestData(request)
+  })
+}
+
+export function joinHousehold (token: string, request: JoinHouseholdRequest) {
+  return apiRequest<HouseholdSummary>({
+    path: '/households/join',
+    method: 'POST',
+    token,
+    data: toRequestData(request)
+  })
+}
+
+function toRequestData (value: object) {
+  return Object.entries(value).reduce<Record<string, unknown>>((data, [key, entry]) => {
+    if (typeof entry !== 'undefined' && entry !== '') {
+      data[key] = entry
+    }
+    return data
+  }, {})
+}

@@ -25,10 +25,16 @@
 </template>
 
 <script setup lang="ts">
+import { useDidShow } from '@tarojs/taro'
 import PageShell from '../../components/page-shell/index.vue'
 import { getDiscoverContent } from '../../services/profile'
+import { ensureMainPageAccess } from '../../utils/auth-routing'
 
 const content = getDiscoverContent()
+
+useDidShow(() => {
+  void ensureMainPageAccess()
+})
 </script>
 
 <style lang="scss">

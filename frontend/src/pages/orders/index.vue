@@ -223,7 +223,7 @@
 </template>
 
 <script setup lang="ts">
-import Taro from '@tarojs/taro'
+import Taro, { useDidShow } from '@tarojs/taro'
 import { computed, ref } from 'vue'
 import LineIcon from '../../components/line-icon/index.vue'
 import PageShell from '../../components/page-shell/index.vue'
@@ -235,6 +235,7 @@ import { useDishReviewStore } from '../../stores/dish-reviews'
 import { useOrderStore } from '../../stores/orders'
 import type { DishReviewRating } from '../../types/dish-review'
 import type { HistoryOrder, KitchenStatus, RuntimeOrder, RuntimeOrderItem, RuntimeOrderStatus } from '../../types/order'
+import { ensureMainPageAccess } from '../../utils/auth-routing'
 
 interface HistoryOrderView extends HistoryOrder {
   previewImageUrl: string
@@ -278,6 +279,10 @@ const totalDishCount = computed(() => {
   return latestOrder.value?.items.reduce((sum, item) => sum + item.quantity, 0) ?? 0
 })
 const reviewOrder = computed(() => selectedHistoryOrder.value?.sourceOrder ?? null)
+
+useDidShow(() => {
+  void ensureMainPageAccess()
+})
 
 function toHistoryOrder (order: RuntimeOrder): HistoryOrderView {
   const itemCount = order.items.reduce((sum, item) => sum + item.quantity, 0)

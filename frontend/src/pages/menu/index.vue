@@ -160,7 +160,7 @@
 </template>
 
 <script setup lang="ts">
-import Taro from '@tarojs/taro'
+import Taro, { useDidShow } from '@tarojs/taro'
 import { computed, ref } from 'vue'
 import DishCard from '../../components/dish-card/index.vue'
 import LineIcon from '../../components/line-icon/index.vue'
@@ -172,6 +172,7 @@ import { useDishReviewStore } from '../../stores/dish-reviews'
 import { useOrderStore } from '../../stores/orders'
 import type { DishReview } from '../../types/dish-review'
 import type { Dish } from '../../types/dish'
+import { ensureMainPageAccess } from '../../utils/auth-routing'
 
 const cartStore = useCartStore()
 const dishReviewStore = useDishReviewStore()
@@ -198,6 +199,10 @@ const countMap = computed(() => cartStore.countMap)
 const selectedDishReviews = computed(() => {
   if (!selectedDish.value) return []
   return dishReviewStore.getReviewsForDish(selectedDish.value.id)
+})
+
+useDidShow(() => {
+  void ensureMainPageAccess()
 })
 
 function addDish (dishId: string) {

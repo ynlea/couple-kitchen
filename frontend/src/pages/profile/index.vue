@@ -31,7 +31,7 @@
       </button>
     </view>
 
-    <button class="profile-logout">
+    <button class="profile-logout" @tap="handleLogout">
       <line-icon name="logout" size="32rpx" :stroke-width="2" />
       <text>退出登录</text>
     </button>
@@ -46,22 +46,29 @@
 </template>
 
 <script setup lang="ts">
-import Taro from '@tarojs/taro'
+import Taro, { useDidShow } from '@tarojs/taro'
 import { ref } from 'vue'
 import LineIcon from '../../components/line-icon/index.vue'
 import ProfileCard from '../../components/profile-card/index.vue'
 import ThemeSheet from '../../components/theme-sheet/index.vue'
 import PageShell from '../../components/page-shell/index.vue'
-import { KITCHEN_ROUTE } from '../../constants/navigation'
+import { KITCHEN_ROUTE, LOGIN_ROUTE } from '../../constants/navigation'
 import type { ThemeName } from '../../constants/theme'
 import { getProfileMenuGroups, getProfileSummary } from '../../services/profile'
+import { useAuthStore } from '../../stores/auth'
 import { useThemeStore } from '../../stores/theme'
 import type { ProfileMenuItem } from '../../types/profile'
+import { ensureMainPageAccess } from '../../utils/auth-routing'
 
+const authStore = useAuthStore()
 const themeStore = useThemeStore()
 const summary = getProfileSummary()
 const menuGroups = getProfileMenuGroups()
 const isThemeSheetOpen = ref(false)
+
+useDidShow(() => {
+  void ensureMainPageAccess()
+})
 
 function handleAction (action: ProfileMenuItem['action']) {
   if (action === 'theme') {
@@ -77,6 +84,11 @@ function handleAction (action: ProfileMenuItem['action']) {
 function changeTheme (theme: ThemeName) {
   themeStore.setTheme(theme)
   isThemeSheetOpen.value = false
+}
+
+function handleLogout () {
+  authStore.logout()
+  Taro.redirectTo({ url: LOGIN_ROUTE })
 }
 </script>
 

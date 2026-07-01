@@ -36,13 +36,14 @@
 </template>
 
 <script setup lang="ts">
-import Taro from '@tarojs/taro'
+import Taro, { useDidShow } from '@tarojs/taro'
 import { computed, ref } from 'vue'
 import LineIcon from '../../components/line-icon/index.vue'
 import OrderCard from '../../components/order-card/index.vue'
 import PageShell from '../../components/page-shell/index.vue'
 import { useOrderStore } from '../../stores/orders'
 import type { KitchenStatus } from '../../types/order'
+import { ensureMainPageAccess } from '../../utils/auth-routing'
 
 const orderStore = useOrderStore()
 const statuses: KitchenStatus[] = ['pending', 'cooking', 'done']
@@ -56,6 +57,10 @@ const statusLabels: Record<KitchenStatus, string> = {
 
 const visibleOrders = computed(() => orderStore.kitchenOrders[activeStatus.value])
 const emptyText = computed(() => `暂无${statusLabels[activeStatus.value]}订单`)
+
+useDidShow(() => {
+  void ensureMainPageAccess()
+})
 
 function advanceOrder (orderId: string) {
   const currentStatus = activeStatus.value

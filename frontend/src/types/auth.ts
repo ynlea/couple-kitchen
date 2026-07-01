@@ -1,0 +1,65 @@
+export type HouseholdRole = 'owner' | 'member'
+
+export interface AuthUserSummary {
+  id: string
+  nickname: string | null
+  avatarUrl: string | null
+}
+
+export interface HouseholdSummary {
+  id: string
+  name: string | null
+  role: HouseholdRole
+  inviteCode: string
+}
+
+export interface SessionSummary {
+  user: AuthUserSummary
+  household: HouseholdSummary | null
+}
+
+export interface AuthSessionResponse extends SessionSummary {
+  accessToken: string
+}
+
+export interface WechatLoginRequest {
+  code?: string
+  mockOpenid?: string
+  nickname?: string
+  avatarUrl?: string
+}
+
+export interface CreateHouseholdRequest {
+  name?: string
+}
+
+export interface JoinHouseholdRequest {
+  inviteCode: string
+}
+
+export function isSessionSummary (value: unknown): value is SessionSummary {
+  if (!value || typeof value !== 'object') return false
+
+  const session = value as Partial<SessionSummary>
+  return isAuthUserSummary(session.user) &&
+    (session.household === null || isHouseholdSummary(session.household))
+}
+
+function isAuthUserSummary (value: unknown): value is AuthUserSummary {
+  if (!value || typeof value !== 'object') return false
+
+  const user = value as Partial<AuthUserSummary>
+  return typeof user.id === 'string' &&
+    (user.nickname === null || typeof user.nickname === 'string') &&
+    (user.avatarUrl === null || typeof user.avatarUrl === 'string')
+}
+
+function isHouseholdSummary (value: unknown): value is HouseholdSummary {
+  if (!value || typeof value !== 'object') return false
+
+  const household = value as Partial<HouseholdSummary>
+  return typeof household.id === 'string' &&
+    (household.name === null || typeof household.name === 'string') &&
+    (household.role === 'owner' || household.role === 'member') &&
+    typeof household.inviteCode === 'string'
+}
