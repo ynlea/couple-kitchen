@@ -1,0 +1,173 @@
+generator client {
+  provider = "prisma-client-js"
+}
+
+datasource db {
+  provider = "postgresql"
+  url      = env("DATABASE_URL")
+}
+
+enum HouseholdRole {
+  owner
+  member
+}
+
+enum OrderStatus {
+  pending
+  cooking
+  done
+  cancelled
+}
+
+enum DishReviewRating {
+  like
+  normal
+  adjust
+}
+
+model User {
+  id             String            @id @default(cuid())
+  wechatOpenid   String            @unique @map("wechat_openid")
+  nickname       String?
+  avatarUrl      String?           @map("avatar_url")
+  memberships    HouseholdMember[]
+  createdOrders  Order[]           @relation("OrderCreatedBy")
+  uploadedObjects UploadedObject[]
+  createdAt      DateTime          @default(now()) @map("created_at")
+  updatedAt      DateTime          @updatedAt @map("updated_at")
+
+  @@map("users")
+}
+
+model Household {
+  id              String            @id @default(cuid())
+  name            String?
+  inviteCode      String            @unique @map("invite_code")
+  members         HouseholdMember[]
+  categories      DishCategory[]
+  orders          Order[]
+  reviews         DishReview[]
+  uploadedObjects UploadedObject[]
+  createdAt       DateTime          @default(now()) @map("created_at")
+  updatedAt       DateTime          @updatedAt @map("updated_at")
+
+  @@map("households")
+}
+
+model HouseholdMember {
+  id          String        @id @default(cuid())
+  householdId String        @map("household_id")
+  userId      String        @map("user_id")
+  role        HouseholdRole @default(member)
+  household   Household     @relation(fields: [householdId], references: [id], onDelete: Cascade)
+  user        User          @relation(fields: [userId], references: [id], onDelete: Cascade)
+  createdAt   DateTime      @default(now()) @map("created_at")
+  updatedAt   DateTime      @updatedAt @map("updated_at")
+
+  @@unique([householdId, userId])
+  @@map("household_members")
+}
+
+model DishCategory {
+  id          String     @id @default(cuid())
+  householdId String?    @map("household_id")
+  name        String
+  sortOrder   Int        @default(0) @map("sort_order")
+  household   Household? @relation(fields: [householdId], references: [id], onDelete: Cascade)
+  dishes      Dish[]
+  createdAt   DateTime   @default(now()) @map("created_at")
+  updatedAt   DateTime   @updatedAt @map("updated_at")
+
+  @@map("dish_categories")
+}
+
+model Dish {
+  id             String        @id @default(cuid())
+  categoryId     String        @map("category_id")
+  name           String
+  description    String
+  imageUrl       String?       @map("image_url")
+  imageObjectKey String?       @map("image_object_key")
+  tags           String[]      @default([])
+  sortOrder      Int           @default(0) @map("sort_order")
+  isActive       Boolean       @default(true) @map("is_active")
+  category       DishCategory  @relation(fields: [categoryId], references: [id], onDelete: Cascade)
+  orderItems     OrderItem[]
+  reviews        DishReview[]
+  createdAt      DateTime      @default(now()) @map("created_at")
+  updatedAt      DateTime      @updatedAt @map("updated_at")
+
+  @@map("dishes")
+}
+
+model Order {
+  id              String      @id @default(cuid())
+  householdId     String      @map("household_id")
+  createdByUserId String      @map("created_by_user_id")
+  status          OrderStatus @default(pending)
+  mealLabel       String      @map("meal_label")
+  note            String?
+  totalPrice      Decimal     @default(0) @map("total_price") @db.Decimal(10, 2)
+  household       Household   @relation(fields: [householdId], references: [id], onDelete: Cascade)
+  createdBy       User        @relation("OrderCreatedBy", fields: [createdByUserId], references: [id])
+  items           OrderItem[]
+  reviews         DishReview[]
+  createdAt       DateTime    @default(now()) @map("created_at")
+  updatedAt       DateTime    @updatedAt @map("updated_at")
+
+  @@map("orders")
+}
+
+model OrderItem {
+  id                String       @id @default(cuid())
+  orderId           String       @map("order_id")
+  dishId            String       @map("dish_id")
+  dishNameSnapshot  String       @map("dish_name_snapshot")
+  dishImageSnapshot String?      @map("dish_image_snapshot")
+  quantity          Int
+  unitPrice         Decimal?     @map("unit_price") @db.Decimal(10, 2)
+  order             Order        @relation(fields: [orderId], references: [id], onDelete: Cascade)
+  dish              Dish         @relation(fields: [dishId], references: [id])
+  review            DishReview?
+  createdAt         DateTime     @default(now()) @map("created_at")
+  updatedAt         DateTime     @updatedAt @map("updated_at")
+
+  @@map("order_items")
+}
+
+model DishReview {
+  id             String            @id @default(cuid())
+  householdId    String            @map("household_id")
+  orderId        String            @map("order_id")
+  orderItemId    String            @unique @map("order_item_id")
+  dishId         String            @map("dish_id")
+  photoObjectKey String?           @map("photo_object_key")
+  photoUrl       String?           @map("photo_url")
+  rating         DishReviewRating?
+  note           String?
+  household      Household         @relation(fields: [householdId], references: [id], onDelete: Cascade)
+  order          Order             @relation(fields: [orderId], references: [id], onDelete: Cascade)
+  orderItem      OrderItem         @relation(fields: [orderItemId], references: [id], onDelete: Cascade)
+  dish           Dish              @relation(fields: [dishId], references: [id])
+  createdAt      DateTime          @default(now()) @map("created_at")
+  updatedAt      DateTime          @updatedAt @map("updated_at")
+
+  @@map("dish_reviews")
+}
+
+model UploadedObject {
+  id           String    @id @default(cuid())
+  householdId  String    @map("household_id")
+  ownerUserId  String    @map("owner_user_id")
+  bucket       String
+  objectKey    String    @map("object_key")
+  contentType  String    @map("content_type")
+  size         Int
+  household    Household @relation(fields: [householdId], references: [id], onDelete: Cascade)
+  ownerUser    User      @relation(fields: [ownerUserId], references: [id])
+  createdAt    DateTime  @default(now()) @map("created_at")
+  updatedAt    DateTime  @updatedAt @map("updated_at")
+
+  @@unique([bucket, objectKey])
+  @@map("uploaded_objects")
+}

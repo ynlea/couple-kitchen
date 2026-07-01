@@ -27,6 +27,8 @@ pnpm-debug.log*
 .pnpm-store/
 
 # Local environment overrides
+.env
+**/.env
 .env.local
 .env.*.local
 

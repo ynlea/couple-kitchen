@@ -1,0 +1,51 @@
+services:
+  backend-api:
+    build:
+      context: ./backend
+    depends_on:
+      - postgres
+      - minio
+    env_file:
+      - ./backend/.env
+    environment:
+      DATABASE_URL: postgresql://couple_meal:couple_meal_password@postgres:5432/couple_meal?schema=public
+      S3_ENDPOINT: http://minio:9000
+    ports:
+      - '3000:3000'
+    networks:
+      - couple-meal
+
+  postgres:
+    image: postgres:16-alpine
+    environment:
+      POSTGRES_DB: couple_meal
+      POSTGRES_USER: couple_meal
+      POSTGRES_PASSWORD: couple_meal_password
+    ports:
+      - '15432:5432'
+    volumes:
+      - postgres_data:/var/lib/postgresql/data
+    networks:
+      - couple-meal
+
+  minio:
+    image: minio/minio:RELEASE.2025-01-20T14-49-07Z
+    command: server /data --console-address ':9001'
+    environment:
+      MINIO_ROOT_USER: minioadmin
+      MINIO_ROOT_PASSWORD: minioadmin
+    ports:
+      - '9000:9000'
+      - '9001:9001'
+    volumes:
+      - minio_data:/data
+    networks:
+      - couple-meal
+
+volumes:
+  postgres_data:
+  minio_data:
+
+networks:
+  couple-meal:
+    driver: bridge
