@@ -1,5 +1,11 @@
-import { menuCategories } from '../mock/menu'
+import { apiRequest } from './http'
+import type { DishCategory } from '../types/dish'
 
-export function getMenuCategories () {
-  return menuCategories
+export type MenuCategoryResponse = DishCategory
+
+export function getMenuCategories (token: string) {
+  return apiRequest<MenuCategoryResponse[]>({
+    path: '/menu/categories',
+    token
+  })
 }

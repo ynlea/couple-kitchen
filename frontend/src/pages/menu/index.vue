@@ -161,14 +161,14 @@
 
 <script setup lang="ts">
 import Taro, { useDidShow } from '@tarojs/taro'
-import { computed, ref } from 'vue'
+import { computed, ref, watch } from 'vue'
 import DishCard from '../../components/dish-card/index.vue'
 import LineIcon from '../../components/line-icon/index.vue'
 import PageShell from '../../components/page-shell/index.vue'
 import { DISH_REVIEW_RATING_LABELS } from '../../constants/dish-reviews'
-import { menuCategories, menuDate } from '../../mock/menu'
 import { useCartStore } from '../../stores/cart'
 import { useDishReviewStore } from '../../stores/dish-reviews'
+import { useMenuStore } from '../../stores/menu'
 import { useOrderStore } from '../../stores/orders'
 import type { DishReview } from '../../types/dish-review'
 import type { Dish } from '../../types/dish'
@@ -176,10 +176,11 @@ import { ensureMainPageAccess } from '../../utils/auth-routing'
 
 const cartStore = useCartStore()
 const dishReviewStore = useDishReviewStore()
+const menuStore = useMenuStore()
 const orderStore = useOrderStore()
-const categories = menuCategories
-const date = menuDate
-const activeCategoryId = ref(categories[0]?.id ?? '')
+const categories = computed(() => menuStore.categories)
+const date = computed(() => menuStore.date)
+const activeCategoryId = ref(categories.value[0]?.id ?? '')
 const isCartOpen = ref(false)
 const selectedDish = ref<Dish | null>(null)
 const ratingLabels = DISH_REVIEW_RATING_LABELS
@@ -189,7 +190,7 @@ const activeSectionId = computed(() => {
 })
 
 const dishMap = computed(() => {
-  return categories.flatMap(category => category.dishes).reduce<Record<string, (typeof categories)[number]['dishes'][number]>>((map, dish) => {
+  return categories.value.flatMap(category => category.dishes).reduce<Record<string, Dish>>((map, dish) => {
     map[dish.id] = dish
     return map
   }, {})
@@ -202,8 +203,27 @@ const selectedDishReviews = computed(() => {
 })
 
 useDidShow(() => {
-  void ensureMainPageAccess()
+  void loadMenu()
 })
+
+watch(categories, nextCategories => {
+  if (nextCategories.some(category => category.id === activeCategoryId.value)) return
+  activeCategoryId.value = nextCategories[0]?.id ?? ''
+})
+
+async function loadMenu () {
+  const allowed = await ensureMainPageAccess()
+  if (!allowed) return
+
+  try {
+    await menuStore.loadMenu()
+  } catch {
+    Taro.showToast({
+      title: '菜单加载失败',
+      icon: 'none'
+    })
+  }
+}
 
 function addDish (dishId: string) {
   const dish = dishMap.value[dishId]

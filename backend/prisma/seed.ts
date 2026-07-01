@@ -1,4 +1,5 @@
 import { HouseholdRole, PrismaClient } from '@prisma/client'
+import { DEFAULT_MENU_CATEGORIES } from '../src/menu/default-menu'
 
 const prisma = new PrismaClient()
 
@@ -206,12 +207,61 @@ async function seedMenu (householdId: string) {
   }
 }
 
+async function seedDefaultMenu () {
+  for (const category of DEFAULT_MENU_CATEGORIES) {
+    const savedCategory = await prisma.dishCategory.upsert({
+      where: {
+        id: category.id
+      },
+      update: {
+        householdId: null,
+        name: category.name,
+        sortOrder: category.sortOrder
+      },
+      create: {
+        id: category.id,
+        householdId: null,
+        name: category.name,
+        sortOrder: category.sortOrder
+      }
+    })
+
+    for (const dish of category.dishes) {
+      await prisma.dish.upsert({
+        where: {
+          id: dish.id
+        },
+        update: {
+          categoryId: savedCategory.id,
+          name: dish.name,
+          description: dish.description,
+          imageUrl: dish.imageUrl,
+          tags: dish.tags,
+          sortOrder: dish.sortOrder,
+          isActive: true
+        },
+        create: {
+          id: dish.id,
+          categoryId: savedCategory.id,
+          name: dish.name,
+          description: dish.description,
+          imageUrl: dish.imageUrl,
+          tags: dish.tags,
+          sortOrder: dish.sortOrder,
+          isActive: true
+        }
+      })
+    }
+  }
+}
+
 async function main () {
   const [owner, member] = await upsertDemoUsers()
   const household = await upsertHousehold()
 
   await upsertMembership(household.id, owner.id, HouseholdRole.owner)
   await upsertMembership(household.id, member.id, HouseholdRole.member)
+  await seedDefaultMenu()
   await seedMenu(household.id)
 }
 
