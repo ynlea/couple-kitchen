@@ -116,6 +116,7 @@ $frontendEnvContent = @(
   '# This file is intentionally ignored by git.'
   "TARO_APP_API_BASE_URL=$apiBaseUrl"
   'TARO_APP_ALLOW_LOCAL_API_BASE_URL=true'
+  'TARO_APP_ENABLE_MOCK_LOGIN=true'
 )
 
 if ($PSCmdlet.ShouldProcess($FrontendEnvPath, "Write TARO_APP_API_BASE_URL=$apiBaseUrl")) {
@@ -151,7 +152,9 @@ Write-Host '  4. pnpm --dir backend prisma:migrate:deploy'
 Write-Host '  5. pnpm --dir backend prisma:seed'
 Write-Host '  6. pnpm --dir backend start:dev'
 Write-Host '  7. Rebuild the mini-program with this local API env:'
-Write-Host "     `$env:TARO_APP_API_BASE_URL='$apiBaseUrl'; `$env:TARO_APP_ALLOW_LOCAL_API_BASE_URL='true'; pnpm --dir frontend build:weapp"
+Write-Host "     `$env:TARO_APP_API_BASE_URL='$apiBaseUrl'; `$env:TARO_APP_ALLOW_LOCAL_API_BASE_URL='true'; `$env:TARO_APP_ENABLE_MOCK_LOGIN='true'; pnpm --dir frontend build:weapp"
+Write-Host "     For watch mode with the same local debug login button:"
+Write-Host "     `$env:TARO_APP_API_BASE_URL='$apiBaseUrl'; `$env:TARO_APP_ALLOW_LOCAL_API_BASE_URL='true'; `$env:TARO_APP_ENABLE_MOCK_LOGIN='true'; pnpm --dir frontend dev:weapp"
 Write-Host '     Or rerun this helper with -BuildFrontend.'
 Write-Host '  8. Enable local setting: Do not verify legal domain name, web-view, TLS version, and HTTPS certificate.'
 Write-Host ''
@@ -185,8 +188,10 @@ if ($BuildFrontend) {
   Write-Host 'Building WeApp frontend with local API base URL...'
   $previousApiBaseUrl = $env:TARO_APP_API_BASE_URL
   $previousAllowLocalApiBaseUrl = $env:TARO_APP_ALLOW_LOCAL_API_BASE_URL
+  $previousEnableMockLogin = $env:TARO_APP_ENABLE_MOCK_LOGIN
   $env:TARO_APP_API_BASE_URL = $apiBaseUrl
   $env:TARO_APP_ALLOW_LOCAL_API_BASE_URL = 'true'
+  $env:TARO_APP_ENABLE_MOCK_LOGIN = 'true'
   try {
     Push-Location $repoRoot
     pnpm --dir frontend build:weapp
@@ -204,6 +209,11 @@ if ($BuildFrontend) {
       Remove-Item Env:TARO_APP_ALLOW_LOCAL_API_BASE_URL -ErrorAction SilentlyContinue
     } else {
       $env:TARO_APP_ALLOW_LOCAL_API_BASE_URL = $previousAllowLocalApiBaseUrl
+    }
+    if ($null -eq $previousEnableMockLogin) {
+      Remove-Item Env:TARO_APP_ENABLE_MOCK_LOGIN -ErrorAction SilentlyContinue
+    } else {
+      $env:TARO_APP_ENABLE_MOCK_LOGIN = $previousEnableMockLogin
     }
   }
 }

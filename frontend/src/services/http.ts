@@ -1,7 +1,5 @@
 import Taro from '@tarojs/taro'
 
-declare const __API_BASE_URL__: string
-
 type ApiMethod = 'GET' | 'POST' | 'PUT' | 'PATCH' | 'DELETE'
 
 interface ApiRequestOptions {

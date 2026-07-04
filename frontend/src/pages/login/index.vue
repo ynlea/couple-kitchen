@@ -18,12 +18,13 @@
         </button>
 
         <button
+          v-if="mockLoginAction"
           class="login-secondary"
           :disabled="authStore.isLoading"
           @tap="handleMockLogin"
         >
           <line-icon name="check" size="30rpx" />
-          <text>本地调试登录</text>
+          <text>{{ mockLoginAction.label }}</text>
         </button>
       </view>
     </view>
@@ -38,6 +39,9 @@ import { useAuthStore } from '../../stores/auth'
 import { ensureLoginPageRedirect, routeAfterAuthState } from '../../utils/auth-routing'
 
 const authStore = useAuthStore()
+const mockLoginAction = __ENABLE_MOCK_LOGIN__
+  ? { label: '本地调试登录' }
+  : null
 
 useDidShow(() => {
   void ensureLoginPageRedirect()
@@ -56,6 +60,8 @@ async function handleWechatLogin () {
 }
 
 async function handleMockLogin () {
+  if (!__ENABLE_MOCK_LOGIN__) return
+
   try {
     await authStore.loginWithMock()
     routeAfterAuthState()

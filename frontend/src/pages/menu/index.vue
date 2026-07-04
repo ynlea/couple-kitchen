@@ -9,7 +9,39 @@
         </button>
       </view>
 
-      <view class="menu-layout">
+      <view v-if="isMenuLoading" class="menu-state">
+        <line-icon class="menu-state__icon" name="menu" size="72rpx" />
+        <text class="menu-state__title">菜单加载中</text>
+        <text class="menu-state__desc">正在从你们的小家同步今天的菜品</text>
+      </view>
+
+      <view v-else-if="isMenuError" class="menu-state">
+        <line-icon class="menu-state__icon" name="info" size="72rpx" />
+        <text class="menu-state__title">菜单加载失败</text>
+        <text class="menu-state__desc">{{ menuErrorMessage }}</text>
+        <button
+          class="menu-state__action"
+          :disabled="menuStore.isLoading"
+          @tap="loadMenu"
+        >
+          重新加载
+        </button>
+      </view>
+
+      <view v-else-if="isMenuEmpty" class="menu-state">
+        <line-icon class="menu-state__icon" name="note" size="72rpx" />
+        <text class="menu-state__title">暂时还没有菜单</text>
+        <text class="menu-state__desc">等后端同步菜品后，这里会显示真实菜单</text>
+        <button
+          class="menu-state__action"
+          :disabled="menuStore.isLoading"
+          @tap="loadMenu"
+        >
+          刷新看看
+        </button>
+      </view>
+
+      <view v-else class="menu-layout">
         <scroll-view
           :scroll-y="true"
           :enable-flex="true"
@@ -197,6 +229,10 @@ const dishMap = computed(() => {
 })
 
 const countMap = computed(() => cartStore.countMap)
+const isMenuLoading = computed(() => menuStore.isLoading && categories.value.length === 0)
+const isMenuError = computed(() => Boolean(menuStore.lastError))
+const isMenuEmpty = computed(() => !menuStore.isLoading && !menuStore.lastError && categories.value.length === 0)
+const menuErrorMessage = computed(() => menuStore.lastError ?? '请稍后再试')
 const selectedDishReviews = computed(() => {
   if (!selectedDish.value) return []
   return dishReviewStore.getReviewsForDish(selectedDish.value.id)
@@ -218,10 +254,7 @@ async function loadMenu () {
   try {
     await menuStore.loadMenu()
   } catch {
-    Taro.showToast({
-      title: '菜单加载失败',
-      icon: 'none'
-    })
+    return
   }
 }
 
@@ -393,6 +426,59 @@ function previewDishReview (review: DishReview) {
   min-height: 0;
   margin-top: 8rpx;
   overflow: hidden;
+}
+
+.menu-state {
+  display: flex;
+  flex: 1;
+  min-height: 0;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  padding: 48rpx 56rpx 120rpx;
+  text-align: center;
+}
+
+.menu-state__icon {
+  color: var(--text-muted);
+}
+
+.menu-state__title,
+.menu-state__desc {
+  display: block;
+}
+
+.menu-state__title {
+  margin-top: 18rpx;
+  color: var(--text);
+  font-size: 30rpx;
+  font-weight: 700;
+}
+
+.menu-state__desc {
+  margin-top: 10rpx;
+  color: var(--text-secondary);
+  font-size: 24rpx;
+  line-height: 1.5;
+}
+
+.menu-state__action {
+  margin-top: 28rpx;
+  padding: 14rpx 30rpx;
+  border: 4rpx solid var(--primary);
+  border-radius: 18rpx;
+  background: var(--card);
+  color: var(--primary);
+  font-size: 24rpx;
+  font-weight: 700;
+  font-family: var(--font-body);
+  box-shadow: 4rpx 4rpx 0 rgba(240, 150, 180, 0.14);
+}
+
+.menu-state__action[disabled] {
+  border-color: var(--gray);
+  color: var(--text-muted);
+  box-shadow: none;
 }
 
 .sidebar {

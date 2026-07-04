@@ -11,8 +11,6 @@ import {
 import type { AuthSessionResponse, AuthUserSummary, HouseholdSummary, SessionSummary } from '../types/auth'
 import { isSessionSummary } from '../types/auth'
 
-const DEFAULT_MOCK_OPENID = 'local-dev-user-one'
-
 function getStoredToken (): string | null {
   try {
     const stored = Taro.getStorageSync(AUTH_TOKEN_STORAGE_KEY) as unknown
@@ -85,11 +83,15 @@ export const useAuthStore = defineStore('auth', () => {
     }
   }
 
-  async function loginWithMock (openid = DEFAULT_MOCK_OPENID) {
+  async function loginWithMock (openid?: string) {
+    if (!__ENABLE_MOCK_LOGIN__) {
+      throw new Error('Mock login is disabled.')
+    }
+
     isLoading.value = true
     try {
       const session = await wechatLogin({
-        mockOpenid: openid,
+        mockOpenid: openid ?? 'local-dev-user-one',
         nickname: '本地调试'
       })
       setAuthSession(session)

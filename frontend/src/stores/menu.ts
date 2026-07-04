@@ -1,13 +1,20 @@
 import { defineStore } from 'pinia'
 import { computed, ref } from 'vue'
-import { menuCategories as fallbackCategories, menuDate as fallbackDate } from '../mock/menu'
 import { getMenuCategories } from '../services/menu'
 import { useAuthStore } from './auth'
 import type { DishCategory } from '../types/dish'
 
+function getTodayMenuDate () {
+  const today = new Date()
+  const year = today.getFullYear()
+  const month = String(today.getMonth() + 1).padStart(2, '0')
+  const day = String(today.getDate()).padStart(2, '0')
+  return `${year}-${month}-${day}`
+}
+
 export const useMenuStore = defineStore('menu', () => {
-  const categories = ref<DishCategory[]>(fallbackCategories)
-  const date = ref(fallbackDate)
+  const categories = ref<DishCategory[]>([])
+  const date = ref(getTodayMenuDate())
   const isLoading = ref(false)
   const lastError = ref<string | null>(null)
 
@@ -19,13 +26,13 @@ export const useMenuStore = defineStore('menu', () => {
     try {
       const token = await requireAccessToken()
       const response = await getMenuCategories(token)
-      categories.value = response.length > 0 ? response : fallbackCategories
-      date.value = fallbackDate
+      categories.value = response
+      date.value = getTodayMenuDate()
       return categories.value
     } catch (error) {
       lastError.value = getErrorMessage(error)
-      categories.value = fallbackCategories
-      date.value = fallbackDate
+      categories.value = []
+      date.value = getTodayMenuDate()
       throw error
     } finally {
       isLoading.value = false

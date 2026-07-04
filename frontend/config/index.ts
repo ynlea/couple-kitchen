@@ -5,6 +5,7 @@ import prodConfig from './prod'
 
 const LOCAL_API_BASE_URL = 'http://127.0.0.1:3000/api/v1'
 const LOCAL_API_ALLOW_FLAG = 'TARO_APP_ALLOW_LOCAL_API_BASE_URL'
+const MOCK_LOGIN_FLAG = 'TARO_APP_ENABLE_MOCK_LOGIN'
 
 function resolveApiBaseUrl () {
   const configured = process.env.TARO_APP_API_BASE_URL?.trim()
@@ -20,6 +21,31 @@ function resolveApiBaseUrl () {
 
   validateApiBaseUrl(configured, isProduction)
   return configured
+}
+
+function resolveEnableMockLogin () {
+  const enabled = process.env[MOCK_LOGIN_FLAG] === 'true'
+  const isProduction = process.env.NODE_ENV === 'production'
+  const localDebugApi = isLocalDebugApiConfigured(isProduction)
+
+  if (isProduction && enabled && !localDebugApi) {
+    throw new Error(`${MOCK_LOGIN_FLAG} must not be true for production release mini-program builds.`)
+  }
+
+  return enabled
+}
+
+function isLocalDebugApiConfigured (isProduction: boolean) {
+  const configured = process.env.TARO_APP_API_BASE_URL?.trim() || (isProduction ? '' : LOCAL_API_BASE_URL)
+  if (!configured || process.env[LOCAL_API_ALLOW_FLAG] !== 'true') {
+    return false
+  }
+
+  try {
+    return isLocalApiHost(new URL(configured).hostname.toLowerCase())
+  } catch {
+    return false
+  }
 }
 
 function validateApiBaseUrl (value: string, isProduction: boolean) {
@@ -96,7 +122,8 @@ export default defineConfig<'vite'>(async (merge) => {
       "@tarojs/plugin-generator"
     ],
     defineConstants: {
-      __API_BASE_URL__: JSON.stringify(resolveApiBaseUrl())
+      __API_BASE_URL__: JSON.stringify(resolveApiBaseUrl()),
+      __ENABLE_MOCK_LOGIN__: JSON.stringify(resolveEnableMockLogin())
     },
     copy: {
       patterns: [

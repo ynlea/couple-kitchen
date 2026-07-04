@@ -36,7 +36,9 @@
     "defineProps": "readonly",
     "defineEmits": "readonly",
     "defineExpose": "readonly",
-    "withDefaults": "readonly"
+    "withDefaults": "readonly",
+    "__API_BASE_URL__": "readonly",
+    "__ENABLE_MOCK_LOGIN__": "readonly"
   },
   "rules": {
     "no-unused-vars": "off",
