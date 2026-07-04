@@ -33,6 +33,7 @@ That file is ignored by git and contains:
 
 ```env
 TARO_APP_API_BASE_URL=http://<computer-lan-ip>:3000/api/v1
+TARO_APP_ALLOW_LOCAL_API_BASE_URL=true
 ```
 
 If the script picks the wrong adapter, pass the IP explicitly:
@@ -65,6 +66,36 @@ The API prefix is `/api/v1`.
 For local source debugging, run the backend on the host with `pnpm start:dev`.
 If an older `backend-api` Docker container is already using port `3000`, stop it
 first. Keep only PostgreSQL and MinIO running from Docker Compose.
+
+## Build The Mini-Program With The Local API
+
+Plain `pnpm --dir frontend build:weapp` uses the normal production build mode
+and can compile `https://api.example.com/api/v1` into `frontend/dist`.
+
+For local real-device debugging, either let the helper inject the local API URL:
+
+```powershell
+powershell -NoProfile -ExecutionPolicy Bypass -File scripts/setup-miniapp-local-debug.ps1 -BuildFrontend
+```
+
+Or set the environment variable for this PowerShell command:
+
+```powershell
+$env:TARO_APP_API_BASE_URL='http://<computer-lan-ip>:3000/api/v1'
+$env:TARO_APP_ALLOW_LOCAL_API_BASE_URL='true'
+pnpm --dir frontend build:weapp
+```
+
+You can verify the compiled URL:
+
+```powershell
+Get-ChildItem -Recurse -File frontend/dist -Include *.js,*.json |
+  Select-String -Pattern 'api.example.com|192.168.|127.0.0.1'
+```
+
+The production build config intentionally rejects localhost and LAN API URLs
+unless `TARO_APP_ALLOW_LOCAL_API_BASE_URL=true` is present. Keep that flag for
+local real-device builds only.
 
 ## Smoke Checks
 
@@ -101,8 +132,7 @@ AUTH_MOCK_LOGIN_ENABLED=true
 ## WeChat Developer Tools
 
 1. Open the project from `frontend/`.
-2. Build the mini-program output with `pnpm --dir frontend build:weapp` or the
-   existing watch command.
+2. Build the mini-program output with the local API command above.
 3. In WeChat Developer Tools, open local settings.
 4. Enable "Do not verify legal domain name, web-view, TLS version and HTTPS
    certificate."

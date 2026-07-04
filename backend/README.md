@@ -118,8 +118,11 @@ pnpm prisma:migrate:deploy
 pnpm prisma:seed
 ```
 
-## Scope
+## Deployment
 
-This scaffold intentionally does not implement WeChat login, household invite
-flows, menu APIs, orders, uploads, or dish reviews yet. Those modules should be
-built on top of this foundation.
+The backend now includes auth, household onboarding, menu, orders, uploads, and
+dish review APIs. For production rollout, follow:
+
+```text
+../docs/production-deployment-checklist.md
+```
