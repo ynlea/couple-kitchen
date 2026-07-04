@@ -1,14 +1,44 @@
 import { randomInt } from 'node:crypto'
 import { ConflictException, ForbiddenException, Injectable, NotFoundException } from '@nestjs/common'
-import { HouseholdRole } from '@prisma/client'
+import { HouseholdRole, OrderStatus, Prisma } from '@prisma/client'
 import { CurrentSessionService } from '../auth/current-session.service'
 import { HouseholdSummaryDto } from '../auth/dto/auth-session-response.dto'
 import { PrismaService } from '../prisma/prisma.service'
 import { CreateHouseholdDto } from './dto/create-household.dto'
+import {
+  HouseholdActivityResponseDto,
+  HouseholdActivityOrderDto,
+  HouseholdActivityReviewDto,
+  HouseholdSpaceStatsDto,
+  HouseholdSpaceSummaryResponseDto
+} from './dto/household-space-response.dto'
 import { JoinHouseholdDto } from './dto/join-household.dto'
 
 const INVITE_CODE_ALPHABET = 'ABCDEFGHJKLMNPQRSTUVWXYZ23456789'
 const INVITE_CODE_LENGTH = 6
+const RECENT_ACTIVITY_LIMIT = 6
+
+type HouseholdSpaceRecord = Prisma.HouseholdGetPayload<{
+  include: {
+    members: {
+      include: {
+        user: true
+      }
+    }
+  }
+}>
+
+type ActivityOrderRecord = Prisma.OrderGetPayload<{
+  include: {
+    items: true
+  }
+}>
+
+type ActivityReviewRecord = Prisma.DishReviewGetPayload<{
+  include: {
+    orderItem: true
+  }
+}>
 
 @Injectable()
 export class HouseholdsService {
@@ -45,6 +75,95 @@ export class HouseholdsService {
     return this.currentSessionService.getCurrentHouseholdForUserId(userId)
   }
 
+  async getCurrentHouseholdSpace (userId: string): Promise<HouseholdSpaceSummaryResponseDto> {
+    const currentMembership = await this.getCurrentMembershipOrThrow(userId)
+    const household = await this.prisma.household.findUnique({
+      where: {
+        id: currentMembership.householdId
+      },
+      include: {
+        members: {
+          orderBy: {
+            createdAt: 'asc'
+          },
+          include: {
+            user: true
+          }
+        }
+      }
+    })
+
+    if (!household) {
+      throw new NotFoundException('User does not belong to a household.')
+    }
+
+    const currentMember = household.members.find(member => member.userId === userId)
+    const user = currentMember?.user ?? await this.prisma.user.findUnique({
+      where: { id: userId }
+    })
+
+    if (!user) {
+      throw new NotFoundException('Authenticated user was not found.')
+    }
+
+    return {
+      user: {
+        id: user.id,
+        nickname: user.nickname,
+        avatarUrl: user.avatarUrl
+      },
+      household: {
+        id: household.id,
+        name: household.name,
+        role: currentMembership.role,
+        inviteCode: household.inviteCode
+      },
+      members: this.toHouseholdMembers(household),
+      stats: await this.getHouseholdStats(currentMembership.householdId)
+    }
+  }
+
+  async getCurrentHouseholdActivity (userId: string): Promise<HouseholdActivityResponseDto> {
+    const currentMembership = await this.getCurrentMembershipOrThrow(userId)
+    const [recentOrders, recentReviews, stats] = await Promise.all([
+      this.prisma.order.findMany({
+        where: {
+          householdId: currentMembership.householdId
+        },
+        orderBy: {
+          createdAt: 'desc'
+        },
+        take: RECENT_ACTIVITY_LIMIT,
+        include: {
+          items: {
+            orderBy: {
+              createdAt: 'asc'
+            }
+          }
+        }
+      }),
+      this.prisma.dishReview.findMany({
+        where: {
+          householdId: currentMembership.householdId
+        },
+        orderBy: {
+          updatedAt: 'desc'
+        },
+        take: RECENT_ACTIVITY_LIMIT,
+        include: {
+          orderItem: true
+        }
+      }),
+      this.getHouseholdStats(currentMembership.householdId)
+    ])
+
+    return {
+      recentOrders: recentOrders.map(order => this.toActivityOrder(order)),
+      recentReviews: recentReviews.map(review => this.toActivityReview(review)),
+      stats
+    }
+  }
+
   async joinHousehold (userId: string, dto: JoinHouseholdDto): Promise<HouseholdSummaryDto> {
     const household = await this.prisma.household.findUnique({
       where: { inviteCode: dto.inviteCode }
@@ -79,11 +198,7 @@ export class HouseholdsService {
   }
 
   async refreshInviteCode (userId: string): Promise<HouseholdSummaryDto> {
-    const currentMembership = await this.currentSessionService.getCurrentMembershipForUserId(userId)
-
-    if (!currentMembership) {
-      throw new NotFoundException('User does not belong to a household.')
-    }
+    const currentMembership = await this.getCurrentMembershipOrThrow(userId)
 
     if (currentMembership.role !== HouseholdRole.owner) {
       throw new ForbiddenException('Only the household owner can refresh invite codes.')
@@ -100,6 +215,107 @@ export class HouseholdsService {
       role: HouseholdRole.owner,
       inviteCode: household.inviteCode
     }
+  }
+
+  private async getCurrentMembershipOrThrow (userId: string) {
+    const currentMembership = await this.currentSessionService.getCurrentMembershipForUserId(userId)
+
+    if (!currentMembership) {
+      throw new NotFoundException('User does not belong to a household.')
+    }
+
+    return currentMembership
+  }
+
+  private async getHouseholdStats (householdId: string): Promise<HouseholdSpaceStatsDto> {
+    const [totalOrders, completedOrders, totalReviews, photoReviews] = await Promise.all([
+      this.prisma.order.count({
+        where: {
+          householdId
+        }
+      }),
+      this.prisma.order.count({
+        where: {
+          householdId,
+          status: OrderStatus.done
+        }
+      }),
+      this.prisma.dishReview.count({
+        where: {
+          householdId
+        }
+      }),
+      this.prisma.dishReview.count({
+        where: {
+          householdId,
+          OR: [
+            {
+              photoObjectKey: {
+                not: null
+              }
+            },
+            {
+              photoUrl: {
+                not: null
+              }
+            }
+          ]
+        }
+      })
+    ])
+
+    return {
+      totalOrders,
+      completedOrders,
+      totalReviews,
+      photoReviews
+    }
+  }
+
+  private toHouseholdMembers (household: HouseholdSpaceRecord) {
+    return household.members.map(member => ({
+      id: member.id,
+      userId: member.userId,
+      nickname: member.user.nickname,
+      avatarUrl: member.user.avatarUrl,
+      role: member.role,
+      joinedAt: member.createdAt.toISOString()
+    }))
+  }
+
+  private toActivityOrder (order: ActivityOrderRecord): HouseholdActivityOrderDto {
+    const previewItem = order.items[0] ?? null
+
+    return {
+      id: order.id,
+      mealLabel: order.mealLabel,
+      status: order.status,
+      createdAt: order.createdAt.toISOString(),
+      submittedAt: this.formatSubmittedAt(order.createdAt),
+      totalPrice: Number(order.totalPrice),
+      itemCount: order.items.reduce((sum, item) => sum + item.quantity, 0),
+      previewImageUrl: previewItem?.dishImageSnapshot ?? null,
+      previewDishName: previewItem?.dishNameSnapshot ?? null
+    }
+  }
+
+  private toActivityReview (review: ActivityReviewRecord): HouseholdActivityReviewDto {
+    return {
+      id: review.id,
+      dishId: review.dishId,
+      dishName: review.orderItem.dishNameSnapshot,
+      dishImageUrl: review.orderItem.dishImageSnapshot,
+      photoUrl: review.photoUrl,
+      rating: review.rating,
+      note: review.note,
+      updatedAt: review.updatedAt.toISOString()
+    }
+  }
+
+  private formatSubmittedAt (date: Date): string {
+    const hour = String(date.getHours()).padStart(2, '0')
+    const minute = String(date.getMinutes()).padStart(2, '0')
+    return `${hour}:${minute}`
   }
 
   private async assertUserHasNoHousehold (userId: string): Promise<void> {

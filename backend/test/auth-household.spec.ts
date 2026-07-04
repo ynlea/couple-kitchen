@@ -1,6 +1,6 @@
-import { ConflictException, ForbiddenException, UnauthorizedException } from '@nestjs/common'
+import { ConflictException, ForbiddenException, NotFoundException, UnauthorizedException } from '@nestjs/common'
 import { ExecutionContext } from '@nestjs/common'
-import { HouseholdRole } from '@prisma/client'
+import { DishReviewRating, HouseholdRole, OrderStatus } from '@prisma/client'
 import { AuthService } from '../src/auth/auth.service'
 import { CurrentSessionService } from '../src/auth/current-session.service'
 import { JwtAuthGuard } from '../src/auth/guards/jwt-auth.guard'
@@ -304,6 +304,180 @@ describe('HouseholdsService', () => {
 
     await expect(service.refreshInviteCode('user-2')).rejects.toBeInstanceOf(ForbiddenException)
   })
+
+  it('returns current household space with member list and scoped stats', async () => {
+    const prisma = {
+      household: {
+        findUnique: jest.fn().mockResolvedValue({
+          id: 'household-1',
+          name: 'Our Home',
+          inviteCode: 'ABC123',
+          members: [
+            createHouseholdMember({
+              userId: 'user-1',
+              role: HouseholdRole.owner,
+              user: {
+                id: 'user-1',
+                nickname: 'Owner',
+                avatarUrl: 'https://example.com/avatar.jpg'
+              }
+            }),
+            createHouseholdMember({
+              id: 'member-2',
+              userId: 'user-2',
+              role: HouseholdRole.member,
+              user: {
+                id: 'user-2',
+                nickname: 'Partner',
+                avatarUrl: null
+              }
+            })
+          ]
+        })
+      },
+      order: {
+        count: jest.fn()
+          .mockResolvedValueOnce(3)
+          .mockResolvedValueOnce(2)
+      },
+      dishReview: {
+        count: jest.fn()
+          .mockResolvedValueOnce(4)
+          .mockResolvedValueOnce(1)
+      }
+    } as unknown as PrismaService
+    const currentSessionService = {
+      getCurrentMembershipForUserId: jest.fn().mockResolvedValue({
+        householdId: 'household-1',
+        role: HouseholdRole.owner
+      })
+    } as unknown as CurrentSessionService
+    const service = new HouseholdsService(prisma, currentSessionService)
+
+    const result = await service.getCurrentHouseholdSpace('user-1')
+
+    expect(result).toEqual({
+      user: {
+        id: 'user-1',
+        nickname: 'Owner',
+        avatarUrl: 'https://example.com/avatar.jpg'
+      },
+      household: {
+        id: 'household-1',
+        name: 'Our Home',
+        role: HouseholdRole.owner,
+        inviteCode: 'ABC123'
+      },
+      members: [
+        expect.objectContaining({
+          userId: 'user-1',
+          nickname: 'Owner',
+          role: HouseholdRole.owner
+        }),
+        expect.objectContaining({
+          userId: 'user-2',
+          nickname: 'Partner',
+          role: HouseholdRole.member
+        })
+      ],
+      stats: {
+        totalOrders: 3,
+        completedOrders: 2,
+        totalReviews: 4,
+        photoReviews: 1
+      }
+    })
+    expect(prisma.household.findUnique).toHaveBeenCalledWith(expect.objectContaining({
+      where: {
+        id: 'household-1'
+      }
+    }))
+    expect(prisma.order.count).toHaveBeenCalledWith({
+      where: {
+        householdId: 'household-1'
+      }
+    })
+    expect(prisma.order.count).toHaveBeenCalledWith({
+      where: {
+        householdId: 'household-1',
+        status: OrderStatus.done
+      }
+    })
+  })
+
+  it('rejects household space when the user has no household', async () => {
+    const service = new HouseholdsService({} as PrismaService, {
+      getCurrentMembershipForUserId: jest.fn().mockResolvedValue(null)
+    } as unknown as CurrentSessionService)
+
+    await expect(service.getCurrentHouseholdSpace('user-1')).rejects.toBeInstanceOf(NotFoundException)
+  })
+
+  it('returns recent current-household activity only from the scoped household', async () => {
+    const prisma = {
+      order: {
+        findMany: jest.fn().mockResolvedValue([
+          createActivityOrder({
+            id: 'order-1',
+            items: [
+              createActivityOrderItem({
+                dishNameSnapshot: 'Tomato Eggs',
+                dishImageSnapshot: 'https://example.com/dish.jpg',
+                quantity: 2
+              })
+            ]
+          })
+        ]),
+        count: jest.fn()
+          .mockResolvedValueOnce(5)
+          .mockResolvedValueOnce(3)
+      },
+      dishReview: {
+        findMany: jest.fn().mockResolvedValue([
+          createActivityReview()
+        ]),
+        count: jest.fn()
+          .mockResolvedValueOnce(7)
+          .mockResolvedValueOnce(4)
+      }
+    } as unknown as PrismaService
+    const service = new HouseholdsService(prisma, {
+      getCurrentMembershipForUserId: jest.fn().mockResolvedValue({
+        householdId: 'household-1',
+        role: HouseholdRole.member
+      })
+    } as unknown as CurrentSessionService)
+
+    const result = await service.getCurrentHouseholdActivity('user-2')
+
+    expect(result.recentOrders).toEqual([
+      expect.objectContaining({
+        id: 'order-1',
+        itemCount: 2,
+        previewDishName: 'Tomato Eggs',
+        previewImageUrl: 'https://example.com/dish.jpg'
+      })
+    ])
+    expect(result.recentReviews).toEqual([
+      expect.objectContaining({
+        id: 'review-1',
+        dishId: 'dish-1',
+        dishName: 'Tomato Eggs',
+        photoUrl: 'https://example.com/review.jpg',
+        rating: DishReviewRating.like
+      })
+    ])
+    expect(prisma.order.findMany).toHaveBeenCalledWith(expect.objectContaining({
+      where: {
+        householdId: 'household-1'
+      }
+    }))
+    expect(prisma.dishReview.findMany).toHaveBeenCalledWith(expect.objectContaining({
+      where: {
+        householdId: 'household-1'
+      }
+    }))
+  })
 })
 
 function createExecutionContext (request: AuthenticatedRequest): ExecutionContext {
@@ -312,4 +486,72 @@ function createExecutionContext (request: AuthenticatedRequest): ExecutionContex
       getRequest: () => request
     })
   } as unknown as ExecutionContext
+}
+
+function createHouseholdMember (overrides: Record<string, unknown> = {}) {
+  return {
+    id: 'member-1',
+    householdId: 'household-1',
+    userId: 'user-1',
+    role: HouseholdRole.owner,
+    createdAt: new Date('2026-07-01T12:00:00.000Z'),
+    updatedAt: new Date('2026-07-01T12:00:00.000Z'),
+    user: {
+      id: 'user-1',
+      nickname: 'Owner',
+      avatarUrl: null
+    },
+    ...overrides
+  }
+}
+
+function createActivityOrder (overrides: Record<string, unknown> = {}) {
+  return {
+    id: 'order-1',
+    householdId: 'household-1',
+    createdByUserId: 'user-1',
+    status: OrderStatus.done,
+    mealLabel: 'Today',
+    note: null,
+    totalPrice: 56,
+    createdAt: new Date('2026-07-01T12:00:00.000Z'),
+    updatedAt: new Date('2026-07-01T12:00:00.000Z'),
+    items: [
+      createActivityOrderItem()
+    ],
+    ...overrides
+  }
+}
+
+function createActivityOrderItem (overrides: Record<string, unknown> = {}) {
+  return {
+    id: 'item-1',
+    orderId: 'order-1',
+    dishId: 'dish-1',
+    dishNameSnapshot: 'Tomato Eggs',
+    dishImageSnapshot: null,
+    quantity: 1,
+    unitPrice: 28,
+    createdAt: new Date('2026-07-01T12:00:00.000Z'),
+    updatedAt: new Date('2026-07-01T12:00:00.000Z'),
+    ...overrides
+  }
+}
+
+function createActivityReview (overrides: Record<string, unknown> = {}) {
+  return {
+    id: 'review-1',
+    householdId: 'household-1',
+    orderId: 'order-1',
+    orderItemId: 'item-1',
+    dishId: 'dish-1',
+    photoObjectKey: 'households/household-1/dish-reviews/photo.jpg',
+    photoUrl: 'https://example.com/review.jpg',
+    rating: DishReviewRating.like,
+    note: 'Keep this one.',
+    createdAt: new Date('2026-07-01T12:00:00.000Z'),
+    updatedAt: new Date('2026-07-01T12:30:00.000Z'),
+    orderItem: createActivityOrderItem(),
+    ...overrides
+  }
 }

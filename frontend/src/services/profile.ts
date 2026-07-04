@@ -1,19 +1,91 @@
-import { discoverActionLabel, discoverFeature, discoverHighlight } from '../mock/discover'
-import { moodCards, profileMenuGroups, profileSummary } from '../mock/profile'
+import type { HouseholdRole, HouseholdSummary } from '../types/auth'
+import type { DishReviewRating } from '../types/dish-review'
+import type { RuntimeOrderStatus } from '../types/order'
+import { apiRequest } from './http'
 
-export function getProfileSummary () {
-  return profileSummary
+export interface HouseholdSpaceUser {
+  id: string
+  nickname: string | null
+  avatarUrl: string | null
 }
 
-export function getProfileMenuGroups () {
-  return profileMenuGroups
+export interface HouseholdSpaceHousehold {
+  id: string
+  name: string | null
+  role: HouseholdRole
+  inviteCode: string
 }
 
-export function getDiscoverContent () {
-  return {
-    discoverActionLabel,
-    discoverFeature,
-    discoverHighlight,
-    moodCards
-  }
+export interface HouseholdSpaceMember {
+  id: string
+  userId: string
+  nickname: string | null
+  avatarUrl: string | null
+  role: HouseholdRole
+  joinedAt: string
+}
+
+export interface HouseholdSpaceStats {
+  totalOrders: number
+  completedOrders: number
+  totalReviews: number
+  photoReviews: number
+}
+
+export interface HouseholdSpaceSummary {
+  user: HouseholdSpaceUser
+  household: HouseholdSpaceHousehold
+  members: HouseholdSpaceMember[]
+  stats: HouseholdSpaceStats
+}
+
+export interface HouseholdActivityOrder {
+  id: string
+  mealLabel: string
+  status: RuntimeOrderStatus
+  createdAt: string
+  submittedAt: string
+  totalPrice: number
+  itemCount: number
+  previewImageUrl: string | null
+  previewDishName: string | null
+}
+
+export interface HouseholdActivityReview {
+  id: string
+  dishId: string
+  dishName: string
+  dishImageUrl: string | null
+  photoUrl: string | null
+  rating: DishReviewRating | null
+  note: string | null
+  updatedAt: string
+}
+
+export interface HouseholdActivity {
+  recentOrders: HouseholdActivityOrder[]
+  recentReviews: HouseholdActivityReview[]
+  stats: HouseholdSpaceStats
+}
+
+export function getHouseholdSpace (token: string) {
+  return apiRequest<HouseholdSpaceSummary>({
+    path: '/households/current/space',
+    token
+  })
+}
+
+export function getHouseholdActivity (token: string) {
+  return apiRequest<HouseholdActivity>({
+    path: '/households/current/activity',
+    token
+  })
+}
+
+export function refreshHouseholdInviteCode (token: string) {
+  return apiRequest<HouseholdSummary>({
+    path: '/households/invite-code/refresh',
+    method: 'POST',
+    token
+  })
 }

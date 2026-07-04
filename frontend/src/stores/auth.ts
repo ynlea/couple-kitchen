@@ -147,6 +147,11 @@ export const useAuthStore = defineStore('auth', () => {
     persistSessionSummary()
   }
 
+  function setCurrentHousehold (currentHousehold: HouseholdSummary | null) {
+    household.value = currentHousehold
+    persistSessionSummary()
+  }
+
   function clearSession () {
     accessToken.value = null
     user.value = null
@@ -193,6 +198,7 @@ export const useAuthStore = defineStore('auth', () => {
     createCurrentHousehold,
     joinCurrentHousehold,
     logout,
+    setCurrentHousehold,
     clearSession
   }
 })

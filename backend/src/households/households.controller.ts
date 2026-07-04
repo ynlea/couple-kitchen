@@ -5,6 +5,10 @@ import { HouseholdSummaryDto } from '../auth/dto/auth-session-response.dto'
 import { JwtAuthGuard } from '../auth/guards/jwt-auth.guard'
 import { AuthenticatedUser } from '../auth/types/authenticated-user'
 import { CreateHouseholdDto } from './dto/create-household.dto'
+import {
+  HouseholdActivityResponseDto,
+  HouseholdSpaceSummaryResponseDto
+} from './dto/household-space-response.dto'
 import { JoinHouseholdDto } from './dto/join-household.dto'
 import { HouseholdsService } from './households.service'
 
@@ -34,6 +38,28 @@ export class HouseholdsController {
   })
   getCurrentHousehold (@CurrentUser() user: AuthenticatedUser): Promise<HouseholdSummaryDto | null> {
     return this.householdsService.getCurrentHousehold(user.id)
+  }
+
+  @Get('current/space')
+  @ApiOkResponse({
+    description: 'Current household space summary for the authenticated user.',
+    type: HouseholdSpaceSummaryResponseDto
+  })
+  getCurrentHouseholdSpace (
+    @CurrentUser() user: AuthenticatedUser
+  ): Promise<HouseholdSpaceSummaryResponseDto> {
+    return this.householdsService.getCurrentHouseholdSpace(user.id)
+  }
+
+  @Get('current/activity')
+  @ApiOkResponse({
+    description: 'Recent current household activity for the authenticated user.',
+    type: HouseholdActivityResponseDto
+  })
+  getCurrentHouseholdActivity (
+    @CurrentUser() user: AuthenticatedUser
+  ): Promise<HouseholdActivityResponseDto> {
+    return this.householdsService.getCurrentHouseholdActivity(user.id)
   }
 
   @Post('join')
