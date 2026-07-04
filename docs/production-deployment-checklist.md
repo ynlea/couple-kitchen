@@ -107,12 +107,13 @@ Production builds must provide an HTTPS API URL explicitly:
 ```powershell
 $env:TARO_APP_API_BASE_URL='https://api.<your-domain>/api/v1'
 Remove-Item Env:TARO_APP_ALLOW_LOCAL_API_BASE_URL -ErrorAction SilentlyContinue
+Remove-Item Env:TARO_APP_ENABLE_MOCK_LOGIN -ErrorAction SilentlyContinue
 pnpm --dir frontend build:weapp
 powershell -NoProfile -ExecutionPolicy Bypass -File scripts/check-miniapp-release.ps1
 ```
 
 The build fails if the API URL is missing, uses `api.example.com`, uses
-localhost, uses a LAN IP, or is not HTTPS.
+localhost, uses a LAN IP, is not HTTPS, or enables local mock login.
 
 Local real-device builds are separate and must use:
 
@@ -121,6 +122,9 @@ $env:TARO_APP_API_BASE_URL='http://<computer-lan-ip>:3000/api/v1'
 $env:TARO_APP_ALLOW_LOCAL_API_BASE_URL='true'
 pnpm --dir frontend build:weapp
 ```
+
+Use `TARO_APP_ENABLE_MOCK_LOGIN=true` only for local backend debugging with a
+local API URL and `TARO_APP_ALLOW_LOCAL_API_BASE_URL=true`.
 
 ## 8. Business Regression
 

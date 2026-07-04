@@ -34,6 +34,7 @@ That file is ignored by git and contains:
 ```env
 TARO_APP_API_BASE_URL=http://<computer-lan-ip>:3000/api/v1
 TARO_APP_ALLOW_LOCAL_API_BASE_URL=true
+TARO_APP_ENABLE_MOCK_LOGIN=true
 ```
 
 If the script picks the wrong adapter, pass the IP explicitly:
@@ -83,7 +84,19 @@ Or set the environment variable for this PowerShell command:
 ```powershell
 $env:TARO_APP_API_BASE_URL='http://<computer-lan-ip>:3000/api/v1'
 $env:TARO_APP_ALLOW_LOCAL_API_BASE_URL='true'
+$env:TARO_APP_ENABLE_MOCK_LOGIN='true'
 pnpm --dir frontend build:weapp
+```
+
+The helper's `-BuildFrontend` path also injects `TARO_APP_ENABLE_MOCK_LOGIN=true`
+so the local debug login button is available during real-device backend
+debugging. You can also use the same flags with a watch build:
+
+```powershell
+$env:TARO_APP_API_BASE_URL='http://<computer-lan-ip>:3000/api/v1'
+$env:TARO_APP_ALLOW_LOCAL_API_BASE_URL='true'
+$env:TARO_APP_ENABLE_MOCK_LOGIN='true'
+pnpm --dir frontend dev:weapp
 ```
 
 You can verify the compiled URL:
@@ -96,6 +109,10 @@ Get-ChildItem -Recurse -File frontend/dist -Include *.js,*.json |
 The production build config intentionally rejects localhost and LAN API URLs
 unless `TARO_APP_ALLOW_LOCAL_API_BASE_URL=true` is present. Keep that flag for
 local real-device builds only.
+
+Production release builds also reject `TARO_APP_ENABLE_MOCK_LOGIN=true` unless
+the build is explicitly using a local API URL with the local API allow flag.
+Keep mock login enabled only for local backend debugging.
 
 ## Smoke Checks
 
