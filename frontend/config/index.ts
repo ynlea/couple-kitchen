@@ -3,6 +3,81 @@ import { defineConfig, type UserConfigExport } from '@tarojs/cli'
 import devConfig from './dev'
 import prodConfig from './prod'
 
+const LOCAL_API_BASE_URL = 'http://127.0.0.1:3000/api/v1'
+const LOCAL_API_ALLOW_FLAG = 'TARO_APP_ALLOW_LOCAL_API_BASE_URL'
+
+function resolveApiBaseUrl () {
+  const configured = process.env.TARO_APP_API_BASE_URL?.trim()
+  const isProduction = process.env.NODE_ENV === 'production'
+
+  if (!configured) {
+    if (isProduction) {
+      throw new Error('TARO_APP_API_BASE_URL is required for production mini-program builds.')
+    }
+
+    return LOCAL_API_BASE_URL
+  }
+
+  validateApiBaseUrl(configured, isProduction)
+  return configured
+}
+
+function validateApiBaseUrl (value: string, isProduction: boolean) {
+  const allowLocalApi = process.env[LOCAL_API_ALLOW_FLAG] === 'true'
+  let url: URL
+
+  try {
+    url = new URL(value)
+  } catch {
+    throw new Error('TARO_APP_API_BASE_URL must be a valid absolute URL.')
+  }
+
+  if (!url.pathname.replace(/\/$/, '').endsWith('/api/v1')) {
+    throw new Error('TARO_APP_API_BASE_URL must include the /api/v1 prefix.')
+  }
+
+  const hostname = url.hostname.toLowerCase()
+  const localApi = isLocalApiHost(hostname)
+
+  if (hostname === 'api.example.com') {
+    throw new Error('TARO_APP_API_BASE_URL must not use api.example.com.')
+  }
+
+  if (!isProduction) {
+    return
+  }
+
+  if (allowLocalApi && localApi) {
+    return
+  }
+
+  if (url.protocol !== 'https:') {
+    throw new Error('Production TARO_APP_API_BASE_URL must use HTTPS.')
+  }
+
+  if (localApi) {
+    throw new Error('Production TARO_APP_API_BASE_URL must not use placeholder, localhost, or LAN addresses.')
+  }
+}
+
+function isLocalApiHost (hostname: string) {
+  return hostname === 'localhost' ||
+    hostname === '127.0.0.1' ||
+    isPrivateIpv4(hostname)
+}
+
+function isPrivateIpv4 (hostname: string) {
+  const parts = hostname.split('.').map(part => Number(part))
+
+  if (parts.length !== 4 || parts.some(part => !Number.isInteger(part) || part < 0 || part > 255)) {
+    return false
+  }
+
+  return parts[0] === 10 ||
+    (parts[0] === 172 && parts[1] >= 16 && parts[1] <= 31) ||
+    (parts[0] === 192 && parts[1] === 168)
+}
+
 // https://taro-docs.jd.com/docs/next/config#defineconfig-辅助函数
 export default defineConfig<'vite'>(async (merge) => {
   const baseConfig: UserConfigExport<'vite'> = {
@@ -21,7 +96,7 @@ export default defineConfig<'vite'>(async (merge) => {
       "@tarojs/plugin-generator"
     ],
     defineConstants: {
-      __API_BASE_URL__: JSON.stringify(process.env.TARO_APP_API_BASE_URL ?? 'http://127.0.0.1:3000/api/v1')
+      __API_BASE_URL__: JSON.stringify(resolveApiBaseUrl())
     },
     copy: {
       patterns: [
