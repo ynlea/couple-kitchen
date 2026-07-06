@@ -86,8 +86,12 @@ async function handleMockLogin () {
 .login-card {
   position: relative;
   width: 100%;
+  overflow: hidden;
   padding: 56rpx 36rpx 44rpx;
-  background: var(--card);
+  background:
+    linear-gradient(135deg, rgba(255, 240, 244, 0.46), transparent 56%),
+    var(--card);
+  border-radius: 18rpx 52rpx 52rpx 18rpx;
   text-align: center;
 }
 
@@ -95,9 +99,24 @@ async function handleMockLogin () {
   content: '';
   position: absolute;
   inset: 0;
-  border: 5rpx solid var(--border);
+  border: 4rpx solid var(--border);
   border-radius: 18rpx 52rpx 52rpx 18rpx;
-  box-shadow: 8rpx 8rpx 0 rgba(240, 150, 180, 0.12);
+  box-shadow: 8rpx 8rpx 0 var(--sakura-shadow);
+  pointer-events: none;
+}
+
+.login-card::after {
+  content: '';
+  position: absolute;
+  right: 18rpx;
+  bottom: 14rpx;
+  width: 120rpx;
+  height: 90rpx;
+  border-radius: 52% 48% 58% 42%;
+  background:
+    radial-gradient(circle at 32% 46%, rgba(247, 168, 189, 0.42) 0 14rpx, transparent 15rpx),
+    radial-gradient(circle at 62% 34%, rgba(255, 226, 232, 0.78) 0 16rpx, transparent 17rpx);
+  opacity: 0.62;
   pointer-events: none;
 }
 
@@ -117,7 +136,7 @@ async function handleMockLogin () {
   align-items: center;
   justify-content: center;
   border: 5rpx solid var(--border);
-  border-radius: 34rpx;
+  border-radius: 18rpx 38rpx 38rpx 18rpx;
   background: var(--primary-bg);
   color: var(--primary);
 }
@@ -150,7 +169,7 @@ async function handleMockLogin () {
   align-items: center;
   justify-content: center;
   gap: 12rpx;
-  border-radius: 20rpx;
+  border-radius: 18rpx 32rpx 32rpx 18rpx;
   font-family: var(--font-body);
 }
 
@@ -160,7 +179,7 @@ async function handleMockLogin () {
   color: #fff;
   font-size: 30rpx;
   font-weight: 700;
-  box-shadow: 5rpx 5rpx 0 rgba(240, 150, 180, 0.16);
+  box-shadow: 5rpx 5rpx 0 var(--sakura-shadow);
 }
 
 .login-secondary {

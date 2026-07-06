@@ -100,6 +100,23 @@ export const useCartStore = defineStore('cart', () => {
     persistCart()
   }
 
+  function removeUnavailableDishes (availableDishIds: string[]) {
+    const availableDishIdSet = new Set(availableDishIds)
+    const nextItems = Object.values(itemsById.value).reduce<Record<string, CartItem>>((items, item) => {
+      if (availableDishIdSet.has(item.id)) {
+        items[item.id] = item
+      }
+      return items
+    }, {})
+
+    if (Object.keys(nextItems).length === Object.keys(itemsById.value).length) {
+      return
+    }
+
+    itemsById.value = nextItems
+    persistCart()
+  }
+
   return {
     cartItems,
     totalCount,
@@ -108,6 +125,7 @@ export const useCartStore = defineStore('cart', () => {
     addDish,
     changeQuantity,
     removeDish,
-    clearCart
+    clearCart,
+    removeUnavailableDishes
   }
 })

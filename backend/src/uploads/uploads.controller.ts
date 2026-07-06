@@ -1,6 +1,11 @@
 import {
+  BadRequestException,
   Controller,
+  Get,
   Post,
+  Req,
+  Res,
+  StreamableFile,
   UploadedFile,
   UseGuards,
   UseInterceptors
@@ -10,6 +15,7 @@ import {
   ApiBody,
   ApiConsumes,
   ApiCreatedResponse,
+  ApiOkResponse,
   ApiTags
 } from '@nestjs/swagger'
 import { FileInterceptor } from '@nestjs/platform-express'
@@ -19,14 +25,48 @@ import { AuthenticatedUser } from '../auth/types/authenticated-user'
 import { UploadedObjectResponseDto } from './dto/uploaded-object-response.dto'
 import { UploadedReviewPhoto, UploadsService } from './uploads.service'
 
+interface PublicObjectRequest {
+  originalUrl?: string
+  url: string
+}
+
+interface PublicObjectResponse {
+  set (headers: Record<string, string>): void
+  set (name: string, value: string): void
+}
+
 @ApiTags('uploads')
-@ApiBearerAuth()
-@UseGuards(JwtAuthGuard)
 @Controller('uploads')
 export class UploadsController {
   constructor (private readonly uploadsService: UploadsService) {}
 
+  @Get('public/*')
+  @ApiOkResponse({
+    description: 'Publicly readable uploaded object stream.'
+  })
+  async getPublicObject (
+    @Req() request: PublicObjectRequest,
+    @Res({ passthrough: true }) response: PublicObjectResponse
+  ): Promise<StreamableFile> {
+    const object = await this.uploadsService.getPublicObject(
+      this.getPublicObjectKeyFromRequest(request)
+    )
+
+    response.set({
+      'Cache-Control': 'public, max-age=31536000, immutable',
+      'Content-Type': object.contentType
+    })
+
+    if (typeof object.size === 'number') {
+      response.set('Content-Length', String(object.size))
+    }
+
+    return new StreamableFile(object.buffer)
+  }
+
   @Post('dish-review-photo')
+  @ApiBearerAuth()
+  @UseGuards(JwtAuthGuard)
   @UseInterceptors(FileInterceptor('file', {
     limits: {
       fileSize: 5 * 1024 * 1024
@@ -54,5 +94,22 @@ export class UploadsController {
     @UploadedFile() file: UploadedReviewPhoto | undefined
   ): Promise<UploadedObjectResponseDto> {
     return this.uploadsService.uploadDishReviewPhoto(user.id, file)
+  }
+
+  private getPublicObjectKeyFromRequest (request: PublicObjectRequest) {
+    const path = (request.originalUrl || request.url).split('?')[0]
+    const marker = '/uploads/public/'
+    const markerIndex = path.indexOf(marker)
+    const encodedKey = markerIndex >= 0 ? path.slice(markerIndex + marker.length) : ''
+
+    if (!encodedKey) {
+      throw new BadRequestException('Uploaded object key is required.')
+    }
+
+    try {
+      return encodedKey.split('/').map((part: string) => decodeURIComponent(part)).join('/')
+    } catch {
+      throw new BadRequestException('Uploaded object key is invalid.')
+    }
   }
 }

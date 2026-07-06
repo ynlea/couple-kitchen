@@ -35,10 +35,12 @@
       <view v-if="recentOrders.length > 0" class="activity-list">
         <view v-for="order in recentOrders" :key="order.id" class="order-activity">
           <image
-            v-if="order.previewImageUrl"
+            v-if="shouldShowActivityOrderImage(order)"
+            :key="getActivityOrderImageKey(order)"
             class="order-activity__image"
-            :src="order.previewImageUrl"
+            :src="getActivityOrderImageSrc(order)"
             mode="aspectFill"
+            @error="markImageFailed(getActivityOrderImageKey(order))"
           />
           <view v-else class="order-activity__image order-activity__image--empty">
             <line-icon name="file" size="42rpx" />
@@ -72,10 +74,12 @@
           @tap="previewReviewPhoto(review)"
         >
           <image
-            v-if="getReviewImage(review)"
+            v-if="shouldShowReviewImage(review)"
+            :key="getReviewImageKey(review)"
             class="review-activity__image"
-            :src="getReviewImage(review)"
+            :src="getReviewImageSrc(review)"
             mode="aspectFill"
+            @error="markImageFailed(getReviewImageKey(review))"
           />
           <view v-else class="review-activity__image review-activity__image--empty">
             <line-icon name="note" size="42rpx" />
@@ -108,12 +112,16 @@ import { computed } from 'vue'
 import LineIcon from '../../components/line-icon/index.vue'
 import PageShell from '../../components/page-shell/index.vue'
 import { DISH_REVIEW_RATING_LABELS } from '../../constants/dish-reviews'
+import { useImageLoadFailures } from '../../hooks/use-image-load-failures'
 import { useHouseholdSpaceStore } from '../../stores/household-space'
 import type { HouseholdActivityReview } from '../../services/profile'
+import type { HouseholdActivityOrder } from '../../services/profile'
 import type { RuntimeOrderStatus } from '../../types/order'
 import { ensureMainPageAccess } from '../../utils/auth-routing'
+import { getDisplayImageUrl, getImageCacheKey } from '../../utils/image-url'
 
 const householdSpaceStore = useHouseholdSpaceStore()
+const { hasImageFailed, markImageFailed } = useImageLoadFailures()
 const ratingLabels = DISH_REVIEW_RATING_LABELS
 const statusLabels: Record<RuntimeOrderStatus, string> = {
   pending: '待处理',
@@ -165,6 +173,30 @@ async function loadActivity () {
 
 function getReviewImage (review: HouseholdActivityReview) {
   return review.photoUrl || review.dishImageUrl || ''
+}
+
+function getActivityOrderImageKey (order: HouseholdActivityOrder) {
+  return getImageCacheKey('activity-order', order.id, order.previewImageUrl)
+}
+
+function getActivityOrderImageSrc (order: HouseholdActivityOrder) {
+  return getDisplayImageUrl(order.previewImageUrl, order.id)
+}
+
+function shouldShowActivityOrderImage (order: HouseholdActivityOrder) {
+  return Boolean(order.previewImageUrl) && !hasImageFailed(getActivityOrderImageKey(order))
+}
+
+function getReviewImageKey (review: HouseholdActivityReview) {
+  return getImageCacheKey('activity-review', review.id, getReviewImage(review), review.updatedAt)
+}
+
+function getReviewImageSrc (review: HouseholdActivityReview) {
+  return getDisplayImageUrl(getReviewImage(review), review.updatedAt || review.id)
+}
+
+function shouldShowReviewImage (review: HouseholdActivityReview) {
+  return Boolean(getReviewImage(review)) && !hasImageFailed(getReviewImageKey(review))
 }
 
 function previewReviewPhoto (review: HouseholdActivityReview) {
@@ -251,18 +283,37 @@ function formatActivityDate (value: string) {
 
 .activity-hero {
   position: relative;
+  overflow: hidden;
   margin: 8rpx 32rpx 8rpx;
   padding: 32rpx;
-  background: var(--card);
+  background:
+    linear-gradient(135deg, rgba(255, 240, 244, 0.46), transparent 56%),
+    var(--card);
+  border-radius: 14rpx 42rpx 42rpx 14rpx;
 }
 
 .activity-hero::before {
   content: '';
   position: absolute;
   inset: 0;
-  border: 5rpx solid var(--border);
-  border-radius: 12rpx 40rpx 40rpx 12rpx;
-  box-shadow: 6rpx 6rpx 0 rgba(240, 150, 180, 0.1);
+  border: 4rpx solid var(--border);
+  border-radius: 14rpx 42rpx 42rpx 14rpx;
+  box-shadow: 6rpx 6rpx 0 var(--sakura-shadow);
+  pointer-events: none;
+}
+
+.activity-hero::after {
+  content: '';
+  position: absolute;
+  right: 18rpx;
+  bottom: 14rpx;
+  width: 108rpx;
+  height: 82rpx;
+  border-radius: 52% 48% 58% 42%;
+  background:
+    radial-gradient(circle at 32% 46%, rgba(247, 168, 189, 0.42) 0 13rpx, transparent 14rpx),
+    radial-gradient(circle at 62% 34%, rgba(255, 226, 232, 0.78) 0 15rpx, transparent 16rpx);
+  opacity: 0.62;
   pointer-events: none;
 }
 
@@ -319,7 +370,7 @@ function formatActivityDate (value: string) {
   padding: 18rpx 6rpx;
   border: 3rpx solid var(--border);
   border-radius: 8rpx 24rpx 24rpx 8rpx;
-  background: var(--gray-bg);
+  background: rgba(255, 250, 250, 0.74);
   text-align: center;
 }
 
@@ -350,7 +401,11 @@ function formatActivityDate (value: string) {
   gap: 18rpx;
   margin-bottom: 20rpx;
   padding: 20rpx;
-  background: var(--card);
+  overflow: hidden;
+  background:
+    linear-gradient(135deg, rgba(255, 240, 244, 0.42), transparent 58%),
+    var(--card);
+  border-radius: 14rpx 38rpx 38rpx 14rpx;
 }
 
 .order-activity::before,
@@ -359,8 +414,8 @@ function formatActivityDate (value: string) {
   position: absolute;
   inset: 0;
   border: 4rpx solid var(--border);
-  border-radius: 12rpx 34rpx 34rpx 12rpx;
-  box-shadow: 4rpx 4rpx 0 rgba(240, 150, 180, 0.08);
+  border-radius: 14rpx 38rpx 38rpx 14rpx;
+  box-shadow: 4rpx 4rpx 0 var(--sakura-shadow);
   pointer-events: none;
 }
 
@@ -371,6 +426,7 @@ function formatActivityDate (value: string) {
   width: 108rpx;
   height: 108rpx;
   flex-shrink: 0;
+  border: 3rpx solid var(--border);
   border-radius: 12rpx 28rpx 28rpx 12rpx;
   background: var(--gray-bg);
 }
@@ -476,6 +532,12 @@ function formatActivityDate (value: string) {
   gap: 10rpx;
   margin: 0 32rpx 20rpx;
   padding: 56rpx 24rpx;
+  border: 4rpx solid var(--border);
+  border-radius: 16rpx 40rpx 40rpx 16rpx;
+  background:
+    linear-gradient(135deg, rgba(255, 240, 244, 0.42), transparent 58%),
+    var(--card);
+  box-shadow: 5rpx 5rpx 0 var(--sakura-shadow);
   color: var(--text-muted);
   font-size: 24rpx;
   text-align: center;

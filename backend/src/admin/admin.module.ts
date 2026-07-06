@@ -1,0 +1,25 @@
+import { Module } from '@nestjs/common'
+import { AuthModule } from '../auth/auth.module'
+import { UploadsModule } from '../uploads/uploads.module'
+import { AdminAuthController } from './admin-auth.controller'
+import { AdminAuthService } from './admin-auth.service'
+import { AdminMenuController } from './admin-menu.controller'
+import { AdminMenuService } from './admin-menu.service'
+import { AdminUploadsController } from './admin-uploads.controller'
+
+@Module({
+  imports: [
+    AuthModule,
+    UploadsModule
+  ],
+  controllers: [
+    AdminAuthController,
+    AdminMenuController,
+    AdminUploadsController
+  ],
+  providers: [
+    AdminAuthService,
+    AdminMenuService
+  ]
+})
+export class AdminModule {}

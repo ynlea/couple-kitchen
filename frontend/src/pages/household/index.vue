@@ -151,17 +151,37 @@ function handleLogout () {
 .household-card {
   position: relative;
   width: 100%;
+  overflow: hidden;
   padding: 36rpx 32rpx 30rpx;
-  background: var(--card);
+  background:
+    linear-gradient(135deg, rgba(255, 240, 244, 0.46), transparent 56%),
+    var(--card);
+  border-radius: 16rpx 48rpx 48rpx 16rpx;
 }
 
 .household-card::before {
   content: '';
   position: absolute;
   inset: 0;
-  border: 5rpx solid var(--border);
+  border: 4rpx solid var(--border);
   border-radius: 16rpx 48rpx 48rpx 16rpx;
-  box-shadow: 8rpx 8rpx 0 rgba(240, 150, 180, 0.12);
+  box-shadow: 8rpx 8rpx 0 var(--sakura-shadow);
+  pointer-events: none;
+}
+
+.household-card::after {
+  content: '';
+  position: absolute;
+  right: 16rpx;
+  bottom: 12rpx;
+  width: 118rpx;
+  height: 88rpx;
+  border: 4rpx solid rgba(223, 111, 145, 0.12);
+  border-radius: 18rpx 36rpx 36rpx 18rpx;
+  background:
+    radial-gradient(circle at 36% 44%, rgba(247, 168, 189, 0.28) 0 14rpx, transparent 15rpx),
+    linear-gradient(135deg, rgba(255, 240, 244, 0.42), transparent 62%);
+  opacity: 0.42;
   pointer-events: none;
 }
 
@@ -207,7 +227,7 @@ function handleLogout () {
   padding: 8rpx;
   border: 3rpx solid var(--border);
   border-radius: 18rpx;
-  background: var(--gray-bg);
+  background: rgba(255, 250, 250, 0.76);
 }
 
 .household-tab {
@@ -222,7 +242,7 @@ function handleLogout () {
   background: var(--card);
   color: var(--primary);
   font-weight: 700;
-  box-shadow: var(--shadow-sm);
+  box-shadow: 3rpx 3rpx 0 var(--sakura-shadow);
 }
 
 .household-form {
@@ -241,8 +261,8 @@ function handleLogout () {
   height: 84rpx;
   padding: 0 24rpx;
   border: 4rpx solid var(--border);
-  border-radius: 18rpx;
-  background: var(--gray-bg);
+  border-radius: 16rpx 30rpx 30rpx 16rpx;
+  background: rgba(255, 250, 250, 0.8);
   color: var(--text);
   font-size: 28rpx;
 }
@@ -262,13 +282,13 @@ function handleLogout () {
   gap: 12rpx;
   margin-top: 24rpx;
   border: 5rpx solid var(--primary);
-  border-radius: 20rpx;
+  border-radius: 18rpx 32rpx 32rpx 18rpx;
   background: var(--primary);
   color: #fff;
   font-size: 28rpx;
   font-weight: 700;
   font-family: var(--font-body);
-  box-shadow: 5rpx 5rpx 0 rgba(240, 150, 180, 0.16);
+  box-shadow: 5rpx 5rpx 0 var(--sakura-shadow);
 }
 
 .household-submit[disabled] {

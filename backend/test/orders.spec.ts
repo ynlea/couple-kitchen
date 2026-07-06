@@ -1,4 +1,4 @@
-import { ConflictException, NotFoundException } from '@nestjs/common'
+import { BadRequestException, ConflictException, NotFoundException } from '@nestjs/common'
 import { DishReviewRating, OrderStatus } from '@prisma/client'
 import { CurrentSessionService } from '../src/auth/current-session.service'
 import { OrdersService } from '../src/orders/orders.service'
@@ -8,7 +8,7 @@ describe('OrdersService', () => {
   it('creates an order for the current household with item snapshots', async () => {
     const tx = {
       dish: {
-        findUnique: jest.fn().mockResolvedValue({
+        findFirst: jest.fn().mockResolvedValue({
           id: 'dish-1',
           name: 'Tomato Eggs',
           imageUrl: 'https://example.com/dish.jpg'
@@ -64,6 +64,38 @@ describe('OrdersService', () => {
         totalPrice: 56
       })
     }))
+    expect(tx.dish.findFirst).toHaveBeenCalledWith(expect.objectContaining({
+      where: {
+        id: 'dish-1',
+        isActive: true,
+        archivedAt: null,
+        category: {
+          householdId: 'household-1',
+          archivedAt: null
+        }
+      }
+    }))
+  })
+
+  it('rejects dishes that are not active in the current household menu', async () => {
+    const tx = {
+      dish: {
+        findFirst: jest.fn().mockResolvedValue(null)
+      }
+    }
+    const prisma = {
+      $transaction: jest.fn().mockImplementation(async callback => callback(tx))
+    } as unknown as PrismaService
+    const service = new OrdersService(prisma, createSessionService())
+
+    await expect(service.createOrder('user-1', {
+      items: [
+        {
+          dishId: 'dish-2',
+          quantity: 1
+        }
+      ]
+    })).rejects.toBeInstanceOf(BadRequestException)
   })
 
   it('lists only orders for the current household', async () => {

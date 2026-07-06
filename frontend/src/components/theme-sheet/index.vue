@@ -3,66 +3,38 @@
     <view class="theme-sheet" @tap.stop>
       <view class="theme-sheet__header">
         <view class="theme-sheet__heading">
-          <text class="theme-sheet__title">🎨 切换主题</text>
-          <text class="theme-sheet__desc">选择你喜欢的视觉风格</text>
+          <text class="theme-sheet__title">偏好设置</text>
+          <text class="theme-sheet__desc">当前使用手绘樱花主题</text>
         </view>
         <button class="theme-sheet__close" @tap="emit('close')">
-          <line-icon name="plus" size="32rpx" :stroke-width="2.4" />
+          <line-icon name="close" size="30rpx" :stroke-width="2.4" />
         </button>
       </view>
 
-      <scroll-view
-        :scroll-y="true"
-        :enable-flex="true"
-        class="theme-sheet__body"
-        :style="themeListStyle"
-      >
-        <view class="theme-sheet__list">
-          <button
-            v-for="option in options"
-            :key="option.name"
-            class="theme-opt"
-            :class="{
-              'theme-opt--active': option.name === currentTheme,
-              'theme-opt--kawaii': option.name === 'kawaii'
-            }"
-            @tap="emit('select', option.name)"
-          >
-            <view class="theme-opt__preview" :class="`theme-opt__preview--${option.name}`">
-              <text>{{ option.preview }}</text>
-            </view>
-            <view class="theme-opt__info">
-              <text class="theme-opt__name">{{ option.label }}</text>
-              <text class="theme-opt__text">{{ option.description }}</text>
-            </view>
-            <view class="theme-opt__check">
-              <line-icon
-                v-if="option.name === currentTheme"
-                name="check"
-                size="26rpx"
-                :stroke-width="3"
-              />
-            </view>
-          </button>
-
-          <view class="theme-opt theme-opt--disabled">
-            <view class="theme-opt__preview theme-opt__preview--coming">
-              <text>🌲</text>
-            </view>
-            <view class="theme-opt__info">
-              <text class="theme-opt__name">森林物语</text>
-              <text class="theme-opt__text">即将推出</text>
-            </view>
-            <text class="theme-opt__coming">开发中</text>
+      <view class="theme-sheet__body">
+        <view class="theme-opt theme-opt--active">
+          <image class="theme-opt__preview" :src="sakuraPreview" mode="aspectFit" />
+          <view class="theme-opt__info">
+            <text class="theme-opt__name">{{ activeOption.label }}</text>
+            <text class="theme-opt__text">{{ activeOption.description }}</text>
+          </view>
+          <view class="theme-opt__check">
+            <line-icon name="check" size="26rpx" :stroke-width="3" />
           </view>
         </view>
-      </scroll-view>
+
+        <view class="theme-note">
+          <line-icon name="heart" size="34rpx" />
+          <text>图标、卡片和底部导航已统一为手绘樱花风格。</text>
+        </view>
+      </view>
     </view>
   </view>
 </template>
 
 <script setup lang="ts">
-import { THEME_OPTIONS, type ThemeName } from '../../constants/theme'
+import sakuraPreview from '../../assets/theme/sakura/icons/sakura-cluster.png'
+import { DEFAULT_THEME, THEME_OPTIONS, type ThemeName } from '../../constants/theme'
 import LineIcon from '../line-icon/index.vue'
 
 defineProps<{
@@ -75,8 +47,7 @@ const emit = defineEmits<{
   select: [theme: ThemeName]
 }>()
 
-const options = THEME_OPTIONS
-const themeListStyle = 'height: calc(70vh - 176rpx - env(safe-area-inset-bottom));'
+const activeOption = THEME_OPTIONS.find(option => option.name === DEFAULT_THEME) ?? THEME_OPTIONS[0]
 </script>
 
 <style lang="scss">
@@ -87,20 +58,22 @@ const themeListStyle = 'height: calc(70vh - 176rpx - env(safe-area-inset-bottom)
   display: flex;
   align-items: flex-end;
   justify-content: center;
-  background: rgba(0, 0, 0, 0.2);
+  background: rgba(74, 46, 58, 0.22);
 }
 
 .theme-sheet {
   display: flex;
   flex-direction: column;
   width: 100%;
-  height: 70vh;
-  min-height: 0;
+  min-height: 420rpx;
   padding: 32rpx 32rpx calc(32rpx + env(safe-area-inset-bottom));
   overflow: hidden;
-  background: var(--card);
-  border: 5rpx solid var(--border);
-  border-radius: 32rpx 32rpx 0 0;
+  background:
+    linear-gradient(135deg, rgba(255, 240, 244, 0.5), transparent 56%),
+    var(--card);
+  border: 4rpx solid var(--border);
+  border-radius: 30rpx 30rpx 0 0;
+  box-shadow: var(--shadow-lg);
 }
 
 .theme-sheet__header {
@@ -141,16 +114,11 @@ const themeListStyle = 'height: calc(70vh - 176rpx - env(safe-area-inset-bottom)
   border-radius: 50%;
   background: var(--gray-bg);
   color: var(--text-secondary);
-  transform: rotate(45deg);
 }
 
 .theme-sheet__body {
   flex: 1;
   min-height: 0;
-}
-
-.theme-sheet__list {
-  padding-bottom: 24rpx;
 }
 
 .theme-opt {
@@ -160,8 +128,7 @@ const themeListStyle = 'height: calc(70vh - 176rpx - env(safe-area-inset-bottom)
   gap: 24rpx;
   width: 100%;
   padding: 28rpx 24rpx;
-  margin-bottom: 16rpx;
-  border-radius: 24rpx;
+  border-radius: 16rpx 36rpx 36rpx 16rpx;
   background: var(--surface);
   text-align: left;
 }
@@ -170,43 +137,22 @@ const themeListStyle = 'height: calc(70vh - 176rpx - env(safe-area-inset-bottom)
   content: '';
   position: absolute;
   inset: 0;
-  border: 5rpx solid var(--border);
-  border-radius: 24rpx;
+  border: 4rpx solid var(--border);
+  border-radius: 16rpx 36rpx 36rpx 16rpx;
   pointer-events: none;
 }
 
 .theme-opt--active::before {
   border-color: var(--primary);
-  box-shadow: 0 0 0 2rpx var(--primary-light);
+  box-shadow: 5rpx 5rpx 0 var(--sakura-shadow);
 }
 
 .theme-opt__preview {
-  display: flex;
   width: 96rpx;
   height: 96rpx;
   flex-shrink: 0;
-  align-items: center;
-  justify-content: center;
-  border-radius: 20rpx;
-  box-shadow: 0 4rpx 12rpx rgba(0, 0, 0, 0.08);
-  font-size: 40rpx;
-}
-
-.theme-opt__preview--default {
-  background: linear-gradient(135deg, #fff8f0, #f5a36a);
-}
-
-.theme-opt__preview--sakura {
-  background: linear-gradient(135deg, #fef0f4, #f5a3be);
-}
-
-.theme-opt__preview--kawaii {
-  border: 4rpx dashed #f58ba0;
-  background: linear-gradient(135deg, #fff0f3, #fbb0c0);
-}
-
-.theme-opt__preview--coming {
-  background: var(--gray-bg);
+  border-radius: 24rpx;
+  background: var(--primary-bg);
 }
 
 .theme-opt__info {
@@ -235,25 +181,23 @@ const themeListStyle = 'height: calc(70vh - 176rpx - env(safe-area-inset-bottom)
   flex-shrink: 0;
   align-items: center;
   justify-content: center;
-  border: 4rpx solid var(--border);
+  border: 4rpx solid var(--primary);
   border-radius: 50%;
-}
-
-.theme-opt--active .theme-opt__check {
-  border-color: var(--primary);
   background: var(--primary);
   color: #fff;
 }
 
-.theme-opt--disabled {
-  opacity: 0.45;
-}
-
-.theme-opt__coming {
-  padding: 6rpx 16rpx;
-  border-radius: 20rpx;
-  background: var(--gray);
-  color: #fff;
-  font-size: 20rpx;
+.theme-note {
+  display: flex;
+  align-items: center;
+  gap: 14rpx;
+  margin-top: 20rpx;
+  padding: 18rpx 20rpx;
+  border: 3rpx dashed var(--border);
+  border-radius: 18rpx 32rpx 32rpx 18rpx;
+  background: var(--gray-bg);
+  color: var(--text-secondary);
+  font-size: 23rpx;
+  line-height: 1.45;
 }
 </style>

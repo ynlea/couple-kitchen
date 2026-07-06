@@ -1,7 +1,7 @@
 import Taro from '@tarojs/taro'
 import { defineStore } from 'pinia'
 import { computed, ref } from 'vue'
-import { THEME_OPTIONS, THEME_STORAGE_KEY, type ThemeName } from '../constants/theme'
+import { DEFAULT_THEME, THEME_OPTIONS, THEME_STORAGE_KEY, type ThemeName } from '../constants/theme'
 
 function getInitialTheme (): ThemeName {
   try {
@@ -12,7 +12,7 @@ function getInitialTheme (): ThemeName {
   } catch (error) {
     console.warn('Failed to read theme.', error)
   }
-  return 'default'
+  return DEFAULT_THEME
 }
 
 export const useThemeStore = defineStore('theme', () => {
@@ -23,8 +23,9 @@ export const useThemeStore = defineStore('theme', () => {
   })
 
   function setTheme (theme: ThemeName) {
-    currentTheme.value = theme
-    Taro.setStorageSync(THEME_STORAGE_KEY, theme)
+    const nextTheme = THEME_OPTIONS.some(option => option.name === theme) ? theme : DEFAULT_THEME
+    currentTheme.value = nextTheme
+    Taro.setStorageSync(THEME_STORAGE_KEY, nextTheme)
   }
 
   return {

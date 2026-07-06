@@ -30,8 +30,8 @@
 
       <view v-else-if="isMenuEmpty" class="menu-state">
         <line-icon class="menu-state__icon" name="note" size="72rpx" />
-        <text class="menu-state__title">暂时还没有菜单</text>
-        <text class="menu-state__desc">等后端同步菜品后，这里会显示真实菜单</text>
+        <text class="menu-state__title">菜单还是空的</text>
+        <text class="menu-state__desc">请先在 Web 管理端创建分类和菜品，刷新后这里会显示可点菜单</text>
         <button
           class="menu-state__action"
           :disabled="menuStore.isLoading"
@@ -93,7 +93,15 @@
           <button class="dish-detail__close" @tap="closeDishDetail" aria-label="关闭">
             <line-icon name="close" size="30rpx" />
           </button>
-          <image class="dish-detail__hero" :src="selectedDish.imageUrl" mode="aspectFill" />
+          <image
+            v-if="selectedDish.imageUrl"
+            class="dish-detail__hero"
+            :src="selectedDish.imageUrl"
+            mode="aspectFill"
+          />
+          <view v-else class="dish-detail__hero dish-detail__hero--empty">
+            <line-icon name="note" size="72rpx" />
+          </view>
           <view class="dish-detail__content">
             <text class="dish-detail__name">{{ selectedDish.name }}</text>
             <text class="dish-detail__desc">{{ selectedDish.description }}</text>
@@ -115,11 +123,16 @@
                 @tap="previewDishReview(review)"
               >
                 <image
-                  v-if="review.photoUrl"
+                  v-if="shouldShowDishReviewPhoto(review)"
+                  :key="getDishReviewPhotoKey(review)"
                   class="dish-history__photo"
-                  :src="review.photoUrl"
+                  :src="getDishReviewPhotoSrc(review)"
                   mode="aspectFill"
+                  @error="markImageFailed(getDishReviewPhotoKey(review))"
                 />
+                <view v-else-if="review.photoUrl" class="dish-history__photo dish-history__photo--empty">
+                  <line-icon name="note" size="40rpx" />
+                </view>
                 <view class="dish-history__body">
                   <view class="dish-history__meta">
                     <text v-if="review.rating" class="dish-history__rating">{{ ratingLabels[review.rating] }}</text>
@@ -163,7 +176,15 @@
             </view>
             <view class="cart-list">
               <view v-for="item in cartStore.cartItems" :key="item.id" class="cart-item">
-                <image class="cart-item__thumb" :src="item.imageUrl" mode="aspectFill" />
+                <image
+                  v-if="item.imageUrl"
+                  class="cart-item__thumb"
+                  :src="item.imageUrl"
+                  mode="aspectFill"
+                />
+                <view v-else class="cart-item__thumb cart-item__thumb--empty">
+                  <line-icon name="note" size="34rpx" />
+                </view>
                 <view class="cart-item__info">
                   <text class="cart-item__name">{{ item.name }}</text>
                 </view>
@@ -198,6 +219,7 @@ import DishCard from '../../components/dish-card/index.vue'
 import LineIcon from '../../components/line-icon/index.vue'
 import PageShell from '../../components/page-shell/index.vue'
 import { DISH_REVIEW_RATING_LABELS } from '../../constants/dish-reviews'
+import { useImageLoadFailures } from '../../hooks/use-image-load-failures'
 import { useCartStore } from '../../stores/cart'
 import { useDishReviewStore } from '../../stores/dish-reviews'
 import { useMenuStore } from '../../stores/menu'
@@ -205,11 +227,13 @@ import { useOrderStore } from '../../stores/orders'
 import type { DishReview } from '../../types/dish-review'
 import type { Dish } from '../../types/dish'
 import { ensureMainPageAccess } from '../../utils/auth-routing'
+import { getDisplayImageUrl, getImageCacheKey } from '../../utils/image-url'
 
 const cartStore = useCartStore()
 const dishReviewStore = useDishReviewStore()
 const menuStore = useMenuStore()
 const orderStore = useOrderStore()
+const { hasImageFailed, markImageFailed } = useImageLoadFailures()
 const categories = computed(() => menuStore.categories)
 const date = computed(() => menuStore.date)
 const activeCategoryId = ref(categories.value[0]?.id ?? '')
@@ -252,7 +276,8 @@ async function loadMenu () {
   if (!allowed) return
 
   try {
-    await menuStore.loadMenu()
+    const loadedCategories = await menuStore.loadMenu()
+    cartStore.removeUnavailableDishes(getAvailableDishIds(loadedCategories))
   } catch {
     return
   }
@@ -272,6 +297,12 @@ function increaseDish (dishId: string) {
 
 function decreaseDish (dishId: string) {
   cartStore.changeQuantity(dishId, -1)
+}
+
+function getAvailableDishIds (nextCategories = categories.value) {
+  return nextCategories.flatMap(category => {
+    return category.dishes.map(dish => dish.id)
+  })
 }
 
 function openDishDetail (dishId: string) {
@@ -355,6 +386,18 @@ function formatReviewDate (value: string) {
   return `${month}月${day}日 ${hour}:${minute}`
 }
 
+function getDishReviewPhotoKey (review: DishReview) {
+  return getImageCacheKey('dish-review', review.id, review.photoUrl, review.updatedAt)
+}
+
+function getDishReviewPhotoSrc (review: DishReview) {
+  return getDisplayImageUrl(review.photoUrl, review.updatedAt || review.id)
+}
+
+function shouldShowDishReviewPhoto (review: DishReview) {
+  return Boolean(review.photoUrl) && !hasImageFailed(getDishReviewPhotoKey(review))
+}
+
 function previewDishReview (review: DishReview) {
   if (!review.photoUrl) {
     Taro.showToast({
@@ -379,11 +422,26 @@ function previewDishReview (review: DishReview) {
 .menu-header {
   flex-shrink: 0;
   display: flex;
-  height: 72rpx;
+  position: relative;
+  height: 82rpx;
   align-items: center;
   justify-content: space-between;
   gap: 16rpx;
-  padding: 8rpx 32rpx 0;
+  padding: 10rpx 32rpx 0;
+}
+
+.menu-header::before {
+  content: '';
+  position: absolute;
+  left: 18rpx;
+  bottom: -18rpx;
+  width: 112rpx;
+  height: 44rpx;
+  border-top: 4rpx dashed rgba(223, 111, 145, 0.32);
+  border-radius: 50%;
+  box-shadow: 22rpx 8rpx 0 -8rpx rgba(247, 168, 189, 0.5);
+  opacity: 0.72;
+  pointer-events: none;
 }
 
 .menu-header__title {
@@ -393,8 +451,15 @@ function previewDishReview (review: DishReview) {
 }
 
 .menu-header__title::before {
-  content: '🌸 ';
-  font-size: 24rpx;
+  content: '';
+  display: inline-block;
+  width: 34rpx;
+  height: 34rpx;
+  margin-right: 8rpx;
+  border-radius: 60% 40% 64% 36%;
+  background: rgba(247, 168, 189, 0.62);
+  transform: rotate(-18deg);
+  vertical-align: -4rpx;
 }
 
 .menu-header__date {
@@ -405,10 +470,13 @@ function previewDishReview (review: DishReview) {
 
 .menu-header__search {
   display: flex;
-  width: 48rpx;
-  height: 48rpx;
+  width: 56rpx;
+  height: 56rpx;
   align-items: center;
   justify-content: center;
+  border: 3rpx solid var(--border);
+  border-radius: 50%;
+  background: rgba(255, 253, 249, 0.72);
   color: var(--text-secondary);
 }
 
@@ -482,28 +550,36 @@ function previewDishReview (review: DishReview) {
 }
 
 .sidebar {
-  width: 160rpx;
+  width: 166rpx;
   height: 100%;
   flex-shrink: 0;
-  padding: 16rpx 0;
-  background: var(--surface);
+  padding: 16rpx 10rpx 18rpx 12rpx;
+  background:
+    linear-gradient(180deg, rgba(255, 240, 244, 0.4), transparent 64%),
+    rgba(255, 253, 249, 0.88);
   border-right: 2rpx solid var(--border);
 }
 
 .sidebar-item {
   width: 100%;
-  padding: 20rpx 12rpx;
-  border-right: 6rpx solid transparent;
+  min-height: 72rpx;
+  padding: 16rpx 10rpx;
+  margin-bottom: 10rpx;
+  border: 3rpx solid transparent;
+  border-radius: 14rpx 28rpx 28rpx 14rpx;
   color: var(--text-secondary);
   text-align: center;
   font-size: 24rpx;
   font-family: var(--font-body);
+  line-height: 1.25;
 }
 
 .sidebar-item--active {
-  border-right-color: var(--primary);
+  border-color: var(--border-strong);
+  background: var(--primary-bg);
   color: var(--primary);
-  font-weight: 600;
+  font-weight: 700;
+  box-shadow: 3rpx 3rpx 0 var(--sakura-shadow);
 }
 
 .menu-content {
@@ -519,11 +595,23 @@ function previewDishReview (review: DishReview) {
 }
 
 .category-title {
-  display: block;
-  padding: 12rpx 0 12rpx;
+  display: flex;
+  align-items: center;
+  gap: 8rpx;
+  padding: 14rpx 0 14rpx;
   font-size: 30rpx;
-  font-weight: 600;
+  font-weight: 700;
   color: var(--text);
+}
+
+.category-title::before {
+  content: '';
+  width: 28rpx;
+  height: 28rpx;
+  border-radius: 60% 40% 64% 36%;
+  background: rgba(247, 168, 189, 0.54);
+  transform: rotate(-16deg);
+  opacity: 0.8;
 }
 
 .dish-detail-mask {
@@ -541,9 +629,27 @@ function previewDishReview (review: DishReview) {
   width: 100%;
   max-height: 82vh;
   overflow: hidden;
+  border: 4rpx solid var(--border);
   border-radius: 24rpx 48rpx 24rpx 48rpx;
-  background: var(--card);
+  background:
+    linear-gradient(135deg, rgba(255, 240, 244, 0.46), transparent 56%),
+    var(--card);
   box-shadow: var(--shadow-lg);
+}
+
+.dish-detail::after {
+  content: '';
+  position: absolute;
+  right: 18rpx;
+  bottom: 18rpx;
+  width: 108rpx;
+  height: 84rpx;
+  border-radius: 52% 48% 58% 42%;
+  background:
+    radial-gradient(circle at 32% 46%, rgba(247, 168, 189, 0.42) 0 13rpx, transparent 14rpx),
+    radial-gradient(circle at 62% 34%, rgba(255, 226, 232, 0.78) 0 15rpx, transparent 16rpx);
+  opacity: 0.62;
+  pointer-events: none;
 }
 
 .dish-detail__close {
@@ -568,6 +674,13 @@ function previewDishReview (review: DishReview) {
   width: 100%;
   height: 300rpx;
   background: var(--gray-bg);
+}
+
+.dish-detail__hero--empty {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  color: var(--text-muted);
 }
 
 .dish-detail__content {
@@ -639,9 +752,11 @@ function previewDishReview (review: DishReview) {
   gap: 18rpx;
   margin-bottom: 18rpx;
   padding: 18rpx;
-  border: 4rpx solid var(--border);
+  border: 3rpx solid var(--border);
   border-radius: 12rpx 32rpx 32rpx 12rpx;
-  background: var(--gray-bg);
+  background:
+    linear-gradient(135deg, rgba(255, 240, 244, 0.36), transparent 60%),
+    var(--gray-bg);
 }
 
 .dish-history__item--photo {
@@ -654,6 +769,13 @@ function previewDishReview (review: DishReview) {
   flex-shrink: 0;
   border-radius: 10rpx 26rpx 26rpx 10rpx;
   background: var(--surface);
+}
+
+.dish-history__photo--empty {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  color: var(--text-muted);
 }
 
 .dish-history__body {
@@ -702,6 +824,9 @@ function previewDishReview (review: DishReview) {
   gap: 10rpx;
   margin-top: 18rpx;
   padding: 52rpx 24rpx;
+  border: 3rpx dashed var(--border);
+  border-radius: 18rpx 36rpx 36rpx 18rpx;
+  background: var(--gray-bg);
   color: var(--text-muted);
   font-size: 24rpx;
   text-align: center;
@@ -714,8 +839,11 @@ function previewDishReview (review: DishReview) {
   left: 0;
   z-index: 100;
   height: var(--cart-height);
-  background: var(--surface);
-  border-top: 2rpx solid var(--border);
+  background:
+    linear-gradient(135deg, rgba(255, 240, 244, 0.42), transparent 58%),
+    rgba(255, 253, 249, 0.98);
+  border-top: 4rpx solid var(--border);
+  box-shadow: 0 -8rpx 24rpx rgba(118, 63, 82, 0.08);
 }
 
 .cart-bar {
@@ -729,24 +857,45 @@ function previewDishReview (review: DishReview) {
 }
 
 .cart-icon {
+  position: relative;
   display: flex;
   align-items: center;
-  gap: 10rpx;
-  min-width: 92rpx;
-  min-height: 64rpx;
-  justify-content: flex-start;
+  width: 94rpx;
+  height: 84rpx;
+  justify-content: center;
   color: var(--text-secondary);
   overflow: visible;
 }
 
+.cart-icon::before {
+  content: '';
+  position: absolute;
+  inset: -12rpx;
+  border: 4rpx solid rgba(232, 168, 184, 0.52);
+  border-radius: 50%;
+  background: rgba(255, 240, 244, 0.48);
+  box-shadow:
+    inset 0 0 0 4rpx rgba(255, 253, 249, 0.7),
+    3rpx 3rpx 0 var(--sakura-shadow);
+  opacity: 0.92;
+  pointer-events: none;
+}
+
 .cart-icon__glyph {
+  position: relative;
+  z-index: 1;
   color: var(--text-secondary);
   overflow: visible;
 }
 
 .cart-count {
+  position: absolute;
+  top: 4rpx;
+  right: 2rpx;
+  z-index: 2;
   width: 36rpx;
   height: 36rpx;
+  border: 3rpx solid var(--card);
   border-radius: 50%;
   background: var(--primary);
   color: #fff;
@@ -765,17 +914,18 @@ function previewDishReview (review: DishReview) {
 .btn-submit {
   padding: 16rpx 32rpx;
   border: 5rpx solid var(--primary);
-  border-radius: 20rpx;
-  background: var(--card);
-  color: var(--primary);
+  border-radius: 18rpx 30rpx 30rpx 18rpx;
+  background: var(--primary);
+  color: #fff;
   font-size: 24rpx;
-  font-weight: 600;
+  font-weight: 700;
   font-family: var(--font-body);
-  box-shadow: 4rpx 4rpx 0 rgba(240, 150, 180, 0.15);
+  box-shadow: 4rpx 4rpx 0 var(--sakura-shadow);
 }
 
 .btn-submit--disabled {
   border-color: var(--gray);
+  background: var(--gray-bg);
   color: var(--text-muted);
   box-shadow: none;
 }
@@ -787,7 +937,9 @@ function previewDishReview (review: DishReview) {
   left: 0;
   max-height: 760rpx;
   overflow-y: auto;
-  background: var(--card);
+  background:
+    linear-gradient(135deg, rgba(255, 240, 244, 0.46), transparent 56%),
+    var(--card);
   border-radius: 32rpx 32rpx 0 0;
   box-shadow: var(--shadow-lg);
 }
@@ -847,9 +999,17 @@ function previewDishReview (review: DishReview) {
 .cart-item__thumb {
   width: 80rpx;
   height: 80rpx;
-  border-radius: 16rpx;
+  border: 3rpx solid var(--border);
+  border-radius: 10rpx 24rpx 24rpx 10rpx;
   background: var(--gray-bg);
   flex-shrink: 0;
+}
+
+.cart-item__thumb--empty {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  color: var(--text-muted);
 }
 
 .cart-item__info {
@@ -866,21 +1026,26 @@ function previewDishReview (review: DishReview) {
 .cart-item__actions {
   display: flex;
   align-items: center;
-  gap: 6rpx;
+  gap: 8rpx;
   flex-shrink: 0;
+  padding: 4rpx;
+  border: 3rpx solid rgba(241, 214, 221, 0.78);
+  border-radius: 999rpx;
+  background: rgba(255, 250, 250, 0.8);
 }
 
 .qty-btn {
   display: flex;
-  width: 52rpx;
-  height: 52rpx;
+  width: 48rpx;
+  height: 48rpx;
   align-items: center;
   justify-content: center;
-  border: 4rpx solid var(--border);
-  border-radius: 12rpx;
-  background: var(--card);
+  border: 3rpx solid var(--border-strong);
+  border-radius: 50%;
+  background: var(--primary-bg);
   color: var(--primary);
-  font-size: 30rpx;
+  font-size: 28rpx;
+  font-weight: 800;
   line-height: 1;
 }
 
@@ -899,10 +1064,10 @@ function previewDishReview (review: DishReview) {
   height: 52rpx;
   align-items: center;
   justify-content: center;
-  border: 4rpx solid var(--border);
-  border-radius: 12rpx;
+  border: 3rpx solid var(--border);
+  border-radius: 50%;
   background: var(--gray-bg);
-  color: var(--gray);
+  color: var(--text-muted);
   font-size: 24rpx;
   line-height: 1;
 }

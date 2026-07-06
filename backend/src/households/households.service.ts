@@ -1,6 +1,7 @@
 import { randomInt } from 'node:crypto'
 import { ConflictException, ForbiddenException, Injectable, NotFoundException } from '@nestjs/common'
 import { HouseholdRole, OrderStatus, Prisma } from '@prisma/client'
+import { AdminCredentialService } from '../auth/admin-credential.service'
 import { CurrentSessionService } from '../auth/current-session.service'
 import { HouseholdSummaryDto } from '../auth/dto/auth-session-response.dto'
 import { PrismaService } from '../prisma/prisma.service'
@@ -44,7 +45,8 @@ type ActivityReviewRecord = Prisma.DishReviewGetPayload<{
 export class HouseholdsService {
   constructor (
     private readonly prisma: PrismaService,
-    private readonly currentSessionService: CurrentSessionService
+    private readonly currentSessionService: CurrentSessionService,
+    private readonly adminCredentialService: AdminCredentialService = new AdminCredentialService()
   ) {}
 
   async createHousehold (userId: string, dto: CreateHouseholdDto): Promise<HouseholdSummaryDto> {
@@ -214,6 +216,29 @@ export class HouseholdsService {
       name: household.name,
       role: HouseholdRole.owner,
       inviteCode: household.inviteCode
+    }
+  }
+
+  async setAdminCredential (userId: string, credential: string): Promise<{ updatedAt: string }> {
+    const currentMembership = await this.getCurrentMembershipOrThrow(userId)
+
+    if (currentMembership.role !== HouseholdRole.owner) {
+      throw new ForbiddenException('Only the household owner can set Web admin credentials.')
+    }
+
+    const household = await this.prisma.household.update({
+      where: { id: currentMembership.householdId },
+      data: {
+        adminCredentialHash: this.adminCredentialService.hashCredential(credential),
+        adminCredentialUpdatedAt: new Date()
+      },
+      select: {
+        adminCredentialUpdatedAt: true
+      }
+    })
+
+    return {
+      updatedAt: (household.adminCredentialUpdatedAt ?? new Date()).toISOString()
     }
   }
 

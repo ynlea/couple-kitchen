@@ -1,7 +1,10 @@
 <template>
   <view class="dish-card" @tap="emit('open', dish.id)">
     <view class="dish-card__image-wrap">
-      <image class="dish-card__image" :src="dish.imageUrl" mode="aspectFill" />
+      <image v-if="dish.imageUrl" class="dish-card__image" :src="dish.imageUrl" mode="aspectFill" />
+      <view v-else class="dish-card__image-empty">
+        <line-icon name="note" size="42rpx" />
+      </view>
     </view>
 
     <view class="dish-card__content">
@@ -49,32 +52,37 @@ const emit = defineEmits<{
   width: 100%;
   min-width: 0;
   align-items: center;
-  gap: 16rpx;
-  padding: 18rpx;
-  margin-bottom: 20rpx;
-  background: var(--card);
+  gap: 18rpx;
+  padding: 18rpx 16rpx;
+  margin-bottom: 22rpx;
+  background:
+    linear-gradient(135deg, rgba(255, 240, 244, 0.48), transparent 56%),
+    var(--card);
+  border-radius: 14rpx 42rpx 42rpx 14rpx;
 }
 
 .dish-card::before {
   content: '';
   position: absolute;
   inset: 0;
-  border: 5rpx solid var(--border);
-  border-radius: 12rpx 44rpx 44rpx 12rpx;
-  box-shadow: 6rpx 6rpx 0 rgba(240, 150, 180, 0.15);
+  border: 4rpx solid var(--border);
+  border-radius: 14rpx 42rpx 42rpx 14rpx;
+  box-shadow: 6rpx 6rpx 0 var(--sakura-shadow);
   pointer-events: none;
 }
 
 .dish-card::after {
   content: '';
   position: absolute;
-  top: 6rpx;
-  right: -2rpx;
-  bottom: -2rpx;
-  left: 6rpx;
-  z-index: -1;
-  border: 2rpx solid rgba(255, 200, 210, 0.3);
-  border-radius: 12rpx 44rpx 44rpx 12rpx;
+  right: 10rpx;
+  bottom: 8rpx;
+  width: 56rpx;
+  height: 48rpx;
+  border-radius: 54% 46% 58% 42%;
+  background:
+    radial-gradient(circle at 36% 50%, rgba(247, 168, 189, 0.48) 0 9rpx, transparent 10rpx),
+    radial-gradient(circle at 62% 34%, rgba(255, 226, 232, 0.78) 0 10rpx, transparent 11rpx);
+  opacity: 0.72;
   pointer-events: none;
 }
 
@@ -85,14 +93,24 @@ const emit = defineEmits<{
   width: 144rpx;
   height: 144rpx;
   overflow: hidden;
-  border: 3rpx solid var(--border);
-  border-radius: 8rpx 28rpx 28rpx 8rpx;
+  border: 4rpx solid rgba(241, 214, 221, 0.92);
+  border-radius: 10rpx 30rpx 30rpx 10rpx;
   background: var(--gray-bg);
+  box-shadow: inset 0 0 0 3rpx rgba(255, 255, 255, 0.48);
 }
 
 .dish-card__image {
   width: 100%;
   height: 100%;
+}
+
+.dish-card__image-empty {
+  display: flex;
+  width: 100%;
+  height: 100%;
+  align-items: center;
+  justify-content: center;
+  color: var(--text-muted);
 }
 
 .dish-card__content {
@@ -146,17 +164,35 @@ const emit = defineEmits<{
 }
 
 .dish-add {
+  position: relative;
   display: flex;
   width: 68rpx;
   height: 68rpx;
   align-items: center;
   justify-content: center;
-  border: 4rpx solid #fff;
-  border-radius: 16rpx;
-  background: var(--primary);
-  box-shadow: 0 4rpx 12rpx rgba(240, 150, 180, 0.3);
+  overflow: visible;
+  border: 0;
+  border-radius: 50%;
+  background: transparent;
+  box-shadow: none;
   color: #fff;
   line-height: 1;
+}
+
+.dish-add::before {
+  content: '';
+  position: absolute;
+  width: 60rpx;
+  height: 60rpx;
+  border: 4rpx solid var(--border-strong);
+  border-radius: 50%;
+  background: var(--primary-bg);
+  box-shadow: 3rpx 3rpx 0 var(--sakura-shadow);
+}
+
+.dish-add .line-icon {
+  position: relative;
+  z-index: 1;
 }
 
 .stepper {
@@ -164,21 +200,27 @@ const emit = defineEmits<{
   width: 150rpx;
   align-items: center;
   justify-content: flex-end;
-  gap: 6rpx;
+  gap: 8rpx;
+  padding: 4rpx;
+  border: 3rpx solid rgba(241, 214, 221, 0.82);
+  border-radius: 999rpx;
+  background: rgba(255, 250, 250, 0.8);
 }
 
 .stepper__button {
   display: flex;
-  width: 52rpx;
-  height: 52rpx;
+  width: 48rpx;
+  height: 48rpx;
   align-items: center;
   justify-content: center;
-  border: 4rpx solid var(--border);
-  border-radius: 12rpx;
-  background: var(--card);
+  border: 3rpx solid var(--border-strong);
+  border-radius: 50%;
+  background: var(--primary-bg);
   color: var(--primary);
-  font-size: 30rpx;
+  font-size: 28rpx;
+  font-weight: 800;
   line-height: 1;
+  box-shadow: 2rpx 2rpx 0 rgba(223, 111, 145, 0.12);
 }
 
 .stepper__count {

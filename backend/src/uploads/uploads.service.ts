@@ -6,13 +6,14 @@ import {
 } from '@nestjs/common'
 import {
   CreateBucketCommand,
+  GetObjectCommand,
   HeadBucketCommand,
   PutBucketPolicyCommand,
   PutObjectCommand,
   S3Client,
   S3ServiceException
 } from '@aws-sdk/client-s3'
-import type { Buffer } from 'buffer'
+import { Buffer } from 'buffer'
 import { randomUUID } from 'crypto'
 import { CurrentSessionService } from '../auth/current-session.service'
 import { PrismaService } from '../prisma/prisma.service'
@@ -23,6 +24,12 @@ export interface UploadedReviewPhoto {
   mimetype: string
   originalname: string
   size: number
+}
+
+export interface PublicUploadedObject {
+  buffer: Buffer
+  contentType: string
+  size: number | undefined
 }
 
 const DEFAULT_BUCKET = 'couple-meal'
@@ -88,6 +95,37 @@ export class UploadsService {
     }
   }
 
+  async uploadDishImageForAdmin (
+    householdId: string,
+    file: UploadedReviewPhoto | undefined
+  ): Promise<UploadedObjectResponseDto> {
+    this.validateFile(file)
+
+    const objectKey = this.createObjectKey(householdId, file, 'dish-images')
+    await this.putObject(objectKey, file)
+
+    const uploadedObject = await this.prisma.uploadedObject.create({
+      data: {
+        householdId,
+        ownerUserId: null,
+        bucket: this.bucket,
+        objectKey,
+        contentType: file.mimetype,
+        size: file.size
+      }
+    })
+
+    return {
+      id: uploadedObject.id,
+      bucket: uploadedObject.bucket,
+      objectKey: uploadedObject.objectKey,
+      url: this.getPublicUrl(uploadedObject.objectKey),
+      contentType: uploadedObject.contentType,
+      size: uploadedObject.size,
+      createdAt: uploadedObject.createdAt.toISOString()
+    }
+  }
+
   getBucketName () {
     return this.bucket
   }
@@ -96,6 +134,34 @@ export class UploadsService {
     const normalizedBase = this.getPublicBaseUrl().replace(/\/$/, '')
     const encodedKey = objectKey.split('/').map(part => encodeURIComponent(part)).join('/')
     return `${normalizedBase}/${encodedKey}`
+  }
+
+  async getPublicObject (objectKey: string): Promise<PublicUploadedObject> {
+    const normalizedKey = this.normalizePublicObjectKey(objectKey)
+
+    try {
+      const object = await this.s3Client.send(new GetObjectCommand({
+        Bucket: this.bucket,
+        Key: normalizedKey
+      }))
+      const body = object.Body
+
+      if (!body || typeof body.transformToByteArray !== 'function') {
+        throw new InternalServerErrorException('Uploaded object body is unavailable.')
+      }
+
+      return {
+        buffer: Buffer.from(await body.transformToByteArray()),
+        contentType: object.ContentType ?? 'application/octet-stream',
+        size: object.ContentLength
+      }
+    } catch (error) {
+      if (this.isMissingObjectError(error)) {
+        throw new NotFoundException('Uploaded object not found.')
+      }
+
+      throw error
+    }
   }
 
   async findScopedObject (householdId: string, objectKey: string) {
@@ -229,16 +295,43 @@ export class UploadsService {
       (error.name === 'BucketAlreadyOwnedByYou' || error.name === 'BucketAlreadyExists')
   }
 
+  private isMissingObjectError (error: unknown) {
+    return error instanceof S3ServiceException &&
+      (error.name === 'NoSuchKey' || error.name === 'NotFound' || error.$metadata.httpStatusCode === 404)
+  }
+
   private shouldRetryWithoutAcl (error: unknown) {
     return error instanceof S3ServiceException &&
       (error.name === 'AccessControlListNotSupported' || error.name === 'NotImplemented')
   }
 
-  private createObjectKey (householdId: string, file: UploadedReviewPhoto) {
+  private normalizePublicObjectKey (objectKey: string) {
+    const normalized = objectKey
+      .split('/')
+      .map(part => part.trim())
+      .filter(Boolean)
+      .join('/')
+
+    if (!normalized || normalized.startsWith('/') || normalized.includes('..')) {
+      throw new BadRequestException('Uploaded object key is invalid.')
+    }
+
+    if (!normalized.startsWith('households/')) {
+      throw new BadRequestException('Uploaded object key is invalid.')
+    }
+
+    return normalized
+  }
+
+  private createObjectKey (
+    householdId: string,
+    file: UploadedReviewPhoto,
+    folder = 'dish-reviews'
+  ) {
     const now = new Date()
     const year = now.getFullYear()
     const month = String(now.getMonth() + 1).padStart(2, '0')
-    return `households/${householdId}/dish-reviews/${year}-${month}/${randomUUID()}${this.getFileExtension(file)}`
+    return `households/${householdId}/${folder}/${year}-${month}/${randomUUID()}${this.getFileExtension(file)}`
   }
 
   private getFileExtension (file: UploadedReviewPhoto) {

@@ -14,8 +14,6 @@ import { OrderResponseDto } from './dto/order-response.dto'
 
 const ESTIMATED_UNIT_PRICE = 28
 const DEFAULT_MEAL_LABEL = '今日点餐'
-const SYSTEM_SNAPSHOT_CATEGORY_ID = 'system-menu-snapshots'
-const SYSTEM_SNAPSHOT_CATEGORY_NAME = 'Menu snapshots'
 const TERMINAL_STATUSES = new Set<OrderStatus>([
   OrderStatus.done,
   OrderStatus.cancelled
@@ -50,7 +48,9 @@ export class OrdersService {
     const membership = await this.getCurrentMembershipOrThrow(userId)
 
     const order = await this.prisma.$transaction(async tx => {
-      const items = await Promise.all(dto.items.map(item => this.resolveOrderItem(tx, item)))
+      const items = await Promise.all(dto.items.map(item => {
+        return this.resolveOrderItem(tx, membership.householdId, item)
+      }))
       const totalPrice = items.reduce((sum, item) => {
         return sum + item.unitPrice * item.quantity
       }, 0)
@@ -195,61 +195,18 @@ export class OrdersService {
 
   private async resolveOrderItem (
     tx: Prisma.TransactionClient,
+    householdId: string,
     dto: CreateOrderItemDto
   ): Promise<ResolvedOrderItem> {
-    const existingDish = await tx.dish.findUnique({
+    const existingDish = await tx.dish.findFirst({
       where: {
-        id: dto.dishId
-      },
-      select: {
-        id: true,
-        name: true,
-        imageUrl: true
-      }
-    })
-
-    if (existingDish) {
-      return {
-        dishId: existingDish.id,
-        dishNameSnapshot: existingDish.name,
-        dishImageSnapshot: existingDish.imageUrl,
-        quantity: dto.quantity,
-        unitPrice: ESTIMATED_UNIT_PRICE
-      }
-    }
-
-    const name = this.normalizeText(dto.name)
-
-    if (!name) {
-      throw new BadRequestException('Dish snapshot name is required.')
-    }
-
-    const category = await tx.dishCategory.upsert({
-      where: {
-        id: SYSTEM_SNAPSHOT_CATEGORY_ID
-      },
-      update: {},
-      create: {
-        id: SYSTEM_SNAPSHOT_CATEGORY_ID,
-        householdId: null,
-        name: SYSTEM_SNAPSHOT_CATEGORY_NAME,
-        sortOrder: 9999
-      },
-      select: {
-        id: true
-      }
-    })
-
-    const dish = await tx.dish.create({
-      data: {
         id: dto.dishId,
-        categoryId: category.id,
-        name,
-        description: 'Imported from an order snapshot.',
-        imageUrl: this.normalizeText(dto.imageUrl),
-        tags: [],
-        sortOrder: 0,
-        isActive: true
+        isActive: true,
+        archivedAt: null,
+        category: {
+          householdId,
+          archivedAt: null
+        }
       },
       select: {
         id: true,
@@ -257,11 +214,15 @@ export class OrdersService {
         imageUrl: true
       }
     })
+
+    if (!existingDish) {
+      throw new BadRequestException('Dish is not available in the current household menu.')
+    }
 
     return {
-      dishId: dish.id,
-      dishNameSnapshot: dish.name,
-      dishImageSnapshot: dish.imageUrl,
+      dishId: existingDish.id,
+      dishNameSnapshot: existingDish.name,
+      dishImageSnapshot: existingDish.imageUrl,
       quantity: dto.quantity,
       unitPrice: ESTIMATED_UNIT_PRICE
     }

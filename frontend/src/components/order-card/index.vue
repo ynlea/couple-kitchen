@@ -67,18 +67,36 @@ const itemSummary = computed(() => {
 <style lang="scss">
 .admin-card {
   position: relative;
-  padding: 24rpx 28rpx;
-  margin-bottom: 20rpx;
-  background: var(--card);
+  overflow: hidden;
+  padding: 26rpx 28rpx;
+  margin-bottom: 22rpx;
+  background:
+    linear-gradient(135deg, rgba(255, 240, 244, 0.42), transparent 58%),
+    var(--card);
+  border-radius: 14rpx 38rpx 38rpx 14rpx;
 }
 
 .admin-card::before {
   content: '';
   position: absolute;
   inset: 0;
-  border: 5rpx solid var(--border);
-  border-radius: 12rpx 32rpx 32rpx 12rpx;
-  box-shadow: 4rpx 4rpx 0 rgba(240, 150, 180, 0.1);
+  border: 4rpx solid var(--border);
+  border-radius: 14rpx 38rpx 38rpx 14rpx;
+  box-shadow: 5rpx 5rpx 0 var(--sakura-shadow);
+  pointer-events: none;
+}
+
+.admin-card::after {
+  content: '';
+  position: absolute;
+  right: 16rpx;
+  bottom: 10rpx;
+  width: 92rpx;
+  height: 74rpx;
+  border: 3rpx solid rgba(223, 111, 145, 0.14);
+  border-radius: 16rpx 28rpx 28rpx 16rpx;
+  transform: rotate(-7deg);
+  opacity: 0.32;
   pointer-events: none;
 }
 
@@ -98,22 +116,26 @@ const itemSummary = computed(() => {
   align-items: center;
   gap: 6rpx;
   padding: 4rpx 20rpx;
-  border-radius: 28rpx;
+  border: 3rpx solid var(--border);
+  border-radius: 999rpx;
+  background: rgba(255, 253, 249, 0.74);
   font-size: 22rpx;
   font-weight: 600;
   color: var(--text);
 }
 
 .admin-card__status--pending {
-  background: var(--primary-bg);
+  border-color: var(--border-strong);
+  color: var(--primary);
 }
 
 .admin-card__status--cooking {
-  background: var(--green-bg);
+  border-color: rgba(139, 183, 160, 0.72);
+  color: var(--accent-strong);
 }
 
 .admin-card__status--done {
-  background: var(--gray-bg);
+  color: var(--text-muted);
 }
 
 .admin-card__items,
@@ -156,24 +178,29 @@ const itemSummary = computed(() => {
   flex: 1;
   padding: 16rpx 0;
   border: 4rpx solid transparent;
-  border-radius: 20rpx;
-  color: #fff;
+  border-radius: 16rpx 28rpx 28rpx 16rpx;
   font-size: 24rpx;
   font-weight: 600;
+  font-family: var(--font-body);
 }
 
 .btn-cook {
-  background: var(--primary);
   border-color: var(--primary);
+  background: var(--primary);
+  color: #fff;
+  box-shadow: 4rpx 4rpx 0 var(--sakura-shadow);
 }
 
 .btn-done {
-  background: var(--green);
   border-color: var(--green);
+  background: var(--green);
+  color: #fff;
+  box-shadow: 4rpx 4rpx 0 rgba(91, 143, 115, 0.14);
 }
 
 .btn-finish {
-  background: var(--gray);
   border-color: var(--gray);
+  background: var(--gray-bg);
+  color: var(--text-muted);
 }
 </style>

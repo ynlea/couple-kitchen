@@ -70,7 +70,17 @@
       @tap="openHistoryOrder(order)"
     >
       <view class="history-card__preview">
-        <image class="history-card__image" :src="order.previewImageUrl" mode="aspectFill" />
+        <image
+          v-if="shouldShowOrderPreviewImage(order)"
+          :key="getOrderPreviewImageKey(order)"
+          class="history-card__image"
+          :src="getOrderPreviewImageSrc(order)"
+          mode="aspectFill"
+          @error="markImageFailed(getOrderPreviewImageKey(order))"
+        />
+        <view v-else class="history-card__image history-card__image--empty">
+          <line-icon name="file" size="38rpx" />
+        </view>
         <view class="history-card__date">
           <text class="history-card__day">{{ order.day }}</text>
           <text class="history-card__month">{{ order.month }}</text>
@@ -94,7 +104,17 @@
         <button class="history-detail__close" @tap="closeHistoryOrder" aria-label="关闭">
           <line-icon name="close" size="30rpx" />
         </button>
-        <image class="history-detail__hero" :src="selectedHistoryOrder.previewImageUrl" mode="aspectFill" />
+        <image
+          v-if="shouldShowOrderPreviewImage(selectedHistoryOrder)"
+          :key="getOrderPreviewImageKey(selectedHistoryOrder)"
+          class="history-detail__hero"
+          :src="getOrderPreviewImageSrc(selectedHistoryOrder)"
+          mode="aspectFill"
+          @error="markImageFailed(getOrderPreviewImageKey(selectedHistoryOrder))"
+        />
+        <view v-else class="history-detail__hero history-detail__hero--empty">
+          <line-icon name="file" size="64rpx" />
+        </view>
         <view class="history-detail__content">
           <view class="history-detail__head">
             <view>
@@ -127,7 +147,17 @@
 
           <view v-if="selectedHistoryOrder.items.length > 0" class="history-detail__items">
             <view v-for="item in selectedHistoryOrder.items" :key="item.id" class="history-detail__item">
-              <image class="history-detail__thumb" :src="item.imageUrl || selectedHistoryOrder.previewImageUrl" mode="aspectFill" />
+              <image
+                v-if="shouldShowOrderItemImage(selectedHistoryOrder, item)"
+                :key="getOrderItemImageKey(selectedHistoryOrder, item)"
+                class="history-detail__thumb"
+                :src="getOrderItemImageSrc(selectedHistoryOrder, item)"
+                mode="aspectFill"
+                @error="markImageFailed(getOrderItemImageKey(selectedHistoryOrder, item))"
+              />
+              <view v-else class="history-detail__thumb history-detail__thumb--empty">
+                <line-icon name="file" size="30rpx" />
+              </view>
               <view class="history-detail__item-main">
                 <text class="history-detail__name">{{ item.name }}</text>
                 <view
@@ -135,12 +165,21 @@
                   class="history-detail__review"
                 >
                   <image
-                    v-if="getOrderItemReview(selectedHistoryOrder.id, item.id)?.photoUrl"
+                    v-if="shouldShowOrderItemReviewPhoto(selectedHistoryOrder.id, item.id)"
+                    :key="getOrderItemReviewPhotoKey(selectedHistoryOrder.id, item.id)"
                     class="history-detail__review-photo"
-                    :src="getOrderItemReview(selectedHistoryOrder.id, item.id)?.photoUrl || ''"
+                    :src="getOrderItemReviewPhotoSrc(selectedHistoryOrder.id, item.id)"
                     mode="aspectFill"
+                    @error="markImageFailed(getOrderItemReviewPhotoKey(selectedHistoryOrder.id, item.id))"
                     @tap.stop="previewOrderItemReviewPhoto(selectedHistoryOrder.id, item.id)"
                   />
+                  <view
+                    v-else-if="getOrderItemReview(selectedHistoryOrder.id, item.id)?.photoUrl"
+                    class="history-detail__review-photo history-detail__review-photo--empty"
+                    @tap.stop="previewOrderItemReviewPhoto(selectedHistoryOrder.id, item.id)"
+                  >
+                    <line-icon name="note" size="30rpx" />
+                  </view>
                   <view class="history-detail__review-copy">
                     <text
                       v-if="getOrderItemReview(selectedHistoryOrder.id, item.id)?.rating"
@@ -190,7 +229,17 @@
             class="review-card"
             @tap="openReviewEditor(item)"
           >
-            <image class="review-card__image" :src="item.imageUrl || selectedHistoryOrder?.previewImageUrl || fallbackPreviewImage" mode="aspectFill" />
+            <image
+              v-if="shouldShowReviewListItemImage(item)"
+              :key="getReviewListItemImageKey(item)"
+              class="review-card__image"
+              :src="getReviewListItemImageSrc(item)"
+              mode="aspectFill"
+              @error="markImageFailed(getReviewListItemImageKey(item))"
+            />
+            <view v-else class="review-card__image review-card__image--empty">
+              <line-icon name="file" size="34rpx" />
+            </view>
             <view class="review-card__body">
               <text class="review-card__name">{{ item.name }}</text>
               <text class="review-card__meta">x {{ item.quantity }}</text>
@@ -208,7 +257,17 @@
             <text>返回列表</text>
           </button>
           <view class="review-editor__dish">
-            <image class="review-editor__dish-image" :src="editingReviewItem.imageUrl || selectedHistoryOrder?.previewImageUrl || fallbackPreviewImage" mode="aspectFill" />
+            <image
+              v-if="shouldShowReviewListItemImage(editingReviewItem)"
+              :key="getReviewListItemImageKey(editingReviewItem)"
+              class="review-editor__dish-image"
+              :src="getReviewListItemImageSrc(editingReviewItem)"
+              mode="aspectFill"
+              @error="markImageFailed(getReviewListItemImageKey(editingReviewItem))"
+            />
+            <view v-else class="review-editor__dish-image review-editor__dish-image--empty">
+              <line-icon name="file" size="40rpx" />
+            </view>
             <view>
               <text class="review-editor__dish-name">{{ editingReviewItem.name }}</text>
               <text class="review-editor__dish-meta">x {{ editingReviewItem.quantity }}</text>
@@ -263,12 +322,14 @@ import LineIcon from '../../components/line-icon/index.vue'
 import PageShell from '../../components/page-shell/index.vue'
 import SectionCard from '../../components/section-card/index.vue'
 import { DISH_REVIEW_RATING_LABELS, DISH_REVIEW_RATING_OPTIONS } from '../../constants/dish-reviews'
+import { useImageLoadFailures } from '../../hooks/use-image-load-failures'
 import { menuCategories } from '../../mock/menu'
 import { useDishReviewStore } from '../../stores/dish-reviews'
 import { useOrderStore } from '../../stores/orders'
 import type { DishReviewRating } from '../../types/dish-review'
 import type { HistoryOrder, KitchenStatus, RuntimeOrder, RuntimeOrderItem, RuntimeOrderStatus } from '../../types/order'
 import { ensureMainPageAccess } from '../../utils/auth-routing'
+import { getDisplayImageUrl, getImageCacheKey } from '../../utils/image-url'
 
 interface HistoryOrderView extends HistoryOrder {
   previewImageUrl: string
@@ -283,6 +344,7 @@ interface HistoryOrderView extends HistoryOrder {
 
 const orderStore = useOrderStore()
 const dishReviewStore = useDishReviewStore()
+const { hasImageFailed, markImageFailed } = useImageLoadFailures()
 const fallbackPreviewImage = menuCategories[0]?.dishes[0]?.imageUrl ?? ''
 const ratingOptions = DISH_REVIEW_RATING_OPTIONS
 const ratingLabels = DISH_REVIEW_RATING_LABELS
@@ -343,6 +405,50 @@ function toHistoryOrder (order: RuntimeOrder): HistoryOrderView {
 function getPreviewImageBySummary (summary: string) {
   const dishes = menuCategories.flatMap(category => category.dishes)
   return dishes.find(dish => summary.includes(dish.name))?.imageUrl ?? fallbackPreviewImage
+}
+
+function getOrderPreviewImageKey (order: HistoryOrderView) {
+  return getImageCacheKey('history-order', order.id, order.previewImageUrl)
+}
+
+function getOrderPreviewImageSrc (order: HistoryOrderView) {
+  return getDisplayImageUrl(order.previewImageUrl, order.id)
+}
+
+function shouldShowOrderPreviewImage (order: HistoryOrderView) {
+  return Boolean(order.previewImageUrl) && !hasImageFailed(getOrderPreviewImageKey(order))
+}
+
+function getOrderItemImageUrl (order: HistoryOrderView, item: RuntimeOrderItem) {
+  return item.imageUrl || order.previewImageUrl
+}
+
+function getOrderItemImageKey (order: HistoryOrderView, item: RuntimeOrderItem) {
+  return getImageCacheKey('history-order-item', order.id, item.id, getOrderItemImageUrl(order, item))
+}
+
+function getOrderItemImageSrc (order: HistoryOrderView, item: RuntimeOrderItem) {
+  return getDisplayImageUrl(getOrderItemImageUrl(order, item), getOrderItemImageKey(order, item))
+}
+
+function shouldShowOrderItemImage (order: HistoryOrderView, item: RuntimeOrderItem) {
+  return Boolean(getOrderItemImageUrl(order, item)) && !hasImageFailed(getOrderItemImageKey(order, item))
+}
+
+function getReviewListItemImageUrl (item: RuntimeOrderItem) {
+  return item.imageUrl || selectedHistoryOrder.value?.previewImageUrl || fallbackPreviewImage
+}
+
+function getReviewListItemImageKey (item: RuntimeOrderItem) {
+  return getImageCacheKey('review-list-item', selectedHistoryOrder.value?.id, item.id, getReviewListItemImageUrl(item))
+}
+
+function getReviewListItemImageSrc (item: RuntimeOrderItem) {
+  return getDisplayImageUrl(getReviewListItemImageUrl(item), getReviewListItemImageKey(item))
+}
+
+function shouldShowReviewListItemImage (item: RuntimeOrderItem) {
+  return Boolean(getReviewListItemImageUrl(item)) && !hasImageFailed(getReviewListItemImageKey(item))
 }
 
 function parseOrderDate (createdAt: string) {
@@ -434,6 +540,21 @@ function getReviewProgressText (order?: RuntimeOrder) {
 
 function getOrderItemReview (orderId: string, orderItemId: string) {
   return dishReviewStore.getReviewForOrderItem(orderId, orderItemId)
+}
+
+function getOrderItemReviewPhotoKey (orderId: string, orderItemId: string) {
+  const review = getOrderItemReview(orderId, orderItemId)
+  return getImageCacheKey('order-item-review', review?.id, review?.photoUrl, review?.updatedAt)
+}
+
+function getOrderItemReviewPhotoSrc (orderId: string, orderItemId: string) {
+  const review = getOrderItemReview(orderId, orderItemId)
+  return getDisplayImageUrl(review?.photoUrl, review?.updatedAt || review?.id)
+}
+
+function shouldShowOrderItemReviewPhoto (orderId: string, orderItemId: string) {
+  const review = getOrderItemReview(orderId, orderItemId)
+  return Boolean(review?.photoUrl) && !hasImageFailed(getOrderItemReviewPhotoKey(orderId, orderItemId))
 }
 
 function getReviewRatingLabel (orderId: string, orderItemId: string) {
@@ -559,10 +680,25 @@ function previewOrderItemReviewPhoto (orderId: string, orderItemId: string) {
 
 <style lang="scss">
 .page-header {
+  position: relative;
   display: flex;
   justify-content: space-between;
   align-items: center;
-  padding: 8rpx 32rpx 24rpx;
+  padding: 10rpx 32rpx 26rpx;
+}
+
+.page-header::after {
+  content: '';
+  position: absolute;
+  left: 28rpx;
+  bottom: 2rpx;
+  width: 132rpx;
+  height: 34rpx;
+  border-top: 4rpx dashed rgba(223, 111, 145, 0.32);
+  border-radius: 50%;
+  box-shadow: 24rpx 8rpx 0 -8rpx rgba(247, 168, 189, 0.5);
+  opacity: 0.72;
+  pointer-events: none;
 }
 
 .page-header__title {
@@ -573,8 +709,9 @@ function previewOrderItemReviewPhoto (orderId: string, orderItemId: string) {
 
 .page-header__badge {
   padding: 8rpx 20rpx;
+  border: 3rpx solid var(--border);
   border-radius: 999rpx;
-  background: var(--gray-bg);
+  background: rgba(255, 253, 249, 0.8);
   font-size: 22rpx;
   color: var(--text-secondary);
 }
@@ -582,16 +719,34 @@ function previewOrderItemReviewPhoto (orderId: string, orderItemId: string) {
 .active-order {
   position: relative;
   margin: 0 32rpx 36rpx;
-  background: var(--card);
+  overflow: hidden;
+  background:
+    linear-gradient(135deg, rgba(255, 240, 244, 0.46), transparent 56%),
+    var(--card);
+  border-radius: 14rpx 42rpx 42rpx 14rpx;
 }
 
 .active-order::before {
   content: '';
   position: absolute;
   inset: 0;
-  border: 5rpx solid var(--border);
-  border-radius: 12rpx 40rpx 40rpx 12rpx;
-  box-shadow: 6rpx 6rpx 0 rgba(240, 150, 180, 0.12);
+  border: 4rpx solid var(--border);
+  border-radius: 14rpx 42rpx 42rpx 14rpx;
+  box-shadow: 6rpx 6rpx 0 var(--sakura-shadow);
+  pointer-events: none;
+}
+
+.active-order::after {
+  content: '';
+  position: absolute;
+  right: 18rpx;
+  bottom: 16rpx;
+  width: 106rpx;
+  height: 82rpx;
+  border: 3rpx solid rgba(223, 111, 145, 0.14);
+  border-radius: 16rpx 28rpx 28rpx 16rpx;
+  transform: rotate(-7deg);
+  opacity: 0.34;
   pointer-events: none;
 }
 
@@ -666,7 +821,7 @@ function previewOrderItemReviewPhoto (orderId: string, orderItemId: string) {
 .progress-step__dot {
   width: 56rpx;
   height: 56rpx;
-  border: 5rpx solid var(--border);
+  border: 4rpx solid var(--border);
   border-radius: 50%;
   display: flex;
   align-items: center;
@@ -778,6 +933,12 @@ function previewOrderItemReviewPhoto (orderId: string, orderItemId: string) {
   gap: 10rpx;
   margin: 0 32rpx 36rpx;
   padding: 64rpx 32rpx;
+  border: 4rpx solid var(--border);
+  border-radius: 16rpx 40rpx 40rpx 16rpx;
+  background:
+    linear-gradient(135deg, rgba(255, 240, 244, 0.42), transparent 58%),
+    var(--card);
+  box-shadow: 5rpx 5rpx 0 var(--sakura-shadow);
   color: var(--text-muted);
   text-align: center;
 }
@@ -799,7 +960,11 @@ function previewOrderItemReviewPhoto (orderId: string, orderItemId: string) {
   gap: 20rpx;
   margin: 0 32rpx 20rpx;
   padding: 20rpx 24rpx;
-  background: var(--card);
+  overflow: hidden;
+  background:
+    linear-gradient(135deg, rgba(255, 240, 244, 0.42), transparent 58%),
+    var(--card);
+  border-radius: 14rpx 38rpx 38rpx 14rpx;
 }
 
 .history-card::before {
@@ -807,8 +972,8 @@ function previewOrderItemReviewPhoto (orderId: string, orderItemId: string) {
   position: absolute;
   inset: 0;
   border: 4rpx solid var(--border);
-  border-radius: 12rpx 36rpx 36rpx 12rpx;
-  box-shadow: 4rpx 4rpx 0 rgba(240, 150, 180, 0.08);
+  border-radius: 14rpx 38rpx 38rpx 14rpx;
+  box-shadow: 4rpx 4rpx 0 var(--sakura-shadow);
   pointer-events: none;
 }
 
@@ -823,8 +988,16 @@ function previewOrderItemReviewPhoto (orderId: string, orderItemId: string) {
 .history-card__image {
   width: 112rpx;
   height: 112rpx;
+  border: 3rpx solid var(--border);
   border-radius: 12rpx 28rpx 28rpx 12rpx;
   background: var(--gray-bg);
+}
+
+.history-card__image--empty {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  color: var(--text-muted);
 }
 
 .history-card__date {
@@ -834,7 +1007,8 @@ function previewOrderItemReviewPhoto (orderId: string, orderItemId: string) {
   min-width: 58rpx;
   padding: 4rpx 8rpx;
   border-radius: 12rpx;
-  background: rgba(255, 255, 255, 0.9);
+  border: 2rpx solid rgba(241, 214, 221, 0.8);
+  background: rgba(255, 253, 249, 0.94);
   text-align: center;
   box-shadow: 0 4rpx 10rpx rgba(80, 45, 58, 0.08);
 }
@@ -893,7 +1067,9 @@ function previewOrderItemReviewPhoto (orderId: string, orderItemId: string) {
   z-index: 1;
   flex-shrink: 0;
   padding: 6rpx 18rpx;
+  border: 3rpx solid var(--border);
   border-radius: 999rpx;
+  background: rgba(255, 253, 249, 0.78);
   font-size: 20rpx;
   font-weight: 600;
 }
@@ -906,8 +1082,8 @@ function previewOrderItemReviewPhoto (orderId: string, orderItemId: string) {
 }
 
 .history-card__status--done {
-  background: var(--green-bg);
-  color: var(--text);
+  border-color: rgba(139, 183, 160, 0.72);
+  color: var(--accent-strong);
 }
 
 .history-card__status--cancelled {
@@ -930,9 +1106,27 @@ function previewOrderItemReviewPhoto (orderId: string, orderItemId: string) {
   width: 100%;
   max-height: 78vh;
   overflow: hidden;
+  border: 4rpx solid var(--border);
   border-radius: 24rpx 48rpx 24rpx 48rpx;
-  background: var(--card);
+  background:
+    linear-gradient(135deg, rgba(255, 240, 244, 0.46), transparent 56%),
+    var(--card);
   box-shadow: var(--shadow-lg);
+}
+
+.history-detail::after {
+  content: '';
+  position: absolute;
+  right: 18rpx;
+  bottom: 16rpx;
+  width: 118rpx;
+  height: 86rpx;
+  border-radius: 52% 48% 58% 42%;
+  background:
+    radial-gradient(circle at 32% 46%, rgba(247, 168, 189, 0.42) 0 14rpx, transparent 15rpx),
+    radial-gradient(circle at 62% 34%, rgba(255, 226, 232, 0.78) 0 16rpx, transparent 17rpx);
+  opacity: 0.62;
+  pointer-events: none;
 }
 
 .history-detail__hero {
@@ -940,6 +1134,13 @@ function previewOrderItemReviewPhoto (orderId: string, orderItemId: string) {
   width: 100%;
   height: 260rpx;
   background: var(--gray-bg);
+}
+
+.history-detail__hero--empty {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  color: var(--text-muted);
 }
 
 .history-detail__content {
@@ -1019,8 +1220,16 @@ function previewOrderItemReviewPhoto (orderId: string, orderItemId: string) {
   width: 72rpx;
   height: 72rpx;
   flex-shrink: 0;
-  border-radius: 18rpx;
+  border: 3rpx solid var(--border);
+  border-radius: 10rpx 22rpx 22rpx 10rpx;
   background: var(--gray-bg);
+}
+
+.history-detail__thumb--empty {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  color: var(--text-muted);
 }
 
 .history-detail__item-main {
@@ -1052,6 +1261,13 @@ function previewOrderItemReviewPhoto (orderId: string, orderItemId: string) {
   flex-shrink: 0;
   border-radius: 12rpx 22rpx 22rpx 12rpx;
   background: var(--surface);
+}
+
+.history-detail__review-photo--empty {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  color: var(--text-muted);
 }
 
 .history-detail__review-copy {
@@ -1114,7 +1330,7 @@ function previewOrderItemReviewPhoto (orderId: string, orderItemId: string) {
   gap: 18rpx;
   margin-top: 24rpx;
   padding: 20rpx;
-  border: 4rpx solid var(--border);
+  border: 4rpx solid var(--border-strong);
   border-radius: 16rpx 34rpx 34rpx 16rpx;
   background: var(--primary-bg);
 }
@@ -1144,13 +1360,13 @@ function previewOrderItemReviewPhoto (orderId: string, orderItemId: string) {
   align-items: center;
   justify-content: center;
   border: 5rpx solid var(--primary);
-  border-radius: 18rpx;
+  border-radius: 16rpx 28rpx 28rpx 16rpx;
   background: var(--primary);
   color: #fff;
   font-size: 26rpx;
   font-weight: 700;
   font-family: var(--font-body);
-  box-shadow: 4rpx 4rpx 0 rgba(240, 150, 180, 0.18);
+  box-shadow: 4rpx 4rpx 0 var(--sakura-shadow);
 }
 
 .history-detail__review-disabled {
@@ -1179,8 +1395,11 @@ function previewOrderItemReviewPhoto (orderId: string, orderItemId: string) {
   max-height: 82vh;
   overflow-y: auto;
   padding: 32rpx;
+  border: 4rpx solid var(--border);
   border-radius: 24rpx 48rpx 24rpx 48rpx;
-  background: var(--card);
+  background:
+    linear-gradient(135deg, rgba(255, 240, 244, 0.46), transparent 56%),
+    var(--card);
   box-shadow: var(--shadow-lg);
 }
 
@@ -1233,9 +1452,11 @@ function previewOrderItemReviewPhoto (orderId: string, orderItemId: string) {
   gap: 18rpx;
   margin-bottom: 18rpx;
   padding: 18rpx;
-  border: 4rpx solid var(--border);
+  border: 3rpx solid var(--border);
   border-radius: 12rpx 32rpx 32rpx 12rpx;
-  background: var(--gray-bg);
+  background:
+    linear-gradient(135deg, rgba(255, 240, 244, 0.36), transparent 60%),
+    var(--gray-bg);
   color: var(--text-muted);
 }
 
@@ -1245,6 +1466,13 @@ function previewOrderItemReviewPhoto (orderId: string, orderItemId: string) {
   flex-shrink: 0;
   border-radius: 10rpx 24rpx 24rpx 10rpx;
   background: var(--surface);
+}
+
+.review-card__image--empty {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  color: var(--text-muted);
 }
 
 .review-card__body {
@@ -1309,6 +1537,14 @@ function previewOrderItemReviewPhoto (orderId: string, orderItemId: string) {
   border-radius: 10rpx 26rpx 26rpx 10rpx;
 }
 
+.review-editor__dish-image--empty {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  background: var(--surface);
+  color: var(--text-muted);
+}
+
 .review-editor__dish-name,
 .review-editor__dish-meta {
   display: block;
@@ -1331,7 +1567,7 @@ function previewOrderItemReviewPhoto (orderId: string, orderItemId: string) {
   height: 260rpx;
   margin-top: 24rpx;
   overflow: hidden;
-  border: 5rpx dashed var(--border);
+  border: 4rpx dashed var(--border-strong);
   border-radius: 18rpx 42rpx 42rpx 18rpx;
   background: var(--gray-bg);
   color: var(--text-muted);
@@ -1411,7 +1647,7 @@ function previewOrderItemReviewPhoto (orderId: string, orderItemId: string) {
   justify-content: center;
   margin-top: 24rpx;
   border: 5rpx solid var(--primary);
-  border-radius: 18rpx;
+  border-radius: 16rpx 30rpx 30rpx 16rpx;
   background: var(--primary);
   color: #fff;
   font-size: 26rpx;

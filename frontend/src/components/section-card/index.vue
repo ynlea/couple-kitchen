@@ -15,6 +15,7 @@ defineProps<{
 
 <style lang="scss">
 .section-divider {
+  position: relative;
   display: flex;
   align-items: center;
   gap: 20rpx;
@@ -31,8 +32,10 @@ defineProps<{
 
 .section-divider__line {
   flex: 1;
-  height: 3rpx;
-  background: var(--border);
+  height: 32rpx;
+  border-top: 4rpx dashed rgba(223, 111, 145, 0.32);
+  border-radius: 50%;
+  opacity: 0.78;
 }
 
 .section-divider__extra {

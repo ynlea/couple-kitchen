@@ -1,10 +1,17 @@
 <template>
-  <view :class="['line-icon', 'van-icon', `van-icon-${iconClass}`]" :style="iconStyle" aria-hidden="true" />
+  <image
+    class="line-icon"
+    :src="iconSrc"
+    :style="iconStyle"
+    mode="aspectFit"
+    aria-hidden="true"
+  />
 </template>
 
 <script setup lang="ts">
 import { computed } from 'vue'
-import { ICON_CLASS_NAMES, type IconName } from '../../constants/icons'
+import type { IconName } from '../../constants/icons'
+import { SAKURA_LINE_ICONS } from '../../constants/sakura-line-icons'
 
 const props = withDefaults(defineProps<{
   name: IconName
@@ -14,26 +21,17 @@ const props = withDefaults(defineProps<{
   size: '40rpx'
 })
 
-const iconClass = computed(() => ICON_CLASS_NAMES[props.name])
+const iconSrc = computed(() => SAKURA_LINE_ICONS[props.name])
 const iconStyle = computed(() => ({
   width: props.size,
-  height: props.size,
-  fontSize: props.size
+  height: props.size
 }))
 </script>
 
 <style lang="scss">
 .line-icon {
-  display: inline-flex;
-  align-items: center;
-  justify-content: center;
   flex-shrink: 0;
-  color: currentColor;
-  overflow: visible;
-  line-height: 1.2;
-}
-
-.line-icon::before {
-  line-height: 1;
+  display: inline-block;
+  vertical-align: middle;
 }
 </style>

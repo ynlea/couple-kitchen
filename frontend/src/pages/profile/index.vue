@@ -297,10 +297,26 @@ function formatJoinedAt (value: string) {
   text-align: center;
 }
 
+.profile-hero::after {
+  content: '';
+  position: absolute;
+  top: 22rpx;
+  left: 50%;
+  width: 170rpx;
+  height: 68rpx;
+  border-top: 4rpx dashed rgba(223, 111, 145, 0.28);
+  border-radius: 50%;
+  box-shadow: 28rpx 10rpx 0 -8rpx rgba(247, 168, 189, 0.46);
+  opacity: 0.72;
+  transform: translateX(-50%);
+  pointer-events: none;
+}
+
 .profile-hero__avatar-wrap {
   position: relative;
   display: inline-block;
   margin-bottom: 12rpx;
+  z-index: 1;
 }
 
 .profile-hero__avatar {
@@ -311,9 +327,11 @@ function formatJoinedAt (value: string) {
   justify-content: center;
   border: 5rpx solid var(--border);
   border-radius: 50%;
-  background: linear-gradient(135deg, var(--primary-light), var(--primary));
+  background:
+    radial-gradient(circle at 35% 40%, rgba(247, 168, 189, 0.46) 0 20rpx, transparent 21rpx),
+    var(--primary-bg);
   color: #fff;
-  box-shadow: 0 8rpx 24rpx rgba(200, 120, 160, 0.25);
+  box-shadow: 0 8rpx 24rpx var(--sakura-shadow);
 }
 
 .profile-hero__avatar--image {
@@ -355,7 +373,11 @@ function formatJoinedAt (value: string) {
 .menu-group {
   position: relative;
   margin: 0 32rpx 32rpx;
-  background: var(--card);
+  overflow: hidden;
+  background:
+    linear-gradient(135deg, rgba(255, 240, 244, 0.42), transparent 58%),
+    var(--card);
+  border-radius: 14rpx 38rpx 38rpx 14rpx;
 }
 
 .stats-card {
@@ -371,9 +393,9 @@ function formatJoinedAt (value: string) {
   content: '';
   position: absolute;
   inset: 0;
-  border: 5rpx solid var(--border);
-  border-radius: 12rpx 36rpx 36rpx 12rpx;
-  box-shadow: 4rpx 4rpx 0 rgba(240, 150, 180, 0.1);
+  border: 4rpx solid var(--border);
+  border-radius: 14rpx 38rpx 38rpx 14rpx;
+  box-shadow: 5rpx 5rpx 0 var(--sakura-shadow);
   pointer-events: none;
 }
 
@@ -416,7 +438,7 @@ function formatJoinedAt (value: string) {
   padding: 18rpx 6rpx;
   border: 3rpx solid var(--border);
   border-radius: 8rpx 24rpx 24rpx 8rpx;
-  background: var(--gray-bg);
+  background: rgba(255, 250, 250, 0.76);
   text-align: center;
 }
 

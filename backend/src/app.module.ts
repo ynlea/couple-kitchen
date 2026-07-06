@@ -1,4 +1,5 @@
 import { Module } from '@nestjs/common'
+import { AdminModule } from './admin/admin.module'
 import { AuthModule } from './auth/auth.module'
 import { DishReviewsModule } from './dish-reviews/dish-reviews.module'
 import { HealthModule } from './health/health.module'
@@ -10,6 +11,7 @@ import { UploadsModule } from './uploads/uploads.module'
 
 @Module({
   imports: [
+    AdminModule,
     AuthModule,
     DishReviewsModule,
     HealthModule,

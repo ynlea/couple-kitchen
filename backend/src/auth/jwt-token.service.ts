@@ -7,11 +7,23 @@ interface AccessTokenInput {
   openid: string
 }
 
+interface WebAdminTokenInput {
+  householdId: string
+}
+
 interface AccessTokenPayload extends AccessTokenInput {
   type: 'access'
   iat: number
   exp: number
 }
+
+interface WebAdminTokenPayload extends WebAdminTokenInput {
+  type: 'web-admin'
+  iat: number
+  exp: number
+}
+
+type SignedTokenPayload = AccessTokenPayload | WebAdminTokenPayload
 
 @Injectable()
 export class JwtTokenService {
@@ -20,6 +32,18 @@ export class JwtTokenService {
     const payload: AccessTokenPayload = {
       ...input,
       type: 'access',
+      iat: now,
+      exp: now + this.getAccessTokenTtlSeconds()
+    }
+
+    return this.sign(payload)
+  }
+
+  signWebAdminToken (input: WebAdminTokenInput): string {
+    const now = Math.floor(Date.now() / 1000)
+    const payload: WebAdminTokenPayload = {
+      ...input,
+      type: 'web-admin',
       iat: now,
       exp: now + this.getAccessTokenTtlSeconds()
     }
@@ -44,7 +68,23 @@ export class JwtTokenService {
     return payload as AccessTokenPayload
   }
 
-  private sign (payload: AccessTokenPayload): string {
+  verifyWebAdminToken (token: string): WebAdminTokenPayload {
+    const payload = this.verify(token)
+    const now = Math.floor(Date.now() / 1000)
+
+    if (
+      payload.type !== 'web-admin' ||
+      typeof payload.householdId !== 'string' ||
+      typeof payload.exp !== 'number' ||
+      payload.exp <= now
+    ) {
+      throw new UnauthorizedException('Invalid or expired Web admin token.')
+    }
+
+    return payload as WebAdminTokenPayload
+  }
+
+  private sign (payload: SignedTokenPayload): string {
     const header = this.encodeJson({
       alg: 'HS256',
       typ: 'JWT'
@@ -55,7 +95,7 @@ export class JwtTokenService {
     return `${header}.${body}.${signature}`
   }
 
-  private verify (token: string): Partial<AccessTokenPayload> {
+  private verify (token: string): Partial<SignedTokenPayload> {
     const parts = token.split('.')
 
     if (parts.length !== 3) {
@@ -70,7 +110,7 @@ export class JwtTokenService {
     }
 
     try {
-      const parsed = JSON.parse(this.decodeBase64Url(body)) as Partial<AccessTokenPayload>
+      const parsed = JSON.parse(this.decodeBase64Url(body)) as Partial<SignedTokenPayload>
       return parsed
     } catch {
       throw new UnauthorizedException('Invalid access token.')

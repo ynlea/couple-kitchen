@@ -1,19 +1,8 @@
 @use './styles/theme.scss';
-@import '@taroify/icons/van/index.css';
-
-@font-face {
-  font-display: auto;
-  font-family: vant-icon;
-  font-style: normal;
-  font-weight: 400;
-  src:
-    url('https://at.alicdn.com/t/c/font_2553510_kfwma2yq1rs.woff2?t=1694918397022') format('woff2'),
-    url('https://at.alicdn.com/t/c/font_2553510_kfwma2yq1rs.woff?t=1694918397022') format('woff');
-}
 
 page {
   min-height: 100%;
-  background: #fff9fa;
+  background: #fff8f6;
   color: #4a2e3a;
   font-family: 'PingFang SC', 'Hiragino Sans GB', 'Microsoft YaHei', sans-serif;
 }
@@ -43,35 +32,45 @@ button::after {
   --status-safe-top: 0px;
   min-height: 100vh;
   background:
-    repeating-linear-gradient(
-      0deg,
-      transparent,
-      transparent 44rpx,
-      rgba(240, 180, 200, 0.06) 44rpx,
-      rgba(240, 180, 200, 0.06) 46rpx
-    ),
+    repeating-linear-gradient(0deg, rgba(223, 111, 145, 0.035) 0 2rpx, transparent 2rpx 42rpx),
+    radial-gradient(circle at 12% 8%, rgba(255, 205, 216, 0.42), transparent 30%),
+    radial-gradient(circle at 88% 13%, rgba(255, 232, 218, 0.5), transparent 26%),
+    linear-gradient(180deg, #fff8f6 0%, #fffdf9 52%, #fff1f4 100%),
     var(--bg);
   overflow: hidden;
 }
 
 .app-shell::before {
-  content: '🌸';
+  content: '';
   position: absolute;
-  top: 12rpx;
-  left: 28rpx;
-  font-size: 24rpx;
-  opacity: 0.3;
+  top: 20rpx;
+  left: 18rpx;
+  width: 112rpx;
+  height: 72rpx;
+  border-top: 4rpx solid rgba(223, 111, 145, 0.22);
+  border-left: 4rpx solid rgba(223, 111, 145, 0.18);
+  border-radius: 50% 12rpx 50% 12rpx;
+  box-shadow:
+    24rpx 12rpx 0 -8rpx rgba(247, 168, 189, 0.5),
+    54rpx 24rpx 0 -10rpx rgba(255, 226, 232, 0.72);
+  opacity: 0.56;
   pointer-events: none;
   z-index: 1;
 }
 
 .app-shell::after {
-  content: '✿';
+  content: '';
   position: absolute;
-  right: 24rpx;
-  bottom: 124rpx;
-  font-size: 28rpx;
-  opacity: 0.2;
+  right: 20rpx;
+  bottom: calc(var(--tab-height) + 14rpx);
+  width: 118rpx;
+  height: 118rpx;
+  border-radius: 54% 46% 56% 44%;
+  background:
+    radial-gradient(circle at 35% 34%, rgba(247, 168, 189, 0.46) 0 12rpx, transparent 13rpx),
+    radial-gradient(circle at 66% 60%, rgba(255, 226, 232, 0.74) 0 11rpx, transparent 12rpx),
+    radial-gradient(circle at 48% 72%, rgba(223, 111, 145, 0.2) 0 8rpx, transparent 9rpx);
+  opacity: 0.5;
   pointer-events: none;
   z-index: 1;
 }
@@ -105,4 +104,30 @@ button::after {
   font-size: 36rpx;
   font-weight: 700;
   color: var(--text);
+}
+
+.sakura-empty-card {
+  position: relative;
+  overflow: hidden;
+  border: 4rpx solid var(--border);
+  border-radius: 16rpx 40rpx 40rpx 16rpx;
+  background:
+    linear-gradient(135deg, rgba(255, 240, 244, 0.5), transparent 48%),
+    var(--card);
+  box-shadow: 5rpx 5rpx 0 var(--sakura-shadow);
+}
+
+.sakura-empty-card::after {
+  content: '';
+  position: absolute;
+  right: 18rpx;
+  bottom: 12rpx;
+  width: 72rpx;
+  height: 50rpx;
+  border-radius: 50% 50% 44% 56%;
+  background:
+    radial-gradient(circle at 32% 48%, rgba(247, 168, 189, 0.52) 0 10rpx, transparent 11rpx),
+    radial-gradient(circle at 62% 34%, rgba(255, 226, 232, 0.82) 0 12rpx, transparent 13rpx);
+  opacity: 0.62;
+  pointer-events: none;
 }

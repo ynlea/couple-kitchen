@@ -1,10 +1,7 @@
 import { Injectable, NotFoundException } from '@nestjs/common'
 import { CurrentSessionService } from '../auth/current-session.service'
 import { PrismaService } from '../prisma/prisma.service'
-import { DEFAULT_MENU_CATEGORIES } from './default-menu'
 import { MenuCategoryResponseDto } from './dto/menu-response.dto'
-
-const DEFAULT_MENU_CATEGORY_IDS = DEFAULT_MENU_CATEGORIES.map(category => category.id)
 
 @Injectable()
 export class MenuService {
@@ -14,8 +11,8 @@ export class MenuService {
   ) {}
 
   async listCategories (userId: string): Promise<MenuCategoryResponseDto[]> {
-    await this.getCurrentMembershipOrThrow(userId)
-    const categories = await this.findSystemCategories()
+    const membership = await this.getCurrentMembershipOrThrow(userId)
+    const categories = await this.findHouseholdCategories(membership.householdId)
 
     return categories.map(category => ({
       id: category.id,
@@ -40,13 +37,11 @@ export class MenuService {
     return membership
   }
 
-  private findSystemCategories () {
+  private findHouseholdCategories (householdId: string) {
     return this.prisma.dishCategory.findMany({
       where: {
-        householdId: null,
-        id: {
-          in: DEFAULT_MENU_CATEGORY_IDS
-        }
+        householdId,
+        archivedAt: null
       },
       orderBy: [
         { sortOrder: 'asc' },
@@ -55,7 +50,8 @@ export class MenuService {
       include: {
         dishes: {
           where: {
-            isActive: true
+            isActive: true,
+            archivedAt: null
           },
           orderBy: [
             { sortOrder: 'asc' },

@@ -12,7 +12,7 @@ describe('MenuService', () => {
     await expect(service.listCategories('user-1')).rejects.toBeInstanceOf(NotFoundException)
   })
 
-  it('returns system categories with active dishes', async () => {
+  it('returns household categories with active non-archived dishes', async () => {
     const prisma = {
       dishCategory: {
         findMany: jest.fn().mockResolvedValue([
@@ -58,10 +58,8 @@ describe('MenuService', () => {
     ])
     expect(prisma.dishCategory.findMany).toHaveBeenCalledWith({
       where: {
-        householdId: null,
-        id: {
-          in: expect.arrayContaining(['today', 'home'])
-        }
+        householdId: 'household-1',
+        archivedAt: null
       },
       orderBy: [
         { sortOrder: 'asc' },
@@ -70,7 +68,8 @@ describe('MenuService', () => {
       include: {
         dishes: {
           where: {
-            isActive: true
+            isActive: true,
+            archivedAt: null
           },
           orderBy: [
             { sortOrder: 'asc' },
