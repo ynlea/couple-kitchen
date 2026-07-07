@@ -1,20 +1,22 @@
 <template>
-  <view class="admin-card">
+  <view class="admin-card journal-card">
+    <view class="washi-strip" />
+
     <view class="admin-card__header">
       <text>{{ order.id }}</text>
       <text class="admin-card__status" :class="`admin-card__status--${status}`">
-        <line-icon :name="statusIcon[status]" size="26rpx" :stroke-width="2" />
+        <line-icon :name="statusIcon[status]" size="30rpx" />
         <text>{{ statusLabel[status] }}</text>
       </text>
     </view>
 
     <text class="admin-card__items">{{ itemSummary }}</text>
     <view v-if="order.note" class="admin-card__note">
-      <line-icon name="note" size="28rpx" />
+      <line-icon name="note" size="30rpx" />
       <text>{{ order.note }}</text>
     </view>
     <view class="admin-card__time">
-      <line-icon name="clock" size="28rpx" />
+      <line-icon name="clock" size="30rpx" />
       <text>下单时间: {{ order.submittedAt }}</text>
     </view>
 
@@ -66,43 +68,14 @@ const itemSummary = computed(() => {
 
 <style lang="scss">
 .admin-card {
-  position: relative;
   overflow: hidden;
-  padding: 26rpx 28rpx;
-  margin-bottom: 22rpx;
-  background:
-    linear-gradient(135deg, rgba(255, 240, 244, 0.42), transparent 58%),
-    var(--card);
-  border-radius: 14rpx 38rpx 38rpx 14rpx;
-}
-
-.admin-card::before {
-  content: '';
-  position: absolute;
-  inset: 0;
-  border: 4rpx solid var(--border);
-  border-radius: 14rpx 38rpx 38rpx 14rpx;
-  box-shadow: 5rpx 5rpx 0 var(--sakura-shadow);
-  pointer-events: none;
-}
-
-.admin-card::after {
-  content: '';
-  position: absolute;
-  right: 16rpx;
-  bottom: 10rpx;
-  width: 92rpx;
-  height: 74rpx;
-  border: 3rpx solid rgba(223, 111, 145, 0.14);
-  border-radius: 16rpx 28rpx 28rpx 16rpx;
-  transform: rotate(-7deg);
-  opacity: 0.32;
-  pointer-events: none;
+  padding: 28rpx 28rpx;
+  margin-bottom: 24rpx;
 }
 
 .admin-card__header {
   position: relative;
-  z-index: 1;
+  z-index: 2;
   display: flex;
   justify-content: space-between;
   gap: 20rpx;
@@ -116,7 +89,7 @@ const itemSummary = computed(() => {
   align-items: center;
   gap: 6rpx;
   padding: 4rpx 20rpx;
-  border: 3rpx solid var(--border);
+  border: 2rpx solid var(--border);
   border-radius: 999rpx;
   background: rgba(255, 253, 249, 0.74);
   font-size: 22rpx;
@@ -142,7 +115,7 @@ const itemSummary = computed(() => {
 .admin-card__note,
 .admin-card__time {
   position: relative;
-  z-index: 1;
+  z-index: 2;
   display: block;
 }
 
@@ -168,7 +141,7 @@ const itemSummary = computed(() => {
 
 .order-actions {
   position: relative;
-  z-index: 1;
+  z-index: 2;
   display: flex;
   gap: 16rpx;
   margin-top: 20rpx;
@@ -177,29 +150,28 @@ const itemSummary = computed(() => {
 .order-actions button {
   flex: 1;
   padding: 16rpx 0;
-  border: 4rpx solid transparent;
-  border-radius: 16rpx 28rpx 28rpx 16rpx;
+  border-radius: 14rpx 24rpx 24rpx 14rpx;
   font-size: 24rpx;
   font-weight: 600;
   font-family: var(--font-body);
 }
 
 .btn-cook {
-  border-color: var(--primary);
+  border: 2rpx solid var(--primary);
   background: var(--primary);
   color: #fff;
-  box-shadow: 4rpx 4rpx 0 var(--sakura-shadow);
+  box-shadow: 3rpx 3rpx 0 var(--sakura-shadow);
 }
 
 .btn-done {
-  border-color: var(--green);
+  border: 2rpx solid var(--green);
   background: var(--green);
   color: #fff;
-  box-shadow: 4rpx 4rpx 0 rgba(91, 143, 115, 0.14);
+  box-shadow: 3rpx 3rpx 0 rgba(91, 143, 115, 0.12);
 }
 
 .btn-finish {
-  border-color: var(--gray);
+  border: 2rpx solid var(--gray);
   background: var(--gray-bg);
   color: var(--text-muted);
 }

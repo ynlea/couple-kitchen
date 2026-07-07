@@ -12,28 +12,33 @@
   --accent: #8bb7a0;
   --accent-strong: #5f967f;
   --accent-bg: #edf8f0;
-  --paper: #fffdf9;
-  --paper-warm: #fff7ed;
-  --bg: #fff8f7;
-  --surface: rgba(255, 253, 249, 0.94);
-  --card: #fffdf9;
+  --paper: #fefaf7;
+  --paper-warm: #fdf5ee;
+  --bg: #faf5f2;
+  --surface: rgba(254, 250, 247, 0.94);
+  --card: #fefaf7;
   --text: #4c2d38;
   --text-secondary: #8b6b73;
   --text-muted: #bca4aa;
-  --border: #f1d6dd;
-  --border-strong: #e8a8b8;
+  --border: #edced6;
+  --border-strong: #e0aebb;
   --green: #91b99f;
   --green-bg: #edf8f0;
   --gray: #c7b9b5;
-  --gray-bg: #fbf1f2;
+  --gray-bg: #f9efed;
   --ink-shadow: rgba(102, 55, 72, 0.13);
   --sakura-shadow: rgba(223, 111, 145, 0.18);
   --radius: 30rpx;
   --radius-sm: 18rpx;
-  --shadow: 0 10rpx 28rpx rgba(142, 86, 103, 0.1);
-  --shadow-sm: 0 4rpx 12rpx rgba(142, 86, 103, 0.07);
-  --shadow-lg: 0 -16rpx 64rpx rgba(118, 63, 82, 0.18);
+  --shadow: 0 6rpx 20rpx rgba(142, 86, 103, 0.08);
+  --shadow-sm: 0 3rpx 10rpx rgba(142, 86, 103, 0.05);
+  --shadow-lg: 0 -12rpx 48rpx rgba(118, 63, 82, 0.14);
   --tab-height: 116rpx;
   --cart-height: 118rpx;
   --font-body: -apple-system, BlinkMacSystemFont, 'PingFang SC', 'Helvetica Neue', sans-serif;
+
+  // —— 手帐纸纹理变量 ——
+  --journal-line: rgba(223, 111, 145, 0.045);
+  --journal-line-gap: 40rpx;
+  --paper-grain: rgba(210, 170, 170, 0.03);
 }

@@ -129,6 +129,10 @@ SOURCE_TO_KEY = {
     "预览菜单": "preview-menu",
     "飘落花瓣": "falling-petals",
     "饮品-咖啡": "drink-coffee",
+    "\u767e\u5b9d\u7bb1": "toolbox",
+    "\u7528\u836f\u8ba1\u7b97\u5668": "medicine-calculator",
+    "\u7ecf\u671f\u8bb0\u5f55\u5668": "period-tracker",
+    "\u5176\u4ed6": "more-tools",
 }
 
 MINI_ICON_ALIASES = {
@@ -151,6 +155,10 @@ MINI_ICON_ALIASES = {
     "profile": "profile",
     "search": "search",
     "sun": "theme-sun",
+    "toolbox": "toolbox",
+    "medicine-calculator": "medicine-calculator",
+    "period-tracker": "period-tracker",
+    "more-tools": "more-tools",
 }
 
 ADMIN_ICON_ALIASES = {

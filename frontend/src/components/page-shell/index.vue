@@ -1,5 +1,8 @@
 <template>
   <view :class="['app-shell', themeClass]" :style="shellStyle">
+    <!-- 和纸胶带装饰条 -->
+    <view class="washi-strip" />
+
     <scroll-view v-if="scrollable" scroll-y class="page-scroll">
       <view class="page-content">
         <slot />

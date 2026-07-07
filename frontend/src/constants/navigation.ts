@@ -1,4 +1,4 @@
-import type { IconName } from './icons'
+﻿import type { IconName } from './icons'
 
 export type PrimaryTabKey = 'menu' | 'orders' | 'discover' | 'profile'
 
@@ -16,10 +16,12 @@ export const ORDERS_ROUTE = '/pages/orders/index'
 export const DISCOVER_ROUTE = '/pages/discover/index'
 export const PROFILE_ROUTE = '/pages/profile/index'
 export const KITCHEN_ROUTE = '/pages/kitchen/index'
+export const TOOLBOX_ROUTE = '/pages/toolbox/index'
+export const MEDICINE_CALCULATOR_ROUTE = '/pages/medicine-calculator/index'
 
 export const PRIMARY_TABS: NavigationItem[] = [
-  { key: 'menu', label: '菜单', route: MENU_ROUTE, icon: 'menu' },
-  { key: 'orders', label: '订单', route: ORDERS_ROUTE, icon: 'file' },
-  { key: 'discover', label: '发现', route: DISCOVER_ROUTE, icon: 'compass' },
-  { key: 'profile', label: '我们', route: PROFILE_ROUTE, icon: 'profile' }
+  { key: 'menu', label: '\u83dc\u5355', route: MENU_ROUTE, icon: 'menu' },
+  { key: 'orders', label: '\u8ba2\u5355', route: ORDERS_ROUTE, icon: 'file' },
+  { key: 'discover', label: '\u53d1\u73b0', route: DISCOVER_ROUTE, icon: 'compass' },
+  { key: 'profile', label: '\u6211\u4eec', route: PROFILE_ROUTE, icon: 'profile' }
 ]

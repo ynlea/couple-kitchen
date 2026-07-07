@@ -1,0 +1,11 @@
+﻿import { Module } from '@nestjs/common'
+import { AuthModule } from '../auth/auth.module'
+import { ToolboxMedicinesController } from './toolbox-medicines.controller'
+import { ToolboxMedicinesService } from './toolbox-medicines.service'
+
+@Module({
+  imports: [AuthModule],
+  controllers: [ToolboxMedicinesController],
+  providers: [ToolboxMedicinesService]
+})
+export class ToolboxModule {}

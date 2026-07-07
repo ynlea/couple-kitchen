@@ -1,26 +1,27 @@
 <template>
   <page-shell current-tab="discover">
     <view v-if="isInitialLoading" class="discover-state">
-      <line-icon class="discover-state__icon" name="compass" size="72rpx" />
+      <line-icon class="discover-state__icon" name="compass" size="100rpx" />
       <text class="discover-state__title">家庭动态加载中</text>
       <text class="discover-state__desc">正在整理最近的订单和菜品记录</text>
     </view>
 
     <view v-else-if="isInitialError" class="discover-state">
-      <line-icon class="discover-state__icon" name="info" size="72rpx" />
+      <line-icon class="discover-state__icon" name="info" size="100rpx" />
       <text class="discover-state__title">家庭动态加载失败</text>
       <text class="discover-state__desc">{{ householdSpaceStore.activityError }}</text>
       <button class="discover-state__action" @tap="loadActivity">重新加载</button>
     </view>
 
     <view v-else-if="activity" class="discover-page">
-      <view class="activity-hero">
+      <view class="activity-hero journal-card">
+        <view class="washi-strip" />
         <view class="activity-hero__title-row">
           <view>
             <text class="activity-hero__eyebrow">家庭动态</text>
             <text class="activity-hero__title">{{ recapTitle }}</text>
           </view>
-          <line-icon name="heart" size="54rpx" />
+          <line-icon name="heart" size="60rpx" />
         </view>
         <text class="activity-hero__subtitle">{{ recapSubtitle }}</text>
         <view class="activity-stats">
@@ -33,7 +34,8 @@
 
       <text class="section-title">最近订单</text>
       <view v-if="recentOrders.length > 0" class="activity-list">
-        <view v-for="order in recentOrders" :key="order.id" class="order-activity">
+        <view v-for="order in recentOrders" :key="order.id" class="order-activity journal-card">
+          <view class="washi-strip" />
           <image
             v-if="shouldShowActivityOrderImage(order)"
             :key="getActivityOrderImageKey(order)"
@@ -43,7 +45,7 @@
             @error="markImageFailed(getActivityOrderImageKey(order))"
           />
           <view v-else class="order-activity__image order-activity__image--empty">
-            <line-icon name="file" size="42rpx" />
+            <line-icon name="file" size="48rpx" />
           </view>
           <view class="order-activity__body">
             <view class="order-activity__head">
@@ -59,8 +61,8 @@
           </view>
         </view>
       </view>
-      <view v-else class="activity-empty">
-        <line-icon name="file" size="60rpx" />
+      <view v-else class="activity-empty sakura-empty-card">
+        <line-icon name="file" size="72rpx" />
         <text>还没有订单记录</text>
       </view>
 
@@ -69,10 +71,11 @@
         <view
           v-for="review in recentReviews"
           :key="review.id"
-          class="review-activity"
+          class="review-activity journal-card"
           :class="{ 'review-activity--photo': Boolean(review.photoUrl) }"
           @tap="previewReviewPhoto(review)"
         >
+          <view class="washi-strip" />
           <image
             v-if="shouldShowReviewImage(review)"
             :key="getReviewImageKey(review)"
@@ -82,7 +85,7 @@
             @error="markImageFailed(getReviewImageKey(review))"
           />
           <view v-else class="review-activity__image review-activity__image--empty">
-            <line-icon name="note" size="42rpx" />
+            <line-icon name="note" size="48rpx" />
           </view>
           <view class="review-activity__body">
             <view class="review-activity__head">
@@ -93,11 +96,11 @@
             <text v-else class="review-activity__note review-activity__note--muted">这次只留下了照片或评分</text>
             <text class="review-activity__date">{{ formatActivityDate(review.updatedAt) }}</text>
           </view>
-          <line-icon v-if="review.photoUrl" class="review-activity__arrow" name="arrow-right" size="28rpx" />
+          <line-icon v-if="review.photoUrl" class="review-activity__arrow" name="arrow-right" size="34rpx" />
         </view>
       </view>
-      <view v-else class="activity-empty">
-        <line-icon name="note" size="60rpx" />
+      <view v-else class="activity-empty sakura-empty-card">
+        <line-icon name="note" size="72rpx" />
         <text>还没有菜品记录</text>
       </view>
 
@@ -271,57 +274,26 @@ function formatActivityDate (value: string) {
 .discover-state__action {
   margin-top: 28rpx;
   padding: 14rpx 30rpx;
-  border: 4rpx solid var(--primary);
-  border-radius: 18rpx;
+  border: 2rpx solid var(--primary);
+  border-radius: 16rpx;
   background: var(--card);
   color: var(--primary);
   font-size: 24rpx;
   font-weight: 700;
   font-family: var(--font-body);
-  box-shadow: 4rpx 4rpx 0 rgba(240, 150, 180, 0.14);
+  box-shadow: 3rpx 3rpx 0 rgba(240, 150, 180, 0.12);
 }
 
 .activity-hero {
-  position: relative;
-  overflow: hidden;
   margin: 8rpx 32rpx 8rpx;
   padding: 32rpx;
-  background:
-    linear-gradient(135deg, rgba(255, 240, 244, 0.46), transparent 56%),
-    var(--card);
-  border-radius: 14rpx 42rpx 42rpx 14rpx;
-}
-
-.activity-hero::before {
-  content: '';
-  position: absolute;
-  inset: 0;
-  border: 4rpx solid var(--border);
-  border-radius: 14rpx 42rpx 42rpx 14rpx;
-  box-shadow: 6rpx 6rpx 0 var(--sakura-shadow);
-  pointer-events: none;
-}
-
-.activity-hero::after {
-  content: '';
-  position: absolute;
-  right: 18rpx;
-  bottom: 14rpx;
-  width: 108rpx;
-  height: 82rpx;
-  border-radius: 52% 48% 58% 42%;
-  background:
-    radial-gradient(circle at 32% 46%, rgba(247, 168, 189, 0.42) 0 13rpx, transparent 14rpx),
-    radial-gradient(circle at 62% 34%, rgba(255, 226, 232, 0.78) 0 15rpx, transparent 16rpx);
-  opacity: 0.62;
-  pointer-events: none;
 }
 
 .activity-hero__title-row,
 .activity-hero__subtitle,
 .activity-stats {
   position: relative;
-  z-index: 1;
+  z-index: 2;
 }
 
 .activity-hero__title-row {
@@ -368,9 +340,9 @@ function formatActivityDate (value: string) {
 .activity-stat {
   min-width: 0;
   padding: 18rpx 6rpx;
-  border: 3rpx solid var(--border);
-  border-radius: 8rpx 24rpx 24rpx 8rpx;
-  background: rgba(255, 250, 250, 0.74);
+  border: 2rpx solid var(--border);
+  border-radius: 6rpx 22rpx 22rpx 6rpx;
+  background: var(--paper-warm);
   text-align: center;
 }
 
@@ -395,40 +367,23 @@ function formatActivityDate (value: string) {
 
 .order-activity,
 .review-activity {
-  position: relative;
   display: flex;
   align-items: center;
   gap: 18rpx;
   margin-bottom: 20rpx;
   padding: 20rpx;
-  overflow: hidden;
-  background:
-    linear-gradient(135deg, rgba(255, 240, 244, 0.42), transparent 58%),
-    var(--card);
-  border-radius: 14rpx 38rpx 38rpx 14rpx;
-}
-
-.order-activity::before,
-.review-activity::before {
-  content: '';
-  position: absolute;
-  inset: 0;
-  border: 4rpx solid var(--border);
-  border-radius: 14rpx 38rpx 38rpx 14rpx;
-  box-shadow: 4rpx 4rpx 0 var(--sakura-shadow);
-  pointer-events: none;
 }
 
 .order-activity__image,
 .review-activity__image {
   position: relative;
-  z-index: 1;
-  width: 108rpx;
-  height: 108rpx;
+  z-index: 2;
+  width: 120rpx;
+  height: 120rpx;
   flex-shrink: 0;
-  border: 3rpx solid var(--border);
-  border-radius: 12rpx 28rpx 28rpx 12rpx;
-  background: var(--gray-bg);
+  border: 2rpx solid var(--border);
+  border-radius: 10rpx 26rpx 26rpx 10rpx;
+  background: var(--paper-warm);
 }
 
 .order-activity__image--empty,
@@ -442,7 +397,7 @@ function formatActivityDate (value: string) {
 .order-activity__body,
 .review-activity__body {
   position: relative;
-  z-index: 1;
+  z-index: 2;
   flex: 1;
   min-width: 0;
 }
@@ -478,7 +433,7 @@ function formatActivityDate (value: string) {
 .order-activity__status,
 .review-activity__rating {
   flex-shrink: 0;
-  padding: 5rpx 14rpx;
+  padding: 4rpx 14rpx;
   border-radius: 999rpx;
   background: var(--primary-bg);
   color: var(--primary);
@@ -511,7 +466,7 @@ function formatActivityDate (value: string) {
 }
 
 .review-activity--photo {
-  background: var(--surface);
+  background: var(--card);
 }
 
 .review-activity__note--muted {
@@ -520,7 +475,7 @@ function formatActivityDate (value: string) {
 
 .review-activity__arrow {
   position: relative;
-  z-index: 1;
+  z-index: 2;
   flex-shrink: 0;
   color: var(--text-muted);
 }
@@ -532,12 +487,6 @@ function formatActivityDate (value: string) {
   gap: 10rpx;
   margin: 0 32rpx 20rpx;
   padding: 56rpx 24rpx;
-  border: 4rpx solid var(--border);
-  border-radius: 16rpx 40rpx 40rpx 16rpx;
-  background:
-    linear-gradient(135deg, rgba(255, 240, 244, 0.42), transparent 58%),
-    var(--card);
-  box-shadow: 5rpx 5rpx 0 var(--sakura-shadow);
   color: var(--text-muted);
   font-size: 24rpx;
   text-align: center;

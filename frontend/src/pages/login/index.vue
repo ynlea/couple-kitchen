@@ -1,9 +1,10 @@
 <template>
   <page-shell>
     <view class="login-page">
-      <view class="login-card">
+      <view class="login-card journal-card">
+        <view class="washi-strip" />
         <view class="login-card__mark">
-          <line-icon name="heart" size="64rpx" />
+          <line-icon name="heart" size="80rpx" />
         </view>
         <text class="login-card__title">先确认是你</text>
         <text class="login-card__desc">登录后会把菜单、订单和菜品记录放进你们的小家。</text>
@@ -13,7 +14,7 @@
           :disabled="authStore.isLoading"
           @tap="handleWechatLogin"
         >
-          <line-icon name="profile" size="36rpx" />
+          <line-icon name="profile" size="42rpx" />
           <text>{{ authStore.isLoading ? '进入中' : '微信一键进入' }}</text>
         </button>
 
@@ -23,7 +24,7 @@
           :disabled="authStore.isLoading"
           @tap="handleMockLogin"
         >
-          <line-icon name="check" size="30rpx" />
+          <line-icon name="check" size="34rpx" />
           <text>{{ mockLoginAction.label }}</text>
         </button>
       </view>
@@ -84,59 +85,20 @@ async function handleMockLogin () {
 }
 
 .login-card {
-  position: relative;
   width: 100%;
-  overflow: hidden;
   padding: 56rpx 36rpx 44rpx;
-  background:
-    linear-gradient(135deg, rgba(255, 240, 244, 0.46), transparent 56%),
-    var(--card);
-  border-radius: 18rpx 52rpx 52rpx 18rpx;
+  border-radius: 16rpx 48rpx 48rpx 16rpx;
   text-align: center;
-}
-
-.login-card::before {
-  content: '';
-  position: absolute;
-  inset: 0;
-  border: 4rpx solid var(--border);
-  border-radius: 18rpx 52rpx 52rpx 18rpx;
-  box-shadow: 8rpx 8rpx 0 var(--sakura-shadow);
-  pointer-events: none;
-}
-
-.login-card::after {
-  content: '';
-  position: absolute;
-  right: 18rpx;
-  bottom: 14rpx;
-  width: 120rpx;
-  height: 90rpx;
-  border-radius: 52% 48% 58% 42%;
-  background:
-    radial-gradient(circle at 32% 46%, rgba(247, 168, 189, 0.42) 0 14rpx, transparent 15rpx),
-    radial-gradient(circle at 62% 34%, rgba(255, 226, 232, 0.78) 0 16rpx, transparent 17rpx);
-  opacity: 0.62;
-  pointer-events: none;
-}
-
-.login-card__mark,
-.login-card__title,
-.login-card__desc,
-.login-primary,
-.login-secondary {
-  position: relative;
-  z-index: 1;
 }
 
 .login-card__mark {
   display: inline-flex;
-  width: 112rpx;
-  height: 112rpx;
+  width: 120rpx;
+  height: 120rpx;
   align-items: center;
   justify-content: center;
-  border: 5rpx solid var(--border);
-  border-radius: 18rpx 38rpx 38rpx 18rpx;
+  border: 2rpx solid var(--border);
+  border-radius: 16rpx 36rpx 36rpx 16rpx;
   background: var(--primary-bg);
   color: var(--primary);
 }
@@ -144,6 +106,8 @@ async function handleMockLogin () {
 .login-card__title,
 .login-card__desc {
   display: block;
+  position: relative;
+  z-index: 2;
 }
 
 .login-card__title {
@@ -169,22 +133,24 @@ async function handleMockLogin () {
   align-items: center;
   justify-content: center;
   gap: 12rpx;
-  border-radius: 18rpx 32rpx 32rpx 18rpx;
+  border-radius: 16rpx 30rpx 30rpx 16rpx;
   font-family: var(--font-body);
+  position: relative;
+  z-index: 2;
 }
 
 .login-primary {
-  border: 5rpx solid var(--primary);
+  border: 2rpx solid var(--primary);
   background: var(--primary);
   color: #fff;
   font-size: 30rpx;
   font-weight: 700;
-  box-shadow: 5rpx 5rpx 0 var(--sakura-shadow);
+  box-shadow: 4rpx 4rpx 0 var(--sakura-shadow);
 }
 
 .login-secondary {
   margin-top: 18rpx;
-  border: 4rpx solid var(--border);
+  border: 2rpx solid var(--border);
   background: var(--gray-bg);
   color: var(--text-secondary);
   font-size: 25rpx;

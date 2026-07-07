@@ -1,9 +1,10 @@
 <template>
   <page-shell>
     <view class="household-page">
-      <view class="household-card">
+      <view class="household-card journal-card">
+        <view class="washi-strip" />
         <view class="household-card__head">
-          <line-icon name="heart" size="54rpx" />
+          <line-icon name="heart" size="60rpx" />
           <view>
             <text class="household-card__title">准备你们的小家</text>
             <text class="household-card__desc">创建一个小家，或输入邀请码加入对方的小家。</text>
@@ -41,7 +42,7 @@
             :disabled="authStore.isLoading"
             @tap="handleCreateHousehold"
           >
-            <line-icon name="plus" size="32rpx" />
+            <line-icon name="plus" size="36rpx" />
             <text>{{ authStore.isLoading ? '创建中' : '创建并进入' }}</text>
           </button>
         </view>
@@ -60,7 +61,7 @@
             :disabled="authStore.isLoading || !inviteCode"
             @tap="handleJoinHousehold"
           >
-            <line-icon name="check" size="32rpx" />
+            <line-icon name="check" size="36rpx" />
             <text>{{ authStore.isLoading ? '加入中' : '加入并进入' }}</text>
           </button>
         </view>
@@ -149,40 +150,9 @@ function handleLogout () {
 }
 
 .household-card {
-  position: relative;
   width: 100%;
-  overflow: hidden;
   padding: 36rpx 32rpx 30rpx;
-  background:
-    linear-gradient(135deg, rgba(255, 240, 244, 0.46), transparent 56%),
-    var(--card);
   border-radius: 16rpx 48rpx 48rpx 16rpx;
-}
-
-.household-card::before {
-  content: '';
-  position: absolute;
-  inset: 0;
-  border: 4rpx solid var(--border);
-  border-radius: 16rpx 48rpx 48rpx 16rpx;
-  box-shadow: 8rpx 8rpx 0 var(--sakura-shadow);
-  pointer-events: none;
-}
-
-.household-card::after {
-  content: '';
-  position: absolute;
-  right: 16rpx;
-  bottom: 12rpx;
-  width: 118rpx;
-  height: 88rpx;
-  border: 4rpx solid rgba(223, 111, 145, 0.12);
-  border-radius: 18rpx 36rpx 36rpx 18rpx;
-  background:
-    radial-gradient(circle at 36% 44%, rgba(247, 168, 189, 0.28) 0 14rpx, transparent 15rpx),
-    linear-gradient(135deg, rgba(255, 240, 244, 0.42), transparent 62%);
-  opacity: 0.42;
-  pointer-events: none;
 }
 
 .household-card__head,
@@ -190,7 +160,7 @@ function handleLogout () {
 .household-form,
 .household-logout {
   position: relative;
-  z-index: 1;
+  z-index: 2;
 }
 
 .household-card__head {
@@ -224,15 +194,15 @@ function handleLogout () {
   grid-template-columns: repeat(2, minmax(0, 1fr));
   gap: 12rpx;
   margin-top: 34rpx;
-  padding: 8rpx;
-  border: 3rpx solid var(--border);
-  border-radius: 18rpx;
-  background: rgba(255, 250, 250, 0.76);
+  padding: 6rpx;
+  border: 2rpx solid var(--border);
+  border-radius: 16rpx;
+  background: var(--gray-bg);
 }
 
 .household-tab {
   height: 64rpx;
-  border-radius: 14rpx;
+  border-radius: 12rpx;
   color: var(--text-secondary);
   font-size: 25rpx;
   font-family: var(--font-body);
@@ -242,7 +212,7 @@ function handleLogout () {
   background: var(--card);
   color: var(--primary);
   font-weight: 700;
-  box-shadow: 3rpx 3rpx 0 var(--sakura-shadow);
+  box-shadow: 2rpx 2rpx 0 var(--sakura-shadow);
 }
 
 .household-form {
@@ -260,9 +230,9 @@ function handleLogout () {
   width: 100%;
   height: 84rpx;
   padding: 0 24rpx;
-  border: 4rpx solid var(--border);
-  border-radius: 16rpx 30rpx 30rpx 16rpx;
-  background: rgba(255, 250, 250, 0.8);
+  border: 2rpx solid var(--border);
+  border-radius: 14rpx 28rpx 28rpx 14rpx;
+  background: var(--paper-warm);
   color: var(--text);
   font-size: 28rpx;
 }
@@ -281,14 +251,14 @@ function handleLogout () {
   justify-content: center;
   gap: 12rpx;
   margin-top: 24rpx;
-  border: 5rpx solid var(--primary);
-  border-radius: 18rpx 32rpx 32rpx 18rpx;
+  border: 2rpx solid var(--primary);
+  border-radius: 16rpx 30rpx 30rpx 16rpx;
   background: var(--primary);
   color: #fff;
   font-size: 28rpx;
   font-weight: 700;
   font-family: var(--font-body);
-  box-shadow: 5rpx 5rpx 0 var(--sakura-shadow);
+  box-shadow: 4rpx 4rpx 0 var(--sakura-shadow);
 }
 
 .household-submit[disabled] {

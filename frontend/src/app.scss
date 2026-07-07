@@ -1,17 +1,17 @@
 @use './styles/theme.scss';
 
+// ==========================================
+// 手帐纸面 · 全局基础样式
+// ==========================================
+
 page {
   min-height: 100%;
-  background: #fff8f6;
-  color: #4a2e3a;
+  background: var(--bg);
+  color: var(--text);
   font-family: 'PingFang SC', 'Hiragino Sans GB', 'Microsoft YaHei', sans-serif;
 }
 
-view,
-text,
-button,
-scroll-view,
-image {
+view, text, button, scroll-view, image {
   box-sizing: border-box;
 }
 
@@ -27,54 +27,68 @@ button::after {
   border: 0;
 }
 
+// ── 手帐纸张主体 ──
+//   暖白纸底 + 极浅横线纹理 + 氛围柔光
 .app-shell {
   position: relative;
   --status-safe-top: 0px;
   min-height: 100vh;
-  background:
-    repeating-linear-gradient(0deg, rgba(223, 111, 145, 0.035) 0 2rpx, transparent 2rpx 42rpx),
-    radial-gradient(circle at 12% 8%, rgba(255, 205, 216, 0.42), transparent 30%),
-    radial-gradient(circle at 88% 13%, rgba(255, 232, 218, 0.5), transparent 26%),
-    linear-gradient(180deg, #fff8f6 0%, #fffdf9 52%, #fff1f4 100%),
-    var(--bg);
   overflow: hidden;
+  background:
+    /* 横线纹理 */
+    repeating-linear-gradient(
+      0deg,
+      transparent,
+      transparent 38rpx,
+      var(--journal-line) 38rpx,
+      var(--journal-line) 40rpx
+    ),
+    /* 氛围光晕 */
+    radial-gradient(ellipse at 15% 10%, rgba(255, 215, 222, 0.30), transparent 38%),
+    radial-gradient(ellipse at 85% 12%, rgba(255, 232, 218, 0.35), transparent 32%),
+    radial-gradient(ellipse at 50% 96%, rgba(255, 228, 235, 0.20), transparent 28%),
+    /* 纸色基底 */
+    linear-gradient(180deg, #fcf6f3 0%, #fefaf7 40%, #fdf6f2 100%);
 }
 
+// ── 左上：手绘花簇 ──
 .app-shell::before {
   content: '';
   position: absolute;
-  top: 20rpx;
-  left: 18rpx;
-  width: 112rpx;
-  height: 72rpx;
-  border-top: 4rpx solid rgba(223, 111, 145, 0.22);
-  border-left: 4rpx solid rgba(223, 111, 145, 0.18);
-  border-radius: 50% 12rpx 50% 12rpx;
+  top: 16rpx;
+  left: 14rpx;
+  width: 80rpx;
+  height: 56rpx;
+  border-top: 4rpx solid rgba(223, 111, 145, 0.18);
+  border-left: 4rpx solid rgba(223, 111, 145, 0.14);
+  border-radius: 50% 10rpx 50% 10rpx;
   box-shadow:
-    24rpx 12rpx 0 -8rpx rgba(247, 168, 189, 0.5),
-    54rpx 24rpx 0 -10rpx rgba(255, 226, 232, 0.72);
-  opacity: 0.56;
+    18rpx 10rpx 0 -6rpx rgba(247, 168, 189, 0.38),
+    42rpx 20rpx 0 -8rpx rgba(255, 226, 232, 0.52);
+  opacity: 0.50;
   pointer-events: none;
   z-index: 1;
 }
 
+// ── 右下：花瓣聚落 ──
 .app-shell::after {
   content: '';
   position: absolute;
-  right: 20rpx;
-  bottom: calc(var(--tab-height) + 14rpx);
-  width: 118rpx;
-  height: 118rpx;
+  right: 16rpx;
+  bottom: calc(var(--tab-height) + 10rpx);
+  width: 100rpx;
+  height: 100rpx;
   border-radius: 54% 46% 56% 44%;
   background:
-    radial-gradient(circle at 35% 34%, rgba(247, 168, 189, 0.46) 0 12rpx, transparent 13rpx),
-    radial-gradient(circle at 66% 60%, rgba(255, 226, 232, 0.74) 0 11rpx, transparent 12rpx),
-    radial-gradient(circle at 48% 72%, rgba(223, 111, 145, 0.2) 0 8rpx, transparent 9rpx);
-  opacity: 0.5;
+    radial-gradient(circle at 34% 30%, rgba(247, 168, 189, 0.38) 0 10rpx, transparent 11rpx),
+    radial-gradient(circle at 64% 56%, rgba(255, 226, 232, 0.62) 0 9rpx, transparent 10rpx),
+    radial-gradient(circle at 46% 70%, rgba(223, 111, 145, 0.14) 0 7rpx, transparent 8rpx);
+  opacity: 0.42;
   pointer-events: none;
   z-index: 1;
 }
 
+// ── 页面滚动容器 ──
 .page-scroll {
   position: relative;
   z-index: 2;
@@ -99,6 +113,7 @@ button::after {
   overflow: hidden;
 }
 
+// ── 通用标题 ──
 .section-title {
   padding: 32rpx 32rpx 20rpx;
   font-size: 36rpx;
@@ -106,28 +121,104 @@ button::after {
   color: var(--text);
 }
 
+// ==========================================
+// 手帐卡片体系
+//   .journal-card  → 基础手帐卡片
+//   .journal-mount → 纸胶带装饰
+//   .journal-petal → 花瓣点缀
+// ==========================================
+
+// ── 基础手帐卡片 ──
+//    去除径向渐变遮罩，还原纸感本色
+.journal-card {
+  position: relative;
+  overflow: hidden;
+  background: var(--card);
+  border-radius: 12rpx 36rpx 36rpx 12rpx;
+  box-shadow: 4rpx 4rpx 0 var(--sakura-shadow);
+  border: 2rpx solid var(--border);
+}
+
+.journal-card--warm {
+  background: var(--paper-warm);
+}
+
+// ── 和纸胶带装饰 ──
+//    卡片顶部的一条半透明装饰带
+.washi-strip {
+  position: absolute;
+  top: -2rpx;
+  left: 24rpx;
+  right: 24rpx;
+  height: 18rpx;
+  border-radius: 2rpx;
+  background: rgba(247, 168, 189, 0.28);
+  backdrop-filter: blur(2rpx);
+  transform: rotate(-0.6deg);
+  pointer-events: none;
+  z-index: 1;
+
+  &::after {
+    content: '';
+    position: absolute;
+    top: 100%;
+    left: 6rpx;
+    right: 6rpx;
+    height: 6rpx;
+    background: inherit;
+    border-radius: 0 0 2rpx 2rpx;
+    opacity: 0.48;
+  }
+}
+
+// ── 角落花瓣 ──
+.petal-corner {
+  position: absolute;
+  right: 12rpx;
+  bottom: 8rpx;
+  width: 52rpx;
+  height: 40rpx;
+  border-radius: 48% 52% 44% 56%;
+  background:
+    radial-gradient(circle at 30% 44%, rgba(247, 168, 189, 0.38) 0 8rpx, transparent 9rpx),
+    radial-gradient(circle at 58% 32%, rgba(255, 226, 232, 0.68) 0 9rpx, transparent 10rpx);
+  opacity: 0.58;
+  pointer-events: none;
+}
+
+// ── 樱花花瓣（单个 小） ──
+.sakura-speck {
+  position: absolute;
+  pointer-events: none;
+  border-radius: 50%;
+  background: rgba(247, 168, 189, 0.44);
+
+  &--tl { top: 8rpx; left: 10rpx; width: 16rpx; height: 16rpx; }
+  &--tr { top: 6rpx; right: 16rpx; width: 12rpx; height: 12rpx; opacity: 0.34; }
+  &--bl { bottom: 10rpx; left: 14rpx; width: 13rpx; height: 13rpx; opacity: 0.30; }
+}
+
+// ── 空态容器 ──
 .sakura-empty-card {
   position: relative;
   overflow: hidden;
-  border: 4rpx solid var(--border);
-  border-radius: 16rpx 40rpx 40rpx 16rpx;
-  background:
-    linear-gradient(135deg, rgba(255, 240, 244, 0.5), transparent 48%),
-    var(--card);
-  box-shadow: 5rpx 5rpx 0 var(--sakura-shadow);
+  border: 2rpx solid var(--border);
+  border-radius: 12rpx 36rpx 36rpx 12rpx;
+  background: var(--card);
+  box-shadow: 4rpx 4rpx 0 var(--sakura-shadow);
 }
 
 .sakura-empty-card::after {
   content: '';
   position: absolute;
-  right: 18rpx;
-  bottom: 12rpx;
-  width: 72rpx;
-  height: 50rpx;
+  right: 14rpx;
+  bottom: 10rpx;
+  width: 54rpx;
+  height: 38rpx;
   border-radius: 50% 50% 44% 56%;
   background:
-    radial-gradient(circle at 32% 48%, rgba(247, 168, 189, 0.52) 0 10rpx, transparent 11rpx),
-    radial-gradient(circle at 62% 34%, rgba(255, 226, 232, 0.82) 0 12rpx, transparent 13rpx);
-  opacity: 0.62;
+    radial-gradient(circle at 30% 46%, rgba(247, 168, 189, 0.44) 0 8rpx, transparent 9rpx),
+    radial-gradient(circle at 58% 32%, rgba(255, 226, 232, 0.72) 0 9rpx, transparent 10rpx);
+  opacity: 0.54;
   pointer-events: none;
 }

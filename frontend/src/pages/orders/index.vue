@@ -5,7 +5,8 @@
         <text class="page-header__badge">云端订单 · {{ orderStore.runtimeOrders.length }}</text>
       </view>
 
-    <view v-if="latestOrder" class="active-order">
+    <view v-if="latestOrder" class="active-order journal-card">
+      <view class="washi-strip" />
       <view class="active-order__head">
         <text class="active-order__id">订单 <text class="active-order__id-value">{{ latestOrder.id }}</text></text>
         <view class="active-order__status-row">
@@ -41,22 +42,22 @@
           <text>约 ¥{{ latestOrder.totalPrice }}</text>
         </view>
         <view v-if="latestOrder.note" class="order-note">
-          <line-icon name="note" size="28rpx" />
+          <line-icon name="note" size="34rpx" />
           <text>备注：{{ latestOrder.note }}</text>
         </view>
       </view>
 
       <view class="active-order__footer">
         <view class="active-order__time">
-          <line-icon name="clock" size="28rpx" />
+          <line-icon name="clock" size="34rpx" />
           <text>{{ latestOrder.submittedAt }} 提交</text>
         </view>
         <text class="active-order__remind">{{ latestOrder.mealLabel }}</text>
       </view>
     </view>
 
-    <view v-else class="orders-empty">
-      <line-icon name="file" size="72rpx" />
+    <view v-else class="orders-empty sakura-empty-card">
+      <line-icon name="file" size="96rpx" />
       <text class="orders-empty__title">还没有进行中的订单</text>
       <text class="orders-empty__desc">从菜单提交后，这里会显示最新进度</text>
     </view>
@@ -66,9 +67,10 @@
     <view
       v-for="order in historyOrders"
       :key="order.id"
-      class="history-card"
+      class="history-card journal-card"
       @tap="openHistoryOrder(order)"
     >
+      <view class="washi-strip" />
       <view class="history-card__preview">
         <image
           v-if="shouldShowOrderPreviewImage(order)"
@@ -79,7 +81,7 @@
           @error="markImageFailed(getOrderPreviewImageKey(order))"
         />
         <view v-else class="history-card__image history-card__image--empty">
-          <line-icon name="file" size="38rpx" />
+          <line-icon name="file" size="46rpx" />
         </view>
         <view class="history-card__date">
           <text class="history-card__day">{{ order.day }}</text>
@@ -96,13 +98,13 @@
       <text class="history-card__status" :class="`history-card__status--${order.status}`">
         {{ order.status === 'done' ? '已完成' : '已取消' }}
       </text>
-      <line-icon class="history-card__arrow" name="arrow-right" size="28rpx" />
+      <line-icon class="history-card__arrow" name="arrow-right" size="34rpx" />
     </view>
 
     <view v-if="selectedHistoryOrder" class="history-detail-mask" @tap="closeHistoryOrder">
       <view class="history-detail" @tap.stop>
         <button class="history-detail__close" @tap="closeHistoryOrder" aria-label="关闭">
-          <line-icon name="close" size="30rpx" />
+          <line-icon name="close" size="36rpx" />
         </button>
         <image
           v-if="shouldShowOrderPreviewImage(selectedHistoryOrder)"
@@ -113,7 +115,7 @@
           @error="markImageFailed(getOrderPreviewImageKey(selectedHistoryOrder))"
         />
         <view v-else class="history-detail__hero history-detail__hero--empty">
-          <line-icon name="file" size="64rpx" />
+          <line-icon name="file" size="72rpx" />
         </view>
         <view class="history-detail__content">
           <view class="history-detail__head">
@@ -156,7 +158,7 @@
                 @error="markImageFailed(getOrderItemImageKey(selectedHistoryOrder, item))"
               />
               <view v-else class="history-detail__thumb history-detail__thumb--empty">
-                <line-icon name="file" size="30rpx" />
+                <line-icon name="file" size="36rpx" />
               </view>
               <view class="history-detail__item-main">
                 <text class="history-detail__name">{{ item.name }}</text>
@@ -178,7 +180,7 @@
                     class="history-detail__review-photo history-detail__review-photo--empty"
                     @tap.stop="previewOrderItemReviewPhoto(selectedHistoryOrder.id, item.id)"
                   >
-                    <line-icon name="note" size="30rpx" />
+                    <line-icon name="note" size="36rpx" />
                   </view>
                   <view class="history-detail__review-copy">
                     <text
@@ -213,9 +215,10 @@
     </view>
 
     <view v-if="isReviewPanelOpen && reviewOrder" class="review-mask" @tap="closeReviewPanel">
-      <view class="review-panel" @tap.stop>
+      <view class="review-panel journal-card" @tap.stop>
+        <view class="washi-strip" />
         <button class="review-panel__close" @tap="closeReviewPanel" aria-label="关闭">
-          <line-icon name="close" size="30rpx" />
+          <line-icon name="close" size="36rpx" />
         </button>
         <view class="review-panel__head">
           <text class="review-panel__title">记录这顿菜</text>
@@ -238,7 +241,7 @@
               @error="markImageFailed(getReviewListItemImageKey(item))"
             />
             <view v-else class="review-card__image review-card__image--empty">
-              <line-icon name="file" size="34rpx" />
+              <line-icon name="file" size="40rpx" />
             </view>
             <view class="review-card__body">
               <text class="review-card__name">{{ item.name }}</text>
@@ -247,13 +250,13 @@
                 {{ getOrderItemReview(reviewOrder.id, item.id) ? '已记录' : '未记录' }}
               </text>
             </view>
-            <line-icon name="arrow-right" size="28rpx" />
+            <line-icon name="arrow-right" size="32rpx" />
           </view>
         </view>
 
         <view v-else class="review-editor">
           <button class="review-editor__back" @tap="closeReviewEditor">
-            <line-icon name="arrow-left" size="28rpx" />
+            <line-icon name="arrow-left" size="32rpx" />
             <text>返回列表</text>
           </button>
           <view class="review-editor__dish">
@@ -266,7 +269,7 @@
               @error="markImageFailed(getReviewListItemImageKey(editingReviewItem))"
             />
             <view v-else class="review-editor__dish-image review-editor__dish-image--empty">
-              <line-icon name="file" size="40rpx" />
+              <line-icon name="file" size="48rpx" />
             </view>
             <view>
               <text class="review-editor__dish-name">{{ editingReviewItem.name }}</text>
@@ -277,7 +280,7 @@
           <button class="review-photo" @tap="chooseReviewPhoto">
             <image v-if="reviewPhotoPath" class="review-photo__image" :src="reviewPhotoPath" mode="aspectFill" />
             <view v-else class="review-photo__empty">
-              <line-icon name="plus" size="38rpx" />
+              <line-icon name="plus" size="44rpx" />
               <text>添加照片</text>
             </view>
           </button>
@@ -694,10 +697,10 @@ function previewOrderItemReviewPhoto (orderId: string, orderItemId: string) {
   bottom: 2rpx;
   width: 132rpx;
   height: 34rpx;
-  border-top: 4rpx dashed rgba(223, 111, 145, 0.32);
+  border-top: 3rpx dashed rgba(223, 111, 145, 0.28);
   border-radius: 50%;
-  box-shadow: 24rpx 8rpx 0 -8rpx rgba(247, 168, 189, 0.5);
-  opacity: 0.72;
+  box-shadow: 24rpx 8rpx 0 -8rpx rgba(247, 168, 189, 0.42);
+  opacity: 0.62;
   pointer-events: none;
 }
 
@@ -709,45 +712,15 @@ function previewOrderItemReviewPhoto (orderId: string, orderItemId: string) {
 
 .page-header__badge {
   padding: 8rpx 20rpx;
-  border: 3rpx solid var(--border);
+  border: 2rpx solid var(--border);
   border-radius: 999rpx;
-  background: rgba(255, 253, 249, 0.8);
+  background: rgba(254, 250, 247, 0.80);
   font-size: 22rpx;
   color: var(--text-secondary);
 }
 
 .active-order {
-  position: relative;
   margin: 0 32rpx 36rpx;
-  overflow: hidden;
-  background:
-    linear-gradient(135deg, rgba(255, 240, 244, 0.46), transparent 56%),
-    var(--card);
-  border-radius: 14rpx 42rpx 42rpx 14rpx;
-}
-
-.active-order::before {
-  content: '';
-  position: absolute;
-  inset: 0;
-  border: 4rpx solid var(--border);
-  border-radius: 14rpx 42rpx 42rpx 14rpx;
-  box-shadow: 6rpx 6rpx 0 var(--sakura-shadow);
-  pointer-events: none;
-}
-
-.active-order::after {
-  content: '';
-  position: absolute;
-  right: 18rpx;
-  bottom: 16rpx;
-  width: 106rpx;
-  height: 82rpx;
-  border: 3rpx solid rgba(223, 111, 145, 0.14);
-  border-radius: 16rpx 28rpx 28rpx 16rpx;
-  transform: rotate(-7deg);
-  opacity: 0.34;
-  pointer-events: none;
 }
 
 .active-order__head,
@@ -755,7 +728,7 @@ function previewOrderItemReviewPhoto (orderId: string, orderItemId: string) {
 .active-order__body,
 .active-order__footer {
   position: relative;
-  z-index: 1;
+  z-index: 2;
 }
 
 .active-order__head {
@@ -763,7 +736,7 @@ function previewOrderItemReviewPhoto (orderId: string, orderItemId: string) {
   justify-content: space-between;
   align-items: center;
   gap: 16rpx;
-  padding: 28rpx 32rpx 16rpx;
+  padding: 32rpx 32rpx 16rpx;
 }
 
 .active-order__id {
@@ -778,7 +751,7 @@ function previewOrderItemReviewPhoto (orderId: string, orderItemId: string) {
 
 .active-order__status {
   padding: 6rpx 20rpx;
-  border: 3rpx solid var(--primary);
+  border: 2rpx solid var(--primary);
   border-radius: 999rpx;
   background: var(--primary-bg);
   color: var(--primary);
@@ -795,7 +768,7 @@ function previewOrderItemReviewPhoto (orderId: string, orderItemId: string) {
 
 .active-order__cancel {
   padding: 8rpx 18rpx;
-  border: 3rpx solid var(--border);
+  border: 2rpx solid var(--border);
   border-radius: 999rpx;
   background: var(--card);
   color: var(--text-muted);
@@ -821,14 +794,14 @@ function previewOrderItemReviewPhoto (orderId: string, orderItemId: string) {
 .progress-step__dot {
   width: 56rpx;
   height: 56rpx;
-  border: 4rpx solid var(--border);
+  border: 2rpx solid var(--border);
   border-radius: 50%;
   display: flex;
   align-items: center;
   justify-content: center;
   background: var(--gray);
   color: #fff;
-  box-shadow: 0 0 0 4rpx var(--card), 0 4rpx 12rpx rgba(240, 150, 180, 0.1);
+  box-shadow: 0 0 0 4rpx var(--card), 0 4rpx 12rpx rgba(240, 150, 180, 0.08);
   font-size: 24rpx;
   font-weight: 700;
 }
@@ -841,7 +814,7 @@ function previewOrderItemReviewPhoto (orderId: string, orderItemId: string) {
 .progress-step__dot--active {
   background: var(--primary);
   border-color: var(--primary);
-  box-shadow: 0 0 0 8rpx var(--primary-bg), 0 4rpx 12rpx rgba(240, 150, 180, 0.15);
+  box-shadow: 0 0 0 8rpx var(--primary-bg), 0 4rpx 12rpx rgba(240, 150, 180, 0.12);
 }
 
 .progress-step__label {
@@ -863,7 +836,7 @@ function previewOrderItemReviewPhoto (orderId: string, orderItemId: string) {
   width: 64rpx;
   height: 0;
   margin-top: 24rpx;
-  border-top: 5rpx dashed var(--border);
+  border-top: 4rpx dashed var(--border);
 }
 
 .progress-line--done {
@@ -897,10 +870,10 @@ function previewOrderItemReviewPhoto (orderId: string, orderItemId: string) {
   align-items: center;
   gap: 8rpx;
   margin-top: 12rpx;
-  padding: 16rpx 20rpx;
-  border: 3rpx dashed var(--border);
-  border-radius: 20rpx;
-  background: var(--gray-bg);
+  padding: 14rpx 18rpx;
+  border: 2rpx dashed var(--border);
+  border-radius: 18rpx;
+  background: var(--paper-warm);
   font-size: 22rpx;
   color: var(--text-secondary);
 }
@@ -933,12 +906,6 @@ function previewOrderItemReviewPhoto (orderId: string, orderItemId: string) {
   gap: 10rpx;
   margin: 0 32rpx 36rpx;
   padding: 64rpx 32rpx;
-  border: 4rpx solid var(--border);
-  border-radius: 16rpx 40rpx 40rpx 16rpx;
-  background:
-    linear-gradient(135deg, rgba(255, 240, 244, 0.42), transparent 58%),
-    var(--card);
-  box-shadow: 5rpx 5rpx 0 var(--sakura-shadow);
   color: var(--text-muted);
   text-align: center;
 }
@@ -954,43 +921,27 @@ function previewOrderItemReviewPhoto (orderId: string, orderItemId: string) {
 }
 
 .history-card {
-  position: relative;
   display: flex;
   align-items: center;
   gap: 20rpx;
   margin: 0 32rpx 20rpx;
   padding: 20rpx 24rpx;
-  overflow: hidden;
-  background:
-    linear-gradient(135deg, rgba(255, 240, 244, 0.42), transparent 58%),
-    var(--card);
-  border-radius: 14rpx 38rpx 38rpx 14rpx;
-}
-
-.history-card::before {
-  content: '';
-  position: absolute;
-  inset: 0;
-  border: 4rpx solid var(--border);
-  border-radius: 14rpx 38rpx 38rpx 14rpx;
-  box-shadow: 4rpx 4rpx 0 var(--sakura-shadow);
-  pointer-events: none;
 }
 
 .history-card__preview {
   position: relative;
   z-index: 2;
-  width: 112rpx;
-  height: 112rpx;
+  width: 120rpx;
+  height: 120rpx;
   flex-shrink: 0;
 }
 
 .history-card__image {
-  width: 112rpx;
-  height: 112rpx;
-  border: 3rpx solid var(--border);
-  border-radius: 12rpx 28rpx 28rpx 12rpx;
-  background: var(--gray-bg);
+  width: 120rpx;
+  height: 120rpx;
+  border: 2rpx solid var(--border);
+  border-radius: 10rpx 26rpx 26rpx 10rpx;
+  background: var(--paper-warm);
 }
 
 .history-card__image--empty {
@@ -1002,15 +953,15 @@ function previewOrderItemReviewPhoto (orderId: string, orderItemId: string) {
 
 .history-card__date {
   position: absolute;
-  left: 8rpx;
-  bottom: 8rpx;
+  left: 6rpx;
+  bottom: 6rpx;
   min-width: 58rpx;
   padding: 4rpx 8rpx;
-  border-radius: 12rpx;
-  border: 2rpx solid rgba(241, 214, 221, 0.8);
-  background: rgba(255, 253, 249, 0.94);
+  border-radius: 10rpx;
+  border: 2rpx solid rgba(241, 214, 221, 0.72);
+  background: rgba(254, 250, 247, 0.94);
   text-align: center;
-  box-shadow: 0 4rpx 10rpx rgba(80, 45, 58, 0.08);
+  box-shadow: 0 3rpx 8rpx rgba(80, 45, 58, 0.06);
 }
 
 .history-card__day,
@@ -1034,7 +985,7 @@ function previewOrderItemReviewPhoto (orderId: string, orderItemId: string) {
 
 .history-card__info {
   position: relative;
-  z-index: 1;
+  z-index: 2;
   flex: 1;
   min-width: 0;
 }
@@ -1064,19 +1015,19 @@ function previewOrderItemReviewPhoto (orderId: string, orderItemId: string) {
 
 .history-card__status {
   position: relative;
-  z-index: 1;
+  z-index: 2;
   flex-shrink: 0;
   padding: 6rpx 18rpx;
-  border: 3rpx solid var(--border);
+  border: 2rpx solid var(--border);
   border-radius: 999rpx;
-  background: rgba(255, 253, 249, 0.78);
+  background: rgba(254, 250, 247, 0.78);
   font-size: 20rpx;
   font-weight: 600;
 }
 
 .history-card__arrow {
   position: relative;
-  z-index: 1;
+  z-index: 2;
   flex-shrink: 0;
   color: var(--text-muted);
 }
@@ -1098,7 +1049,7 @@ function previewOrderItemReviewPhoto (orderId: string, orderItemId: string) {
   display: flex;
   align-items: flex-end;
   padding: 32rpx 32rpx calc(var(--tab-height) + env(safe-area-inset-bottom) + 24rpx);
-  background: rgba(74, 46, 58, 0.22);
+  background: rgba(74, 46, 58, 0.20);
 }
 
 .history-detail {
@@ -1106,26 +1057,24 @@ function previewOrderItemReviewPhoto (orderId: string, orderItemId: string) {
   width: 100%;
   max-height: 78vh;
   overflow: hidden;
-  border: 4rpx solid var(--border);
-  border-radius: 24rpx 48rpx 24rpx 48rpx;
-  background:
-    linear-gradient(135deg, rgba(255, 240, 244, 0.46), transparent 56%),
-    var(--card);
+  background: var(--card);
+  border-radius: 20rpx 42rpx 20rpx 42rpx;
   box-shadow: var(--shadow-lg);
+  border: 2rpx solid var(--border);
 }
 
 .history-detail::after {
   content: '';
   position: absolute;
-  right: 18rpx;
-  bottom: 16rpx;
-  width: 118rpx;
-  height: 86rpx;
-  border-radius: 52% 48% 58% 42%;
+  right: 14rpx;
+  bottom: 12rpx;
+  width: 60rpx;
+  height: 44rpx;
+  border-radius: 48% 52% 44% 56%;
   background:
-    radial-gradient(circle at 32% 46%, rgba(247, 168, 189, 0.42) 0 14rpx, transparent 15rpx),
-    radial-gradient(circle at 62% 34%, rgba(255, 226, 232, 0.78) 0 16rpx, transparent 17rpx);
-  opacity: 0.62;
+    radial-gradient(circle at 30% 44%, rgba(247, 168, 189, 0.34) 0 9rpx, transparent 10rpx),
+    radial-gradient(circle at 58% 32%, rgba(255, 226, 232, 0.60) 0 10rpx, transparent 11rpx);
+  opacity: 0.48;
   pointer-events: none;
 }
 
@@ -1179,15 +1128,15 @@ function previewOrderItemReviewPhoto (orderId: string, orderItemId: string) {
   right: 18rpx;
   z-index: 3;
   display: flex;
-  width: 56rpx;
-  height: 56rpx;
+  width: 60rpx;
+  height: 60rpx;
   align-items: center;
   justify-content: center;
-  border: 3rpx solid rgba(255, 255, 255, 0.82);
+  border: 2rpx solid rgba(255, 255, 255, 0.74);
   border-radius: 50%;
-  background: rgba(255, 255, 255, 0.92);
+  background: rgba(254, 250, 247, 0.92);
   color: var(--text-secondary);
-  box-shadow: 0 8rpx 18rpx rgba(80, 45, 58, 0.12);
+  box-shadow: 0 6rpx 14rpx rgba(80, 45, 58, 0.10);
 }
 
 .history-detail__meta {
@@ -1217,12 +1166,12 @@ function previewOrderItemReviewPhoto (orderId: string, orderItemId: string) {
 }
 
 .history-detail__thumb {
-  width: 72rpx;
-  height: 72rpx;
+  width: 80rpx;
+  height: 80rpx;
   flex-shrink: 0;
-  border: 3rpx solid var(--border);
-  border-radius: 10rpx 22rpx 22rpx 10rpx;
-  background: var(--gray-bg);
+  border: 2rpx solid var(--border);
+  border-radius: 8rpx 20rpx 20rpx 8rpx;
+  background: var(--paper-warm);
 }
 
 .history-detail__thumb--empty {
@@ -1250,17 +1199,17 @@ function previewOrderItemReviewPhoto (orderId: string, orderItemId: string) {
   gap: 12rpx;
   margin-top: 10rpx;
   padding: 12rpx;
-  border: 3rpx dashed var(--border);
-  border-radius: 16rpx;
-  background: var(--gray-bg);
+  border: 2rpx dashed var(--border);
+  border-radius: 14rpx;
+  background: var(--paper-warm);
 }
 
 .history-detail__review-photo {
-  width: 76rpx;
-  height: 76rpx;
+  width: 80rpx;
+  height: 80rpx;
   flex-shrink: 0;
-  border-radius: 12rpx 22rpx 22rpx 12rpx;
-  background: var(--surface);
+  border-radius: 10rpx 20rpx 20rpx 10rpx;
+  background: var(--paper-warm);
 }
 
 .history-detail__review-photo--empty {
@@ -1305,9 +1254,9 @@ function previewOrderItemReviewPhoto (orderId: string, orderItemId: string) {
   gap: 10rpx;
   margin-top: 24rpx;
   padding: 20rpx;
-  border: 3rpx dashed var(--border);
-  border-radius: 22rpx;
-  background: var(--gray-bg);
+  border: 2rpx dashed var(--border);
+  border-radius: 20rpx;
+  background: var(--paper-warm);
   color: var(--text-secondary);
   font-size: 24rpx;
 }
@@ -1317,7 +1266,7 @@ function previewOrderItemReviewPhoto (orderId: string, orderItemId: string) {
   justify-content: space-between;
   margin-top: 24rpx;
   padding-top: 20rpx;
-  border-top: 3rpx solid var(--border);
+  border-top: 2rpx solid var(--border);
   color: var(--primary);
   font-size: 28rpx;
   font-weight: 700;
@@ -1330,8 +1279,8 @@ function previewOrderItemReviewPhoto (orderId: string, orderItemId: string) {
   gap: 18rpx;
   margin-top: 24rpx;
   padding: 20rpx;
-  border: 4rpx solid var(--border-strong);
-  border-radius: 16rpx 34rpx 34rpx 16rpx;
+  border: 2rpx solid var(--border-strong);
+  border-radius: 14rpx 30rpx 30rpx 14rpx;
   background: var(--primary-bg);
 }
 
@@ -1359,22 +1308,22 @@ function previewOrderItemReviewPhoto (orderId: string, orderItemId: string) {
   height: 76rpx;
   align-items: center;
   justify-content: center;
-  border: 5rpx solid var(--primary);
-  border-radius: 16rpx 28rpx 28rpx 16rpx;
+  border: 2rpx solid var(--primary);
+  border-radius: 14rpx 26rpx 26rpx 14rpx;
   background: var(--primary);
   color: #fff;
   font-size: 26rpx;
   font-weight: 700;
   font-family: var(--font-body);
-  box-shadow: 4rpx 4rpx 0 var(--sakura-shadow);
+  box-shadow: 3rpx 3rpx 0 var(--sakura-shadow);
 }
 
 .history-detail__review-disabled {
   margin-top: 22rpx;
   padding: 18rpx 20rpx;
-  border: 3rpx dashed var(--border);
-  border-radius: 18rpx;
-  background: var(--gray-bg);
+  border: 2rpx dashed var(--border);
+  border-radius: 16rpx;
+  background: var(--paper-warm);
   color: var(--text-muted);
   font-size: 22rpx;
 }
@@ -1386,21 +1335,15 @@ function previewOrderItemReviewPhoto (orderId: string, orderItemId: string) {
   display: flex;
   align-items: flex-end;
   padding: 32rpx 32rpx calc(var(--tab-height) + env(safe-area-inset-bottom) + 24rpx);
-  background: rgba(74, 46, 58, 0.26);
+  background: rgba(74, 46, 58, 0.22);
 }
 
 .review-panel {
-  position: relative;
   width: 100%;
   max-height: 82vh;
   overflow-y: auto;
   padding: 32rpx;
-  border: 4rpx solid var(--border);
-  border-radius: 24rpx 48rpx 24rpx 48rpx;
-  background:
-    linear-gradient(135deg, rgba(255, 240, 244, 0.46), transparent 56%),
-    var(--card);
-  box-shadow: var(--shadow-lg);
+  border-radius: 24rpx 24rpx 0 0;
 }
 
 .review-panel__close {
@@ -1409,15 +1352,15 @@ function previewOrderItemReviewPhoto (orderId: string, orderItemId: string) {
   right: 18rpx;
   z-index: 2;
   display: flex;
-  width: 56rpx;
-  height: 56rpx;
+  width: 60rpx;
+  height: 60rpx;
   align-items: center;
   justify-content: center;
-  border: 3rpx solid var(--border);
+  border: 2rpx solid var(--border);
   border-radius: 50%;
-  background: rgba(255, 255, 255, 0.92);
+  background: rgba(254, 250, 247, 0.92);
   color: var(--text-secondary);
-  box-shadow: 0 8rpx 18rpx rgba(80, 45, 58, 0.12);
+  box-shadow: 0 6rpx 14rpx rgba(80, 45, 58, 0.10);
 }
 
 .review-panel__head {
@@ -1452,20 +1395,18 @@ function previewOrderItemReviewPhoto (orderId: string, orderItemId: string) {
   gap: 18rpx;
   margin-bottom: 18rpx;
   padding: 18rpx;
-  border: 3rpx solid var(--border);
-  border-radius: 12rpx 32rpx 32rpx 12rpx;
-  background:
-    linear-gradient(135deg, rgba(255, 240, 244, 0.36), transparent 60%),
-    var(--gray-bg);
+  border: 2rpx solid var(--border);
+  border-radius: 10rpx 28rpx 28rpx 10rpx;
+  background: var(--paper-warm);
   color: var(--text-muted);
 }
 
 .review-card__image {
-  width: 92rpx;
-  height: 92rpx;
+  width: 100rpx;
+  height: 100rpx;
   flex-shrink: 0;
-  border-radius: 10rpx 24rpx 24rpx 10rpx;
-  background: var(--surface);
+  border-radius: 8rpx 22rpx 22rpx 8rpx;
+  background: var(--paper-warm);
 }
 
 .review-card__image--empty {
@@ -1525,23 +1466,23 @@ function previewOrderItemReviewPhoto (orderId: string, orderItemId: string) {
   gap: 18rpx;
   margin-top: 22rpx;
   padding: 18rpx;
-  border: 4rpx solid var(--border);
-  border-radius: 12rpx 32rpx 32rpx 12rpx;
-  background: var(--gray-bg);
+  border: 2rpx solid var(--border);
+  border-radius: 10rpx 28rpx 28rpx 10rpx;
+  background: var(--paper-warm);
 }
 
 .review-editor__dish-image {
-  width: 104rpx;
-  height: 104rpx;
+  width: 112rpx;
+  height: 112rpx;
   flex-shrink: 0;
-  border-radius: 10rpx 26rpx 26rpx 10rpx;
+  border-radius: 8rpx 24rpx 24rpx 8rpx;
 }
 
 .review-editor__dish-image--empty {
   display: flex;
   align-items: center;
   justify-content: center;
-  background: var(--surface);
+  background: var(--paper-warm);
   color: var(--text-muted);
 }
 
@@ -1567,9 +1508,9 @@ function previewOrderItemReviewPhoto (orderId: string, orderItemId: string) {
   height: 260rpx;
   margin-top: 24rpx;
   overflow: hidden;
-  border: 4rpx dashed var(--border-strong);
-  border-radius: 18rpx 42rpx 42rpx 18rpx;
-  background: var(--gray-bg);
+  border: 2rpx dashed var(--border-strong);
+  border-radius: 14rpx 38rpx 38rpx 14rpx;
+  background: var(--paper-warm);
   color: var(--text-muted);
 }
 
@@ -1598,8 +1539,8 @@ function previewOrderItemReviewPhoto (orderId: string, orderItemId: string) {
 .review-rating {
   min-width: 0;
   padding: 16rpx 10rpx;
-  border: 4rpx solid var(--border);
-  border-radius: 14rpx;
+  border: 2rpx solid var(--border);
+  border-radius: 12rpx;
   background: var(--card);
   color: var(--text-secondary);
   font-family: var(--font-body);
@@ -1609,7 +1550,7 @@ function previewOrderItemReviewPhoto (orderId: string, orderItemId: string) {
   border-color: var(--primary);
   background: var(--primary-bg);
   color: var(--primary);
-  box-shadow: 4rpx 4rpx 0 rgba(240, 150, 180, 0.12);
+  box-shadow: 3rpx 3rpx 0 rgba(240, 150, 180, 0.10);
 }
 
 .review-rating__label,
@@ -1632,9 +1573,9 @@ function previewOrderItemReviewPhoto (orderId: string, orderItemId: string) {
   min-height: 140rpx;
   margin-top: 24rpx;
   padding: 20rpx;
-  border: 4rpx solid var(--border);
-  border-radius: 18rpx;
-  background: var(--gray-bg);
+  border: 2rpx solid var(--border);
+  border-radius: 16rpx;
+  background: var(--paper-warm);
   color: var(--text);
   font-size: 24rpx;
 }
@@ -1646,8 +1587,8 @@ function previewOrderItemReviewPhoto (orderId: string, orderItemId: string) {
   align-items: center;
   justify-content: center;
   margin-top: 24rpx;
-  border: 5rpx solid var(--primary);
-  border-radius: 16rpx 30rpx 30rpx 16rpx;
+  border: 2rpx solid var(--primary);
+  border-radius: 14rpx 26rpx 26rpx 14rpx;
   background: var(--primary);
   color: #fff;
   font-size: 26rpx;

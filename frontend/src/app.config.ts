@@ -1,4 +1,4 @@
-export default defineAppConfig({
+﻿export default defineAppConfig({
   pages: [
     'pages/login/index',
     'pages/household/index',
@@ -6,6 +6,8 @@ export default defineAppConfig({
     'pages/orders/index',
     'pages/discover/index',
     'pages/profile/index',
+    'pages/toolbox/index',
+    'pages/medicine-calculator/index',
     'pages/kitchen/index'
   ],
   window: {
@@ -13,7 +15,7 @@ export default defineAppConfig({
     backgroundTextStyle: 'light',
     backgroundColor: '#fff9fa',
     navigationBarBackgroundColor: '#fff9fa',
-    navigationBarTitleText: '情侣点菜',
+    navigationBarTitleText: '\u60c5\u4fa3\u70b9\u83dc',
     navigationBarTextStyle: 'black'
   }
 })

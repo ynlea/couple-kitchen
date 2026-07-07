@@ -1,16 +1,16 @@
 <template>
   <page-shell current-tab="profile">
     <view v-if="isInitialLoading" class="profile-state">
-      <line-icon class="profile-state__icon" name="profile" size="72rpx" />
-      <text class="profile-state__title">家庭空间加载中</text>
-      <text class="profile-state__desc">正在同步你们的小家资料</text>
+      <line-icon class="profile-state__icon" name="profile" size="100rpx" />
+      <text class="profile-state__title">&#23478;&#24237;&#31354;&#38388;&#21152;&#36733;&#20013;</text>
+      <text class="profile-state__desc">&#27491;&#22312;&#21516;&#27493;&#20320;&#20204;&#30340;&#23567;&#23478;&#36164;&#26009;</text>
     </view>
 
     <view v-else-if="isInitialError" class="profile-state">
-      <line-icon class="profile-state__icon" name="info" size="72rpx" />
-      <text class="profile-state__title">家庭空间加载失败</text>
+      <line-icon class="profile-state__icon" name="info" size="100rpx" />
+      <text class="profile-state__title">&#23478;&#24237;&#31354;&#38388;&#21152;&#36733;&#22833;&#36133;</text>
       <text class="profile-state__desc">{{ householdSpaceStore.spaceError }}</text>
-      <button class="profile-state__action" @tap="loadSpace">重新加载</button>
+      <button class="profile-state__action" @tap="loadSpace">&#37325;&#26032;&#21152;&#36733;</button>
     </view>
 
     <view v-else-if="space" class="profile-page">
@@ -23,7 +23,7 @@
             mode="aspectFill"
           />
           <view v-else class="profile-hero__avatar">
-            <line-icon name="profile" size="70rpx" />
+            <line-icon name="profile" size="80rpx" />
           </view>
           <view class="profile-hero__role">{{ roleLabel }}</view>
         </view>
@@ -31,11 +31,12 @@
         <text class="profile-hero__signature">{{ householdName }} · {{ memberCountText }}</text>
       </view>
 
-      <view class="stats-card">
+      <view class="stats-card journal-card">
+        <view class="washi-strip" />
         <view class="stats-card__header">
           <view class="stats-card__title">
-            <line-icon name="heart" size="34rpx" />
-            <text>我们一起留下的记录</text>
+            <line-icon name="heart" size="40rpx" />
+            <text>&#25105;&#20204;&#19968;&#36215;&#30041;&#19979;&#30340;&#35760;&#24405;</text>
           </view>
         </view>
         <view class="stats-row">
@@ -46,10 +47,11 @@
         </view>
       </view>
 
-      <view class="household-card">
+      <view class="household-card journal-card">
+        <view class="washi-strip" />
         <view class="household-card__head">
           <view>
-            <text class="household-card__title">家庭空间</text>
+            <text class="household-card__title">&#23478;&#24237;&#31354;&#38388;</text>
             <text class="household-card__desc">{{ householdName }}</text>
           </view>
           <text class="household-card__badge">{{ roleLabel }}</text>
@@ -57,29 +59,28 @@
 
         <view class="invite-row">
           <view>
-            <text class="invite-row__label">邀请码</text>
+            <text class="invite-row__label">&#36992;&#35831;&#30721;</text>
             <text class="invite-row__code">{{ space.household.inviteCode }}</text>
           </view>
           <view class="invite-row__actions">
-            <button class="invite-row__btn" @tap="copyInviteCode">
-              复制
-            </button>
+            <button class="invite-row__btn" @tap="copyInviteCode">&#22797;&#21046;</button>
             <button
               v-if="isOwner"
               class="invite-row__btn invite-row__btn--primary"
               :disabled="householdSpaceStore.isRefreshingInviteCode"
               @tap="refreshInviteCode"
             >
-              {{ householdSpaceStore.isRefreshingInviteCode ? '刷新中' : '刷新' }}
+              {{ householdSpaceStore.isRefreshingInviteCode ? '&#21047;&#26032;&#20013;' : '&#21047;&#26032;' }}
             </button>
           </view>
         </view>
       </view>
 
-      <view class="member-card">
+      <view class="member-card journal-card">
+        <view class="washi-strip" />
         <view class="member-card__head">
-          <text class="member-card__title">成员</text>
-          <text class="member-card__count">{{ space.members.length }} 人</text>
+          <text class="member-card__title">&#25104;&#21592;</text>
+          <text class="member-card__count">{{ space.members.length }} &#20154;</text>
         </view>
         <view v-for="member in space.members" :key="member.id" class="member-row">
           <image
@@ -89,34 +90,55 @@
             mode="aspectFill"
           />
           <view v-else class="member-row__avatar member-row__avatar--empty">
-            <line-icon name="profile" size="34rpx" />
+            <line-icon name="profile" size="40rpx" />
           </view>
           <view class="member-row__body">
-            <text class="member-row__name">{{ member.nickname || '微信用户' }}</text>
-            <text class="member-row__meta">{{ formatJoinedAt(member.joinedAt) }} 加入</text>
+            <text class="member-row__name">{{ member.nickname || '&#24494;&#20449;&#29992;&#25143;' }}</text>
+            <text class="member-row__meta">{{ formatJoinedAt(member.joinedAt) }} &#21152;&#20837;</text>
           </view>
           <text class="member-row__role">{{ getRoleLabel(member.role) }}</text>
         </view>
       </view>
 
-      <view class="menu-group">
-        <text class="menu-group__header">设置</text>
+      <view class="menu-group journal-card">
+        <view class="washi-strip" />
+        <text class="menu-group__header">&#35774;&#32622;</text>
+        <button class="menu-item menu-item--highlight" @tap="openToolbox">
+          <line-icon class="menu-item__icon" name="toolbox" size="48rpx" />
+          <text class="menu-item__label">&#30334;&#23453;&#31665;</text>
+          <line-icon class="menu-item__arrow" name="arrow-right" size="36rpx" />
+        </button>
         <button class="menu-item" @tap="openThemeSheet">
-          <line-icon class="menu-item__icon" name="sun" size="40rpx" />
-          <text class="menu-item__label">偏好设置</text>
-          <line-icon class="menu-item__arrow" name="arrow-right" size="32rpx" />
+          <line-icon class="menu-item__icon" name="sun" size="48rpx" />
+          <text class="menu-item__label">&#20559;&#22909;&#35774;&#32622;</text>
+          <line-icon class="menu-item__arrow" name="arrow-right" size="36rpx" />
+        </button>
+        <button v-if="isOwner" class="menu-item" @tap="openAdminCredentialSheet">
+          <line-icon class="menu-item__icon" name="note" size="48rpx" />
+          <view class="menu-item__body">
+            <text class="menu-item__label">Web &#31649;&#29702;&#23494;&#30721;</text>
+            <text class="menu-item__hint">{{ adminCredentialHint }}</text>
+          </view>
+          <line-icon class="menu-item__arrow" name="arrow-right" size="36rpx" />
         </button>
         <button class="menu-item menu-item--highlight" @tap="openKitchen">
-          <line-icon class="menu-item__icon" name="kitchen" size="40rpx" />
-          <text class="menu-item__label">进入厨房管理端</text>
-          <line-icon class="menu-item__arrow" name="arrow-right" size="32rpx" />
+          <line-icon class="menu-item__icon" name="kitchen" size="48rpx" />
+          <text class="menu-item__label">&#36827;&#20837;&#21416;&#25151;&#31649;&#29702;&#31471;</text>
+          <line-icon class="menu-item__arrow" name="arrow-right" size="36rpx" />
         </button>
       </view>
 
       <button class="profile-logout" @tap="handleLogout">
-        <line-icon name="logout" size="32rpx" />
-        <text>退出登录</text>
+        <line-icon name="logout" size="38rpx" />
+        <text>&#36864;&#20986;&#30331;&#24405;</text>
       </button>
+    </view>
+
+    <view v-else class="profile-state">
+      <line-icon class="profile-state__icon" name="info" size="100rpx" />
+      <text class="profile-state__title">&#23478;&#24237;&#31354;&#38388;&#26242;&#19981;&#21487;&#29992;</text>
+      <text class="profile-state__desc">&#24403;&#21069;&#27809;&#26377;&#25343;&#21040;&#23478;&#24237;&#31354;&#38388;&#25968;&#25454;&#65292;&#35831;&#37325;&#26032;&#21152;&#36733;&#12290;</text>
+      <button class="profile-state__action" @tap="loadSpace">&#37325;&#26032;&#21152;&#36733;</button>
     </view>
 
     <theme-sheet
@@ -125,6 +147,50 @@
       @close="isThemeSheetOpen = false"
       @select="changeTheme"
     />
+
+    <view v-if="isAdminCredentialSheetOpen" class="credential-overlay" @tap="closeAdminCredentialSheet">
+      <view class="credential-sheet journal-card" @tap.stop>
+        <view class="washi-strip" />
+        <view class="credential-sheet__head">
+          <view class="credential-sheet__heading">
+            <text class="credential-sheet__title">Web &#31649;&#29702;&#23494;&#30721;</text>
+            <text class="credential-sheet__desc">{{ adminCredentialSheetDescription }}</text>
+          </view>
+          <button class="credential-sheet__close" @tap="closeAdminCredentialSheet">
+            <line-icon name="close" size="34rpx" />
+          </button>
+        </view>
+        <view class="credential-field">
+          <text class="credential-field__label">&#26032;&#23494;&#30721;</text>
+          <input
+            v-model="adminCredentialValue"
+            class="credential-field__input"
+            password
+            maxlength="64"
+            placeholder="&#35831;&#36755;&#20837; 4-64 &#20301;&#23494;&#30721;"
+          />
+        </view>
+        <view class="credential-field">
+          <text class="credential-field__label">&#30830;&#35748;&#23494;&#30721;</text>
+          <input
+            v-model="adminCredentialConfirmValue"
+            class="credential-field__input"
+            password
+            maxlength="64"
+            placeholder="&#35831;&#20877;&#27425;&#36755;&#20837;&#23494;&#30721;"
+          />
+        </view>
+        <text v-if="adminCredentialError" class="credential-sheet__error">{{ adminCredentialError }}</text>
+        <text v-else class="credential-sheet__note">Web &#31649;&#29702;&#31471;&#30331;&#24405;&#20351;&#29992;&#36992;&#35831;&#30721;&#21644;&#31649;&#29702;&#23494;&#30721;&#12290;</text>
+        <button
+          class="credential-sheet__submit"
+          :disabled="householdSpaceStore.isSettingAdminCredential"
+          @tap="submitAdminCredential"
+        >
+          {{ householdSpaceStore.isSettingAdminCredential ? '&#20445;&#23384;&#20013;...' : adminCredentialSubmitText }}
+        </button>
+      </view>
+    </view>
   </page-shell>
 </template>
 
@@ -134,7 +200,7 @@ import { computed, ref } from 'vue'
 import LineIcon from '../../components/line-icon/index.vue'
 import PageShell from '../../components/page-shell/index.vue'
 import ThemeSheet from '../../components/theme-sheet/index.vue'
-import { KITCHEN_ROUTE, LOGIN_ROUTE } from '../../constants/navigation'
+import { KITCHEN_ROUTE, LOGIN_ROUTE, TOOLBOX_ROUTE } from '../../constants/navigation'
 import type { ThemeName } from '../../constants/theme'
 import { useAuthStore } from '../../stores/auth'
 import { useHouseholdSpaceStore } from '../../stores/household-space'
@@ -146,25 +212,34 @@ const authStore = useAuthStore()
 const householdSpaceStore = useHouseholdSpaceStore()
 const themeStore = useThemeStore()
 const isThemeSheetOpen = ref(false)
+const isAdminCredentialSheetOpen = ref(false)
+const adminCredentialValue = ref('')
+const adminCredentialConfirmValue = ref('')
+const adminCredentialError = ref('')
 
 const space = computed(() => householdSpaceStore.space)
 const isInitialLoading = computed(() => householdSpaceStore.isSpaceLoading && !space.value)
 const isInitialError = computed(() => Boolean(householdSpaceStore.spaceError) && !space.value)
-const userName = computed(() => space.value?.user.nickname || '微信用户')
-const householdName = computed(() => space.value?.household.name || '我们的小家')
+const userName = computed(() => space.value?.user.nickname || '\u5fae\u4fe1\u7528\u6237')
+const householdName = computed(() => space.value?.household.name || '\u6211\u4eec\u7684\u5c0f\u5bb6')
 const roleLabel = computed(() => getRoleLabel(space.value?.household.role ?? 'member'))
 const isOwner = computed(() => space.value?.household.role === 'owner')
-const memberCountText = computed(() => `${space.value?.members.length ?? 0} 位成员`)
+const memberCountText = computed(() => `${space.value?.members.length ?? 0} \u4f4d\u6210\u5458`)
+const hasAdminCredential = computed(() => Boolean(space.value?.household.hasAdminCredential))
+const adminCredentialHint = computed(() => hasAdminCredential.value ? '\u4fee\u6539\u7ba1\u7406\u7aef\u767b\u5f55\u5bc6\u7801' : '\u9996\u6b21\u8bbe\u7f6e\u7ba1\u7406\u7aef\u767b\u5f55\u5bc6\u7801')
+const adminCredentialSheetDescription = computed(() => hasAdminCredential.value
+  ? '\u4fee\u6539\u540e\uff0cWeb \u7ba1\u7406\u7aef\u9700\u8981\u4f7f\u7528\u65b0\u5bc6\u7801\u767b\u5f55\u3002'
+  : '\u8bbe\u7f6e\u540e\uff0c\u53ef\u7528\u9080\u8bf7\u7801\u548c\u8be5\u5bc6\u7801\u8fdb\u5165 Web \u7ba1\u7406\u7aef\u3002')
+const adminCredentialSubmitText = computed(() => hasAdminCredential.value ? '\u66f4\u65b0\u5bc6\u7801' : '\u8bbe\u7f6e\u5bc6\u7801')
 const stats = computed(() => {
   const currentStats = space.value?.stats
   return [
-    { label: '总订单', value: String(currentStats?.totalOrders ?? 0) },
-    { label: '已完成', value: String(currentStats?.completedOrders ?? 0) },
-    { label: '菜品记录', value: String(currentStats?.totalReviews ?? 0) },
-    { label: '照片记录', value: String(currentStats?.photoReviews ?? 0) }
+    { label: '\u603b\u8ba2\u5355', value: String(currentStats?.totalOrders ?? 0) },
+    { label: '\u5df2\u5b8c\u6210', value: String(currentStats?.completedOrders ?? 0) },
+    { label: '\u83dc\u54c1\u8bb0\u5f55', value: String(currentStats?.totalReviews ?? 0) },
+    { label: '\u7167\u7247\u8bb0\u5f55', value: String(currentStats?.photoReviews ?? 0) }
   ]
 })
-
 useDidShow(() => {
   void loadSpace()
 })
@@ -188,7 +263,7 @@ function copyInviteCode () {
     data: inviteCode
   }).then(() => {
     Taro.showToast({
-      title: '邀请码已复制',
+      title: '\u9080\u8bf7\u7801\u5df2\u590d\u5236',
       icon: 'success'
     })
   })
@@ -200,12 +275,12 @@ async function refreshInviteCode () {
   try {
     await householdSpaceStore.refreshInviteCode()
     Taro.showToast({
-      title: '邀请码已刷新',
+      title: '\u9080\u8bf7\u7801\u5df2\u5237\u65b0',
       icon: 'success'
     })
   } catch {
     Taro.showToast({
-      title: '刷新失败',
+      title: '\u5237\u65b0\u5931\u8d25',
       icon: 'none'
     })
   }
@@ -215,13 +290,64 @@ function openThemeSheet () {
   isThemeSheetOpen.value = true
 }
 
+function openAdminCredentialSheet () {
+  adminCredentialValue.value = ''
+  adminCredentialConfirmValue.value = ''
+  adminCredentialError.value = ''
+  isAdminCredentialSheetOpen.value = true
+}
+
+function closeAdminCredentialSheet () {
+  if (householdSpaceStore.isSettingAdminCredential) return
+  isAdminCredentialSheetOpen.value = false
+}
+
 function openKitchen () {
   Taro.navigateTo({ url: KITCHEN_ROUTE })
+}
+
+function openToolbox () {
+  Taro.navigateTo({ url: TOOLBOX_ROUTE })
 }
 
 function changeTheme (theme: ThemeName) {
   themeStore.setTheme(theme)
   isThemeSheetOpen.value = false
+}
+
+async function submitAdminCredential () {
+  const credential = adminCredentialValue.value.trim()
+  const confirmCredential = adminCredentialConfirmValue.value.trim()
+
+  adminCredentialError.value = ''
+
+  if (credential.length < 4) {
+    adminCredentialError.value = '\u5bc6\u7801\u81f3\u5c11\u9700\u8981 4 \u4f4d'
+    return
+  }
+
+  if (credential.length > 64) {
+    adminCredentialError.value = '\u5bc6\u7801\u4e0d\u80fd\u8d85\u8fc7 64 \u4f4d'
+    return
+  }
+
+  if (credential !== confirmCredential) {
+    adminCredentialError.value = '\u4e24\u6b21\u8f93\u5165\u7684\u5bc6\u7801\u4e0d\u4e00\u81f4'
+    return
+  }
+
+  const updated = hasAdminCredential.value
+
+  try {
+    await householdSpaceStore.saveAdminCredential(credential)
+    closeAdminCredentialSheet()
+    Taro.showToast({
+      title: updated ? '\u7ba1\u7406\u5bc6\u7801\u5df2\u66f4\u65b0' : '\u7ba1\u7406\u5bc6\u7801\u5df2\u8bbe\u7f6e',
+      icon: 'success'
+    })
+  } catch (error) {
+    adminCredentialError.value = error instanceof Error ? error.message : '\u7ba1\u7406\u5bc6\u7801\u4fdd\u5b58\u5931\u8d25'
+  }
 }
 
 function handleLogout () {
@@ -230,15 +356,14 @@ function handleLogout () {
 }
 
 function getRoleLabel (role: HouseholdRole) {
-  return role === 'owner' ? '户主' : '成员'
+  return role === 'owner' ? '\u6237\u4e3b' : '\u6210\u5458'
 }
 
 function formatJoinedAt (value: string) {
   const date = new Date(value)
-  if (Number.isNaN(date.getTime())) return '最近'
-  return `${date.getMonth() + 1}月${date.getDate()}日`
-}
-</script>
+  if (Number.isNaN(date.getTime())) return '\u6700\u8fd1'
+  return `${date.getMonth() + 1}\u6708${date.getDate()}\u65e5`
+}</script>
 
 <style lang="scss">
 .profile-page {
@@ -281,14 +406,14 @@ function formatJoinedAt (value: string) {
 .profile-state__action {
   margin-top: 28rpx;
   padding: 14rpx 30rpx;
-  border: 4rpx solid var(--primary);
-  border-radius: 18rpx;
+  border: 2rpx solid var(--primary);
+  border-radius: 16rpx;
   background: var(--card);
   color: var(--primary);
   font-size: 24rpx;
   font-weight: 700;
   font-family: var(--font-body);
-  box-shadow: 4rpx 4rpx 0 rgba(240, 150, 180, 0.14);
+  box-shadow: 3rpx 3rpx 0 rgba(240, 150, 180, 0.12);
 }
 
 .profile-hero {
@@ -304,10 +429,10 @@ function formatJoinedAt (value: string) {
   left: 50%;
   width: 170rpx;
   height: 68rpx;
-  border-top: 4rpx dashed rgba(223, 111, 145, 0.28);
+  border-top: 3rpx dashed rgba(223, 111, 145, 0.24);
   border-radius: 50%;
-  box-shadow: 28rpx 10rpx 0 -8rpx rgba(247, 168, 189, 0.46);
-  opacity: 0.72;
+  box-shadow: 28rpx 10rpx 0 -8rpx rgba(247, 168, 189, 0.40);
+  opacity: 0.62;
   transform: translateX(-50%);
   pointer-events: none;
 }
@@ -316,27 +441,25 @@ function formatJoinedAt (value: string) {
   position: relative;
   display: inline-block;
   margin-bottom: 12rpx;
-  z-index: 1;
+  z-index: 2;
 }
 
 .profile-hero__avatar {
   display: flex;
-  width: 144rpx;
-  height: 144rpx;
+  width: 160rpx;
+  height: 160rpx;
   align-items: center;
   justify-content: center;
-  border: 5rpx solid var(--border);
+  border: 2rpx solid var(--border);
   border-radius: 50%;
-  background:
-    radial-gradient(circle at 35% 40%, rgba(247, 168, 189, 0.46) 0 20rpx, transparent 21rpx),
-    var(--primary-bg);
-  color: #fff;
-  box-shadow: 0 8rpx 24rpx var(--sakura-shadow);
+  background: var(--primary-bg);
+  color: var(--primary);
+  box-shadow: 0 6rpx 22rpx var(--sakura-shadow);
 }
 
 .profile-hero__avatar--image {
   display: block;
-  background: var(--gray-bg);
+  background: var(--paper-warm);
 }
 
 .profile-hero__role {
@@ -345,7 +468,7 @@ function formatJoinedAt (value: string) {
   bottom: 0;
   min-width: 64rpx;
   padding: 8rpx 12rpx;
-  border: 4rpx solid #fff;
+  border: 3rpx solid #fff;
   border-radius: 999rpx;
   background: var(--green);
   color: #fff;
@@ -371,32 +494,13 @@ function formatJoinedAt (value: string) {
 .household-card,
 .member-card,
 .menu-group {
-  position: relative;
   margin: 0 32rpx 32rpx;
-  overflow: hidden;
-  background:
-    linear-gradient(135deg, rgba(255, 240, 244, 0.42), transparent 58%),
-    var(--card);
-  border-radius: 14rpx 38rpx 38rpx 14rpx;
 }
 
 .stats-card {
   z-index: 2;
   margin-top: -24rpx;
   padding: 28rpx;
-}
-
-.stats-card::before,
-.household-card::before,
-.member-card::before,
-.menu-group::before {
-  content: '';
-  position: absolute;
-  inset: 0;
-  border: 4rpx solid var(--border);
-  border-radius: 14rpx 38rpx 38rpx 14rpx;
-  box-shadow: 5rpx 5rpx 0 var(--sakura-shadow);
-  pointer-events: none;
 }
 
 .stats-card__header,
@@ -408,7 +512,7 @@ function formatJoinedAt (value: string) {
 .menu-group__header,
 .menu-item {
   position: relative;
-  z-index: 1;
+  z-index: 2;
 }
 
 .stats-card__header {
@@ -436,9 +540,9 @@ function formatJoinedAt (value: string) {
 .stats-item {
   min-width: 0;
   padding: 18rpx 6rpx;
-  border: 3rpx solid var(--border);
-  border-radius: 8rpx 24rpx 24rpx 8rpx;
-  background: rgba(255, 250, 250, 0.76);
+  border: 2rpx solid var(--border);
+  border-radius: 6rpx 22rpx 22rpx 6rpx;
+  background: var(--paper-warm);
   text-align: center;
 }
 
@@ -508,9 +612,9 @@ function formatJoinedAt (value: string) {
   gap: 18rpx;
   margin-top: 24rpx;
   padding: 20rpx;
-  border: 3rpx dashed var(--border);
-  border-radius: 16rpx 32rpx 32rpx 16rpx;
-  background: var(--gray-bg);
+  border: 2rpx dashed var(--border);
+  border-radius: 14rpx 28rpx 28rpx 14rpx;
+  background: var(--paper-warm);
 }
 
 .invite-row__label,
@@ -543,8 +647,8 @@ function formatJoinedAt (value: string) {
   height: 56rpx;
   align-items: center;
   justify-content: center;
-  border: 3rpx solid var(--border);
-  border-radius: 16rpx;
+  border: 2rpx solid var(--border);
+  border-radius: 14rpx;
   background: var(--card);
   color: var(--text-secondary);
   font-size: 22rpx;
@@ -577,18 +681,18 @@ function formatJoinedAt (value: string) {
 
 .member-row__avatar {
   display: flex;
-  width: 76rpx;
-  height: 76rpx;
+  width: 80rpx;
+  height: 80rpx;
   flex-shrink: 0;
   align-items: center;
   justify-content: center;
   border-radius: 50%;
-  background: var(--gray-bg);
+  background: var(--paper-warm);
   color: var(--text-muted);
 }
 
 .member-row__avatar--empty {
-  border: 3rpx solid var(--border);
+  border: 2rpx solid var(--border);
 }
 
 .member-row__body {
@@ -641,6 +745,14 @@ function formatJoinedAt (value: string) {
   border-bottom: none;
 }
 
+.menu-item__body {
+  display: flex;
+  min-width: 0;
+  flex: 1;
+  flex-direction: column;
+  gap: 6rpx;
+}
+
 .menu-item--highlight {
   color: var(--primary);
   font-weight: 600;
@@ -656,6 +768,12 @@ function formatJoinedAt (value: string) {
   font-size: 28rpx;
 }
 
+.menu-item__hint {
+  color: var(--text-secondary);
+  font-size: 21rpx;
+  line-height: 1.4;
+}
+
 .menu-item__arrow {
   color: var(--gray);
 }
@@ -669,5 +787,123 @@ function formatJoinedAt (value: string) {
   padding: 16rpx 0 32rpx;
   color: var(--gray);
   font-size: 24rpx;
+}
+
+.credential-overlay {
+  position: fixed;
+  inset: 0;
+  z-index: 120;
+  display: flex;
+  align-items: flex-end;
+  justify-content: center;
+  background: rgba(74, 46, 58, 0.20);
+}
+
+.credential-sheet {
+  width: 100%;
+  padding: 40rpx 32rpx calc(40rpx + env(safe-area-inset-bottom));
+  border-radius: 24rpx 24rpx 0 0;
+}
+
+.credential-sheet__head {
+  display: flex;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: 24rpx;
+  margin-bottom: 28rpx;
+}
+
+.credential-sheet__heading {
+  flex: 1;
+  min-width: 0;
+}
+
+.credential-sheet__title,
+.credential-sheet__desc {
+  display: block;
+}
+
+.credential-sheet__title {
+  color: var(--text);
+  font-size: 34rpx;
+  font-weight: 700;
+}
+
+.credential-sheet__desc {
+  margin-top: 8rpx;
+  color: var(--text-secondary);
+  font-size: 24rpx;
+  line-height: 1.45;
+}
+
+.credential-sheet__close {
+  display: flex;
+  width: 64rpx;
+  height: 64rpx;
+  flex-shrink: 0;
+  align-items: center;
+  justify-content: center;
+  border-radius: 50%;
+  background: var(--gray-bg);
+}
+
+.credential-field {
+  margin-bottom: 20rpx;
+}
+
+.credential-field__label {
+  display: block;
+  margin-bottom: 10rpx;
+  color: var(--text);
+  font-size: 24rpx;
+  font-weight: 600;
+}
+
+.credential-field__input {
+  width: 100%;
+  height: 84rpx;
+  padding: 0 24rpx;
+  border: 2rpx solid var(--border);
+  border-radius: 16rpx 28rpx 28rpx 16rpx;
+  background: var(--paper-warm);
+  color: var(--text);
+  font-size: 28rpx;
+}
+
+.credential-sheet__note,
+.credential-sheet__error {
+  display: block;
+  margin-top: 4rpx;
+  font-size: 22rpx;
+  line-height: 1.45;
+}
+
+.credential-sheet__note {
+  color: var(--text-secondary);
+}
+
+.credential-sheet__error {
+  color: #c45a78;
+}
+
+.credential-sheet__submit {
+  display: flex;
+  width: 100%;
+  height: 88rpx;
+  align-items: center;
+  justify-content: center;
+  margin-top: 28rpx;
+  border: 2rpx solid var(--primary);
+  border-radius: 18rpx 30rpx 30rpx 18rpx;
+  background: var(--primary);
+  color: #fff;
+  font-size: 28rpx;
+  font-weight: 700;
+  font-family: var(--font-body);
+  box-shadow: 4rpx 4rpx 0 var(--sakura-shadow);
+}
+
+.credential-sheet__submit[disabled] {
+  opacity: 0.7;
 }
 </style>

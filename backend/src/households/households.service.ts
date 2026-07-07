@@ -118,7 +118,8 @@ export class HouseholdsService {
         id: household.id,
         name: household.name,
         role: currentMembership.role,
-        inviteCode: household.inviteCode
+        inviteCode: household.inviteCode,
+        hasAdminCredential: Boolean(household.adminCredentialHash)
       },
       members: this.toHouseholdMembers(household),
       stats: await this.getHouseholdStats(currentMembership.householdId)

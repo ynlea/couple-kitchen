@@ -1,5 +1,8 @@
 <template>
   <view class="tab-bar">
+    <!-- 底部胶带装饰 -->
+    <view class="tab-bar__tape" />
+
     <button
       v-for="item in tabs"
       :key="item.key"
@@ -7,7 +10,7 @@
       :class="{ 'tab-item--active': item.key === current }"
       @tap="navigate(item.route, item.key)"
     >
-      <line-icon class="tab-item__icon" :name="item.icon" size="44rpx" />
+      <line-icon class="tab-item__icon" :name="item.icon" size="56rpx" />
       <text class="tab-item__label">{{ item.label }}</text>
     </button>
   </view>
@@ -39,26 +42,36 @@ function navigate (route: string, key: PrimaryTabKey) {
   z-index: 90;
   display: flex;
   height: calc(var(--tab-height) + env(safe-area-inset-bottom));
-  padding: 10rpx 18rpx env(safe-area-inset-bottom);
+  padding: 8rpx 18rpx env(safe-area-inset-bottom);
   background:
-    linear-gradient(180deg, rgba(255, 250, 250, 0.98), rgba(255, 253, 249, 0.98)),
-    rgba(255, 253, 249, 0.98);
-  border-top: 4rpx solid var(--border);
-  box-shadow: 0 -10rpx 30rpx rgba(135, 80, 98, 0.08);
+    linear-gradient(180deg, rgba(254, 250, 247, 0.98), rgba(254, 250, 247, 0.98));
+  border-top: 2rpx solid var(--border);
+  box-shadow: 0 -6rpx 24rpx rgba(135, 80, 98, 0.06);
 }
 
-.tab-bar::before {
-  content: '';
+.tab-bar__tape {
   position: absolute;
-  top: -24rpx;
-  left: 42rpx;
-  width: 128rpx;
-  height: 38rpx;
-  border-top: 4rpx dashed rgba(223, 111, 145, 0.34);
-  border-radius: 50%;
-  box-shadow: 22rpx 8rpx 0 -8rpx rgba(247, 168, 189, 0.5);
-  opacity: 0.7;
+  top: -14rpx;
+  left: 60rpx;
+  right: 60rpx;
+  height: 28rpx;
+  border-radius: 3rpx;
+  background: rgba(247, 168, 189, 0.22);
+  transform: rotate(-0.3deg);
   pointer-events: none;
+  z-index: 1;
+
+  &::after {
+    content: '';
+    position: absolute;
+    top: 100%;
+    left: 8rpx;
+    right: 8rpx;
+    height: 6rpx;
+    background: inherit;
+    border-radius: 0 0 2rpx 2rpx;
+    opacity: 0.40;
+  }
 }
 
 .tab-item {
@@ -70,34 +83,34 @@ function navigate (route: string, key: PrimaryTabKey) {
   justify-content: center;
   gap: 2rpx;
   min-width: 0;
-  height: 96rpx;
-  border: 3rpx solid transparent;
-  border-radius: 18rpx 30rpx 30rpx 18rpx;
+  height: 100rpx;
+  border: 2rpx solid transparent;
+  border-radius: 14rpx 24rpx 24rpx 14rpx;
   color: var(--text-secondary);
   font-family: var(--font-body);
   transition: transform 0.15s ease, background 0.15s ease;
 }
 
 .tab-item--active {
-  border-color: rgba(232, 168, 184, 0.75);
-  background: rgba(255, 240, 244, 0.86);
+  border-color: rgba(224, 174, 187, 0.62);
+  background: rgba(255, 240, 244, 0.72);
   color: var(--primary);
-  box-shadow: 4rpx 4rpx 0 rgba(223, 111, 145, 0.12);
-  transform: translateY(-6rpx);
+  box-shadow: 3rpx 3rpx 0 rgba(223, 111, 145, 0.10);
+  transform: translateY(-4rpx);
 }
 
 .tab-item__icon {
   position: relative;
-  width: 48rpx;
-  height: 48rpx;
-  opacity: 0.72;
-  transform: scale(0.94);
+  width: 56rpx;
+  height: 56rpx;
+  opacity: 0.70;
+  transform: scale(0.92);
   transition: opacity 0.15s ease, transform 0.15s ease;
 }
 
 .tab-item--active .tab-item__icon {
   opacity: 1;
-  transform: scale(1.08);
+  transform: scale(1.04);
 }
 
 .tab-item__label {

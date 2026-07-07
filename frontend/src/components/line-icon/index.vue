@@ -1,10 +1,11 @@
 <template>
   <image
     class="line-icon"
+    :class="[deco ? 'line-icon--deco' : '']"
     :src="iconSrc"
     :style="iconStyle"
     mode="aspectFit"
-    aria-hidden="true"
+    :aria-hidden="!deco"
   />
 </template>
 
@@ -17,8 +18,11 @@ const props = withDefaults(defineProps<{
   name: IconName
   size?: string
   strokeWidth?: number
+  /** 装饰模式：不加 flex-shrink 约束，允许自然尺寸 */
+  deco?: boolean
 }>(), {
-  size: '40rpx'
+  size: '48rpx',
+  strokeWidth: 2
 })
 
 const iconSrc = computed(() => SAKURA_LINE_ICONS[props.name])
@@ -33,5 +37,10 @@ const iconStyle = computed(() => ({
   flex-shrink: 0;
   display: inline-block;
   vertical-align: middle;
+}
+
+.line-icon--deco {
+  flex-shrink: 1;
+  flex-grow: 0;
 }
 </style>

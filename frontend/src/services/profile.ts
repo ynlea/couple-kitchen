@@ -14,6 +14,7 @@ export interface HouseholdSpaceHousehold {
   name: string | null
   role: HouseholdRole
   inviteCode: string
+  hasAdminCredential: boolean
 }
 
 export interface HouseholdSpaceMember {
@@ -68,6 +69,10 @@ export interface HouseholdActivity {
   stats: HouseholdSpaceStats
 }
 
+export interface AdminCredentialResponse {
+  updatedAt: string
+}
+
 export function getHouseholdSpace (token: string) {
   return apiRequest<HouseholdSpaceSummary>({
     path: '/households/current/space',
@@ -87,5 +92,16 @@ export function refreshHouseholdInviteCode (token: string) {
     path: '/households/invite-code/refresh',
     method: 'POST',
     token
+  })
+}
+
+export function setAdminCredential (token: string, credential: string) {
+  return apiRequest<AdminCredentialResponse>({
+    path: '/households/current/admin-credential',
+    method: 'PUT',
+    token,
+    data: {
+      credential
+    }
   })
 }

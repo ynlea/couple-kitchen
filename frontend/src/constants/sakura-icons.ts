@@ -36,12 +36,15 @@ import iconJournalTape from '../assets/theme/sakura/icons/journal-tape.png'
 import iconKeyChangePassword from '../assets/theme/sakura/icons/key-change-password.png'
 import iconKitchen from '../assets/theme/sakura/icons/kitchen.png'
 import iconLogout from '../assets/theme/sakura/icons/logout.png'
+import iconMedicineCalculator from '../assets/theme/sakura/icons/medicine-calculator.png'
 import iconMenu from '../assets/theme/sakura/icons/menu.png'
+import iconMoreTools from '../assets/theme/sakura/icons/more-tools.png'
 import iconNextPage from '../assets/theme/sakura/icons/next-page.png'
 import iconNote from '../assets/theme/sakura/icons/note.png'
 import iconOrders from '../assets/theme/sakura/icons/orders.png'
 import iconPageDividerFlowerLine from '../assets/theme/sakura/icons/page-divider-flower-line.png'
 import iconPasswordLock from '../assets/theme/sakura/icons/password-lock.png'
+import iconPeriodTracker from '../assets/theme/sakura/icons/period-tracker.png'
 import iconPhonePreview from '../assets/theme/sakura/icons/phone-preview.png'
 import iconPhotoFrame from '../assets/theme/sakura/icons/photo-frame.png'
 import iconPreviewMenu from '../assets/theme/sakura/icons/preview-menu.png'
@@ -62,6 +65,7 @@ import iconStampSticker from '../assets/theme/sakura/icons/stamp-sticker.png'
 import iconStarRecommendation from '../assets/theme/sakura/icons/star-recommendation.png'
 import iconThemeSun from '../assets/theme/sakura/icons/theme-sun.png'
 import iconTimeClock from '../assets/theme/sakura/icons/time-clock.png'
+import iconToolbox from '../assets/theme/sakura/icons/toolbox.png'
 import iconUploadImage from '../assets/theme/sakura/icons/upload-image.png'
 import iconUserFamily from '../assets/theme/sakura/icons/user-family.png'
 import iconWashiTexture from '../assets/theme/sakura/icons/washi-texture.png'
@@ -102,12 +106,15 @@ export type SakuraIconKey =
   | 'key-change-password'
   | 'kitchen'
   | 'logout'
+  | 'medicine-calculator'
   | 'menu'
+  | 'more-tools'
   | 'next-page'
   | 'note'
   | 'orders'
   | 'page-divider-flower-line'
   | 'password-lock'
+  | 'period-tracker'
   | 'phone-preview'
   | 'photo-frame'
   | 'preview-menu'
@@ -128,6 +135,7 @@ export type SakuraIconKey =
   | 'star-recommendation'
   | 'theme-sun'
   | 'time-clock'
+  | 'toolbox'
   | 'upload-image'
   | 'user-family'
   | 'washi-texture'
@@ -168,12 +176,15 @@ export const SAKURA_ICONS: Record<SakuraIconKey, string> = {
   'key-change-password': iconKeyChangePassword,
   'kitchen': iconKitchen,
   'logout': iconLogout,
+  'medicine-calculator': iconMedicineCalculator,
   'menu': iconMenu,
+  'more-tools': iconMoreTools,
   'next-page': iconNextPage,
   'note': iconNote,
   'orders': iconOrders,
   'page-divider-flower-line': iconPageDividerFlowerLine,
   'password-lock': iconPasswordLock,
+  'period-tracker': iconPeriodTracker,
   'phone-preview': iconPhonePreview,
   'photo-frame': iconPhotoFrame,
   'preview-menu': iconPreviewMenu,
@@ -194,6 +205,7 @@ export const SAKURA_ICONS: Record<SakuraIconKey, string> = {
   'star-recommendation': iconStarRecommendation,
   'theme-sun': iconThemeSun,
   'time-clock': iconTimeClock,
+  'toolbox': iconToolbox,
   'upload-image': iconUploadImage,
   'user-family': iconUserFamily,
   'washi-texture': iconWashiTexture,
@@ -213,10 +225,14 @@ export const SAKURA_MINI_ICON_ALIASES = {
   'info': 'info',
   'kitchen': 'kitchen',
   'logout': 'logout',
+  'medicine-calculator': 'medicine-calculator',
   'menu': 'menu',
+  'more-tools': 'more-tools',
   'note': 'note',
+  'period-tracker': 'period-tracker',
   'plus': 'add',
   'profile': 'profile',
   'search': 'search',
   'sun': 'theme-sun',
+  'toolbox': 'toolbox',
 } as const satisfies Record<string, SakuraIconKey>

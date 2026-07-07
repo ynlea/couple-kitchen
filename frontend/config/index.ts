@@ -1,3 +1,5 @@
+import { existsSync, readFileSync } from 'node:fs'
+import { resolve } from 'node:path'
 import { defineConfig, type UserConfigExport } from '@tarojs/cli'
 
 import devConfig from './dev'
@@ -6,6 +8,35 @@ import prodConfig from './prod'
 const LOCAL_API_BASE_URL = 'http://127.0.0.1:3000/api/v1'
 const LOCAL_API_ALLOW_FLAG = 'TARO_APP_ALLOW_LOCAL_API_BASE_URL'
 const MOCK_LOGIN_FLAG = 'TARO_APP_ENABLE_MOCK_LOGIN'
+const SAKURA_MINI_ICON_FILES = [
+  'add.png',
+  'back.png',
+  'cart.png',
+  'check-done.png',
+  'close.png',
+  'discover.png',
+  'edit.png',
+  'enter-arrow-right.png',
+  'heart-like.png',
+  'history-file.png',
+  'info.png',
+  'kitchen.png',
+  'logout.png',
+  'menu.png',
+  'medicine-calculator.png',
+  'more-tools.png',
+  'note.png',
+  'page-divider-flower-line.png',
+  'period-tracker.png',
+  'profile.png',
+  'sakura-cluster.png',
+  'search.png',
+  'theme-sun.png',
+  'time-clock.png',
+  'toolbox.png'
+] as const
+
+loadLocalEnvFiles()
 
 function resolveApiBaseUrl () {
   const configured = process.env.TARO_APP_API_BASE_URL?.trim()
@@ -104,6 +135,60 @@ function isPrivateIpv4 (hostname: string) {
     (parts[0] === 192 && parts[1] === 168)
 }
 
+function loadLocalEnvFiles () {
+  const mode = process.env.NODE_ENV === 'production' ? 'production' : 'development'
+  const envFiles = [
+    `.env.${mode}.local`,
+    `.env.${mode}`,
+    '.env.local',
+    '.env'
+  ]
+
+  for (const fileName of envFiles) {
+    const filePath = resolve(process.cwd(), fileName)
+
+    if (!existsSync(filePath)) {
+      continue
+    }
+
+    const content = readFileSync(filePath, 'utf8')
+    applyEnvContent(content)
+  }
+}
+
+function applyEnvContent (content: string) {
+  for (const rawLine of content.split(/\r?\n/)) {
+    const line = rawLine.trim()
+
+    if (!line || line.startsWith('#')) {
+      continue
+    }
+
+    const separatorIndex = line.indexOf('=')
+
+    if (separatorIndex <= 0) {
+      continue
+    }
+
+    const key = line.slice(0, separatorIndex).trim()
+
+    if (!key || process.env[key] !== undefined) {
+      continue
+    }
+
+    let value = line.slice(separatorIndex + 1).trim()
+
+    if (
+      (value.startsWith('"') && value.endsWith('"')) ||
+      (value.startsWith('\'') && value.endsWith('\''))
+    ) {
+      value = value.slice(1, -1)
+    }
+
+    process.env[key] = value
+  }
+}
+
 // https://taro-docs.jd.com/docs/next/config#defineconfig-辅助函数
 export default defineConfig<'vite'>(async (merge) => {
   const baseConfig: UserConfigExport<'vite'> = {
@@ -127,6 +212,10 @@ export default defineConfig<'vite'>(async (merge) => {
     },
     copy: {
       patterns: [
+        ...SAKURA_MINI_ICON_FILES.map((fileName) => ({
+          from: `src/assets/theme/sakura/icons/${fileName}`,
+          to: `assets/theme/sakura/icons/${fileName}`
+        }))
       ],
       options: {
       }

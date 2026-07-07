@@ -1,42 +1,53 @@
-import iconAdd from '../assets/theme/sakura/icons/add.png'
-import iconBack from '../assets/theme/sakura/icons/back.png'
-import iconCart from '../assets/theme/sakura/icons/cart.png'
-import iconCheckDone from '../assets/theme/sakura/icons/check-done.png'
-import iconClose from '../assets/theme/sakura/icons/close.png'
-import iconDiscover from '../assets/theme/sakura/icons/discover.png'
-import iconEdit from '../assets/theme/sakura/icons/edit.png'
-import iconEnterArrowRight from '../assets/theme/sakura/icons/enter-arrow-right.png'
-import iconHeartLike from '../assets/theme/sakura/icons/heart-like.png'
-import iconHistoryFile from '../assets/theme/sakura/icons/history-file.png'
-import iconInfo from '../assets/theme/sakura/icons/info.png'
-import iconKitchen from '../assets/theme/sakura/icons/kitchen.png'
-import iconLogout from '../assets/theme/sakura/icons/logout.png'
-import iconMenu from '../assets/theme/sakura/icons/menu.png'
-import iconNote from '../assets/theme/sakura/icons/note.png'
-import iconProfile from '../assets/theme/sakura/icons/profile.png'
-import iconSearch from '../assets/theme/sakura/icons/search.png'
-import iconThemeSun from '../assets/theme/sakura/icons/theme-sun.png'
-import iconTimeClock from '../assets/theme/sakura/icons/time-clock.png'
 import type { IconName } from './icons'
 
+const SAKURA_ICON_BASE_PATH = '/assets/theme/sakura/icons'
+
+function buildIconPath (fileName: string) {
+  return `${SAKURA_ICON_BASE_PATH}/${fileName}`
+}
+
 export const SAKURA_LINE_ICONS: Record<IconName, string> = {
-  'arrow-left': iconBack,
-  'arrow-right': iconEnterArrowRight,
-  cart: iconCart,
-  check: iconCheckDone,
-  clock: iconTimeClock,
-  close: iconClose,
-  compass: iconDiscover,
-  edit: iconEdit,
-  file: iconHistoryFile,
-  heart: iconHeartLike,
-  info: iconInfo,
-  kitchen: iconKitchen,
-  logout: iconLogout,
-  menu: iconMenu,
-  note: iconNote,
-  plus: iconAdd,
-  profile: iconProfile,
-  search: iconSearch,
-  sun: iconThemeSun
+  'arrow-left': buildIconPath('back.png'),
+  'arrow-right': buildIconPath('enter-arrow-right.png'),
+  cart: buildIconPath('cart.png'),
+  check: buildIconPath('check-done.png'),
+  clock: buildIconPath('time-clock.png'),
+  close: buildIconPath('close.png'),
+  compass: buildIconPath('discover.png'),
+  edit: buildIconPath('edit.png'),
+  file: buildIconPath('history-file.png'),
+  heart: buildIconPath('heart-like.png'),
+  info: buildIconPath('info.png'),
+  kitchen: buildIconPath('kitchen.png'),
+  logout: buildIconPath('logout.png'),
+  menu: buildIconPath('menu.png'),
+  note: buildIconPath('note.png'),
+  plus: buildIconPath('add.png'),
+  profile: buildIconPath('profile.png'),
+  search: buildIconPath('search.png'),
+  sun: buildIconPath('theme-sun.png'),
+  toolbox: buildIconPath('toolbox.png'),
+  'medicine-calculator': buildIconPath('medicine-calculator.png'),
+  'period-tracker': buildIconPath('period-tracker.png'),
+  'more-tools': buildIconPath('more-tools.png'),
+  'sakura-petal': buildIconPath('sakura-petal.png'),
+  'sakura-branch': buildIconPath('sakura-branch.png'),
+  'sakura-corner': buildIconPath('sakura-corner.png'),
+  'sakura-cluster': buildIconPath('sakura-cluster.png'),
+  'falling-petals': buildIconPath('falling-petals.png'),
+  'page-divider': buildIconPath('page-divider-flower-line.png'),
+  'washi-tape': buildIconPath('washi-texture.png'),
+  'stamp-sticker': buildIconPath('stamp-sticker.png'),
+  'dish-flower': buildIconPath('dish-card-flower.png'),
+  'rating-flower': buildIconPath('rating-flower.png'),
+  'cart-wreath': buildIconPath('cart-wreath.png'),
+  'journal-tape': buildIconPath('journal-tape.png'),
+  'quantity-deco': buildIconPath('quantity-decoration.png'),
+  'photo-frame': buildIconPath('photo-frame.png'),
+  gift: buildIconPath('gift.png'),
+  star: buildIconPath('star-recommendation.png'),
+  'hot-dish': buildIconPath('hot-dish-soup-bowl.png'),
+  home: buildIconPath('home-family.png'),
+  user: buildIconPath('user-family.png'),
+  coffee: buildIconPath('drink-coffee.png')
 }

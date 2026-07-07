@@ -1,41 +1,41 @@
 <template>
   <view v-if="open" class="theme-overlay" @tap="emit('close')">
-    <view class="theme-sheet" @tap.stop>
-      <view class="theme-sheet__header">
+    <view class="theme-sheet journal-card" @tap.stop>
+      <view class="washi-strip" />
+      <view class="theme-sheet__head">
         <view class="theme-sheet__heading">
           <text class="theme-sheet__title">偏好设置</text>
           <text class="theme-sheet__desc">当前使用手绘樱花主题</text>
         </view>
         <button class="theme-sheet__close" @tap="emit('close')">
-          <line-icon name="close" size="30rpx" :stroke-width="2.4" />
+          <line-icon name="close" size="36rpx" />
         </button>
       </view>
 
-      <view class="theme-sheet__body">
-        <view class="theme-opt theme-opt--active">
-          <image class="theme-opt__preview" :src="sakuraPreview" mode="aspectFit" />
-          <view class="theme-opt__info">
-            <text class="theme-opt__name">{{ activeOption.label }}</text>
-            <text class="theme-opt__text">{{ activeOption.description }}</text>
-          </view>
-          <view class="theme-opt__check">
-            <line-icon name="check" size="26rpx" :stroke-width="3" />
-          </view>
+      <view class="theme-opt theme-opt--active">
+        <image class="theme-opt__preview" :src="sakuraPreview" mode="aspectFit" />
+        <view class="theme-opt__info">
+          <text class="theme-opt__name">{{ activeOption.label }}</text>
+          <text class="theme-opt__text">{{ activeOption.description }}</text>
         </view>
+        <view class="theme-opt__check">
+          <line-icon name="check" size="30rpx" />
+        </view>
+      </view>
 
-        <view class="theme-note">
-          <line-icon name="heart" size="34rpx" />
-          <text>图标、卡片和底部导航已统一为手绘樱花风格。</text>
-        </view>
+      <view class="theme-note">
+        <line-icon name="heart" size="40rpx" />
+        <text>图标、卡片和底部导航已统一为手绘樱花风格。</text>
       </view>
     </view>
   </view>
 </template>
 
 <script setup lang="ts">
-import sakuraPreview from '../../assets/theme/sakura/icons/sakura-cluster.png'
 import { DEFAULT_THEME, THEME_OPTIONS, type ThemeName } from '../../constants/theme'
 import LineIcon from '../line-icon/index.vue'
+
+const sakuraPreview = '/assets/theme/sakura/icons/sakura-cluster.png'
 
 defineProps<{
   open: boolean
@@ -58,27 +58,17 @@ const activeOption = THEME_OPTIONS.find(option => option.name === DEFAULT_THEME)
   display: flex;
   align-items: flex-end;
   justify-content: center;
-  background: rgba(74, 46, 58, 0.22);
+  background: rgba(74, 46, 58, 0.20);
 }
 
 .theme-sheet {
-  display: flex;
-  flex-direction: column;
   width: 100%;
-  min-height: 420rpx;
-  padding: 32rpx 32rpx calc(32rpx + env(safe-area-inset-bottom));
-  overflow: hidden;
-  background:
-    linear-gradient(135deg, rgba(255, 240, 244, 0.5), transparent 56%),
-    var(--card);
-  border: 4rpx solid var(--border);
-  border-radius: 30rpx 30rpx 0 0;
-  box-shadow: var(--shadow-lg);
+  padding: 40rpx 32rpx calc(40rpx + env(safe-area-inset-bottom));
+  border-radius: 24rpx 24rpx 0 0;
 }
 
-.theme-sheet__header {
+.theme-sheet__head {
   display: flex;
-  flex-shrink: 0;
   justify-content: space-between;
   align-items: flex-start;
   gap: 24rpx;
@@ -116,11 +106,6 @@ const activeOption = THEME_OPTIONS.find(option => option.name === DEFAULT_THEME)
   color: var(--text-secondary);
 }
 
-.theme-sheet__body {
-  flex: 1;
-  min-height: 0;
-}
-
 .theme-opt {
   position: relative;
   display: flex;
@@ -128,8 +113,8 @@ const activeOption = THEME_OPTIONS.find(option => option.name === DEFAULT_THEME)
   gap: 24rpx;
   width: 100%;
   padding: 28rpx 24rpx;
-  border-radius: 16rpx 36rpx 36rpx 16rpx;
-  background: var(--surface);
+  border-radius: 12rpx 32rpx 32rpx 12rpx;
+  background: var(--paper-warm);
   text-align: left;
 }
 
@@ -137,14 +122,14 @@ const activeOption = THEME_OPTIONS.find(option => option.name === DEFAULT_THEME)
   content: '';
   position: absolute;
   inset: 0;
-  border: 4rpx solid var(--border);
-  border-radius: 16rpx 36rpx 36rpx 16rpx;
+  border: 2rpx solid var(--border);
+  border-radius: 12rpx 32rpx 32rpx 12rpx;
   pointer-events: none;
 }
 
 .theme-opt--active::before {
   border-color: var(--primary);
-  box-shadow: 5rpx 5rpx 0 var(--sakura-shadow);
+  box-shadow: 4rpx 4rpx 0 var(--sakura-shadow);
 }
 
 .theme-opt__preview {
@@ -176,12 +161,12 @@ const activeOption = THEME_OPTIONS.find(option => option.name === DEFAULT_THEME)
 
 .theme-opt__check {
   display: flex;
-  width: 48rpx;
-  height: 48rpx;
+  width: 52rpx;
+  height: 52rpx;
   flex-shrink: 0;
   align-items: center;
   justify-content: center;
-  border: 4rpx solid var(--primary);
+  border: 2rpx solid var(--primary);
   border-radius: 50%;
   background: var(--primary);
   color: #fff;
@@ -193,8 +178,8 @@ const activeOption = THEME_OPTIONS.find(option => option.name === DEFAULT_THEME)
   gap: 14rpx;
   margin-top: 20rpx;
   padding: 18rpx 20rpx;
-  border: 3rpx dashed var(--border);
-  border-radius: 18rpx 32rpx 32rpx 18rpx;
+  border: 2rpx dashed var(--border);
+  border-radius: 14rpx 28rpx 28rpx 14rpx;
   background: var(--gray-bg);
   color: var(--text-secondary);
   font-size: 23rpx;
