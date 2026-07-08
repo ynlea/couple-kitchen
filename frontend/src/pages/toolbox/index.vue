@@ -1,10 +1,10 @@
 ﻿<template>
-  <page-shell>
+  <page-shell show-back :back-fallback-url="DISCOVER_ROUTE">
     <view class="toolbox-page">
       <view class="toolbox-hero journal-card">
         <view class="washi-strip" />
         <view class="toolbox-hero__icon">
-          <line-icon name="toolbox" size="86rpx" />
+          <line-icon name="toolbox" size="116rpx" />
         </view>
         <view class="toolbox-hero__body">
           <text class="toolbox-hero__title">百宝箱</text>
@@ -21,7 +21,7 @@
       >
         <view class="washi-strip" />
         <view class="tool-card__icon">
-          <line-icon :name="tool.icon" size="64rpx" />
+          <line-icon :name="tool.icon" size="88rpx" />
         </view>
         <view class="tool-card__body">
           <text class="tool-card__title">{{ tool.title }}</text>
@@ -38,41 +38,11 @@
 import Taro from '@tarojs/taro'
 import LineIcon from '../../components/line-icon/index.vue'
 import PageShell from '../../components/page-shell/index.vue'
-import type { IconName } from '../../constants/icons'
-import { MEDICINE_CALCULATOR_ROUTE } from '../../constants/navigation'
+import { DISCOVER_ROUTE } from '../../constants/navigation'
+import { TOOLBOX_TOOLS } from '../../constants/toolbox'
+import type { ToolboxTool } from '../../constants/toolbox'
 
-interface ToolboxTool {
-  key: string
-  title: string
-  description: string
-  icon: IconName
-  route?: string
-  disabled?: boolean
-}
-
-const tools: ToolboxTool[] = [
-  {
-    key: 'medicine-calculator',
-    title: '用药计算器',
-    description: '估算剩余药量、还能用几天，以及需要补几盒。',
-    icon: 'medicine-calculator',
-    route: MEDICINE_CALCULATOR_ROUTE
-  },
-  {
-    key: 'period-tracker',
-    title: '经期记录器',
-    description: '之后可以记录周期、提醒和小结。',
-    icon: 'period-tracker',
-    disabled: true
-  },
-  {
-    key: 'more-tools',
-    title: '其他小工具',
-    description: '以后把临时想到的小工具也放在这里。',
-    icon: 'more-tools',
-    disabled: true
-  }
-]
+const tools = TOOLBOX_TOOLS
 
 function openTool (tool: ToolboxTool) {
   if (!tool.route || tool.disabled) return
@@ -104,15 +74,12 @@ function openTool (tool: ToolboxTool) {
   flex-shrink: 0;
   align-items: center;
   justify-content: center;
-  border: 2rpx solid var(--border);
-  background: var(--paper-warm);
   color: var(--primary);
 }
 
 .toolbox-hero__icon {
-  width: 128rpx;
-  height: 128rpx;
-  border-radius: 28rpx 42rpx 42rpx 28rpx;
+  width: 134rpx;
+  height: 134rpx;
 }
 
 .toolbox-hero__body,
@@ -156,9 +123,8 @@ function openTool (tool: ToolboxTool) {
 }
 
 .tool-card__icon {
-  width: 92rpx;
-  height: 92rpx;
-  border-radius: 24rpx 34rpx 34rpx 24rpx;
+  width: 104rpx;
+  height: 104rpx;
 }
 
 .tool-card__title {

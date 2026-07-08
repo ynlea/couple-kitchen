@@ -8,6 +8,7 @@
     'pages/profile/index',
     'pages/toolbox/index',
     'pages/medicine-calculator/index',
+    'pages/medicine-purchase-list/index',
     'pages/kitchen/index'
   ],
   window: {

@@ -1,104 +1,70 @@
 <template>
-  <page-shell current-tab="orders">
-      <view class="page-header">
-        <text class="page-header__title">我的订单</text>
-        <text class="page-header__badge">云端订单 · {{ orderStore.runtimeOrders.length }}</text>
-      </view>
-
-    <view v-if="latestOrder" class="active-order journal-card">
-      <view class="washi-strip" />
-      <view class="active-order__head">
-        <text class="active-order__id">订单 <text class="active-order__id-value">{{ latestOrder.id }}</text></text>
-        <view class="active-order__status-row">
-          <text class="active-order__status">{{ statusLabel[latestOrder.status] }}</text>
-          <button class="active-order__cancel" @tap="confirmCancelOrder(latestOrder.id)">取消订单</button>
+  <page-shell current-tab="orders" :scrollable="false">
+    <view class="orders-page">
+      <view class="orders-header">
+        <view class="orders-header-search">
+          <line-icon class="orders-header-search__icon" name="search" size="38rpx" />
+          <input
+            v-model="searchKeyword"
+            class="orders-header-search__input"
+            confirm-type="search"
+            maxlength="30"
+            placeholder="搜订单"
+          />
         </view>
       </view>
 
-      <view class="progress-track">
-        <view class="progress-step">
-          <view class="progress-step__dot" :class="getStepDotClass('pending')">✓</view>
-          <text class="progress-step__label" :class="getStepLabelClass('pending')">已提交</text>
-        </view>
-        <view class="progress-line" :class="{ 'progress-line--done': latestOrder.status !== 'pending' }" />
-        <view class="progress-step">
-          <view class="progress-step__dot" :class="getStepDotClass('cooking')">✓</view>
-          <text class="progress-step__label" :class="getStepLabelClass('cooking')">制作中</text>
-        </view>
-        <view class="progress-line" :class="{ 'progress-line--done': latestOrder.status === 'done' }" />
-        <view class="progress-step">
-          <view class="progress-step__dot" :class="getStepDotClass('done')">✓</view>
-          <text class="progress-step__label" :class="getStepLabelClass('done')">完成</text>
-        </view>
+      <view class="history-panel">
+        <scroll-view
+          :scroll-y="true"
+          :enable-flex="true"
+          class="history-list"
+        >
+          <view class="history-list__content">
+            <view
+              v-for="order in visibleOrders"
+              :key="order.id"
+              class="history-card journal-card"
+              @tap="openHistoryOrder(order)"
+            >
+              <view class="washi-strip" />
+              <view class="history-card__preview">
+                <image
+                  v-if="shouldShowOrderPreviewImage(order)"
+                  :key="getOrderPreviewImageKey(order)"
+                  class="history-card__image"
+                  :src="getOrderPreviewImageSrc(order)"
+                  mode="aspectFill"
+                  @error="markImageFailed(getOrderPreviewImageKey(order))"
+                />
+                <view v-else class="history-card__image history-card__image--empty">
+                  <line-icon name="file" size="46rpx" />
+                </view>
+                <view class="history-card__date">
+                  <text class="history-card__day">{{ order.day }}</text>
+                  <text class="history-card__month">{{ order.month }}</text>
+                </view>
+              </view>
+              <view class="history-card__info">
+                <text class="history-card__summary">{{ order.summary }}</text>
+                <text class="history-card__meta">{{ order.meta }}</text>
+                <text v-if="order.reviewable" class="history-card__review">
+                  菜品记录 {{ getReviewProgressText(order.sourceOrder) }}
+                </text>
+              </view>
+              <text class="history-card__status" :class="`history-card__status--${order.status}`">
+                {{ statusLabel[order.status] }}
+              </text>
+              <line-icon class="history-card__arrow" name="arrow-right" size="34rpx" />
+            </view>
+            <view v-if="visibleOrders.length === 0" class="orders-empty sakura-empty-card">
+              <line-icon name="file" size="96rpx" />
+              <text class="orders-empty__title">{{ orderList.length === 0 ? '还没有订单' : '没有找到这份订单' }}</text>
+              <text class="orders-empty__desc">{{ orderList.length === 0 ? '从菜单提交后，这里会显示全部订单进度' : '换个关键词试试看' }}</text>
+            </view>
+          </view>
+        </scroll-view>
       </view>
-
-      <view class="active-order__body">
-        <view v-for="item in latestOrder.items" :key="item.id" class="dish-row">
-          <text>{{ item.name }}</text>
-          <text class="dish-row__qty">x {{ item.quantity }}</text>
-        </view>
-        <view class="dish-row dish-row--summary">
-          <text>共 {{ totalDishCount }} 道菜</text>
-          <text>约 ¥{{ latestOrder.totalPrice }}</text>
-        </view>
-        <view v-if="latestOrder.note" class="order-note">
-          <line-icon name="note" size="34rpx" />
-          <text>备注：{{ latestOrder.note }}</text>
-        </view>
-      </view>
-
-      <view class="active-order__footer">
-        <view class="active-order__time">
-          <line-icon name="clock" size="34rpx" />
-          <text>{{ latestOrder.submittedAt }} 提交</text>
-        </view>
-        <text class="active-order__remind">{{ latestOrder.mealLabel }}</text>
-      </view>
-    </view>
-
-    <view v-else class="orders-empty sakura-empty-card">
-      <line-icon name="file" size="96rpx" />
-      <text class="orders-empty__title">还没有进行中的订单</text>
-      <text class="orders-empty__desc">从菜单提交后，这里会显示最新进度</text>
-    </view>
-
-    <section-card title="历史订单" :extra="`共 ${historyOrders.length} 单`" />
-
-    <view
-      v-for="order in historyOrders"
-      :key="order.id"
-      class="history-card journal-card"
-      @tap="openHistoryOrder(order)"
-    >
-      <view class="washi-strip" />
-      <view class="history-card__preview">
-        <image
-          v-if="shouldShowOrderPreviewImage(order)"
-          :key="getOrderPreviewImageKey(order)"
-          class="history-card__image"
-          :src="getOrderPreviewImageSrc(order)"
-          mode="aspectFill"
-          @error="markImageFailed(getOrderPreviewImageKey(order))"
-        />
-        <view v-else class="history-card__image history-card__image--empty">
-          <line-icon name="file" size="46rpx" />
-        </view>
-        <view class="history-card__date">
-          <text class="history-card__day">{{ order.day }}</text>
-          <text class="history-card__month">{{ order.month }}</text>
-        </view>
-      </view>
-      <view class="history-card__info">
-        <text class="history-card__summary">{{ order.summary }}</text>
-        <text class="history-card__meta">{{ order.meta }}</text>
-        <text v-if="order.reviewable" class="history-card__review">
-          菜品记录 {{ getReviewProgressText(order.sourceOrder) }}
-        </text>
-      </view>
-      <text class="history-card__status" :class="`history-card__status--${order.status}`">
-        {{ order.status === 'done' ? '已完成' : '已取消' }}
-      </text>
-      <line-icon class="history-card__arrow" name="arrow-right" size="34rpx" />
     </view>
 
     <view v-if="selectedHistoryOrder" class="history-detail-mask" @tap="closeHistoryOrder">
@@ -127,7 +93,7 @@
 
           <view class="history-detail__meta">
             <text class="history-card__status" :class="`history-card__status--${selectedHistoryOrder.status}`">
-              {{ selectedHistoryOrder.status === 'done' ? '已完成' : '已取消' }}
+              {{ statusLabel[selectedHistoryOrder.status] }}
             </text>
             <text>{{ selectedHistoryOrder.mealLabel }}</text>
             <text>{{ selectedHistoryOrder.submittedAt }}</text>
@@ -323,18 +289,23 @@ import Taro, { useDidShow } from '@tarojs/taro'
 import { computed, ref } from 'vue'
 import LineIcon from '../../components/line-icon/index.vue'
 import PageShell from '../../components/page-shell/index.vue'
-import SectionCard from '../../components/section-card/index.vue'
 import { DISH_REVIEW_RATING_LABELS, DISH_REVIEW_RATING_OPTIONS } from '../../constants/dish-reviews'
 import { useImageLoadFailures } from '../../hooks/use-image-load-failures'
 import { menuCategories } from '../../mock/menu'
 import { useDishReviewStore } from '../../stores/dish-reviews'
 import { useOrderStore } from '../../stores/orders'
 import type { DishReviewRating } from '../../types/dish-review'
-import type { HistoryOrder, KitchenStatus, RuntimeOrder, RuntimeOrderItem, RuntimeOrderStatus } from '../../types/order'
+import type { RuntimeOrder, RuntimeOrderItem, RuntimeOrderStatus } from '../../types/order'
 import { ensureMainPageAccess } from '../../utils/auth-routing'
 import { getDisplayImageUrl, getImageCacheKey } from '../../utils/image-url'
 
-interface HistoryOrderView extends HistoryOrder {
+interface OrderListItem {
+  id: string
+  day: string
+  month: string
+  summary: string
+  meta: string
+  status: RuntimeOrderStatus
   previewImageUrl: string
   items: RuntimeOrderItem[]
   totalCount: number
@@ -357,15 +328,16 @@ const statusLabel: Record<RuntimeOrderStatus, string> = {
   done: '已完成',
   cancelled: '已取消'
 }
-const statusRank: Record<KitchenStatus, number> = {
-  pending: 0,
-  cooking: 1,
-  done: 2
-}
 
-const latestOrder = computed(() => orderStore.latestOrder)
-const historyOrders = computed(() => orderStore.completedOrders.map(toHistoryOrder))
-const selectedHistoryOrder = ref<HistoryOrderView | null>(null)
+const searchKeyword = ref('')
+const orderList = computed(() => orderStore.runtimeOrders.map(toOrderListItem))
+const normalizedSearchKeyword = computed(() => searchKeyword.value.trim().toLocaleLowerCase())
+const visibleOrders = computed(() => {
+  const keyword = normalizedSearchKeyword.value
+  if (!keyword) return orderList.value
+  return orderList.value.filter(order => isOrderMatched(order, keyword))
+})
+const selectedHistoryOrder = ref<OrderListItem | null>(null)
 const isReviewPanelOpen = ref(false)
 const editingReviewItem = ref<RuntimeOrderItem | null>(null)
 const reviewPhotoPath = ref('')
@@ -374,16 +346,13 @@ const isReviewPhotoChanged = ref(false)
 const isSavingReview = ref(false)
 const reviewRating = ref<DishReviewRating | null>(null)
 const reviewNote = ref('')
-const totalDishCount = computed(() => {
-  return latestOrder.value?.items.reduce((sum, item) => sum + item.quantity, 0) ?? 0
-})
 const reviewOrder = computed(() => selectedHistoryOrder.value?.sourceOrder ?? null)
 
 useDidShow(() => {
   void loadOrders()
 })
 
-function toHistoryOrder (order: RuntimeOrder): HistoryOrderView {
+function toOrderListItem (order: RuntimeOrder): OrderListItem {
   const itemCount = order.items.reduce((sum, item) => sum + item.quantity, 0)
   const dateParts = parseOrderDate(order.createdAt)
 
@@ -393,7 +362,7 @@ function toHistoryOrder (order: RuntimeOrder): HistoryOrderView {
     month: dateParts.month,
     summary: order.items.map(item => `${item.name} x ${item.quantity}`).join('、'),
     meta: `${itemCount} 道菜 · ${order.mealLabel} · ${order.submittedAt}`,
-    status: order.status === 'cancelled' ? 'cancelled' : 'done',
+    status: order.status,
     previewImageUrl: order.items[0]?.imageUrl ?? getPreviewImageBySummary(order.items[0]?.name ?? ''),
     items: order.items,
     totalCount: itemCount,
@@ -405,36 +374,48 @@ function toHistoryOrder (order: RuntimeOrder): HistoryOrderView {
   }
 }
 
+function isOrderMatched (order: OrderListItem, keyword: string) {
+  return [
+    order.id,
+    order.summary,
+    order.meta,
+    order.mealLabel,
+    order.submittedAt,
+    statusLabel[order.status],
+    ...order.items.map(item => item.name)
+  ].some(value => value.toLocaleLowerCase().includes(keyword))
+}
+
 function getPreviewImageBySummary (summary: string) {
   const dishes = menuCategories.flatMap(category => category.dishes)
   return dishes.find(dish => summary.includes(dish.name))?.imageUrl ?? fallbackPreviewImage
 }
 
-function getOrderPreviewImageKey (order: HistoryOrderView) {
+function getOrderPreviewImageKey (order: OrderListItem) {
   return getImageCacheKey('history-order', order.id, order.previewImageUrl)
 }
 
-function getOrderPreviewImageSrc (order: HistoryOrderView) {
+function getOrderPreviewImageSrc (order: OrderListItem) {
   return getDisplayImageUrl(order.previewImageUrl, order.id)
 }
 
-function shouldShowOrderPreviewImage (order: HistoryOrderView) {
+function shouldShowOrderPreviewImage (order: OrderListItem) {
   return Boolean(order.previewImageUrl) && !hasImageFailed(getOrderPreviewImageKey(order))
 }
 
-function getOrderItemImageUrl (order: HistoryOrderView, item: RuntimeOrderItem) {
+function getOrderItemImageUrl (order: OrderListItem, item: RuntimeOrderItem) {
   return item.imageUrl || order.previewImageUrl
 }
 
-function getOrderItemImageKey (order: HistoryOrderView, item: RuntimeOrderItem) {
+function getOrderItemImageKey (order: OrderListItem, item: RuntimeOrderItem) {
   return getImageCacheKey('history-order-item', order.id, item.id, getOrderItemImageUrl(order, item))
 }
 
-function getOrderItemImageSrc (order: HistoryOrderView, item: RuntimeOrderItem) {
+function getOrderItemImageSrc (order: OrderListItem, item: RuntimeOrderItem) {
   return getDisplayImageUrl(getOrderItemImageUrl(order, item), getOrderItemImageKey(order, item))
 }
 
-function shouldShowOrderItemImage (order: HistoryOrderView, item: RuntimeOrderItem) {
+function shouldShowOrderItemImage (order: OrderListItem, item: RuntimeOrderItem) {
   return Boolean(getOrderItemImageUrl(order, item)) && !hasImageFailed(getOrderItemImageKey(order, item))
 }
 
@@ -484,50 +465,7 @@ async function loadOrders () {
   }
 }
 
-function getStepDotClass (step: KitchenStatus) {
-  if (!latestOrder.value) return ''
-  const status = latestOrder.value.status
-  if (status === 'cancelled') return ''
-  if (status === step) return 'progress-step__dot--active'
-  if (statusRank[status] > statusRank[step]) return 'progress-step__dot--done'
-  return ''
-}
-
-function getStepLabelClass (step: KitchenStatus) {
-  if (!latestOrder.value) return ''
-  const status = latestOrder.value.status
-  if (status === 'cancelled') return ''
-  if (status === step) return 'progress-step__label--active'
-  if (statusRank[status] > statusRank[step]) return 'progress-step__label--done'
-  return ''
-}
-
-function confirmCancelOrder (orderId: string) {
-  Taro.showModal({
-    title: '取消订单',
-    content: '确定取消这份进行中的订单吗？',
-    confirmText: '取消订单',
-    confirmColor: '#f07fa8',
-    cancelText: '再想想'
-  }).then(async ({ confirm }) => {
-    if (!confirm) return
-
-    try {
-      await orderStore.cancelOrder(orderId)
-      Taro.showToast({
-        title: '已取消订单',
-        icon: 'none'
-      })
-    } catch {
-      Taro.showToast({
-        title: '取消失败',
-        icon: 'none'
-      })
-    }
-  })
-}
-
-function openHistoryOrder (order: HistoryOrderView) {
+function openHistoryOrder (order: OrderListItem) {
   selectedHistoryOrder.value = order
 }
 
@@ -663,7 +601,7 @@ async function saveDishReview () {
 function refreshSelectedHistoryOrder (orderId: string) {
   const updatedOrder = orderStore.runtimeOrders.find(order => order.id === orderId)
   if (!updatedOrder) return
-  selectedHistoryOrder.value = toHistoryOrder(updatedOrder)
+  selectedHistoryOrder.value = toOrderListItem(updatedOrder)
 }
 
 function previewOrderItemReviewPhoto (orderId: string, orderItemId: string) {
@@ -682,229 +620,58 @@ function previewOrderItemReviewPhoto (orderId: string, orderItemId: string) {
 </script>
 
 <style lang="scss">
-.page-header {
-  position: relative;
+.orders-page {
   display: flex;
-  justify-content: space-between;
-  align-items: center;
-  padding: 10rpx 32rpx 26rpx;
+  height: 100%;
+  min-height: 0;
+  flex-direction: column;
+  overflow: hidden;
 }
 
-.page-header::after {
-  content: '';
-  position: absolute;
-  left: 28rpx;
-  bottom: 2rpx;
-  width: 132rpx;
-  height: 34rpx;
-  border-top: 3rpx dashed rgba(223, 111, 145, 0.28);
-  border-radius: 50%;
-  box-shadow: 24rpx 8rpx 0 -8rpx rgba(247, 168, 189, 0.42);
-  opacity: 0.62;
-  pointer-events: none;
-}
-
-.page-header__title {
-  font-size: 40rpx;
-  font-weight: 700;
-  color: var(--text);
-}
-
-.page-header__badge {
-  padding: 8rpx 20rpx;
-  border: 2rpx solid var(--border);
-  border-radius: 999rpx;
-  background: rgba(254, 250, 247, 0.80);
-  font-size: 22rpx;
-  color: var(--text-secondary);
-}
-
-.active-order {
-  margin: 0 32rpx 36rpx;
-}
-
-.active-order__head,
-.progress-track,
-.active-order__body,
-.active-order__footer {
-  position: relative;
-  z-index: 2;
-}
-
-.active-order__head {
+.orders-header {
   display: flex;
-  justify-content: space-between;
-  align-items: center;
-  gap: 16rpx;
-  padding: 32rpx 32rpx 16rpx;
-}
-
-.active-order__id {
-  font-size: 24rpx;
-  color: var(--text-secondary);
-}
-
-.active-order__id-value {
-  color: var(--text);
-  font-weight: 500;
-}
-
-.active-order__status {
-  padding: 6rpx 20rpx;
-  border: 2rpx solid var(--primary);
-  border-radius: 999rpx;
-  background: var(--primary-bg);
-  color: var(--primary);
-  font-size: 22rpx;
-  font-weight: 600;
-}
-
-.active-order__status-row {
-  display: flex;
+  height: 88rpx;
   flex-shrink: 0;
   align-items: center;
-  gap: 12rpx;
+  padding: 10rpx 32rpx 0;
 }
 
-.active-order__cancel {
-  padding: 8rpx 18rpx;
-  border: 2rpx solid var(--border);
-  border-radius: 999rpx;
+.orders-header-search {
+  display: flex;
+  width: 500rpx;
+  max-width: 100%;
+  height: 64rpx;
+  align-items: center;
+  gap: 10rpx;
+  padding: 0 18rpx;
+  border: 2rpx solid var(--border-strong);
+  border-radius: 12rpx 28rpx 28rpx 12rpx;
   background: var(--card);
-  color: var(--text-muted);
-  font-size: 22rpx;
-  font-family: var(--font-body);
+  box-shadow: 2rpx 2rpx 0 var(--sakura-shadow);
 }
 
-.progress-track {
-  display: flex;
-  align-items: flex-start;
-  justify-content: center;
-  padding: 24rpx 20rpx 16rpx;
+.orders-header-search__icon {
+  flex-shrink: 0;
+  color: var(--text-secondary);
 }
 
-.progress-step {
-  display: flex;
-  width: 112rpx;
-  flex-direction: column;
-  align-items: center;
-  gap: 8rpx;
-}
-
-.progress-step__dot {
-  width: 56rpx;
-  height: 56rpx;
-  border: 2rpx solid var(--border);
-  border-radius: 50%;
-  display: flex;
-  align-items: center;
-  justify-content: center;
-  background: var(--gray);
-  color: #fff;
-  box-shadow: 0 0 0 4rpx var(--card), 0 4rpx 12rpx rgba(240, 150, 180, 0.08);
-  font-size: 24rpx;
-  font-weight: 700;
-}
-
-.progress-step__dot--done {
-  background: var(--green);
-  border-color: var(--green);
-}
-
-.progress-step__dot--active {
-  background: var(--primary);
-  border-color: var(--primary);
-  box-shadow: 0 0 0 8rpx var(--primary-bg), 0 4rpx 12rpx rgba(240, 150, 180, 0.12);
-}
-
-.progress-step__label {
-  font-size: 20rpx;
-  color: var(--text-muted);
-}
-
-.progress-step__label--done {
-  color: var(--green);
-  font-weight: 600;
-}
-
-.progress-step__label--active {
-  color: var(--primary);
-  font-weight: 600;
-}
-
-.progress-line {
-  width: 64rpx;
-  height: 0;
-  margin-top: 24rpx;
-  border-top: 4rpx dashed var(--border);
-}
-
-.progress-line--done {
-  border-top-color: var(--primary);
-}
-
-.active-order__body {
-  padding: 12rpx 32rpx 24rpx;
-}
-
-.dish-row {
-  display: flex;
-  justify-content: space-between;
-  padding: 6rpx 0;
-  font-size: 26rpx;
+.orders-header-search__input {
+  flex: 1;
+  min-width: 0;
+  height: 100%;
   color: var(--text);
-}
-
-.dish-row__qty {
-  color: var(--text-secondary);
-}
-
-.dish-row--summary {
-  margin-top: 8rpx;
-  font-weight: 600;
-  color: var(--primary);
-}
-
-.order-note {
-  display: flex;
-  align-items: center;
-  gap: 8rpx;
-  margin-top: 12rpx;
-  padding: 14rpx 18rpx;
-  border: 2rpx dashed var(--border);
-  border-radius: 18rpx;
-  background: var(--paper-warm);
-  font-size: 22rpx;
-  color: var(--text-secondary);
-}
-
-.active-order__footer {
-  display: flex;
-  justify-content: space-between;
-  align-items: center;
-  padding: 20rpx 32rpx 28rpx;
-  border-top: 2rpx solid var(--border);
-  font-size: 22rpx;
-  color: var(--text-muted);
-}
-
-.active-order__time {
-  display: flex;
-  align-items: center;
-  gap: 8rpx;
-}
-
-.active-order__remind {
-  color: var(--primary);
-  font-weight: 500;
+  font-size: 24rpx;
+  font-family: var(--font-body);
 }
 
 .orders-empty {
   display: flex;
+  min-height: 420rpx;
   flex-direction: column;
   align-items: center;
+  justify-content: center;
   gap: 10rpx;
-  margin: 0 32rpx 36rpx;
+  margin: 8rpx 32rpx 24rpx;
   padding: 64rpx 32rpx;
   color: var(--text-muted);
   text-align: center;
@@ -918,6 +685,26 @@ function previewOrderItemReviewPhoto (orderId: string, orderItemId: string) {
 
 .orders-empty__desc {
   font-size: 22rpx;
+}
+
+.history-panel {
+  display: flex;
+  min-height: 0;
+  flex: 1;
+  flex-direction: column;
+  margin-top: 8rpx;
+  overflow: hidden;
+}
+
+.history-list {
+  min-height: 0;
+  height: 100%;
+  flex: 1;
+  overflow: hidden;
+}
+
+.history-list__content {
+  padding: 8rpx 0 24rpx;
 }
 
 .history-card {
@@ -1030,6 +817,18 @@ function previewOrderItemReviewPhoto (orderId: string, orderItemId: string) {
   z-index: 2;
   flex-shrink: 0;
   color: var(--text-muted);
+}
+
+.history-card__status--pending {
+  border-color: rgba(240, 127, 168, 0.58);
+  background: var(--primary-bg);
+  color: var(--primary);
+}
+
+.history-card__status--cooking {
+  border-color: rgba(240, 127, 168, 0.72);
+  background: rgba(255, 246, 226, 0.90);
+  color: var(--primary);
 }
 
 .history-card__status--done {

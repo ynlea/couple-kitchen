@@ -43,6 +43,8 @@ export const SAKURA_LINE_ICONS: Record<IconName, string> = {
   'cart-wreath': buildIconPath('cart-wreath.png'),
   'journal-tape': buildIconPath('journal-tape.png'),
   'quantity-deco': buildIconPath('quantity-decoration.png'),
+  'quantity-add-deco': buildIconPath('quantity-add-deco.png'),
+  'quantity-minus-deco': buildIconPath('quantity-minus-deco.png'),
   'photo-frame': buildIconPath('photo-frame.png'),
   gift: buildIconPath('gift.png'),
   star: buildIconPath('star-recommendation.png'),

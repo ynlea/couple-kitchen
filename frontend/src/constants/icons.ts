@@ -36,6 +36,8 @@ export type IconName =
   | 'cart-wreath'
   | 'journal-tape'
   | 'quantity-deco'
+  | 'quantity-add-deco'
+  | 'quantity-minus-deco'
   | 'photo-frame'
   | 'gift'
   | 'star'

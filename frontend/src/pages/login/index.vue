@@ -4,7 +4,7 @@
       <view class="login-card journal-card">
         <view class="washi-strip" />
         <view class="login-card__mark">
-          <line-icon name="heart" size="80rpx" />
+          <line-icon name="heart" size="138rpx" />
         </view>
         <text class="login-card__title">先确认是你</text>
         <text class="login-card__desc">登录后会把菜单、订单和菜品记录放进你们的小家。</text>
@@ -93,13 +93,10 @@ async function handleMockLogin () {
 
 .login-card__mark {
   display: inline-flex;
-  width: 120rpx;
-  height: 120rpx;
+  width: 150rpx;
+  height: 150rpx;
   align-items: center;
   justify-content: center;
-  border: 2rpx solid var(--border);
-  border-radius: 16rpx 36rpx 36rpx 16rpx;
-  background: var(--primary-bg);
   color: var(--primary);
 }
 

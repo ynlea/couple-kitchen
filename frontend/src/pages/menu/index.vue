@@ -2,11 +2,16 @@
   <page-shell current-tab="menu" :scrollable="false">
     <view class="menu-page">
       <view class="menu-header">
-        <text class="menu-header__title">今日菜单</text>
-        <text class="menu-header__date">{{ date }}</text>
-        <button class="menu-header__search">
-          <line-icon name="search" size="52rpx" />
-        </button>
+        <view class="menu-header-search">
+          <line-icon class="menu-header-search__icon" name="search" size="38rpx" />
+          <input
+            v-model="searchKeyword"
+            class="menu-header-search__input"
+            confirm-type="search"
+            maxlength="30"
+            placeholder="搜菜"
+          />
+        </view>
       </view>
 
       <view v-if="isMenuLoading" class="menu-state">
@@ -42,36 +47,45 @@
       </view>
 
       <view v-else class="menu-layout">
-        <scroll-view
-          :scroll-y="true"
-          :enable-flex="true"
-          class="sidebar"
-        >
-          <button
-            v-for="category in categories"
-            :key="category.id"
-            class="sidebar-item"
-            :class="{ 'sidebar-item--active': category.id === activeCategoryId }"
-            @tap="selectCategory(category.id)"
+        <view class="sidebar">
+          <scroll-view
+            :scroll-y="true"
+            :enable-flex="true"
+            :scroll-with-animation="true"
+            :scroll-into-view="activeSidebarItemId"
+            class="sidebar-list"
           >
-            {{ category.name }}
-          </button>
-        </scroll-view>
+            <button
+              v-for="category in visibleCategories"
+              :key="category.id"
+              :id="`sidebar-category-${category.id}`"
+              class="sidebar-item"
+              :class="{ 'sidebar-item--active': category.id === activeCategoryId }"
+              @tap="selectCategory(category.id)"
+            >
+              {{ category.name }}
+            </button>
+          </scroll-view>
+        </view>
 
         <scroll-view
           :scroll-y="true"
           :scroll-with-animation="true"
           :enable-flex="true"
           class="menu-content"
-          :scroll-into-view="activeSectionId"
+          :scroll-into-view="contentScrollTargetId"
+          @scroll="syncCategoryFromContentScroll"
         >
           <view
-            v-for="category in categories"
+            v-for="category in visibleCategories"
             :key="category.id"
             :id="`menu-section-${category.id}`"
             class="category-section"
           >
-            <text class="category-title">{{ category.name }}</text>
+            <view class="category-title">
+              <line-icon :name="getCategoryTitleIconName(category.name)" size="30rpx" />
+              <text>{{ category.name }}</text>
+            </view>
             <dish-card
               v-for="dish in category.dishes"
               :key="dish.id"
@@ -83,6 +97,11 @@
               @decrease="decreaseDish"
             />
           </view>
+          <view v-if="visibleCategories.length === 0" class="menu-search-empty">
+            <line-icon name="search" size="72rpx" />
+            <text class="menu-search-empty__title">没有找到这道菜</text>
+            <text class="menu-search-empty__desc">换个关键词试试看</text>
+          </view>
         </scroll-view>
       </view>
     </view>
@@ -90,9 +109,9 @@
     <template #floating>
       <view v-if="selectedDish" class="dish-detail-mask" @tap="closeDishDetail">
         <view class="dish-detail" @tap.stop>
-          <button class="dish-detail__close" @tap="closeDishDetail" aria-label="关闭">
-            <line-icon name="close" size="42rpx" />
-          </button>
+          <view class="dish-detail__close" @tap.stop="closeDishDetail" aria-label="关闭">
+            <line-icon name="close" size="54rpx" />
+          </view>
           <image
             v-if="selectedDish.imageUrl"
             class="dish-detail__hero"
@@ -152,12 +171,14 @@
         </view>
       </view>
 
+      <view v-if="isCartOpen" class="cart-dismiss-layer" @tap.stop="closeCart" />
+
       <view class="cart-zone">
         <view class="cart-bar">
-          <button class="cart-icon" @tap="toggleCart">
+          <view class="cart-icon" @tap.stop="toggleCart">
             <line-icon class="cart-icon__glyph" name="cart" size="62rpx" />
             <text class="cart-count">{{ cartStore.totalCount }}</text>
-          </button>
+          </view>
           <text class="cart-total">已选择 {{ cartStore.totalCount }} 道菜</text>
           <button
             class="btn-submit"
@@ -190,10 +211,13 @@
                   <text class="cart-item__name">{{ item.name }}</text>
                 </view>
                 <view class="cart-item__actions">
-                  <button class="qty-btn" @tap="cartStore.changeQuantity(item.id, -1)">−</button>
+                  <view class="qty-btn" @tap.stop="cartStore.changeQuantity(item.id, -1)">
+                    <line-icon name="quantity-minus-deco" size="54rpx" />
+                  </view>
                   <text class="qty-num">{{ item.quantity }}</text>
-                  <button class="qty-btn" @tap="cartStore.changeQuantity(item.id, 1)">+</button>
-                  <button class="del-btn" @tap="cartStore.removeDish(item.id)">✕</button>
+                  <view class="qty-btn" @tap.stop="cartStore.changeQuantity(item.id, 1)">
+                    <line-icon name="quantity-add-deco" size="54rpx" />
+                  </view>
                 </view>
               </view>
             </view>
@@ -215,18 +239,19 @@
 
 <script setup lang="ts">
 import Taro, { useDidShow } from '@tarojs/taro'
-import { computed, ref, watch } from 'vue'
+import { computed, nextTick, ref, watch } from 'vue'
 import DishCard from '../../components/dish-card/index.vue'
 import LineIcon from '../../components/line-icon/index.vue'
 import PageShell from '../../components/page-shell/index.vue'
 import { DISH_REVIEW_RATING_LABELS } from '../../constants/dish-reviews'
+import type { IconName } from '../../constants/icons'
 import { useImageLoadFailures } from '../../hooks/use-image-load-failures'
 import { useCartStore } from '../../stores/cart'
 import { useDishReviewStore } from '../../stores/dish-reviews'
 import { useMenuStore } from '../../stores/menu'
 import { useOrderStore } from '../../stores/orders'
 import type { DishReview } from '../../types/dish-review'
-import type { Dish } from '../../types/dish'
+import type { Dish, DishCategory } from '../../types/dish'
 import { ensureMainPageAccess } from '../../utils/auth-routing'
 import { getDisplayImageUrl, getImageCacheKey } from '../../utils/image-url'
 
@@ -236,14 +261,39 @@ const menuStore = useMenuStore()
 const orderStore = useOrderStore()
 const { hasImageFailed, markImageFailed } = useImageLoadFailures()
 const categories = computed(() => menuStore.categories)
-const date = computed(() => menuStore.date)
 const activeCategoryId = ref(categories.value[0]?.id ?? '')
+const contentScrollTargetId = ref('')
+const rpxRatio = ref(0.5)
 const isCartOpen = ref(false)
 const selectedDish = ref<Dish | null>(null)
+const searchKeyword = ref('')
 const ratingLabels = DISH_REVIEW_RATING_LABELS
 
-const activeSectionId = computed(() => {
-  return activeCategoryId.value ? `menu-section-${activeCategoryId.value}` : ''
+const activeSidebarItemId = computed(() => {
+  return activeCategoryId.value ? `sidebar-category-${activeCategoryId.value}` : ''
+})
+
+const normalizedSearchKeyword = computed(() => searchKeyword.value.trim().toLocaleLowerCase())
+
+const visibleCategories = computed<DishCategory[]>(() => {
+  const keyword = normalizedSearchKeyword.value
+  if (!keyword) return categories.value
+
+  return categories.value.reduce<DishCategory[]>((result, category) => {
+    const isCategoryMatched = category.name.toLocaleLowerCase().includes(keyword)
+    const dishes = isCategoryMatched
+      ? category.dishes
+      : category.dishes.filter(dish => isDishMatched(dish, keyword))
+
+    if (dishes.length === 0) return result
+
+    result.push({
+      ...category,
+      dishes
+    })
+
+    return result
+  }, [])
 })
 
 const dishMap = computed(() => {
@@ -264,12 +314,14 @@ const selectedDishReviews = computed(() => {
 })
 
 useDidShow(() => {
+  updateRpxRatio()
   void loadMenu()
 })
 
-watch(categories, nextCategories => {
+watch(visibleCategories, nextCategories => {
   if (nextCategories.some(category => category.id === activeCategoryId.value)) return
   activeCategoryId.value = nextCategories[0]?.id ?? ''
+  contentScrollTargetId.value = ''
 })
 
 async function loadMenu () {
@@ -306,6 +358,18 @@ function getAvailableDishIds (nextCategories = categories.value) {
   })
 }
 
+function isDishMatched (dish: Dish, keyword: string) {
+  return [
+    dish.name,
+    dish.description,
+    ...dish.tags
+  ].some(value => value.toLocaleLowerCase().includes(keyword))
+}
+
+function getCategoryTitleIconName (categoryName: string): IconName {
+  return categoryName.trim() === '今日推荐' ? 'star' : 'dish-flower'
+}
+
 function openDishDetail (dishId: string) {
   const dish = dishMap.value[dishId]
   if (!dish) return
@@ -330,10 +394,94 @@ async function loadDishReviewsForDish (dishId: string) {
 
 function selectCategory (categoryId: string) {
   activeCategoryId.value = categoryId
+  scrollContentToCategory(categoryId)
+}
+
+interface ScrollEvent {
+  detail?: {
+    scrollTop?: number
+  }
+}
+
+function syncCategoryFromContentScroll (event: ScrollEvent) {
+  const scrollTop = event.detail?.scrollTop
+  if (typeof scrollTop !== 'number') return
+
+  const categoryId = getCategoryIdForScrollTop(scrollTop)
+  if (!categoryId || categoryId === activeCategoryId.value) return
+
+  activeCategoryId.value = categoryId
+}
+
+function scrollContentToCategory (categoryId: string) {
+  const nextTargetId = `menu-section-${categoryId}`
+
+  if (contentScrollTargetId.value !== nextTargetId) {
+    contentScrollTargetId.value = nextTargetId
+    return
+  }
+
+  contentScrollTargetId.value = ''
+  void nextTick(() => {
+    contentScrollTargetId.value = nextTargetId
+  })
+}
+
+function getCategoryIdForScrollTop (scrollTop: number) {
+  const offsets = getCategoryScrollOffsets()
+  if (offsets.length === 0) return ''
+
+  const triggerTop = scrollTop + toPx(80)
+  let activeId = offsets[0].categoryId
+
+  for (const offset of offsets) {
+    if (triggerTop < offset.top) break
+    activeId = offset.categoryId
+  }
+
+  return activeId
+}
+
+function getCategoryScrollOffsets () {
+  let nextTop = toPx(16)
+
+  return visibleCategories.value.map(category => {
+    const offset = {
+      categoryId: category.id,
+      top: nextTop
+    }
+
+    nextTop += getCategorySectionHeight(category.dishes.length)
+    return offset
+  })
+}
+
+function getCategorySectionHeight (dishCount: number) {
+  return toPx(66 + dishCount * 220 + 8)
+}
+
+function toPx (rpx: number) {
+  try {
+    return rpx * rpxRatio.value
+  } catch {
+    return rpx / 2
+  }
+}
+
+function updateRpxRatio () {
+  try {
+    rpxRatio.value = Taro.getSystemInfoSync().windowWidth / 750
+  } catch {
+    rpxRatio.value = 0.5
+  }
 }
 
 function toggleCart () {
   isCartOpen.value = !isCartOpen.value
+}
+
+function closeCart () {
+  isCartOpen.value = false
 }
 
 function confirmClearCart () {
@@ -421,64 +569,39 @@ function previewDishReview (review: DishReview) {
 
 <style lang="scss">
 .menu-header {
-  flex-shrink: 0;
   display: flex;
-  position: relative;
   height: 88rpx;
+  flex-shrink: 0;
   align-items: center;
-  justify-content: space-between;
-  gap: 16rpx;
   padding: 10rpx 32rpx 0;
 }
 
-.menu-header::before {
-  content: '';
-  position: absolute;
-  left: 18rpx;
-  bottom: -18rpx;
-  width: 112rpx;
-  height: 44rpx;
-  border-top: 3rpx dashed rgba(223, 111, 145, 0.28);
-  border-radius: 50%;
-  box-shadow: 22rpx 8rpx 0 -8rpx rgba(247, 168, 189, 0.42);
-  opacity: 0.62;
-  pointer-events: none;
-}
-
-.menu-header__title {
-  font-size: 38rpx;
-  font-weight: 700;
-  color: var(--text);
-}
-
-.menu-header__title::before {
-  content: '';
-  display: inline-block;
-  width: 30rpx;
-  height: 30rpx;
-  margin-right: 8rpx;
-  border-radius: 60% 40% 64% 36%;
-  background: rgba(247, 168, 189, 0.54);
-  transform: rotate(-18deg);
-  vertical-align: -4rpx;
-}
-
-.menu-header__date {
-  margin-left: auto;
-  font-size: 22rpx;
-  color: var(--text-secondary);
-}
-
-.menu-header__search {
+.menu-header-search {
   display: flex;
-  width: 60rpx;
-  height: 60rpx;
+  width: 500rpx;
+  max-width: 100%;
+  height: 64rpx;
   align-items: center;
-  justify-content: center;
-  border: 2rpx solid var(--border);
-  border-radius: 50%;
-  background: rgba(254, 250, 247, 0.72);
+  gap: 10rpx;
+  padding: 0 18rpx;
+  border: 2rpx solid var(--border-strong);
+  border-radius: 12rpx 28rpx 28rpx 12rpx;
+  background: var(--card);
+  box-shadow: 2rpx 2rpx 0 var(--sakura-shadow);
+}
+
+.menu-header-search__icon {
+  flex-shrink: 0;
   color: var(--text-secondary);
+}
+
+.menu-header-search__input {
+  flex: 1;
+  min-width: 0;
+  height: 100%;
+  color: var(--text);
+  font-size: 24rpx;
+  font-family: var(--font-body);
 }
 
 .menu-page {
@@ -551,12 +674,20 @@ function previewDishReview (review: DishReview) {
 }
 
 .sidebar {
+  display: flex;
   width: 166rpx;
   height: 100%;
+  min-height: 0;
   flex-shrink: 0;
+  flex-direction: column;
   padding: 16rpx 10rpx 18rpx 12rpx;
   background: rgba(254, 250, 247, 0.88);
   border-right: 2rpx solid var(--border);
+}
+
+.sidebar-list {
+  flex: 1;
+  min-height: 0;
 }
 
 .sidebar-item {
@@ -603,14 +734,31 @@ function previewDishReview (review: DishReview) {
   color: var(--text);
 }
 
-.category-title::before {
-  content: '';
-  width: 28rpx;
-  height: 28rpx;
-  border-radius: 60% 40% 64% 36%;
-  background: rgba(247, 168, 189, 0.48);
-  transform: rotate(-16deg);
-  opacity: 0.72;
+.menu-search-empty {
+  display: flex;
+  min-height: 360rpx;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 10rpx;
+  padding: 48rpx 24rpx;
+  color: var(--text-muted);
+  text-align: center;
+}
+
+.menu-search-empty__title,
+.menu-search-empty__desc {
+  display: block;
+}
+
+.menu-search-empty__title {
+  color: var(--text-secondary);
+  font-size: 28rpx;
+  font-weight: 700;
+}
+
+.menu-search-empty__desc {
+  font-size: 22rpx;
 }
 
 .dish-detail-mask {
@@ -652,19 +800,16 @@ function previewDishReview (review: DishReview) {
 
 .dish-detail__close {
   position: absolute;
-  top: 18rpx;
-  right: 18rpx;
+  top: 8rpx;
+  right: 8rpx;
   z-index: 3;
   display: flex;
-  width: 60rpx;
-  height: 60rpx;
+  width: 82rpx;
+  height: 82rpx;
   align-items: center;
   justify-content: center;
-  border: 2rpx solid rgba(255, 255, 255, 0.74);
-  border-radius: 50%;
-  background: rgba(254, 250, 247, 0.92);
   color: var(--text-secondary);
-  box-shadow: 0 6rpx 14rpx rgba(80, 45, 58, 0.10);
+  line-height: 1;
 }
 
 .dish-detail__hero {
@@ -829,6 +974,13 @@ function previewDishReview (review: DishReview) {
 }
 
 // ── Cart zone ──
+.cart-dismiss-layer {
+  position: fixed;
+  inset: 0 0 calc(var(--tab-height) + env(safe-area-inset-bottom) + var(--cart-height)) 0;
+  z-index: 99;
+  background: transparent;
+}
+
 .cart-zone {
   position: fixed;
   right: 0;
@@ -846,7 +998,8 @@ function previewDishReview (review: DishReview) {
   z-index: 2;
   display: flex;
   align-items: center;
-  justify-content: space-between;
+  justify-content: flex-start;
+  gap: 18rpx;
   height: 100%;
   padding: 0 32rpx;
 }
@@ -894,6 +1047,9 @@ function previewDishReview (review: DishReview) {
 }
 
 .btn-submit {
+  margin-left: auto;
+  margin-right: 0;
+  flex-shrink: 0;
   padding: 16rpx 32rpx;
   border: 2rpx solid var(--primary);
   border-radius: 14rpx 26rpx 26rpx 14rpx;
@@ -932,7 +1088,7 @@ function previewDishReview (review: DishReview) {
 
 .panel-header {
   display: flex;
-  justify-content: space-between;
+  justify-content: flex-start;
   align-items: center;
   padding: 28rpx 32rpx 20rpx;
   border-bottom: 2rpx solid var(--border);
@@ -945,6 +1101,9 @@ function previewDishReview (review: DishReview) {
 }
 
 .clear-btn {
+  margin-left: auto;
+  margin-right: 0;
+  flex-shrink: 0;
   font-size: 22rpx;
   color: var(--text-muted);
 }
@@ -995,26 +1154,16 @@ function previewDishReview (review: DishReview) {
 .cart-item__actions {
   display: flex;
   align-items: center;
-  gap: 8rpx;
+  gap: 4rpx;
   flex-shrink: 0;
-  padding: 4rpx;
-  border: 2rpx solid rgba(241, 214, 221, 0.68);
-  border-radius: 999rpx;
-  background: rgba(254, 250, 247, 0.80);
 }
 
 .qty-btn {
   display: flex;
-  width: 52rpx;
-  height: 52rpx;
+  width: 54rpx;
+  height: 54rpx;
   align-items: center;
   justify-content: center;
-  border: 2rpx solid var(--border-strong);
-  border-radius: 50%;
-  background: rgba(255, 240, 244, 0.52);
-  color: var(--primary);
-  font-size: 28rpx;
-  font-weight: 800;
   line-height: 1;
 }
 
@@ -1023,22 +1172,8 @@ function previewDishReview (review: DishReview) {
   color: var(--primary);
   font-size: 28rpx;
   font-weight: 600;
-  line-height: 52rpx;
+  line-height: 54rpx;
   text-align: center;
-}
-
-.del-btn {
-  display: flex;
-  width: 56rpx;
-  height: 56rpx;
-  align-items: center;
-  justify-content: center;
-  border: 2rpx solid var(--border);
-  border-radius: 50%;
-  background: var(--gray-bg);
-  color: var(--text-muted);
-  font-size: 24rpx;
-  line-height: 1;
 }
 
 .panel-footer {

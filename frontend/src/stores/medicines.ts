@@ -29,6 +29,18 @@ export interface MedicineCalculation {
 
 export interface MedicineView extends MedicineResponse, MedicineCalculation {}
 
+export interface MedicinePurchasePlanItem {
+  id: string
+  name: string
+  unitLabel: string
+  dailyConsumptionQuantity: number
+  estimatedRemainingQuantity: number
+  unitsPerBox: number
+  unitsNeededForTarget: number
+  boxesToBuy: number
+  isLowStock: boolean
+}
+
 export const useMedicineStore = defineStore('medicines', () => {
   const medicines = ref<MedicineResponse[]>([])
   const targetDays = ref(DEFAULT_TARGET_DAYS)
@@ -44,6 +56,29 @@ export const useMedicineStore = defineStore('medicines', () => {
   })
   const lowStockMedicines = computed(() => medicineViews.value.filter(medicine => medicine.isLowStock))
   const purchaseNeededMedicines = computed(() => medicineViews.value.filter(medicine => medicine.boxesToBuy > 0))
+  const purchasePlanItems = computed<MedicinePurchasePlanItem[]>(() => {
+    return medicineViews.value.map(medicine => ({
+      id: medicine.id,
+      name: medicine.name,
+      unitLabel: medicine.unitLabel,
+      dailyConsumptionQuantity: medicine.dailyConsumptionQuantity,
+      estimatedRemainingQuantity: medicine.estimatedRemainingQuantity,
+      unitsPerBox: medicine.unitsPerBox,
+      unitsNeededForTarget: medicine.unitsNeededForTarget,
+      boxesToBuy: medicine.boxesToBuy,
+      isLowStock: medicine.isLowStock
+    })).sort((current, next) => {
+      if (current.boxesToBuy > 0 && next.boxesToBuy === 0) return -1
+      if (current.boxesToBuy === 0 && next.boxesToBuy > 0) return 1
+      return next.boxesToBuy - current.boxesToBuy
+    })
+  })
+  const purchasePlanSummary = computed(() => ({
+    targetDays: targetDays.value,
+    totalMedicines: purchasePlanItems.value.length,
+    purchaseNeeded: purchasePlanItems.value.filter(item => item.boxesToBuy > 0).length,
+    totalBoxes: purchasePlanItems.value.reduce((total, item) => total + item.boxesToBuy, 0)
+  }))
   const summary = computed(() => ({
     total: medicineViews.value.length,
     lowStock: lowStockMedicines.value.length,
@@ -165,6 +200,8 @@ export const useMedicineStore = defineStore('medicines', () => {
     medicineViews,
     lowStockMedicines,
     purchaseNeededMedicines,
+    purchasePlanItems,
+    purchasePlanSummary,
     summary,
     targetDays,
     isLoading,

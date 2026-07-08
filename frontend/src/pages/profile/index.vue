@@ -23,7 +23,7 @@
             mode="aspectFill"
           />
           <view v-else class="profile-hero__avatar">
-            <line-icon name="profile" size="80rpx" />
+            <line-icon name="profile" size="156rpx" />
           </view>
           <view class="profile-hero__role">{{ roleLabel }}</view>
         </view>
@@ -90,7 +90,7 @@
             mode="aspectFill"
           />
           <view v-else class="member-row__avatar member-row__avatar--empty">
-            <line-icon name="profile" size="40rpx" />
+            <line-icon name="profile" size="76rpx" />
           </view>
           <view class="member-row__body">
             <text class="member-row__name">{{ member.nickname || '&#24494;&#20449;&#29992;&#25143;' }}</text>
@@ -103,11 +103,6 @@
       <view class="menu-group journal-card">
         <view class="washi-strip" />
         <text class="menu-group__header">&#35774;&#32622;</text>
-        <button class="menu-item menu-item--highlight" @tap="openToolbox">
-          <line-icon class="menu-item__icon" name="toolbox" size="48rpx" />
-          <text class="menu-item__label">&#30334;&#23453;&#31665;</text>
-          <line-icon class="menu-item__arrow" name="arrow-right" size="36rpx" />
-        </button>
         <button class="menu-item" @tap="openThemeSheet">
           <line-icon class="menu-item__icon" name="sun" size="48rpx" />
           <text class="menu-item__label">&#20559;&#22909;&#35774;&#32622;</text>
@@ -200,7 +195,7 @@ import { computed, ref } from 'vue'
 import LineIcon from '../../components/line-icon/index.vue'
 import PageShell from '../../components/page-shell/index.vue'
 import ThemeSheet from '../../components/theme-sheet/index.vue'
-import { KITCHEN_ROUTE, LOGIN_ROUTE, TOOLBOX_ROUTE } from '../../constants/navigation'
+import { KITCHEN_ROUTE, LOGIN_ROUTE } from '../../constants/navigation'
 import type { ThemeName } from '../../constants/theme'
 import { useAuthStore } from '../../stores/auth'
 import { useHouseholdSpaceStore } from '../../stores/household-space'
@@ -304,10 +299,6 @@ function closeAdminCredentialSheet () {
 
 function openKitchen () {
   Taro.navigateTo({ url: KITCHEN_ROUTE })
-}
-
-function openToolbox () {
-  Taro.navigateTo({ url: TOOLBOX_ROUTE })
 }
 
 function changeTheme (theme: ThemeName) {

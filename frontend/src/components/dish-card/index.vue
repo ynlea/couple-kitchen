@@ -15,20 +15,18 @@
     <view class="dish-card__content">
       <text class="dish-card__name">{{ dish.name }}</text>
       <text class="dish-card__desc">{{ dish.description }}</text>
-      <view class="dish-card__tags">
-        <text v-for="tag in dish.tags" :key="tag" class="dish-card__tag">{{ tag }}</text>
-      </view>
     </view>
 
     <view class="dish-card__action">
       <view v-if="count > 0" class="stepper">
-        <button class="stepper__button" @tap.stop="emit('decrease', dish.id)">−</button>
+        <view class="stepper__button" @tap.stop="emit('decrease', dish.id)">
+          <line-icon name="quantity-minus-deco" size="54rpx" />
+        </view>
         <text class="stepper__count">{{ count }}</text>
-        <button class="stepper__button" @tap.stop="emit('increase', dish.id)">+</button>
       </view>
-      <button v-else class="dish-add" @tap.stop="emit('add', dish.id)">
-        <line-icon name="plus" size="52rpx" />
-      </button>
+      <view class="dish-add" @tap.stop="handleAddTap">
+        <line-icon name="quantity-add-deco" size="54rpx" />
+      </view>
     </view>
   </view>
 </template>
@@ -37,7 +35,7 @@
 import type { Dish } from '../../types/dish'
 import LineIcon from '../line-icon/index.vue'
 
-defineProps<{
+const props = defineProps<{
   dish: Dish
   count: number
 }>()
@@ -48,16 +46,26 @@ const emit = defineEmits<{
   increase: [dishId: string]
   decrease: [dishId: string]
 }>()
+
+function handleAddTap () {
+  if (props.count > 0) {
+    emit('increase', props.dish.id)
+    return
+  }
+
+  emit('add', props.dish.id)
+}
 </script>
 
 <style lang="scss">
 .dish-card {
+  position: relative;
   display: flex;
   width: 100%;
   min-width: 0;
   align-items: center;
   gap: 18rpx;
-  padding: 20rpx 18rpx;
+  padding: 20rpx 116rpx 28rpx 18rpx;
   margin-bottom: 24rpx;
 }
 
@@ -93,6 +101,7 @@ const emit = defineEmits<{
   z-index: 2;
   flex: 1;
   min-width: 0;
+  padding-bottom: 48rpx;
 }
 
 .dish-card__name {
@@ -105,101 +114,54 @@ const emit = defineEmits<{
 .dish-card__desc {
   display: block;
   margin-top: 8rpx;
-  overflow: hidden;
   color: var(--text-secondary);
   font-size: 22rpx;
-  text-overflow: ellipsis;
-  white-space: nowrap;
-}
-
-.dish-card__tags {
-  display: flex;
-  flex-wrap: wrap;
-  gap: 8rpx;
-  margin-top: 12rpx;
-}
-
-.dish-card__tag {
-  padding: 3rpx 14rpx;
-  border: 2rpx solid var(--border);
-  border-radius: 4rpx 20rpx 20rpx 4rpx;
-  background: rgba(237, 248, 240, 0.80);
-  color: var(--text);
-  font-size: 20rpx;
-  transform: rotate(-0.3deg);
+  line-height: 1.45;
 }
 
 .dish-card__action {
-  position: relative;
-  z-index: 2;
+  position: absolute;
+  right: 18rpx;
+  bottom: 16rpx;
+  z-index: 3;
   display: flex;
-  flex: 0 0 auto;
   align-items: center;
   justify-content: flex-end;
-  padding-right: 4rpx;
+  gap: 4rpx;
 }
 
 .dish-add {
   position: relative;
   display: flex;
-  width: 76rpx;
-  height: 76rpx;
+  width: 54rpx;
+  height: 54rpx;
   align-items: center;
   justify-content: center;
-  border: 0;
-  background: transparent;
   color: var(--text-secondary);
   line-height: 1;
-}
-
-.dish-add::before {
-  content: '';
-  position: absolute;
-  width: 66rpx;
-  height: 66rpx;
-  border: 2rpx solid var(--border-strong);
-  border-radius: 50%;
-  background: rgba(255, 240, 244, 0.40);
-  box-shadow: none;
-}
-
-.dish-add .line-icon {
-  position: relative;
-  z-index: 1;
 }
 
 .stepper {
   display: flex;
   align-items: center;
-  gap: 8rpx;
-  padding: 4rpx;
-  border: 2rpx solid rgba(241, 214, 221, 0.72);
-  border-radius: 999rpx;
-  background: rgba(254, 250, 247, 0.80);
+  gap: 2rpx;
 }
 
 .stepper__button {
   display: flex;
-  width: 52rpx;
-  height: 52rpx;
+  width: 54rpx;
+  height: 54rpx;
   align-items: center;
   justify-content: center;
-  border: 2rpx solid var(--border-strong);
-  border-radius: 50%;
-  background: rgba(255, 240, 244, 0.60);
-  color: var(--primary);
-  font-size: 28rpx;
-  font-weight: 800;
   line-height: 1;
-  box-shadow: none;
 }
 
 .stepper__count {
-  width: 36rpx;
+  width: 34rpx;
   color: var(--primary);
   font-size: 28rpx;
   font-weight: 600;
-  line-height: 52rpx;
+  line-height: 54rpx;
   text-align: center;
 }
 </style>

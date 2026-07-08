@@ -54,3 +54,8 @@ coverage/
 /taro-cli-inspect/
 
 # Trellis local runtime is also covered by .trellis/.gitignore.
+
+# Claude Code
+.claude/
+.runtime/
+tmp/
