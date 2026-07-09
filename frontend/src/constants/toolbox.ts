@@ -1,5 +1,5 @@
 import type { IconName } from './icons'
-import { MEDICINE_CALCULATOR_ROUTE } from './navigation'
+import { HEALTH_CYCLE_ROUTE, MEDICINE_CALCULATOR_ROUTE } from './navigation'
 
 export interface ToolboxTool {
   key: string
@@ -21,9 +21,9 @@ export const TOOLBOX_TOOLS: ToolboxTool[] = [
   {
     key: 'period-tracker',
     title: '经期记录器',
-    description: '之后可以记录周期、提醒和小结。',
+    description: '记录周期、每日状态、趋势和提醒。',
     icon: 'period-tracker',
-    disabled: true
+    route: HEALTH_CYCLE_ROUTE
   },
   {
     key: 'more-tools',

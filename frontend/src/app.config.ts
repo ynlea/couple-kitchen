@@ -7,6 +7,7 @@
     'pages/discover/index',
     'pages/profile/index',
     'pages/toolbox/index',
+    'pages/health-cycle/index',
     'pages/medicine-calculator/index',
     'pages/medicine-purchase-list/index',
     'pages/kitchen/index'

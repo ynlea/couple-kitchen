@@ -18,6 +18,7 @@ export const PROFILE_ROUTE = '/pages/profile/index'
 export const KITCHEN_ROUTE = '/pages/kitchen/index'
 export const TOOLBOX_ROUTE = '/pages/toolbox/index'
 export const MEDICINE_CALCULATOR_ROUTE = '/pages/medicine-calculator/index'
+export const HEALTH_CYCLE_ROUTE = '/pages/health-cycle/index'
 
 export const PRIMARY_TABS: NavigationItem[] = [
   { key: 'menu', label: '\u83dc\u5355', route: MENU_ROUTE, icon: 'menu' },

@@ -25,35 +25,62 @@ enum DishReviewRating {
   adjust
 }
 
+enum HealthCycleMode {
+  period
+  trying
+  pregnancy
+  parenting
+}
+
+enum HealthCycleFlowLevel {
+  none
+  spotting
+  light
+  medium
+  heavy
+}
+
+enum HealthCyclePeriodSource {
+  manual
+  imported
+  predicted
+}
+
 model User {
-  id               String            @id @default(cuid())
-  wechatOpenid     String            @unique @map("wechat_openid")
-  nickname         String?
-  avatarUrl        String?           @map("avatar_url")
-  memberships      HouseholdMember[]
-  createdOrders    Order[]           @relation("OrderCreatedBy")
-  uploadedObjects  UploadedObject[]
-  updatedMedicines Medicine[]        @relation("MedicineLastUpdatedBy")
-  createdAt        DateTime          @default(now()) @map("created_at")
-  updatedAt        DateTime          @updatedAt @map("updated_at")
+  id                          String                @id @default(cuid())
+  wechatOpenid                String                @unique @map("wechat_openid")
+  nickname                    String?
+  avatarUrl                   String?               @map("avatar_url")
+  memberships                 HouseholdMember[]
+  createdOrders               Order[]               @relation("OrderCreatedBy")
+  uploadedObjects             UploadedObject[]
+  updatedMedicines            Medicine[]            @relation("MedicineLastUpdatedBy")
+  updatedHealthCycleSettings  HealthCycleSettings[] @relation("HealthCycleSettingsLastUpdatedBy")
+  updatedHealthCyclePeriods   HealthCyclePeriod[]   @relation("HealthCyclePeriodLastUpdatedBy")
+  updatedHealthCycleDailyLogs HealthCycleDailyLog[] @relation("HealthCycleDailyLogLastUpdatedBy")
+  createdAt                   DateTime              @default(now()) @map("created_at")
+  updatedAt                   DateTime              @updatedAt @map("updated_at")
 
   @@map("users")
 }
 
 model Household {
-  id                       String            @id @default(cuid())
+  id                       String                @id @default(cuid())
   name                     String?
-  inviteCode               String            @unique @map("invite_code")
-  adminCredentialHash      String?           @map("admin_credential_hash")
-  adminCredentialUpdatedAt DateTime?         @map("admin_credential_updated_at")
+  inviteCode               String                @unique @map("invite_code")
+  adminCredentialHash      String?               @map("admin_credential_hash")
+  adminCredentialUpdatedAt DateTime?             @map("admin_credential_updated_at")
   members                  HouseholdMember[]
   categories               DishCategory[]
   orders                   Order[]
   reviews                  DishReview[]
   uploadedObjects          UploadedObject[]
   medicines                Medicine[]
-  createdAt                DateTime          @default(now()) @map("created_at")
-  updatedAt                DateTime          @updatedAt @map("updated_at")
+  healthCycleSettings      HealthCycleSettings?
+  healthCyclePeriods       HealthCyclePeriod[]
+  healthCycleDailyLogs     HealthCycleDailyLog[]
+  createdAt                DateTime              @default(now()) @map("created_at")
+  updatedAt                DateTime              @updatedAt @map("updated_at")
 
   @@map("households")
 }
@@ -178,6 +205,66 @@ model Medicine {
   updatedAt                 DateTime  @updatedAt @map("updated_at")
 
   @@map("medicines")
+}
+
+model HealthCycleSettings {
+  id                     String          @id @default(cuid())
+  householdId            String          @unique @map("household_id")
+  mode                   HealthCycleMode @default(period)
+  timezone               String          @default("Asia/Shanghai")
+  averageCycleDays       Int             @default(28) @map("average_cycle_days")
+  averagePeriodDays      Int             @default(5) @map("average_period_days")
+  smartPredictionEnabled Boolean         @default(true) @map("smart_prediction_enabled")
+  reminders              Json            @default("{}")
+  lastUpdatedByUserId    String?         @map("last_updated_by_user_id")
+  household              Household       @relation(fields: [householdId], references: [id], onDelete: Cascade)
+  lastUpdatedByUser      User?           @relation("HealthCycleSettingsLastUpdatedBy", fields: [lastUpdatedByUserId], references: [id])
+  createdAt              DateTime        @default(now()) @map("created_at")
+  updatedAt              DateTime        @updatedAt @map("updated_at")
+
+  @@map("health_cycle_settings")
+}
+
+model HealthCyclePeriod {
+  id                  String                  @id @default(cuid())
+  householdId         String                  @map("household_id")
+  startDate           DateTime                @map("start_date") @db.Date
+  endDate             DateTime?               @map("end_date") @db.Date
+  cycleDays           Int                     @map("cycle_days")
+  periodDays          Int                     @map("period_days")
+  note                String?
+  source              HealthCyclePeriodSource @default(manual)
+  lastUpdatedByUserId String?                 @map("last_updated_by_user_id")
+  household           Household               @relation(fields: [householdId], references: [id], onDelete: Cascade)
+  lastUpdatedByUser   User?                   @relation("HealthCyclePeriodLastUpdatedBy", fields: [lastUpdatedByUserId], references: [id])
+  createdAt           DateTime                @default(now()) @map("created_at")
+  updatedAt           DateTime                @updatedAt @map("updated_at")
+
+  @@unique([householdId, startDate])
+  @@map("health_cycle_periods")
+}
+
+model HealthCycleDailyLog {
+  id                  String                @id @default(cuid())
+  householdId         String                @map("household_id")
+  logDate             DateTime              @map("log_date") @db.Date
+  flowLevel           HealthCycleFlowLevel? @map("flow_level")
+  painLevel           Int?                  @map("pain_level")
+  mood                String?
+  symptoms            String[]              @default([])
+  dischargeType       String?               @map("discharge_type")
+  sexualActivity      Boolean?              @map("sexual_activity")
+  bbt                 Decimal?              @db.Decimal(4, 2)
+  weight              Decimal?              @db.Decimal(5, 2)
+  note                String?
+  lastUpdatedByUserId String?               @map("last_updated_by_user_id")
+  household           Household             @relation(fields: [householdId], references: [id], onDelete: Cascade)
+  lastUpdatedByUser   User?                 @relation("HealthCycleDailyLogLastUpdatedBy", fields: [lastUpdatedByUserId], references: [id])
+  createdAt           DateTime              @default(now()) @map("created_at")
+  updatedAt           DateTime              @updatedAt @map("updated_at")
+
+  @@unique([householdId, logDate])
+  @@map("health_cycle_daily_logs")
 }
 
 model UploadedObject {

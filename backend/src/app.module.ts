@@ -2,6 +2,7 @@ import { Module } from '@nestjs/common'
 import { AdminModule } from './admin/admin.module'
 import { AuthModule } from './auth/auth.module'
 import { DishReviewsModule } from './dish-reviews/dish-reviews.module'
+import { HealthCycleModule } from './health-cycle/health-cycle.module'
 import { HealthModule } from './health/health.module'
 import { HouseholdsModule } from './households/households.module'
 import { MenuModule } from './menu/menu.module'
@@ -15,6 +16,7 @@ import { UploadsModule } from './uploads/uploads.module'
     AdminModule,
     AuthModule,
     DishReviewsModule,
+    HealthCycleModule,
     HealthModule,
     HouseholdsModule,
     MenuModule,
