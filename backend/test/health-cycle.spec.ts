@@ -1,4 +1,4 @@
-import { BadRequestException } from '@nestjs/common'
+import { BadRequestException, NotFoundException } from '@nestjs/common'
 import { HealthCycleFlowLevel, HealthCycleMode, HealthCyclePeriodSource, Prisma } from '@prisma/client'
 import { CurrentSessionService } from '../src/auth/current-session.service'
 import { HealthCycleService } from '../src/health-cycle/health-cycle.service'
@@ -102,6 +102,98 @@ describe('HealthCycleService', () => {
     })
   })
 
+  it('allows a member to correct a current-household period record', async () => {
+    const prisma = {
+      healthCyclePeriod: {
+        findFirst: jest.fn().mockResolvedValue(createPeriod()),
+        update: jest.fn().mockResolvedValue(createPeriod({
+          endDate: new Date('2026-07-06T00:00:00.000Z'),
+          periodDays: 6,
+          note: 'corrected'
+        }))
+      }
+    } as unknown as PrismaService
+    const service = new HealthCycleService(prisma, createSessionService('member'))
+
+    const result = await service.updatePeriod('user-1', 'period-1', {
+      endDate: '2026-07-06',
+      periodDays: 6,
+      note: 'corrected'
+    })
+
+    expect(result).toEqual(expect.objectContaining({
+      id: 'period-1',
+      endDate: '2026-07-06',
+      periodDays: 6,
+      note: 'corrected'
+    }))
+    expect(prisma.healthCyclePeriod.findFirst).toHaveBeenCalledWith({
+      where: {
+        id: 'period-1',
+        householdId: 'household-1'
+      }
+    })
+    expect(prisma.healthCyclePeriod.update).toHaveBeenCalledWith({
+      where: { id: 'period-1' },
+      data: expect.objectContaining({
+        lastUpdatedByUserId: 'user-1',
+        endDate: new Date('2026-07-06T00:00:00.000Z')
+      })
+    })
+  })
+
+  it('does not update a period outside the current household', async () => {
+    const prisma = {
+      healthCyclePeriod: {
+        findFirst: jest.fn().mockResolvedValue(null),
+        update: jest.fn()
+      }
+    } as unknown as PrismaService
+    const service = new HealthCycleService(prisma, createSessionService('member'))
+
+    await expect(service.updatePeriod('user-1', 'period-other', {
+      endDate: '2026-07-06'
+    })).rejects.toBeInstanceOf(NotFoundException)
+    expect(prisma.healthCyclePeriod.update).not.toHaveBeenCalled()
+  })
+
+  it('allows a member to update shared household settings', async () => {
+    const prisma = {
+      healthCycleSettings: {
+        findUnique: jest.fn().mockResolvedValue(createSettings()),
+        update: jest.fn().mockResolvedValue(createSettings({
+          averageCycleDays: 30,
+          averagePeriodDays: 6,
+          smartPredictionEnabled: false
+        }))
+      }
+    } as unknown as PrismaService
+    const service = new HealthCycleService(prisma, createSessionService('member'))
+
+    const result = await service.updateSettings('user-1', {
+      averageCycleDays: 30,
+      averagePeriodDays: 6,
+      smartPredictionEnabled: false
+    })
+
+    expect(result).toEqual(expect.objectContaining({
+      averageCycleDays: 30,
+      averagePeriodDays: 6,
+      smartPredictionEnabled: false
+    }))
+    expect(prisma.healthCycleSettings.update).toHaveBeenCalledWith({
+      where: { householdId: 'household-1' },
+      data: expect.objectContaining({
+        averageCycleDays: 30,
+        averagePeriodDays: 6,
+        smartPredictionEnabled: false,
+        lastUpdatedByUser: {
+          connect: { id: 'user-1' }
+        }
+      })
+    })
+  })
+
   it('returns an empty/default daily briefing without period records', async () => {
     jest.useFakeTimers().setSystemTime(new Date('2026-07-09T02:30:00.000Z'))
     const prisma = {
@@ -176,7 +268,14 @@ function createSessionService (role: 'owner' | 'member') {
   } as unknown as CurrentSessionService
 }
 
-function createSettings () {
+function createSettings (overrides: Partial<ReturnType<typeof createSettingsRecord>> = {}) {
+  return {
+    ...createSettingsRecord(),
+    ...overrides
+  }
+}
+
+function createSettingsRecord () {
   return {
     id: 'settings-1',
     householdId: 'household-1',
