@@ -1,7 +1,9 @@
 import { BadRequestException, Injectable, NotFoundException } from '@nestjs/common'
 import {
   HealthCycleDailyLog,
+  HealthCycleFlowColor,
   HealthCycleFlowLevel,
+  HealthCyclePainLevel,
   HealthCyclePeriod,
   HealthCyclePeriodSource,
   HealthCycleSettings,
@@ -15,9 +17,14 @@ import {
   DailyLogOptionsResponseDto,
   DeletePeriodResponseDto,
   ForecastQueryDto,
+  HealthCycleCalendarQueryDto,
+  HealthCycleCalendarResponseDto,
   HealthCycleDailyLogResponseDto,
+  HealthCycleDateActionDto,
   HealthCycleForecastResponseDto,
   HealthCyclePeriodResponseDto,
+  HealthCyclePeriodEventDto,
+  HealthCyclePeriodEventResponseDto,
   HealthCycleSettingsResponseDto,
   HealthCycleTrendsResponseDto,
   QuickHealthCycleDailyLogDto,
@@ -34,12 +41,27 @@ const BUSINESS_TIMEZONE = 'Asia/Shanghai'
 const DATE_PATTERN = /^\d{4}-\d{2}-\d{2}$/
 const MILLISECONDS_PER_DAY = 86400000
 const ALGORITHM_VERSION = 'internal-v1'
+const PERIOD_END_EDIT_WINDOW_DAYS = 5
 const FLOW_LEVEL_OPTIONS = [
-  HealthCycleFlowLevel.none,
-  HealthCycleFlowLevel.spotting,
+  HealthCycleFlowLevel.very_light,
   HealthCycleFlowLevel.light,
   HealthCycleFlowLevel.medium,
-  HealthCycleFlowLevel.heavy
+  HealthCycleFlowLevel.heavy,
+  HealthCycleFlowLevel.very_heavy
+]
+const FLOW_COLOR_OPTIONS = [
+  HealthCycleFlowColor.light_red,
+  HealthCycleFlowColor.bright_red,
+  HealthCycleFlowColor.dark_red,
+  HealthCycleFlowColor.brown,
+  HealthCycleFlowColor.black
+]
+const PAIN_LEVEL_OPTIONS = [
+  HealthCyclePainLevel.none,
+  HealthCyclePainLevel.mild,
+  HealthCyclePainLevel.moderate,
+  HealthCyclePainLevel.severe,
+  HealthCyclePainLevel.extreme
 ]
 const MOOD_OPTIONS = ['calm', 'good', 'tired', 'irritable', 'anxious', 'sad', 'energetic']
 const SYMPTOM_OPTIONS = [
@@ -55,6 +77,13 @@ const SYMPTOM_OPTIONS = [
   'appetite_change'
 ]
 const DISCHARGE_OPTIONS = ['none', 'dry', 'sticky', 'creamy', 'watery', 'egg_white']
+const CALENDAR_LEGEND = [
+  { key: 'period', label: '月经期', colorToken: 'period' },
+  { key: 'predicted_period', label: '预测经期', colorToken: 'predictedPeriod' },
+  { key: 'fertile_window', label: '排卵期', colorToken: 'fertileWindow' },
+  { key: 'ovulation', label: '排卵日', colorToken: 'ovulation' },
+  { key: 'ordinary_reference', label: '普通日', colorToken: 'ordinaryReference' }
+]
 
 type BusinessDate = {
   value: string
@@ -115,7 +144,8 @@ type ForecastSnapshot = {
 
 type DailyLogWritable = {
   flowLevel?: HealthCycleFlowLevel | null
-  painLevel?: number | null
+  flowColor?: HealthCycleFlowColor | null
+  painLevel?: HealthCyclePainLevel | null
   mood?: string | null
   symptoms?: string[]
   dischargeType?: string | null
@@ -124,6 +154,8 @@ type DailyLogWritable = {
   weight?: Prisma.Decimal | null
   note?: string | null
 }
+
+type CalendarPhase = 'period' | 'predicted_period' | 'fertile_window' | 'ovulation' | 'ordinary_reference'
 
 type PeriodWritable = {
   startDate: Date
@@ -229,6 +261,204 @@ export class HealthCycleService {
     return log ? this.toDailyLogResponse(log) : null
   }
 
+  async getCalendar (
+    userId: string,
+    query: HealthCycleCalendarQueryDto
+  ): Promise<HealthCycleCalendarResponseDto> {
+    const membership = await this.getCurrentMembershipOrThrow(userId)
+    const settings = await this.getOrCreateSettings(membership.householdId, userId)
+    const start = this.parseDateOnly(query.startDate, 'startDate')
+    const end = this.parseDateOnly(query.endDate, 'endDate')
+    const today = this.getBusinessDate(undefined, settings.timezone)
+    const selected = this.parseDateOnly(query.selectedDate ?? today.value, 'selectedDate')
+
+    if (end.epochDay < start.epochDay) {
+      throw new BadRequestException('endDate must not be earlier than startDate.')
+    }
+    if (end.epochDay - start.epochDay > 120) {
+      throw new BadRequestException('calendar date range must not exceed 120 days.')
+    }
+
+    const [periods, logs] = await Promise.all([
+      this.findPeriods(membership.householdId),
+      this.prisma.healthCycleDailyLog.findMany({
+        where: {
+          householdId: membership.householdId,
+          logDate: {
+            gte: this.toUtcDate(start),
+            lte: this.toUtcDate(end)
+          }
+        },
+        orderBy: [
+          { logDate: 'asc' },
+          { createdAt: 'asc' }
+        ]
+      })
+    ])
+    const ascendingPeriods = this.sortPeriodsAscending(periods)
+    const logsByDate = new Map(logs.map(log => [this.formatDateOnly(log.logDate), log]))
+    const forecast = this.buildHouseholdForecast(settings, periods)
+    const days: HealthCycleCalendarResponseDto['days'] = []
+
+    for (let offset = 0; offset <= end.epochDay - start.epochDay; offset += 1) {
+      const day = this.addDays(start, offset)
+      const period = this.findPeriodCoveringDate(ascendingPeriods, day, settings)
+      const log = logsByDate.get(day.value) ?? null
+      days.push({
+        date: day.value,
+        inCurrentMonth: day.year === selected.year && day.month === selected.month,
+        phase: this.resolveCalendarPhase(day, period, forecast),
+        isToday: day.value === today.value,
+        isSelectedDefault: day.value === selected.value,
+        hasDailyLog: log !== null,
+        periodId: period?.id ?? null,
+        dailyLog: log ? this.toDailyLogResponse(log) : null,
+        primaryAction: this.buildDateAction(day, ascendingPeriods, settings)
+      })
+    }
+
+    const openPeriod = [...ascendingPeriods].reverse().find(period => period.endDate === null) ?? null
+    return {
+      startDate: start.value,
+      endDate: end.value,
+      today: today.value,
+      selectedDateDefault: selected.value,
+      currentOpenPeriodId: openPeriod?.id ?? null,
+      days,
+      legend: CALENDAR_LEGEND
+    }
+  }
+
+  async startPeriodEvent (
+    userId: string,
+    dto: HealthCyclePeriodEventDto
+  ): Promise<HealthCyclePeriodEventResponseDto> {
+    const membership = await this.getCurrentMembershipOrThrow(userId)
+    const settings = await this.getOrCreateSettings(membership.householdId, userId)
+    const date = this.parseDateOnly(dto.date, 'date')
+    const periods = this.sortPeriodsAscending(await this.findPeriods(membership.householdId))
+    const action = this.buildDateAction(date, periods, settings)
+    if (action.type !== 'create_period_start' && action.type !== 'update_next_period_start') {
+      throw new BadRequestException(action.disabledReason ?? 'Selected date cannot be used as a period start.')
+    }
+    if (dto.targetPeriodId && action.targetPeriodId && dto.targetPeriodId !== action.targetPeriodId) {
+      throw new BadRequestException('targetPeriodId does not match the calendar action.')
+    }
+
+    let targetId = action.targetPeriodId ?? dto.targetPeriodId ?? null
+    const affectedIds = new Set<string>()
+    const overlappingPrevious = [...periods].reverse().find(period => {
+      const start = this.parseDateOnly(this.formatDateOnly(period.startDate), 'startDate')
+      if (start.epochDay >= date.epochDay) return false
+      const end = this.resolvePeriodEnd(period, periods, settings)
+      return end.epochDay >= date.epochDay
+    })
+
+    if (overlappingPrevious) {
+      const newEnd = this.addDays(date, -1)
+      await this.prisma.healthCyclePeriod.update({
+        where: { id: overlappingPrevious.id },
+        data: {
+          endDate: this.toUtcDate(newEnd),
+          periodDays: this.calculateInclusiveDays(
+            this.parseDateOnly(this.formatDateOnly(overlappingPrevious.startDate), 'startDate'),
+            newEnd
+          ),
+          lastUpdatedByUserId: userId
+        }
+      })
+      affectedIds.add(overlappingPrevious.id)
+    }
+
+    if (action.type === 'update_next_period_start') {
+      if (!targetId) {
+        throw new BadRequestException('targetPeriodId is required for this calendar action.')
+      }
+      const target = await this.getScopedPeriodOrThrow(membership.householdId, targetId)
+      const existingEnd = target.endDate ? this.parseDateOnly(this.formatDateOnly(target.endDate), 'endDate') : null
+      const nextEnd = existingEnd && existingEnd.epochDay >= date.epochDay ? existingEnd : null
+      await this.prisma.healthCyclePeriod.update({
+        where: { id: target.id },
+        data: {
+          startDate: this.toUtcDate(date),
+          endDate: nextEnd ? this.toUtcDate(nextEnd) : null,
+          lastUpdatedByUserId: userId
+        }
+      })
+      affectedIds.add(target.id)
+    } else {
+      const period = await this.prisma.healthCyclePeriod.create({
+        data: {
+          householdId: membership.householdId,
+          startDate: this.toUtcDate(date),
+          endDate: null,
+          cycleDays: settings.averageCycleDays,
+          periodDays: settings.averagePeriodDays,
+          source: HealthCyclePeriodSource.manual,
+          lastUpdatedByUserId: userId
+        }
+      })
+      targetId = period.id
+      affectedIds.add(period.id)
+    }
+
+    const refreshed = await this.recomputePeriodCaches(membership.householdId, settings, userId)
+    const targetPeriod = refreshed.find(period => period.id === targetId)
+    if (!targetPeriod) {
+      throw new NotFoundException('Updated period was not found after saving.')
+    }
+    return {
+      action,
+      period: this.toPeriodResponse(targetPeriod),
+      affectedPeriods: refreshed.filter(period => affectedIds.has(period.id)).map(period => this.toPeriodResponse(period))
+    }
+  }
+
+  async endPeriodEvent (
+    userId: string,
+    dto: HealthCyclePeriodEventDto
+  ): Promise<HealthCyclePeriodEventResponseDto> {
+    const membership = await this.getCurrentMembershipOrThrow(userId)
+    const settings = await this.getOrCreateSettings(membership.householdId, userId)
+    const date = this.parseDateOnly(dto.date, 'date')
+    const periods = this.sortPeriodsAscending(await this.findPeriods(membership.householdId))
+    const action = this.buildDateAction(date, periods, settings)
+    if (action.type !== 'update_previous_period_end' && action.type !== 'close_open_period') {
+      throw new BadRequestException(action.disabledReason ?? 'Selected date cannot be used as a period end.')
+    }
+    if (!action.targetPeriodId) {
+      throw new BadRequestException('targetPeriodId is required for this calendar action.')
+    }
+    if (dto.targetPeriodId && dto.targetPeriodId !== action.targetPeriodId) {
+      throw new BadRequestException('targetPeriodId does not match the calendar action.')
+    }
+
+    const target = await this.getScopedPeriodOrThrow(membership.householdId, action.targetPeriodId)
+    const start = this.parseDateOnly(this.formatDateOnly(target.startDate), 'startDate')
+    if (date.epochDay < start.epochDay) {
+      throw new BadRequestException('end date must not be earlier than period start date.')
+    }
+
+    await this.prisma.healthCyclePeriod.update({
+      where: { id: target.id },
+      data: {
+        endDate: this.toUtcDate(date),
+        periodDays: this.calculateInclusiveDays(start, date),
+        lastUpdatedByUserId: userId
+      }
+    })
+    const refreshed = await this.recomputePeriodCaches(membership.householdId, settings, userId)
+    const targetPeriod = refreshed.find(period => period.id === target.id)
+    if (!targetPeriod) {
+      throw new NotFoundException('Updated period was not found after saving.')
+    }
+    return {
+      action,
+      period: this.toPeriodResponse(targetPeriod),
+      affectedPeriods: [this.toPeriodResponse(targetPeriod)]
+    }
+  }
+
   async quickUpsertDailyLog (
     userId: string,
     dto: QuickHealthCycleDailyLogDto
@@ -295,13 +525,11 @@ export class HealthCycleService {
   getDailyLogOptions (): DailyLogOptionsResponseDto {
     return {
       flowLevels: FLOW_LEVEL_OPTIONS,
+      flowColors: FLOW_COLOR_OPTIONS,
+      painLevels: PAIN_LEVEL_OPTIONS,
       moods: MOOD_OPTIONS,
       symptoms: SYMPTOM_OPTIONS,
       dischargeTypes: DISCHARGE_OPTIONS,
-      painLevel: {
-        min: 0,
-        max: 10
-      },
       weightUnit: 'kg'
     }
   }
@@ -491,6 +719,7 @@ export class HealthCycleService {
         quickLogTemplate: {
           logDate: today.value,
           flowLevel: todayLog?.flowLevel ?? null,
+          flowColor: todayLog?.flowColor ?? null,
           painLevel: todayLog?.painLevel ?? null,
           mood: todayLog?.mood ?? null,
           symptoms: todayLog?.symptoms ?? [],
@@ -580,6 +809,9 @@ export class HealthCycleService {
     if (dto.flowLevel !== undefined) {
       data.flowLevel = dto.flowLevel
     }
+    if (dto.flowColor !== undefined) {
+      data.flowColor = dto.flowColor
+    }
     if (dto.painLevel !== undefined) {
       data.painLevel = dto.painLevel
     }
@@ -601,6 +833,7 @@ export class HealthCycleService {
   private buildFullDailyLogData (dto: UpsertHealthCycleDailyLogDto): DailyLogWritable {
     return {
       flowLevel: dto.flowLevel ?? null,
+      flowColor: dto.flowColor ?? null,
       painLevel: dto.painLevel ?? null,
       mood: this.normalizeOptionalText(dto.mood),
       symptoms: this.normalizeStringList(dto.symptoms ?? []),
@@ -691,8 +924,8 @@ export class HealthCycleService {
     const stats = this.calculateStats(periods, settings)
     const symptomCounter = new Map<string, number>()
     const moodCounter = new Map<string, number>()
-    const painValues: number[] = []
-    const recentPainValues: number[] = []
+    const painCounter = new Map<string, number>()
+    const recentPainCounter = new Map<string, number>()
 
     for (const log of logs) {
       for (const symptom of log.symptoms) {
@@ -702,9 +935,9 @@ export class HealthCycleService {
         moodCounter.set(log.mood, (moodCounter.get(log.mood) ?? 0) + 1)
       }
       if (log.painLevel !== null) {
-        painValues.push(log.painLevel)
+        painCounter.set(log.painLevel, (painCounter.get(log.painLevel) ?? 0) + 1)
         if (today.epochDay - this.parseDateOnly(this.formatDateOnly(log.logDate), 'logDate').epochDay <= 30) {
-          recentPainValues.push(log.painLevel)
+          recentPainCounter.set(log.painLevel, (recentPainCounter.get(log.painLevel) ?? 0) + 1)
         }
       }
     }
@@ -719,9 +952,13 @@ export class HealthCycleService {
         count: item.count
       })),
       painTrend: {
-        average: painValues.length ? this.round(this.average(painValues), 2) : null,
-        max: painValues.length ? Math.max(...painValues) : null,
-        recentAverage: recentPainValues.length ? this.round(this.average(recentPainValues), 2) : null
+        loggedDays: [...painCounter.values()].reduce((total, value) => total + value, 0),
+        recentLoggedDays: [...recentPainCounter.values()].reduce((total, value) => total + value, 0),
+        none: painCounter.get(HealthCyclePainLevel.none) ?? 0,
+        mild: painCounter.get(HealthCyclePainLevel.mild) ?? 0,
+        moderate: painCounter.get(HealthCyclePainLevel.moderate) ?? 0,
+        severe: painCounter.get(HealthCyclePainLevel.severe) ?? 0,
+        extreme: painCounter.get(HealthCyclePainLevel.extreme) ?? 0
       },
       cycleTrend: {
         averageCycleDays: stats.averageCycleDays,
@@ -854,7 +1091,7 @@ export class HealthCycleService {
     )
     const confidenceLevel = confidence >= 0.8 ? 'high' : confidence >= 0.6 ? 'medium' : 'low'
     const guidance = confidenceLevel === 'low' || isIrregular
-      ? '近期周期波动偏大，排卵日和安全期只适合做参考。'
+      ? '近期周期波动偏大，排卵日和普通日只适合做参考。'
       : confidenceLevel === 'medium'
         ? '最近有波动，建议继续记录几次经期让预测更贴近你。'
         : '近期记录稳定，可作为日常参考。'
@@ -1009,6 +1246,7 @@ export class HealthCycleService {
     return {
       logDate: this.formatDateOnly(log.logDate),
       flowLevel: log.flowLevel,
+      flowColor: log.flowColor,
       painLevel: log.painLevel,
       mood: log.mood,
       symptoms: log.symptoms,
@@ -1051,6 +1289,162 @@ export class HealthCycleService {
       isIrregular: forecast.isIrregular,
       message: forecast.message
     }
+  }
+
+  private sortPeriodsAscending (periods: HealthCyclePeriod[]) {
+    return [...periods].sort((left, right) => left.startDate.getTime() - right.startDate.getTime() || left.createdAt.getTime() - right.createdAt.getTime())
+  }
+
+  private findPeriodCoveringDate (
+    periods: HealthCyclePeriod[],
+    day: BusinessDate,
+    settings: HealthCycleSettings
+  ) {
+    return periods.find(period => {
+      const start = this.parseDateOnly(this.formatDateOnly(period.startDate), 'startDate')
+      const end = this.resolvePeriodEnd(period, periods, settings)
+      return start.epochDay <= day.epochDay && day.epochDay <= end.epochDay
+    }) ?? null
+  }
+
+  private resolvePeriodEnd (
+    period: HealthCyclePeriod,
+    periods: HealthCyclePeriod[],
+    settings: HealthCycleSettings
+  ): BusinessDate {
+    if (period.endDate) {
+      return this.parseDateOnly(this.formatDateOnly(period.endDate), 'endDate')
+    }
+    const start = this.parseDateOnly(this.formatDateOnly(period.startDate), 'startDate')
+    const next = periods.find(candidate => candidate.startDate.getTime() > period.startDate.getTime())
+    if (next) {
+      return this.addDays(this.parseDateOnly(this.formatDateOnly(next.startDate), 'startDate'), -1)
+    }
+    return this.addDays(start, Math.max(settings.averagePeriodDays, 1) - 1)
+  }
+
+  private resolveCalendarPhase (
+    day: BusinessDate,
+    period: HealthCyclePeriod | null,
+    forecast: ForecastSnapshot | null
+  ): CalendarPhase {
+    if (period) {
+      return 'period'
+    }
+    if (!forecast) {
+      return 'ordinary_reference'
+    }
+    const predictedStart = this.parseDateOnly(forecast.nextPeriodStart, 'nextPeriodStart')
+    const predictedEnd = this.parseDateOnly(forecast.nextPeriodEnd, 'nextPeriodEnd')
+    const ovulation = this.parseDateOnly(forecast.ovulationDate, 'ovulationDate')
+    const fertileStart = this.parseDateOnly(forecast.fertileWindowStart, 'fertileWindowStart')
+    const fertileEnd = this.parseDateOnly(forecast.fertileWindowEnd, 'fertileWindowEnd')
+
+    if (predictedStart.epochDay <= day.epochDay && day.epochDay <= predictedEnd.epochDay) {
+      return 'predicted_period'
+    }
+    if (day.epochDay === ovulation.epochDay) {
+      return 'ovulation'
+    }
+    if (fertileStart.epochDay <= day.epochDay && day.epochDay <= fertileEnd.epochDay) {
+      return 'fertile_window'
+    }
+    return 'ordinary_reference'
+  }
+
+  private buildDateAction (
+    day: BusinessDate,
+    periods: HealthCyclePeriod[],
+    settings: HealthCycleSettings
+  ): HealthCycleDateActionDto {
+    const openPeriod = [...periods].reverse().find(period => {
+      const start = this.parseDateOnly(this.formatDateOnly(period.startDate), 'startDate')
+      return period.endDate === null && start.epochDay <= day.epochDay
+    })
+    if (openPeriod) {
+      return this.action('close_open_period', '月经结束', openPeriod.id)
+    }
+
+    const coveringPeriod = this.findPeriodCoveringDate(periods, day, settings)
+    if (coveringPeriod) {
+      return this.action('none', '已记录', null, '该日期已属于一次经期。')
+    }
+
+    const previousEnded = [...periods].reverse().find(period => {
+      const end = this.resolvePeriodEnd(period, periods, settings)
+      return end.epochDay < day.epochDay
+    })
+    const nextPeriod = periods.find(period => {
+      const start = this.parseDateOnly(this.formatDateOnly(period.startDate), 'startDate')
+      return start.epochDay > day.epochDay
+    })
+
+    if (previousEnded) {
+      const previousEnd = this.resolvePeriodEnd(previousEnded, periods, settings)
+      const editWindowEnd = this.addDays(previousEnd, PERIOD_END_EDIT_WINDOW_DAYS)
+      if (previousEnd.epochDay < day.epochDay && day.epochDay <= editWindowEnd.epochDay) {
+        return this.action('update_previous_period_end', '月经结束', previousEnded.id)
+      }
+      if ((!nextPeriod || day.epochDay < this.parseDateOnly(this.formatDateOnly(nextPeriod.startDate), 'startDate').epochDay) && day.epochDay > editWindowEnd.epochDay) {
+        return nextPeriod
+          ? this.action('update_next_period_start', '月经来了', nextPeriod.id)
+          : this.action('create_period_start', '月经来了', null)
+      }
+    }
+
+    if (!previousEnded && nextPeriod) {
+      return this.action('update_next_period_start', '月经来了', nextPeriod.id)
+    }
+    if (!previousEnded && !nextPeriod) {
+      return this.action('create_period_start', '月经来了', null)
+    }
+    return this.action('none', '已记录', null, '该日期暂不需要经期开始或结束操作。')
+  }
+
+  private action (
+    type: HealthCycleDateActionDto['type'],
+    label: string,
+    targetPeriodId: string | null,
+    disabledReason: string | null = null
+  ): HealthCycleDateActionDto {
+    return {
+      type,
+      label,
+      targetPeriodId,
+      disabledReason
+    }
+  }
+
+  private async recomputePeriodCaches (
+    householdId: string,
+    settings: HealthCycleSettings,
+    userId: string
+  ) {
+    const periods = this.sortPeriodsAscending(await this.findPeriods(householdId))
+    await Promise.all(periods.map((period, index) => {
+      const start = this.parseDateOnly(this.formatDateOnly(period.startDate), 'startDate')
+      const next = periods[index + 1]
+      const end = period.endDate ? this.parseDateOnly(this.formatDateOnly(period.endDate), 'endDate') : null
+      const cycleDays = next
+        ? Math.max(this.parseDateOnly(this.formatDateOnly(next.startDate), 'startDate').epochDay - start.epochDay, 1)
+        : Math.max(settings.averageCycleDays, 1)
+      const periodDays = end
+        ? this.calculateInclusiveDays(start, end)
+        : Math.max(settings.averagePeriodDays, 1)
+
+      if (period.cycleDays === cycleDays && period.periodDays === periodDays) {
+        return Promise.resolve(period)
+      }
+      return this.prisma.healthCyclePeriod.update({
+        where: { id: period.id },
+        data: {
+          cycleDays,
+          periodDays,
+          lastUpdatedByUserId: userId
+        }
+      })
+    }))
+    return this.sortPeriodsAscending(await this.findPeriods(householdId))
   }
 
   private normalizeReminderSettings (value: unknown): ReminderSettings {
@@ -1151,6 +1545,10 @@ export class HealthCycleService {
   private addDays (date: BusinessDate, days: number): BusinessDate {
     const shifted = new Date(Date.UTC(date.year, date.month - 1, date.day + days))
     return this.parseDateOnly(shifted.toISOString().slice(0, 10), 'date')
+  }
+
+  private calculateInclusiveDays (start: BusinessDate, end: BusinessDate) {
+    return Math.max(end.epochDay - start.epochDay + 1, 1)
   }
 
   private toDecimal (value: number) {

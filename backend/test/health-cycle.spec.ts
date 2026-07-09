@@ -1,38 +1,96 @@
-import { BadRequestException, NotFoundException } from '@nestjs/common'
-import { HealthCycleFlowLevel, HealthCycleMode, HealthCyclePeriodSource, Prisma } from '@prisma/client'
+import { BadRequestException } from '@nestjs/common'
+import { readFileSync } from 'node:fs'
+import {
+  HealthCycleFlowColor,
+  HealthCycleFlowLevel,
+  HealthCycleMode,
+  HealthCyclePainLevel,
+  HealthCyclePeriodSource,
+  Prisma
+} from '@prisma/client'
 import { CurrentSessionService } from '../src/auth/current-session.service'
+import { mapLegacyPainLevelToVNext } from '../src/health-cycle/health-cycle-migration'
 import { HealthCycleService } from '../src/health-cycle/health-cycle.service'
 import { PrismaService } from '../src/prisma/prisma.service'
 
-describe('HealthCycleService', () => {
+type SettingsRecord = {
+  id: string
+  householdId: string
+  mode: HealthCycleMode
+  timezone: string
+  averageCycleDays: number
+  averagePeriodDays: number
+  smartPredictionEnabled: boolean
+  reminders: Record<string, unknown>
+  lastUpdatedByUserId: string | null
+  createdAt: Date
+  updatedAt: Date
+}
+
+type PeriodRecord = {
+  id: string
+  householdId: string
+  startDate: Date
+  endDate: Date | null
+  cycleDays: number
+  periodDays: number
+  note: string | null
+  source: HealthCyclePeriodSource
+  lastUpdatedByUserId: string | null
+  createdAt: Date
+  updatedAt: Date
+}
+
+type DailyLogRecord = {
+  id: string
+  householdId: string
+  logDate: Date
+  flowLevel: HealthCycleFlowLevel | null
+  flowColor: HealthCycleFlowColor | null
+  painLevel: HealthCyclePainLevel | null
+  mood: string | null
+  symptoms: string[]
+  dischargeType: string | null
+  sexualActivity: boolean | null
+  bbt: Prisma.Decimal | null
+  weight: Prisma.Decimal | null
+  note: string | null
+  lastUpdatedByUserId: string | null
+  createdAt: Date
+  updatedAt: Date
+}
+
+describe('HealthCycleService vNext', () => {
   afterEach(() => {
     jest.useRealTimers()
   })
 
-  it.each(['owner', 'member'] as const)('allows %s to write a quick daily log for the current household', async role => {
+  it.each(['owner', 'member'] as const)('allows %s to save a full daily log with vNext enum fields', async role => {
     const prisma = {
       healthCycleDailyLog: {
         upsert: jest.fn().mockResolvedValue(createDailyLog({
-          flowLevel: HealthCycleFlowLevel.light,
-          painLevel: 3,
-          symptoms: ['cramps']
+          flowLevel: HealthCycleFlowLevel.medium,
+          flowColor: HealthCycleFlowColor.bright_red,
+          painLevel: HealthCyclePainLevel.moderate,
+          note: 'today'
         }))
       }
     } as unknown as PrismaService
     const service = new HealthCycleService(prisma, createSessionService(role))
 
-    const result = await service.quickUpsertDailyLog('user-1', {
-      logDate: '2026-07-09',
-      flowLevel: HealthCycleFlowLevel.light,
-      painLevel: 3,
-      symptoms: ['cramps']
+    const result = await service.upsertDailyLog('user-1', '2026-07-09', {
+      flowLevel: HealthCycleFlowLevel.medium,
+      flowColor: HealthCycleFlowColor.bright_red,
+      painLevel: HealthCyclePainLevel.moderate,
+      note: 'today'
     })
 
     expect(result).toEqual(expect.objectContaining({
       logDate: '2026-07-09',
-      flowLevel: HealthCycleFlowLevel.light,
-      painLevel: 3,
-      symptoms: ['cramps']
+      flowLevel: HealthCycleFlowLevel.medium,
+      flowColor: HealthCycleFlowColor.bright_red,
+      painLevel: HealthCyclePainLevel.moderate,
+      note: 'today'
     }))
     expect(prisma.healthCycleDailyLog.upsert).toHaveBeenCalledWith(expect.objectContaining({
       where: {
@@ -43,219 +101,191 @@ describe('HealthCycleService', () => {
       },
       create: expect.objectContaining({
         householdId: 'household-1',
+        flowColor: HealthCycleFlowColor.bright_red,
+        painLevel: HealthCyclePainLevel.moderate,
         lastUpdatedByUserId: 'user-1'
       }),
       update: expect.objectContaining({
+        flowColor: HealthCycleFlowColor.bright_red,
+        painLevel: HealthCyclePainLevel.moderate,
         lastUpdatedByUserId: 'user-1'
       })
     }))
   })
 
-  it('rejects an empty quick daily log payload before writing', async () => {
-    const prisma = {
-      healthCycleDailyLog: {
-        upsert: jest.fn()
-      }
-    } as unknown as PrismaService
-    const service = new HealthCycleService(prisma, createSessionService('member'))
+  it('returns vNext daily-log options', () => {
+    const service = new HealthCycleService({} as PrismaService, createSessionService('member'))
 
-    await expect(service.quickUpsertDailyLog('user-1', {
-      logDate: '2026-07-09'
-    })).rejects.toBeInstanceOf(BadRequestException)
-    expect(prisma.healthCycleDailyLog.upsert).not.toHaveBeenCalled()
-  })
-
-  it('creates period records in the current household and records the last editor', async () => {
-    const prisma = {
-      healthCycleSettings: {
-        findUnique: jest.fn().mockResolvedValue(createSettings())
-      },
-      healthCyclePeriod: {
-        create: jest.fn().mockResolvedValue(createPeriod({
-          startDate: new Date('2026-07-01T00:00:00.000Z'),
-          endDate: new Date('2026-07-05T00:00:00.000Z')
-        }))
-      }
-    } as unknown as PrismaService
-    const service = new HealthCycleService(prisma, createSessionService('member'))
-
-    const result = await service.createPeriod('user-1', {
-      startDate: '2026-07-01',
-      endDate: '2026-07-05',
-      cycleDays: 30,
-      note: 'first record'
-    })
-
-    expect(result).toEqual(expect.objectContaining({
-      startDate: '2026-07-01',
-      endDate: '2026-07-05',
-      cycleDays: 30,
-      periodDays: 5
+    expect(service.getDailyLogOptions()).toEqual(expect.objectContaining({
+      flowLevels: [
+        HealthCycleFlowLevel.very_light,
+        HealthCycleFlowLevel.light,
+        HealthCycleFlowLevel.medium,
+        HealthCycleFlowLevel.heavy,
+        HealthCycleFlowLevel.very_heavy
+      ],
+      flowColors: [
+        HealthCycleFlowColor.light_red,
+        HealthCycleFlowColor.bright_red,
+        HealthCycleFlowColor.dark_red,
+        HealthCycleFlowColor.brown,
+        HealthCycleFlowColor.black
+      ],
+      painLevels: [
+        HealthCyclePainLevel.none,
+        HealthCyclePainLevel.mild,
+        HealthCyclePainLevel.moderate,
+        HealthCyclePainLevel.severe,
+        HealthCyclePainLevel.extreme
+      ]
     }))
-    expect(prisma.healthCyclePeriod.create).toHaveBeenCalledWith({
-      data: expect.objectContaining({
-        householdId: 'household-1',
-        startDate: new Date('2026-07-01T00:00:00.000Z'),
-        endDate: new Date('2026-07-05T00:00:00.000Z'),
-        lastUpdatedByUserId: 'user-1'
-      })
-    })
   })
 
-  it('allows a member to correct a current-household period record', async () => {
-    const prisma = {
-      healthCyclePeriod: {
-        findFirst: jest.fn().mockResolvedValue(createPeriod()),
-        update: jest.fn().mockResolvedValue(createPeriod({
-          endDate: new Date('2026-07-06T00:00:00.000Z'),
-          periodDays: 6,
-          note: 'corrected'
-        }))
-      }
-    } as unknown as PrismaService
-    const service = new HealthCycleService(prisma, createSessionService('member'))
-
-    const result = await service.updatePeriod('user-1', 'period-1', {
-      endDate: '2026-07-06',
-      periodDays: 6,
-      note: 'corrected'
-    })
-
-    expect(result).toEqual(expect.objectContaining({
-      id: 'period-1',
-      endDate: '2026-07-06',
-      periodDays: 6,
-      note: 'corrected'
-    }))
-    expect(prisma.healthCyclePeriod.findFirst).toHaveBeenCalledWith({
-      where: {
-        id: 'period-1',
-        householdId: 'household-1'
-      }
-    })
-    expect(prisma.healthCyclePeriod.update).toHaveBeenCalledWith({
-      where: { id: 'period-1' },
-      data: expect.objectContaining({
-        lastUpdatedByUserId: 'user-1',
-        endDate: new Date('2026-07-06T00:00:00.000Z')
-      })
-    })
-  })
-
-  it('does not update a period outside the current household', async () => {
-    const prisma = {
-      healthCyclePeriod: {
-        findFirst: jest.fn().mockResolvedValue(null),
-        update: jest.fn()
-      }
-    } as unknown as PrismaService
-    const service = new HealthCycleService(prisma, createSessionService('member'))
-
-    await expect(service.updatePeriod('user-1', 'period-other', {
-      endDate: '2026-07-06'
-    })).rejects.toBeInstanceOf(NotFoundException)
-    expect(prisma.healthCyclePeriod.update).not.toHaveBeenCalled()
-  })
-
-  it('allows a member to update shared household settings', async () => {
-    const prisma = {
-      healthCycleSettings: {
-        findUnique: jest.fn().mockResolvedValue(createSettings()),
-        update: jest.fn().mockResolvedValue(createSettings({
-          averageCycleDays: 30,
-          averagePeriodDays: 6,
-          smartPredictionEnabled: false
-        }))
-      }
-    } as unknown as PrismaService
-    const service = new HealthCycleService(prisma, createSessionService('member'))
-
-    const result = await service.updateSettings('user-1', {
-      averageCycleDays: 30,
-      averagePeriodDays: 6,
-      smartPredictionEnabled: false
-    })
-
-    expect(result).toEqual(expect.objectContaining({
-      averageCycleDays: 30,
-      averagePeriodDays: 6,
-      smartPredictionEnabled: false
-    }))
-    expect(prisma.healthCycleSettings.update).toHaveBeenCalledWith({
-      where: { householdId: 'household-1' },
-      data: expect.objectContaining({
-        averageCycleDays: 30,
-        averagePeriodDays: 6,
-        smartPredictionEnabled: false,
-        lastUpdatedByUser: {
-          connect: { id: 'user-1' }
-        }
-      })
-    })
-  })
-
-  it('returns an empty/default daily briefing without period records', async () => {
+  it('returns calendar days with backend-owned actions and log state', async () => {
     jest.useFakeTimers().setSystemTime(new Date('2026-07-09T02:30:00.000Z'))
     const prisma = {
       healthCycleSettings: {
         findUnique: jest.fn().mockResolvedValue(createSettings())
       },
       healthCyclePeriod: {
-        findMany: jest.fn().mockResolvedValue([])
+        findMany: jest.fn().mockResolvedValue([
+          createPeriod({
+            id: 'period-1',
+            startDate: new Date('2026-07-01T00:00:00.000Z'),
+            endDate: new Date('2026-07-05T00:00:00.000Z')
+          })
+        ])
       },
       healthCycleDailyLog: {
-        findUnique: jest.fn().mockResolvedValue(null),
-        findMany: jest.fn().mockResolvedValue([]),
-        findFirst: jest.fn().mockResolvedValue(null)
+        findMany: jest.fn().mockResolvedValue([
+          createDailyLog({
+            logDate: new Date('2026-07-09T00:00:00.000Z')
+          })
+        ])
       }
     } as unknown as PrismaService
     const service = new HealthCycleService(prisma, createSessionService('owner'))
 
-    const result = await service.getDailyBriefing('user-1')
+    const result = await service.getCalendar('user-1', {
+      startDate: '2026-07-01',
+      endDate: '2026-07-14',
+      selectedDate: '2026-07-09'
+    })
 
-    expect(result.date).toBe('2026-07-09')
-    expect(result.summary).toEqual(expect.objectContaining({
-      mode: HealthCycleMode.period,
-      cycleDay: null,
-      nextPeriodStart: null,
-      confidenceLevel: 'low'
+    expect(result.today).toBe('2026-07-09')
+    expect(result.days.find(day => day.date === '2026-07-02')).toEqual(expect.objectContaining({
+      phase: 'period',
+      primaryAction: expect.objectContaining({ type: 'none' })
     }))
-    expect(result.recording).toEqual(expect.objectContaining({
-      todayRecorded: false,
-      quickLogEndpoint: '/api/v1/health-cycle/daily-logs/quick',
-      fullLogEndpoint: '/api/v1/health-cycle/daily-logs/2026-07-09'
+    expect(result.days.find(day => day.date === '2026-07-06')?.primaryAction).toEqual(expect.objectContaining({
+      type: 'update_previous_period_end',
+      label: '月经结束',
+      targetPeriodId: 'period-1'
     }))
-    expect(result.primaryReminder).toEqual(expect.objectContaining({
-      type: 'daily_log'
+    expect(result.days.find(day => day.date === '2026-07-11')?.primaryAction).toEqual(expect.objectContaining({
+      type: 'create_period_start',
+      label: '月经来了'
+    }))
+    expect(result.days.find(day => day.date === '2026-07-09')).toEqual(expect.objectContaining({
+      hasDailyLog: true,
+      dailyLog: expect.objectContaining({ logDate: '2026-07-09' })
     }))
   })
 
-  it('builds manual forecast previews without querying or writing household data', async () => {
+  it('updates a previous period end through the period-events end action', async () => {
+    const updatedPeriod = createPeriod({
+      id: 'period-1',
+      endDate: new Date('2026-07-06T00:00:00.000Z'),
+      periodDays: 6
+    })
     const prisma = {
       healthCycleSettings: {
-        findUnique: jest.fn()
+        findUnique: jest.fn().mockResolvedValue(createSettings())
       },
       healthCyclePeriod: {
         findMany: jest.fn()
+          .mockResolvedValueOnce([createPeriod()])
+          .mockResolvedValueOnce([updatedPeriod])
+          .mockResolvedValueOnce([updatedPeriod]),
+        findFirst: jest.fn().mockResolvedValue(createPeriod()),
+        update: jest.fn().mockResolvedValue(updatedPeriod)
       }
     } as unknown as PrismaService
-    const service = new HealthCycleService(prisma, createSessionService('owner'))
+    const service = new HealthCycleService(prisma, createSessionService('member'))
 
-    const result = await service.getForecast('user-1', {
-      startDate: '2026-07-01',
-      cycleDays: 30,
-      periodDays: 5
+    const result = await service.endPeriodEvent('user-1', {
+      date: '2026-07-06',
+      targetPeriodId: 'period-1'
     })
 
-    expect(result).toEqual(expect.objectContaining({
-      source: 'manual_preview',
-      nextPeriodStart: '2026-07-31',
-      nextPeriodEnd: '2026-08-04',
-      ovulationDate: '2026-07-17',
-      confidence: 0.5
+    expect(result.action).toEqual(expect.objectContaining({
+      type: 'update_previous_period_end',
+      targetPeriodId: 'period-1'
     }))
-    expect(prisma.healthCycleSettings.findUnique).not.toHaveBeenCalled()
-    expect(prisma.healthCyclePeriod.findMany).not.toHaveBeenCalled()
+    expect(result.period).toEqual(expect.objectContaining({
+      id: 'period-1',
+      endDate: '2026-07-06',
+      periodDays: 6
+    }))
+    expect(prisma.healthCyclePeriod.update).toHaveBeenCalledWith(expect.objectContaining({
+      where: { id: 'period-1' },
+      data: expect.objectContaining({
+        endDate: new Date('2026-07-06T00:00:00.000Z'),
+        periodDays: 6,
+        lastUpdatedByUserId: 'user-1'
+      })
+    }))
+  })
+
+  it('rejects mismatched period-event targets', async () => {
+    const prisma = {
+      healthCycleSettings: {
+        findUnique: jest.fn().mockResolvedValue(createSettings())
+      },
+      healthCyclePeriod: {
+        findMany: jest.fn().mockResolvedValue([createPeriod()])
+      }
+    } as unknown as PrismaService
+    const service = new HealthCycleService(prisma, createSessionService('member'))
+
+    await expect(service.endPeriodEvent('user-1', {
+      date: '2026-07-06',
+      targetPeriodId: 'period-other'
+    })).rejects.toBeInstanceOf(BadRequestException)
+  })
+
+  it.each([
+    [0, HealthCyclePainLevel.none],
+    [1, HealthCyclePainLevel.mild],
+    [3, HealthCyclePainLevel.mild],
+    [4, HealthCyclePainLevel.moderate],
+    [6, HealthCyclePainLevel.moderate],
+    [7, HealthCyclePainLevel.severe],
+    [8, HealthCyclePainLevel.severe],
+    [9, HealthCyclePainLevel.extreme],
+    [10, HealthCyclePainLevel.extreme],
+    [null, null]
+  ] as const)('maps legacy pain level %s to %s', (legacy, expected) => {
+    expect(mapLegacyPainLevelToVNext(legacy)).toBe(expected)
+  })
+
+  it('uses settings or system defaults when migration backfills missing period end dates', () => {
+    const migrationSql = readFileSync(
+      'prisma/migrations/20260709120000_health_cycle_calendar_vnext/migration.sql',
+      'utf8'
+    )
+
+    expect(migrationSql).toContain('COALESCE(s.average_period_days, 5) AS inferred_period_days')
+    expect(migrationSql).toContain('COALESCE(s.average_cycle_days, 28) AS fallback_cycle_days')
+    expect(migrationSql).not.toContain('COALESCE(s.average_period_days, p.period_days, 5)')
+    expect(migrationSql).not.toContain('COALESCE(s.average_cycle_days, p.cycle_days, 28)')
+  })
+
+  it('reports households missing health-cycle settings in the migration verification SQL', () => {
+    const verificationSql = readFileSync('prisma/health-cycle-vnext-verification.sql', 'utf8')
+
+    expect(verificationSql).toContain('period_households_without_settings')
+    expect(verificationSql).toContain('LEFT JOIN health_cycle_settings')
   })
 })
 
@@ -268,14 +298,14 @@ function createSessionService (role: 'owner' | 'member') {
   } as unknown as CurrentSessionService
 }
 
-function createSettings (overrides: Partial<ReturnType<typeof createSettingsRecord>> = {}) {
+function createSettings (overrides: Partial<SettingsRecord> = {}): SettingsRecord {
   return {
     ...createSettingsRecord(),
     ...overrides
   }
 }
 
-function createSettingsRecord () {
+function createSettingsRecord (): SettingsRecord {
   return {
     id: 'settings-1',
     householdId: 'household-1',
@@ -303,14 +333,14 @@ function createSettingsRecord () {
   }
 }
 
-function createPeriod (overrides: Partial<ReturnType<typeof createPeriodRecord>> = {}) {
+function createPeriod (overrides: Partial<PeriodRecord> = {}): PeriodRecord {
   return {
     ...createPeriodRecord(),
     ...overrides
   }
 }
 
-function createPeriodRecord () {
+function createPeriodRecord (): PeriodRecord {
   return {
     id: 'period-1',
     householdId: 'household-1',
@@ -326,20 +356,21 @@ function createPeriodRecord () {
   }
 }
 
-function createDailyLog (overrides: Partial<ReturnType<typeof createDailyLogRecord>> = {}) {
+function createDailyLog (overrides: Partial<DailyLogRecord> = {}): DailyLogRecord {
   return {
     ...createDailyLogRecord(),
     ...overrides
   }
 }
 
-function createDailyLogRecord () {
+function createDailyLogRecord (): DailyLogRecord {
   return {
     id: 'log-1',
     householdId: 'household-1',
     logDate: new Date('2026-07-09T00:00:00.000Z'),
     flowLevel: HealthCycleFlowLevel.light,
-    painLevel: 3,
+    flowColor: HealthCycleFlowColor.bright_red,
+    painLevel: HealthCyclePainLevel.mild,
     mood: 'tired',
     symptoms: ['cramps'],
     dischargeType: null,

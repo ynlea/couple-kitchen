@@ -1,60 +1,61 @@
 import { defineStore } from 'pinia'
 import { computed, ref } from 'vue'
 import {
-  createPeriod as createPeriodRequest,
-  deletePeriod as deletePeriodRequest,
-  getDailyBriefing,
+  endPeriodEvent,
+  getCalendar,
   getDailyLogOptions,
   getSettings,
   getTrends,
-  listPeriods,
-  quickUpsertDailyLog,
-  updatePeriod as updatePeriodRequest,
+  saveDailyLog,
+  startPeriodEvent,
   updateSettings as updateSettingsRequest
 } from '../services/health-cycle'
 import type {
-  CreateHealthCyclePeriodRequest,
-  DailyBriefingResponse,
   DailyLogOptionsResponse,
-  HealthCyclePeriodResponse,
+  HealthCycleCalendarQuery,
+  HealthCycleCalendarResponse,
+  HealthCyclePeriodEventRequest,
   HealthCycleSettingsResponse,
   HealthCycleTrendsResponse,
-  QuickHealthCycleDailyLogRequest,
-  UpdateHealthCyclePeriodRequest,
-  UpdateHealthCycleSettingsRequest
+  UpdateHealthCycleSettingsRequest,
+  UpsertHealthCycleDailyLogRequest
 } from '../services/health-cycle'
 import { useAuthStore } from './auth'
 
 export const useHealthCycleStore = defineStore('health-cycle', () => {
-  const dailyBriefing = ref<DailyBriefingResponse | null>(null)
+  const calendar = ref<HealthCycleCalendarResponse | null>(null)
   const options = ref<DailyLogOptionsResponse | null>(null)
-  const periods = ref<HealthCyclePeriodResponse[]>([])
   const trendSummary = ref<HealthCycleTrendsResponse | null>(null)
   const settings = ref<HealthCycleSettingsResponse | null>(null)
   const isLoading = ref(false)
   const isSaving = ref(false)
   const lastError = ref<string | null>(null)
+  const lastCalendarQuery = ref<HealthCycleCalendarQuery | null>(null)
 
-  const primaryReminderText = computed(() => dailyBriefing.value?.primaryReminder?.message ?? '今天还没有特别提醒。')
-  const periodCount = computed(() => periods.value.length)
-  const hasLowConfidence = computed(() => {
-    const summary = dailyBriefing.value?.summary
-    return summary ? summary.confidenceLevel === 'low' || summary.isIrregular : false
-  })
+  const calendarDays = computed(() => calendar.value?.days ?? [])
+  const today = computed(() => calendar.value?.today ?? '')
+  const selectedDateDefault = computed(() => calendar.value?.selectedDateDefault ?? today.value)
+  const hasCalendarData = computed(() => calendarDays.value.length > 0)
 
-  async function loadDailyBriefing (date?: string) {
+  async function loadCalendar (query: HealthCycleCalendarQuery) {
     isLoading.value = true
     lastError.value = null
+    lastCalendarQuery.value = query
     try {
       const token = await requireAccessToken()
-      dailyBriefing.value = await getDailyBriefing(token, date)
-      return dailyBriefing.value
+      calendar.value = await getCalendar(token, query)
+      return calendar.value
     } catch (error) {
       lastError.value = getErrorMessage(error)
       throw error
     } finally {
       isLoading.value = false
     }
+  }
+
+  async function reloadCalendar () {
+    if (!lastCalendarQuery.value) return null
+    return loadCalendar(lastCalendarQuery.value)
   }
 
   async function loadOptions () {
@@ -66,13 +67,13 @@ export const useHealthCycleStore = defineStore('health-cycle', () => {
     return options.value
   }
 
-  async function quickLog (payload: QuickHealthCycleDailyLogRequest) {
+  async function saveDailyState (logDate: string, payload: UpsertHealthCycleDailyLogRequest) {
     isSaving.value = true
     lastError.value = null
     try {
       const token = await requireAccessToken()
-      const log = await quickUpsertDailyLog(token, payload)
-      await loadDailyBriefing(payload.logDate)
+      const log = await saveDailyLog(token, logDate, payload)
+      await reloadCalendar()
       return log
     } catch (error) {
       lastError.value = getErrorMessage(error)
@@ -82,29 +83,14 @@ export const useHealthCycleStore = defineStore('health-cycle', () => {
     }
   }
 
-  async function loadPeriods () {
-    isLoading.value = true
-    lastError.value = null
-    try {
-      const token = await requireAccessToken()
-      periods.value = await listPeriods(token)
-      return periods.value
-    } catch (error) {
-      lastError.value = getErrorMessage(error)
-      throw error
-    } finally {
-      isLoading.value = false
-    }
-  }
-
-  async function createPeriod (payload: CreateHealthCyclePeriodRequest) {
+  async function startPeriod (payload: HealthCyclePeriodEventRequest) {
     isSaving.value = true
     lastError.value = null
     try {
       const token = await requireAccessToken()
-      const period = await createPeriodRequest(token, payload)
-      await Promise.all([loadPeriods(), loadDailyBriefing()])
-      return period
+      const result = await startPeriodEvent(token, payload)
+      await reloadCalendar()
+      return result
     } catch (error) {
       lastError.value = getErrorMessage(error)
       throw error
@@ -113,29 +99,14 @@ export const useHealthCycleStore = defineStore('health-cycle', () => {
     }
   }
 
-  async function updatePeriod (periodId: string, payload: UpdateHealthCyclePeriodRequest) {
+  async function endPeriod (payload: HealthCyclePeriodEventRequest) {
     isSaving.value = true
     lastError.value = null
     try {
       const token = await requireAccessToken()
-      const period = await updatePeriodRequest(token, periodId, payload)
-      await Promise.all([loadPeriods(), loadDailyBriefing()])
-      return period
-    } catch (error) {
-      lastError.value = getErrorMessage(error)
-      throw error
-    } finally {
-      isSaving.value = false
-    }
-  }
-
-  async function deletePeriod (periodId: string) {
-    isSaving.value = true
-    lastError.value = null
-    try {
-      const token = await requireAccessToken()
-      await deletePeriodRequest(token, periodId)
-      await Promise.all([loadPeriods(), loadDailyBriefing()])
+      const result = await endPeriodEvent(token, payload)
+      await reloadCalendar()
+      return result
     } catch (error) {
       lastError.value = getErrorMessage(error)
       throw error
@@ -180,7 +151,7 @@ export const useHealthCycleStore = defineStore('health-cycle', () => {
     try {
       const token = await requireAccessToken()
       settings.value = await updateSettingsRequest(token, payload)
-      await loadDailyBriefing()
+      await reloadCalendar()
       return settings.value
     } catch (error) {
       lastError.value = getErrorMessage(error)
@@ -190,11 +161,10 @@ export const useHealthCycleStore = defineStore('health-cycle', () => {
     }
   }
 
-  async function bootstrapDashboard () {
+  async function bootstrapCalendar (query: HealthCycleCalendarQuery) {
     await Promise.all([
-      loadDailyBriefing(),
+      loadCalendar(query),
       loadOptions(),
-      loadPeriods(),
       loadTrends(),
       loadSettings()
     ])
@@ -219,28 +189,27 @@ export const useHealthCycleStore = defineStore('health-cycle', () => {
   }
 
   return {
-    dailyBriefing,
+    calendar,
+    calendarDays,
     options,
-    periods,
     trendSummary,
     settings,
     isLoading,
     isSaving,
     lastError,
-    primaryReminderText,
-    periodCount,
-    hasLowConfidence,
-    loadDailyBriefing,
+    today,
+    selectedDateDefault,
+    hasCalendarData,
+    loadCalendar,
+    reloadCalendar,
     loadOptions,
-    quickLog,
-    loadPeriods,
-    createPeriod,
-    updatePeriod,
-    deletePeriod,
+    saveDailyState,
+    startPeriod,
+    endPeriod,
     loadTrends,
     loadSettings,
     updateSettings,
-    bootstrapDashboard
+    bootstrapCalendar
   }
 })
 

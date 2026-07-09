@@ -1,9 +1,13 @@
 import { apiRequest } from './http'
 
 export type HealthCycleMode = 'period' | 'trying' | 'pregnancy' | 'parenting'
-export type HealthCycleFlowLevel = 'none' | 'spotting' | 'light' | 'medium' | 'heavy'
+export type HealthCycleFlowLevel = 'very_light' | 'light' | 'medium' | 'heavy' | 'very_heavy'
+export type HealthCycleFlowColor = 'light_red' | 'bright_red' | 'dark_red' | 'brown' | 'black'
+export type HealthCyclePainLevel = 'none' | 'mild' | 'moderate' | 'severe' | 'extreme'
 export type HealthCyclePeriodSource = 'manual' | 'imported' | 'predicted'
 export type ConfidenceLevel = 'low' | 'medium' | 'high'
+export type HealthCycleCalendarPhase = 'period' | 'predicted_period' | 'fertile_window' | 'ovulation' | 'ordinary_reference'
+export type HealthCycleDateActionType = 'create_period_start' | 'update_next_period_start' | 'update_previous_period_end' | 'close_open_period' | 'none'
 
 export interface HealthCycleReminders {
   periodStartEnabled: boolean
@@ -42,7 +46,8 @@ export interface UpdateHealthCycleSettingsRequest {
 export interface HealthCycleDailyLogResponse {
   logDate: string
   flowLevel: HealthCycleFlowLevel | null
-  painLevel: number | null
+  flowColor: HealthCycleFlowColor | null
+  painLevel: HealthCyclePainLevel | null
   mood: string | null
   symptoms: string[]
   dischargeType: string | null
@@ -54,49 +59,27 @@ export interface HealthCycleDailyLogResponse {
   updatedAt: string
 }
 
-export interface QuickHealthCycleDailyLogRequest {
-  logDate?: string
+export interface UpsertHealthCycleDailyLogRequest {
   flowLevel?: HealthCycleFlowLevel
-  painLevel?: number
+  flowColor?: HealthCycleFlowColor
+  painLevel?: HealthCyclePainLevel
   mood?: string
   symptoms?: string[]
+  dischargeType?: string
+  sexualActivity?: boolean
+  bbt?: number
   weight?: number
   note?: string
 }
 
-export interface UpsertHealthCycleDailyLogRequest extends Omit<QuickHealthCycleDailyLogRequest, 'logDate'> {
-  dischargeType?: string
-  sexualActivity?: boolean
-  bbt?: number
-}
-
 export interface DailyLogOptionsResponse {
   flowLevels: HealthCycleFlowLevel[]
+  flowColors: HealthCycleFlowColor[]
+  painLevels: HealthCyclePainLevel[]
   moods: string[]
   symptoms: string[]
   dischargeTypes: string[]
-  painLevel: {
-    min: number
-    max: number
-  }
   weightUnit: string
-}
-
-export interface WeightPoint {
-  date: string | null
-  weight: number | null
-}
-
-export interface WeightSummaryResponse {
-  logDate: string
-  unit: string
-  current: WeightPoint
-  previous: WeightPoint
-  change: {
-    value: number | null
-    direction: 'up' | 'down' | 'same' | 'unknown'
-  }
-  hasCurrentWeight: boolean
 }
 
 export interface HealthCyclePeriodResponse {
@@ -111,56 +94,69 @@ export interface HealthCyclePeriodResponse {
   updatedAt: string
 }
 
-export interface CreateHealthCyclePeriodRequest {
-  startDate: string
-  endDate?: string
-  cycleDays?: number
-  periodDays?: number
-  note?: string
-  source?: HealthCyclePeriodSource
+export interface HealthCycleDateAction {
+  type: HealthCycleDateActionType
+  label: string
+  targetPeriodId: string | null
+  disabledReason: string | null
 }
 
-export type UpdateHealthCyclePeriodRequest = Partial<CreateHealthCyclePeriodRequest>
-
-export interface DeletePeriodResponse {
-  id: string
-  deleted: boolean
-}
-
-export interface HealthCycleForecastResponse {
-  source: string
-  nextPeriodStart: string | null
-  nextPeriodEnd: string | null
-  ovulationDate: string | null
-  fertileWindow: {
-    startDate: string
-    endDate: string
-  } | null
-  confidence: number
-  confidenceLevel: ConfidenceLevel
-  isIrregular: boolean
-  message: string
-}
-
-export interface ReminderItem {
+export interface HealthCycleCalendarDay {
   date: string
-  type: string
-  title: string
-  message: string
+  inCurrentMonth: boolean
+  phase: HealthCycleCalendarPhase
+  isToday: boolean
+  isSelectedDefault: boolean
+  hasDailyLog: boolean
+  periodId: string | null
+  dailyLog: HealthCycleDailyLogResponse | null
+  primaryAction: HealthCycleDateAction
 }
 
-export interface UpcomingRemindersResponse {
-  count: number
-  items: ReminderItem[]
+export interface HealthCycleCalendarLegendItem {
+  key: HealthCycleCalendarPhase
+  label: string
+  colorToken: string
+}
+
+export interface HealthCycleCalendarResponse {
+  startDate: string
+  endDate: string
+  today: string
+  selectedDateDefault: string
+  currentOpenPeriodId: string | null
+  days: HealthCycleCalendarDay[]
+  legend: HealthCycleCalendarLegendItem[]
+}
+
+export interface HealthCycleCalendarQuery {
+  startDate: string
+  endDate: string
+  selectedDate?: string
+}
+
+export interface HealthCyclePeriodEventRequest {
+  date: string
+  targetPeriodId?: string
+}
+
+export interface HealthCyclePeriodEventResponse {
+  action: HealthCycleDateAction
+  period: HealthCyclePeriodResponse
+  affectedPeriods: HealthCyclePeriodResponse[]
 }
 
 export interface HealthCycleTrendsResponse {
   symptomFrequency: Array<{ symptom: string; count: number }>
   moodDistribution: Array<{ mood: string; count: number }>
   painTrend: {
-    average?: number | null
-    max?: number | null
-    recentAverage?: number | null
+    loggedDays?: number
+    recentLoggedDays?: number
+    none?: number
+    mild?: number
+    moderate?: number
+    severe?: number
+    extreme?: number
   }
   cycleTrend: {
     averageCycleDays?: number
@@ -176,53 +172,29 @@ export interface HealthCycleTrendsResponse {
   }
 }
 
-export interface DailyBriefingResponse {
-  date: string
-  headline: string
-  summary: {
-    mode: HealthCycleMode
-    cycleDay: number | null
-    todayLog: HealthCycleDailyLogResponse | null
-    nextPeriodStart: string | null
-    ovulationDate: string | null
-    confidence: number
-    confidenceLevel: ConfidenceLevel
-    isIrregular: boolean
-  }
-  primaryReminder: ReminderItem | null
-  recording: {
-    todayRecorded: boolean
-    quickLogEndpoint: string
-    fullLogEndpoint: string
-    quickLogTemplate: {
-      logDate: string
-      flowLevel: HealthCycleFlowLevel | null
-      painLevel: number | null
-      mood: string | null
-      symptoms: string[]
-      weight: number | null
-      note: string | null
-    }
-  }
-  reminders: {
-    today: ReminderItem[]
-    upcoming: ReminderItem[]
-  }
-  trends: HealthCycleTrendsResponse
-  weightSummary: WeightSummaryResponse
-}
-
-export function getDailyBriefing (token: string, date?: string) {
-  const query = date ? `?date=${encodeURIComponent(date)}` : ''
-  return apiRequest<DailyBriefingResponse>({
-    path: `/health-cycle/daily-briefing${query}`,
+export function getCalendar (token: string, query: HealthCycleCalendarQuery) {
+  const params = new URLSearchParams()
+  params.set('startDate', query.startDate)
+  params.set('endDate', query.endDate)
+  if (query.selectedDate) params.set('selectedDate', query.selectedDate)
+  return apiRequest<HealthCycleCalendarResponse>({
+    path: `/health-cycle/calendar?${params.toString()}`,
     token
   })
 }
 
-export function quickUpsertDailyLog (token: string, data: QuickHealthCycleDailyLogRequest) {
-  return apiRequest<HealthCycleDailyLogResponse>({
-    path: '/health-cycle/daily-logs/quick',
+export function startPeriodEvent (token: string, data: HealthCyclePeriodEventRequest) {
+  return apiRequest<HealthCyclePeriodEventResponse>({
+    path: '/health-cycle/period-events/start',
+    method: 'POST',
+    token,
+    data: data as unknown as Record<string, unknown>
+  })
+}
+
+export function endPeriodEvent (token: string, data: HealthCyclePeriodEventRequest) {
+  return apiRequest<HealthCyclePeriodEventResponse>({
+    path: '/health-cycle/period-events/end',
     method: 'POST',
     token,
     data: data as unknown as Record<string, unknown>
@@ -232,14 +204,6 @@ export function quickUpsertDailyLog (token: string, data: QuickHealthCycleDailyL
 export function getDailyLogOptions (token: string) {
   return apiRequest<DailyLogOptionsResponse>({
     path: '/health-cycle/daily-logs/options',
-    token
-  })
-}
-
-export function getWeightSummary (token: string, logDate?: string) {
-  const query = logDate ? `?logDate=${encodeURIComponent(logDate)}` : ''
-  return apiRequest<WeightSummaryResponse>({
-    path: `/health-cycle/daily-logs/weight/summary${query}`,
     token
   })
 }
@@ -257,62 +221,6 @@ export function saveDailyLog (token: string, logDate: string, data: UpsertHealth
     method: 'PUT',
     token,
     data: data as unknown as Record<string, unknown>
-  })
-}
-
-export function listPeriods (token: string) {
-  return apiRequest<HealthCyclePeriodResponse[]>({
-    path: '/health-cycle/periods',
-    token
-  })
-}
-
-export function createPeriod (token: string, data: CreateHealthCyclePeriodRequest) {
-  return apiRequest<HealthCyclePeriodResponse>({
-    path: '/health-cycle/periods',
-    method: 'POST',
-    token,
-    data: data as unknown as Record<string, unknown>
-  })
-}
-
-export function updatePeriod (token: string, periodId: string, data: UpdateHealthCyclePeriodRequest) {
-  return apiRequest<HealthCyclePeriodResponse>({
-    path: `/health-cycle/periods/${encodeURIComponent(periodId)}`,
-    method: 'PATCH',
-    token,
-    data: data as unknown as Record<string, unknown>
-  })
-}
-
-export function deletePeriod (token: string, periodId: string) {
-  return apiRequest<DeletePeriodResponse>({
-    path: `/health-cycle/periods/${encodeURIComponent(periodId)}`,
-    method: 'DELETE',
-    token
-  })
-}
-
-export function getForecast (token: string, query: { startDate?: string; cycleDays?: number; periodDays?: number } = {}) {
-  const params = new URLSearchParams()
-  if (query.startDate) params.set('startDate', query.startDate)
-  if (query.cycleDays !== undefined) params.set('cycleDays', String(query.cycleDays))
-  if (query.periodDays !== undefined) params.set('periodDays', String(query.periodDays))
-  const suffix = params.toString() ? `?${params.toString()}` : ''
-  return apiRequest<HealthCycleForecastResponse>({
-    path: `/health-cycle/forecast${suffix}`,
-    token
-  })
-}
-
-export function getUpcomingReminders (token: string, query: { limit?: number; days?: number } = {}) {
-  const params = new URLSearchParams()
-  if (query.limit !== undefined) params.set('limit', String(query.limit))
-  if (query.days !== undefined) params.set('days', String(query.days))
-  const suffix = params.toString() ? `?${params.toString()}` : ''
-  return apiRequest<UpcomingRemindersResponse>({
-    path: `/health-cycle/reminders/upcoming${suffix}`,
-    token
   })
 }
 

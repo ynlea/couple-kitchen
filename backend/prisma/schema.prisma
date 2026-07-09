@@ -33,11 +33,27 @@ enum HealthCycleMode {
 }
 
 enum HealthCycleFlowLevel {
-  none
-  spotting
+  very_light
   light
   medium
   heavy
+  very_heavy
+}
+
+enum HealthCycleFlowColor {
+  light_red
+  bright_red
+  dark_red
+  brown
+  black
+}
+
+enum HealthCyclePainLevel {
+  none
+  mild
+  moderate
+  severe
+  extreme
 }
 
 enum HealthCyclePeriodSource {
@@ -249,7 +265,8 @@ model HealthCycleDailyLog {
   householdId         String                @map("household_id")
   logDate             DateTime              @map("log_date") @db.Date
   flowLevel           HealthCycleFlowLevel? @map("flow_level")
-  painLevel           Int?                  @map("pain_level")
+  flowColor           HealthCycleFlowColor? @map("flow_color")
+  painLevel           HealthCyclePainLevel? @map("pain_level")
   mood                String?
   symptoms            String[]              @default([])
   dischargeType       String?               @map("discharge_type")

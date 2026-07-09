@@ -1,28 +1,19 @@
-import { Body, Controller, Delete, Get, Param, Patch, Post, Put, Query, UseGuards } from '@nestjs/common'
+import { Body, Controller, Get, Param, Patch, Post, Put, Query, UseGuards } from '@nestjs/common'
 import { ApiBearerAuth, ApiCreatedResponse, ApiOkResponse, ApiTags } from '@nestjs/swagger'
 import { CurrentUser } from '../auth/decorators/current-user.decorator'
 import { JwtAuthGuard } from '../auth/guards/jwt-auth.guard'
 import { AuthenticatedUser } from '../auth/types/authenticated-user'
 import {
-  CreateHealthCyclePeriodDto,
-  DailyBriefingResponseDto,
   DailyLogOptionsResponseDto,
-  DateQueryDto,
-  DeletePeriodResponseDto,
-  ForecastQueryDto,
+  HealthCycleCalendarQueryDto,
+  HealthCycleCalendarResponseDto,
   HealthCycleDailyLogResponseDto,
-  HealthCycleForecastResponseDto,
-  HealthCyclePeriodResponseDto,
+  HealthCyclePeriodEventDto,
+  HealthCyclePeriodEventResponseDto,
   HealthCycleSettingsResponseDto,
   HealthCycleTrendsResponseDto,
-  LogDateQueryDto,
-  QuickHealthCycleDailyLogDto,
-  ReminderQueryDto,
-  UpcomingRemindersResponseDto,
-  UpdateHealthCyclePeriodDto,
   UpdateHealthCycleSettingsDto,
-  UpsertHealthCycleDailyLogDto,
-  WeightSummaryResponseDto
+  UpsertHealthCycleDailyLogDto
 } from './dto/health-cycle.dto'
 import { HealthCycleService } from './health-cycle.service'
 
@@ -33,37 +24,37 @@ import { HealthCycleService } from './health-cycle.service'
 export class HealthCycleController {
   constructor (private readonly healthCycleService: HealthCycleService) {}
 
-  @Get('daily-briefing')
-  @ApiOkResponse({ type: DailyBriefingResponseDto })
-  getDailyBriefing (
+  @Get('calendar')
+  @ApiOkResponse({ type: HealthCycleCalendarResponseDto })
+  getCalendar (
     @CurrentUser() user: AuthenticatedUser,
-    @Query() query: DateQueryDto
-  ): Promise<DailyBriefingResponseDto> {
-    return this.healthCycleService.getDailyBriefing(user.id, query.date)
+    @Query() query: HealthCycleCalendarQueryDto
+  ): Promise<HealthCycleCalendarResponseDto> {
+    return this.healthCycleService.getCalendar(user.id, query)
   }
 
-  @Post('daily-logs/quick')
-  @ApiCreatedResponse({ type: HealthCycleDailyLogResponseDto })
-  quickUpsertDailyLog (
+  @Post('period-events/start')
+  @ApiCreatedResponse({ type: HealthCyclePeriodEventResponseDto })
+  startPeriodEvent (
     @CurrentUser() user: AuthenticatedUser,
-    @Body() dto: QuickHealthCycleDailyLogDto
-  ): Promise<HealthCycleDailyLogResponseDto> {
-    return this.healthCycleService.quickUpsertDailyLog(user.id, dto)
+    @Body() dto: HealthCyclePeriodEventDto
+  ): Promise<HealthCyclePeriodEventResponseDto> {
+    return this.healthCycleService.startPeriodEvent(user.id, dto)
+  }
+
+  @Post('period-events/end')
+  @ApiCreatedResponse({ type: HealthCyclePeriodEventResponseDto })
+  endPeriodEvent (
+    @CurrentUser() user: AuthenticatedUser,
+    @Body() dto: HealthCyclePeriodEventDto
+  ): Promise<HealthCyclePeriodEventResponseDto> {
+    return this.healthCycleService.endPeriodEvent(user.id, dto)
   }
 
   @Get('daily-logs/options')
   @ApiOkResponse({ type: DailyLogOptionsResponseDto })
   getDailyLogOptions (): DailyLogOptionsResponseDto {
     return this.healthCycleService.getDailyLogOptions()
-  }
-
-  @Get('daily-logs/weight/summary')
-  @ApiOkResponse({ type: WeightSummaryResponseDto })
-  getWeightSummary (
-    @CurrentUser() user: AuthenticatedUser,
-    @Query() query: LogDateQueryDto
-  ): Promise<WeightSummaryResponseDto> {
-    return this.healthCycleService.getWeightSummary(user.id, query.logDate)
   }
 
   @Put('daily-logs/:logDate')
@@ -83,58 +74,6 @@ export class HealthCycleController {
     @Param('logDate') logDate: string
   ): Promise<HealthCycleDailyLogResponseDto | null> {
     return this.healthCycleService.getDailyLog(user.id, logDate)
-  }
-
-  @Get('periods')
-  @ApiOkResponse({ type: [HealthCyclePeriodResponseDto] })
-  listPeriods (@CurrentUser() user: AuthenticatedUser): Promise<HealthCyclePeriodResponseDto[]> {
-    return this.healthCycleService.listPeriods(user.id)
-  }
-
-  @Post('periods')
-  @ApiCreatedResponse({ type: HealthCyclePeriodResponseDto })
-  createPeriod (
-    @CurrentUser() user: AuthenticatedUser,
-    @Body() dto: CreateHealthCyclePeriodDto
-  ): Promise<HealthCyclePeriodResponseDto> {
-    return this.healthCycleService.createPeriod(user.id, dto)
-  }
-
-  @Patch('periods/:periodId')
-  @ApiOkResponse({ type: HealthCyclePeriodResponseDto })
-  updatePeriod (
-    @CurrentUser() user: AuthenticatedUser,
-    @Param('periodId') periodId: string,
-    @Body() dto: UpdateHealthCyclePeriodDto
-  ): Promise<HealthCyclePeriodResponseDto> {
-    return this.healthCycleService.updatePeriod(user.id, periodId, dto)
-  }
-
-  @Delete('periods/:periodId')
-  @ApiOkResponse({ type: DeletePeriodResponseDto })
-  deletePeriod (
-    @CurrentUser() user: AuthenticatedUser,
-    @Param('periodId') periodId: string
-  ): Promise<DeletePeriodResponseDto> {
-    return this.healthCycleService.deletePeriod(user.id, periodId)
-  }
-
-  @Get('forecast')
-  @ApiOkResponse({ type: HealthCycleForecastResponseDto })
-  getForecast (
-    @CurrentUser() user: AuthenticatedUser,
-    @Query() query: ForecastQueryDto
-  ): Promise<HealthCycleForecastResponseDto> {
-    return this.healthCycleService.getForecast(user.id, query)
-  }
-
-  @Get('reminders/upcoming')
-  @ApiOkResponse({ type: UpcomingRemindersResponseDto })
-  getUpcomingReminders (
-    @CurrentUser() user: AuthenticatedUser,
-    @Query() query: ReminderQueryDto
-  ): Promise<UpcomingRemindersResponseDto> {
-    return this.healthCycleService.getUpcomingReminders(user.id, query)
   }
 
   @Get('insights/trends')

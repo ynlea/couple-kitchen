@@ -14,7 +14,13 @@ import {
   Min,
   ValidateNested
 } from 'class-validator'
-import { HealthCycleFlowLevel, HealthCycleMode, HealthCyclePeriodSource } from '@prisma/client'
+import {
+  HealthCycleFlowColor,
+  HealthCycleFlowLevel,
+  HealthCycleMode,
+  HealthCyclePainLevel,
+  HealthCyclePeriodSource
+} from '@prisma/client'
 
 const DATE_PATTERN = /^\d{4}-\d{2}-\d{2}$/
 const TIME_PATTERN = /^\d{2}:\d{2}$/
@@ -33,6 +39,24 @@ export class LogDateQueryDto {
   @IsString()
   @Matches(DATE_PATTERN)
   logDate?: string
+}
+
+export class HealthCycleCalendarQueryDto {
+  @ApiProperty({ example: '2026-07-01' })
+  @IsString()
+  @Matches(DATE_PATTERN)
+  startDate: string
+
+  @ApiProperty({ example: '2026-08-11' })
+  @IsString()
+  @Matches(DATE_PATTERN)
+  endDate: string
+
+  @ApiPropertyOptional({ example: '2026-07-09' })
+  @IsOptional()
+  @IsString()
+  @Matches(DATE_PATTERN)
+  selectedDate?: string
 }
 
 export class ForecastQueryDto {
@@ -231,8 +255,11 @@ export class HealthCycleDailyLogResponseDto {
   @ApiProperty({ enum: HealthCycleFlowLevel, nullable: true })
   flowLevel: HealthCycleFlowLevel | null
 
-  @ApiProperty({ nullable: true })
-  painLevel: number | null
+  @ApiProperty({ enum: HealthCycleFlowColor, nullable: true })
+  flowColor: HealthCycleFlowColor | null
+
+  @ApiProperty({ enum: HealthCyclePainLevel, nullable: true })
+  painLevel: HealthCyclePainLevel | null
 
   @ApiProperty({ nullable: true })
   mood: string | null
@@ -268,13 +295,15 @@ export class UpsertHealthCycleDailyLogDto {
   @IsEnum(HealthCycleFlowLevel)
   flowLevel?: HealthCycleFlowLevel
 
-  @ApiPropertyOptional({ minimum: 0, maximum: 10 })
+  @ApiPropertyOptional({ enum: HealthCycleFlowColor })
   @IsOptional()
-  @Type(() => Number)
-  @IsInt()
-  @Min(0)
-  @Max(10)
-  painLevel?: number
+  @IsEnum(HealthCycleFlowColor)
+  flowColor?: HealthCycleFlowColor
+
+  @ApiPropertyOptional({ enum: HealthCyclePainLevel })
+  @IsOptional()
+  @IsEnum(HealthCyclePainLevel)
+  painLevel?: HealthCyclePainLevel
 
   @ApiPropertyOptional({ maxLength: 40 })
   @IsOptional()
@@ -334,13 +363,15 @@ export class QuickHealthCycleDailyLogDto {
   @IsEnum(HealthCycleFlowLevel)
   flowLevel?: HealthCycleFlowLevel
 
-  @ApiPropertyOptional({ minimum: 0, maximum: 10 })
+  @ApiPropertyOptional({ enum: HealthCycleFlowColor })
   @IsOptional()
-  @Type(() => Number)
-  @IsInt()
-  @Min(0)
-  @Max(10)
-  painLevel?: number
+  @IsEnum(HealthCycleFlowColor)
+  flowColor?: HealthCycleFlowColor
+
+  @ApiPropertyOptional({ enum: HealthCyclePainLevel })
+  @IsOptional()
+  @IsEnum(HealthCyclePainLevel)
+  painLevel?: HealthCyclePainLevel
 
   @ApiPropertyOptional({ maxLength: 40 })
   @IsOptional()
@@ -373,6 +404,12 @@ export class DailyLogOptionsResponseDto {
   @ApiProperty({ enum: HealthCycleFlowLevel, isArray: true })
   flowLevels: HealthCycleFlowLevel[]
 
+  @ApiProperty({ enum: HealthCycleFlowColor, isArray: true })
+  flowColors: HealthCycleFlowColor[]
+
+  @ApiProperty({ enum: HealthCyclePainLevel, isArray: true })
+  painLevels: HealthCyclePainLevel[]
+
   @ApiProperty()
   moods: string[]
 
@@ -381,9 +418,6 @@ export class DailyLogOptionsResponseDto {
 
   @ApiProperty()
   dischargeTypes: string[]
-
-  @ApiProperty()
-  painLevel: { min: number; max: number }
 
   @ApiProperty()
   weightUnit: string
@@ -602,6 +636,114 @@ export class UpcomingRemindersResponseDto {
   items: ReminderItemDto[]
 }
 
+export class HealthCycleDateActionDto {
+  @ApiProperty({
+    enum: [
+      'create_period_start',
+      'update_next_period_start',
+      'update_previous_period_end',
+      'close_open_period',
+      'none'
+    ]
+  })
+  type: 'create_period_start' | 'update_next_period_start' | 'update_previous_period_end' | 'close_open_period' | 'none'
+
+  @ApiProperty()
+  label: string
+
+  @ApiProperty({ nullable: true })
+  targetPeriodId: string | null
+
+  @ApiProperty({ nullable: true })
+  disabledReason: string | null
+}
+
+export class HealthCycleCalendarDayDto {
+  @ApiProperty({ example: '2026-07-09' })
+  date: string
+
+  @ApiProperty()
+  inCurrentMonth: boolean
+
+  @ApiProperty({ enum: ['period', 'predicted_period', 'fertile_window', 'ovulation', 'ordinary_reference'] })
+  phase: 'period' | 'predicted_period' | 'fertile_window' | 'ovulation' | 'ordinary_reference'
+
+  @ApiProperty()
+  isToday: boolean
+
+  @ApiProperty()
+  isSelectedDefault: boolean
+
+  @ApiProperty()
+  hasDailyLog: boolean
+
+  @ApiProperty({ nullable: true })
+  periodId: string | null
+
+  @ApiProperty({ type: HealthCycleDailyLogResponseDto, nullable: true })
+  dailyLog: HealthCycleDailyLogResponseDto | null
+
+  @ApiProperty({ type: HealthCycleDateActionDto })
+  primaryAction: HealthCycleDateActionDto
+}
+
+export class HealthCycleCalendarLegendItemDto {
+  @ApiProperty()
+  key: string
+
+  @ApiProperty()
+  label: string
+
+  @ApiProperty()
+  colorToken: string
+}
+
+export class HealthCycleCalendarResponseDto {
+  @ApiProperty()
+  startDate: string
+
+  @ApiProperty()
+  endDate: string
+
+  @ApiProperty()
+  today: string
+
+  @ApiProperty()
+  selectedDateDefault: string
+
+  @ApiProperty({ nullable: true })
+  currentOpenPeriodId: string | null
+
+  @ApiProperty({ type: [HealthCycleCalendarDayDto] })
+  days: HealthCycleCalendarDayDto[]
+
+  @ApiProperty({ type: [HealthCycleCalendarLegendItemDto] })
+  legend: HealthCycleCalendarLegendItemDto[]
+}
+
+export class HealthCyclePeriodEventDto {
+  @ApiProperty({ example: '2026-07-09' })
+  @IsString()
+  @Matches(DATE_PATTERN)
+  date: string
+
+  @ApiPropertyOptional()
+  @IsOptional()
+  @IsString()
+  targetPeriodId?: string
+}
+
+export class HealthCyclePeriodEventResponseDto {
+  @ApiProperty({ type: HealthCycleDateActionDto })
+  action: HealthCycleDateActionDto
+
+  @ApiProperty({ type: HealthCyclePeriodResponseDto })
+  period: HealthCyclePeriodResponseDto
+
+  @ApiProperty({ type: [HealthCyclePeriodResponseDto] })
+  affectedPeriods: HealthCyclePeriodResponseDto[]
+}
+
 export class HealthCycleTrendsResponseDto {
   @ApiProperty()
   symptomFrequency: Array<{ symptom: string; count: number }>
@@ -633,7 +775,8 @@ export class DailyBriefingRecordingDto {
   quickLogTemplate: {
     logDate: string
     flowLevel: HealthCycleFlowLevel | null
-    painLevel: number | null
+    flowColor: HealthCycleFlowColor | null
+    painLevel: HealthCyclePainLevel | null
     mood: string | null
     symptoms: string[]
     weight: number | null
