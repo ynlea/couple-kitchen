@@ -42,9 +42,45 @@ services:
     networks:
       - couple-meal
 
+  wiki-db:
+    image: postgres:15-alpine
+    restart: unless-stopped
+    environment:
+      POSTGRES_DB: couple_kitchen_wiki
+      POSTGRES_USER: wikijs
+      POSTGRES_PASSWORD: wikijs_pass
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U wikijs -d couple_kitchen_wiki"]
+      interval: 10s
+      timeout: 5s
+      retries: 10
+    volumes:
+      - ck_wiki_db_data:/var/lib/postgresql/data
+    networks:
+      - couple-meal
+
+  wiki:
+    image: ghcr.io/requarks/wiki:2
+    restart: unless-stopped
+    depends_on:
+      wiki-db:
+        condition: service_healthy
+    environment:
+      DB_TYPE: postgres
+      DB_HOST: wiki-db
+      DB_PORT: 5432
+      DB_USER: wikijs
+      DB_PASS: wikijs_pass
+      DB_NAME: couple_kitchen_wiki
+    ports:
+      - '18081:3000'
+    networks:
+      - couple-meal
+
 volumes:
   postgres_data:
   minio_data:
+  ck_wiki_db_data:
 
 networks:
   couple-meal:

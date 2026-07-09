@@ -59,3 +59,7 @@ coverage/
 .claude/
 .runtime/
 tmp/
+
+# Code intelligence and tooling caches
+.codegraph/
+.mindfs/
