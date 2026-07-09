@@ -1,6 +1,7 @@
 ﻿import { Type } from 'class-transformer'
 import { ApiProperty, ApiPropertyOptional } from '@nestjs/swagger'
 import {
+  IsInt,
   IsNumber,
   IsOptional,
   IsString,
@@ -50,6 +51,80 @@ export class MedicineResponseDto {
 
   @ApiProperty()
   updatedAt: string
+}
+
+export class MedicineCalculatorQueryDto {
+  @ApiPropertyOptional({ minimum: 1, maximum: 999, default: 30 })
+  @IsOptional()
+  @Type(() => Number)
+  @IsInt()
+  @Min(1)
+  @Max(999)
+  targetDays?: number
+}
+
+export class MedicineCalculationContextDto {
+  @ApiProperty()
+  targetDays: number
+
+  @ApiProperty()
+  lowStockDays: number
+
+  @ApiProperty({ example: 'Asia/Shanghai' })
+  timezone: string
+
+  @ApiProperty({ example: '2026-07-09' })
+  businessDate: string
+
+  @ApiProperty()
+  calculatedAt: string
+}
+
+export class MedicineCalculatorSummaryDto {
+  @ApiProperty()
+  total: number
+
+  @ApiProperty()
+  lowStock: number
+
+  @ApiProperty()
+  purchaseNeeded: number
+
+  @ApiProperty()
+  totalBoxes: number
+}
+
+export class MedicineCalculationDto {
+  @ApiProperty()
+  estimatedRemainingQuantity: number
+
+  @ApiProperty()
+  estimatedDaysRemaining: number
+
+  @ApiProperty()
+  unitsNeededForTarget: number
+
+  @ApiProperty()
+  boxesToBuy: number
+
+  @ApiProperty()
+  isLowStock: boolean
+}
+
+export class MedicineCalculatorItemDto extends MedicineResponseDto {
+  @ApiProperty({ type: MedicineCalculationDto })
+  calculation: MedicineCalculationDto
+}
+
+export class MedicineCalculatorResponseDto {
+  @ApiProperty({ type: MedicineCalculationContextDto })
+  calculationContext: MedicineCalculationContextDto
+
+  @ApiProperty({ type: MedicineCalculatorSummaryDto })
+  summary: MedicineCalculatorSummaryDto
+
+  @ApiProperty({ type: [MedicineCalculatorItemDto] })
+  list: MedicineCalculatorItemDto[]
 }
 
 export class CreateMedicineDto {

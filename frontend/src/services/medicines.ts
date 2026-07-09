@@ -41,9 +41,49 @@ export interface AdjustMedicineStockRequest {
   addedUnits?: number
 }
 
+export interface MedicineCalculationResponse {
+  estimatedRemainingQuantity: number
+  estimatedDaysRemaining: number
+  unitsNeededForTarget: number
+  boxesToBuy: number
+  isLowStock: boolean
+}
+
+export interface MedicineCalculatorContext {
+  targetDays: number
+  lowStockDays: number
+  timezone: string
+  businessDate: string
+  calculatedAt: string
+}
+
+export interface MedicineCalculatorSummary {
+  total: number
+  lowStock: number
+  purchaseNeeded: number
+  totalBoxes: number
+}
+
+export interface MedicineCalculatorItem extends MedicineResponse {
+  calculation: MedicineCalculationResponse
+}
+
+export interface MedicineCalculatorResponse {
+  calculationContext: MedicineCalculatorContext
+  summary: MedicineCalculatorSummary
+  list: MedicineCalculatorItem[]
+}
+
 export function listMedicines (token: string) {
   return apiRequest<MedicineResponse[]>({
     path: '/toolbox/medicines',
+    token
+  })
+}
+
+export function getMedicineCalculator (token: string, targetDays: number) {
+  return apiRequest<MedicineCalculatorResponse>({
+    path: `/toolbox/medicines/calculator?targetDays=${encodeURIComponent(String(targetDays))}`,
     token
   })
 }

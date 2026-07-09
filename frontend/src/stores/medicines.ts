@@ -4,30 +4,23 @@ import {
   adjustMedicineStock as adjustMedicineStockRequest,
   archiveMedicine as archiveMedicineRequest,
   createMedicine as createMedicineRequest,
-  listMedicines,
+  getMedicineCalculator,
   updateMedicine as updateMedicineRequest
 } from '../services/medicines'
 import type {
   AdjustMedicineStockRequest,
   CreateMedicineRequest,
-  MedicineResponse,
+  MedicineCalculationResponse,
+  MedicineCalculatorContext,
+  MedicineCalculatorItem,
+  MedicineCalculatorSummary,
   UpdateMedicineRequest
 } from '../services/medicines'
 import { useAuthStore } from './auth'
 
-const LOW_STOCK_DAYS = 7
 const DEFAULT_TARGET_DAYS = 30
-const MILLISECONDS_PER_DAY = 86400000
 
-export interface MedicineCalculation {
-  estimatedRemainingQuantity: number
-  estimatedDaysRemaining: number
-  unitsNeededForTarget: number
-  boxesToBuy: number
-  isLowStock: boolean
-}
-
-export interface MedicineView extends MedicineResponse, MedicineCalculation {}
+export interface MedicineView extends Omit<MedicineCalculatorItem, 'calculation'>, MedicineCalculationResponse {}
 
 export interface MedicinePurchasePlanItem {
   id: string
@@ -42,17 +35,22 @@ export interface MedicinePurchasePlanItem {
 }
 
 export const useMedicineStore = defineStore('medicines', () => {
-  const medicines = ref<MedicineResponse[]>([])
+  const medicines = ref<MedicineCalculatorItem[]>([])
+  const calculationContext = ref<MedicineCalculatorContext | null>(null)
+  const calculatorSummary = ref<MedicineCalculatorSummary | null>(null)
   const targetDays = ref(DEFAULT_TARGET_DAYS)
   const isLoading = ref(false)
   const isSaving = ref(false)
   const lastError = ref<string | null>(null)
 
   const medicineViews = computed<MedicineView[]>(() => {
-    return medicines.value.map(medicine => ({
-      ...medicine,
-      ...calculateMedicine(medicine, targetDays.value)
-    }))
+    return medicines.value.map(medicine => {
+      const { calculation, ...medicineFields } = medicine
+      return {
+        ...medicineFields,
+        ...calculation
+      }
+    })
   })
   const lowStockMedicines = computed(() => medicineViews.value.filter(medicine => medicine.isLowStock))
   const purchaseNeededMedicines = computed(() => medicineViews.value.filter(medicine => medicine.boxesToBuy > 0))
@@ -74,15 +72,15 @@ export const useMedicineStore = defineStore('medicines', () => {
     })
   })
   const purchasePlanSummary = computed(() => ({
-    targetDays: targetDays.value,
-    totalMedicines: purchasePlanItems.value.length,
-    purchaseNeeded: purchasePlanItems.value.filter(item => item.boxesToBuy > 0).length,
-    totalBoxes: purchasePlanItems.value.reduce((total, item) => total + item.boxesToBuy, 0)
+    targetDays: calculationContext.value?.targetDays ?? targetDays.value,
+    totalMedicines: calculatorSummary.value?.total ?? 0,
+    purchaseNeeded: calculatorSummary.value?.purchaseNeeded ?? 0,
+    totalBoxes: calculatorSummary.value?.totalBoxes ?? 0
   }))
   const summary = computed(() => ({
-    total: medicineViews.value.length,
-    lowStock: lowStockMedicines.value.length,
-    purchaseNeeded: purchaseNeededMedicines.value.length
+    total: calculatorSummary.value?.total ?? 0,
+    lowStock: calculatorSummary.value?.lowStock ?? 0,
+    purchaseNeeded: calculatorSummary.value?.purchaseNeeded ?? 0
   }))
 
   async function loadMedicines () {
@@ -90,8 +88,11 @@ export const useMedicineStore = defineStore('medicines', () => {
     lastError.value = null
     try {
       const token = await requireAccessToken()
-      medicines.value = await listMedicines(token)
-      return medicines.value
+      const calculator = await getMedicineCalculator(token, targetDays.value)
+      calculationContext.value = calculator.calculationContext
+      calculatorSummary.value = calculator.summary
+      medicines.value = calculator.list
+      return medicineViews.value
     } catch (error) {
       lastError.value = getErrorMessage(error)
       throw error
@@ -106,7 +107,7 @@ export const useMedicineStore = defineStore('medicines', () => {
     try {
       const token = await requireAccessToken()
       const medicine = await createMedicineRequest(token, data)
-      upsertMedicine(medicine)
+      await loadMedicines()
       return medicine
     } catch (error) {
       lastError.value = getErrorMessage(error)
@@ -122,7 +123,7 @@ export const useMedicineStore = defineStore('medicines', () => {
     try {
       const token = await requireAccessToken()
       const medicine = await updateMedicineRequest(token, medicineId, data)
-      upsertMedicine(medicine)
+      await loadMedicines()
       return medicine
     } catch (error) {
       lastError.value = getErrorMessage(error)
@@ -138,7 +139,7 @@ export const useMedicineStore = defineStore('medicines', () => {
     try {
       const token = await requireAccessToken()
       const medicine = await adjustMedicineStockRequest(token, medicineId, data)
-      upsertMedicine(medicine)
+      await loadMedicines()
       return medicine
     } catch (error) {
       lastError.value = getErrorMessage(error)
@@ -154,7 +155,7 @@ export const useMedicineStore = defineStore('medicines', () => {
     try {
       const token = await requireAccessToken()
       await archiveMedicineRequest(token, medicineId)
-      medicines.value = medicines.value.filter(medicine => medicine.id !== medicineId)
+      await loadMedicines()
     } catch (error) {
       lastError.value = getErrorMessage(error)
       throw error
@@ -164,17 +165,12 @@ export const useMedicineStore = defineStore('medicines', () => {
   }
 
   function setTargetDays (value: number) {
-    targetDays.value = Number.isFinite(value) && value > 0 ? Math.min(999, Math.max(1, Math.round(value))) : DEFAULT_TARGET_DAYS
-  }
-
-  function upsertMedicine (medicine: MedicineResponse) {
-    const existingIndex = medicines.value.findIndex(item => item.id === medicine.id)
-
-    if (existingIndex >= 0) {
-      medicines.value = medicines.value.map(item => item.id === medicine.id ? medicine : item)
-    } else {
-      medicines.value = [medicine, ...medicines.value]
-    }
+    const nextTargetDays = Number.isFinite(value) && value > 0
+      ? Math.min(999, Math.max(1, Math.round(value)))
+      : DEFAULT_TARGET_DAYS
+    if (targetDays.value === nextTargetDays) return
+    targetDays.value = nextTargetDays
+    void loadMedicines().catch(() => undefined)
   }
 
   async function requireAccessToken () {
@@ -203,6 +199,7 @@ export const useMedicineStore = defineStore('medicines', () => {
     purchasePlanItems,
     purchasePlanSummary,
     summary,
+    calculationContext,
     targetDays,
     isLoading,
     isSaving,
@@ -216,45 +213,9 @@ export const useMedicineStore = defineStore('medicines', () => {
   }
 })
 
-export function calculateMedicine (medicine: MedicineResponse, targetDays: number): MedicineCalculation {
-  const elapsedDays = getElapsedCalendarDays(medicine.baselineDate)
-  const estimatedRemainingQuantity = roundQuantity(Math.max(
-    0,
-    medicine.baselineRemainingQuantity - (elapsedDays * medicine.dailyConsumptionQuantity)
-  ))
-  const estimatedDaysRemaining = medicine.dailyConsumptionQuantity > 0
-    ? roundQuantity(estimatedRemainingQuantity / medicine.dailyConsumptionQuantity)
-    : 0
-  const unitsNeededForTarget = roundQuantity(Math.max(
-    0,
-    (targetDays * medicine.dailyConsumptionQuantity) - estimatedRemainingQuantity
-  ))
-  const boxesToBuy = medicine.unitsPerBox > 0 ? Math.ceil(unitsNeededForTarget / medicine.unitsPerBox) : 0
-
-  return {
-    estimatedRemainingQuantity,
-    estimatedDaysRemaining,
-    unitsNeededForTarget,
-    boxesToBuy,
-    isLowStock: estimatedDaysRemaining <= LOW_STOCK_DAYS
-  }
-}
-
 export function formatQuantity (value: number) {
   if (!Number.isFinite(value)) return '0'
   return String(roundQuantity(value)).replace(/\.0+$/, '').replace(/(\.\d*?)0+$/, '$1')
-}
-
-function getElapsedCalendarDays (baselineDate: string) {
-  const baseline = startOfLocalDay(new Date(baselineDate))
-  const today = startOfLocalDay(new Date())
-  return Math.max(0, Math.floor((today.getTime() - baseline.getTime()) / MILLISECONDS_PER_DAY))
-}
-
-function startOfLocalDay (date: Date) {
-  const nextDate = new Date(date)
-  nextDate.setHours(0, 0, 0, 0)
-  return nextDate
 }
 
 function roundQuantity (value: number) {

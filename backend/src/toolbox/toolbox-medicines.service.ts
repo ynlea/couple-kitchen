@@ -5,18 +5,32 @@ import { PrismaService } from '../prisma/prisma.service'
 import {
   AdjustMedicineStockDto,
   CreateMedicineDto,
+  MedicineCalculationDto,
+  MedicineCalculatorResponseDto,
   MedicineResponseDto,
   UpdateMedicineDto
 } from './dto/medicine.dto'
 
 const DEFAULT_UNIT_LABEL = '\u7247'
-const START_OF_DAY_HOUR = 0
+const DEFAULT_TARGET_DAYS = 30
+const MAX_TARGET_DAYS = 999
+const LOW_STOCK_DAYS = 7
+const BUSINESS_TIMEZONE = 'Asia/Shanghai'
+const MILLISECONDS_PER_DAY = 86400000
 
 type MedicineRecord = Medicine & {
   lastUpdatedByUser: {
     id: string
     nickname: string | null
   } | null
+}
+
+type BusinessDate = {
+  value: string
+  year: number
+  month: number
+  day: number
+  epochDay: number
 }
 
 @Injectable()
@@ -48,6 +62,45 @@ export class ToolboxMedicinesService {
     })
 
     return medicines.map(medicine => this.toMedicineResponse(medicine))
+  }
+
+  async getCalculator (userId: string, targetDaysInput?: number): Promise<MedicineCalculatorResponseDto> {
+    const targetDays = this.normalizeTargetDays(targetDaysInput)
+    const membership = await this.getCurrentMembershipOrThrow(userId)
+    const medicines = await this.prisma.medicine.findMany({
+      where: {
+        householdId: membership.householdId,
+        archivedAt: null
+      },
+      orderBy: [
+        { updatedAt: 'desc' },
+        { createdAt: 'desc' }
+      ],
+      include: this.responseInclude
+    })
+    const calculatedAt = new Date()
+    const businessDate = this.getBusinessDate(calculatedAt)
+    const list = medicines.map(medicine => ({
+      ...this.toMedicineResponse(medicine),
+      calculation: this.calculateMedicineSnapshot(medicine, targetDays, businessDate)
+    }))
+
+    return {
+      calculationContext: {
+        targetDays,
+        lowStockDays: LOW_STOCK_DAYS,
+        timezone: BUSINESS_TIMEZONE,
+        businessDate: businessDate.value,
+        calculatedAt: calculatedAt.toISOString()
+      },
+      summary: {
+        total: list.length,
+        lowStock: list.filter(medicine => medicine.calculation.isLowStock).length,
+        purchaseNeeded: list.filter(medicine => medicine.calculation.boxesToBuy > 0).length,
+        totalBoxes: list.reduce((total, medicine) => total + medicine.calculation.boxesToBuy, 0)
+      },
+      list
+    }
   }
 
   async createMedicine (userId: string, dto: CreateMedicineDto): Promise<MedicineResponseDto> {
@@ -198,22 +251,86 @@ export class ToolboxMedicinesService {
     return this.getEstimatedRemainingQuantity(medicine) + (addedBoxes * Number(medicine.unitsPerBox)) + addedUnits
   }
 
-  private getEstimatedRemainingQuantity (medicine: Medicine) {
-    const elapsedDays = this.getElapsedCalendarDays(medicine.baselineDate, this.startOfToday())
+  private getEstimatedRemainingQuantity (medicine: Medicine, businessDate = this.getBusinessDate()) {
+    const elapsedDays = this.getElapsedCalendarDays(medicine.baselineDate, businessDate)
     const estimated = Number(medicine.baselineRemainingQuantity) - (elapsedDays * Number(medicine.dailyConsumptionQuantity))
     return Math.max(0, this.roundQuantity(estimated))
   }
 
-  private getElapsedCalendarDays (baselineDate: Date, today: Date) {
-    const baseline = new Date(baselineDate)
-    baseline.setHours(START_OF_DAY_HOUR, 0, 0, 0)
-    return Math.max(0, Math.floor((today.getTime() - baseline.getTime()) / 86400000))
+  private calculateMedicineSnapshot (
+    medicine: Medicine,
+    targetDays: number,
+    businessDate: BusinessDate
+  ): MedicineCalculationDto {
+    const estimatedRemainingQuantity = this.getEstimatedRemainingQuantity(medicine, businessDate)
+    const dailyConsumptionQuantity = Number(medicine.dailyConsumptionQuantity)
+    const unitsPerBox = Number(medicine.unitsPerBox)
+    const estimatedDaysRemaining = dailyConsumptionQuantity > 0
+      ? this.roundQuantity(estimatedRemainingQuantity / dailyConsumptionQuantity)
+      : 0
+    const unitsNeededForTarget = this.roundQuantity(Math.max(
+      0,
+      (targetDays * dailyConsumptionQuantity) - estimatedRemainingQuantity
+    ))
+    const boxesToBuy = unitsPerBox > 0 ? Math.ceil(unitsNeededForTarget / unitsPerBox) : 0
+
+    return {
+      estimatedRemainingQuantity,
+      estimatedDaysRemaining,
+      unitsNeededForTarget,
+      boxesToBuy,
+      isLowStock: estimatedDaysRemaining <= LOW_STOCK_DAYS
+    }
+  }
+
+  private getElapsedCalendarDays (baselineDate: Date, businessDate: BusinessDate) {
+    const baselineBusinessDate = this.getBusinessDate(baselineDate)
+    return Math.max(0, businessDate.epochDay - baselineBusinessDate.epochDay)
   }
 
   private startOfToday () {
-    const today = new Date()
-    today.setHours(START_OF_DAY_HOUR, 0, 0, 0)
-    return today
+    return this.toUtcMidnight(this.getBusinessDate())
+  }
+
+  private getBusinessDate (date = new Date()): BusinessDate {
+    const formatter = new Intl.DateTimeFormat('en-CA', {
+      timeZone: BUSINESS_TIMEZONE,
+      year: 'numeric',
+      month: '2-digit',
+      day: '2-digit'
+    })
+    const parts = formatter.formatToParts(date)
+    const year = Number(parts.find(part => part.type === 'year')?.value)
+    const month = Number(parts.find(part => part.type === 'month')?.value)
+    const day = Number(parts.find(part => part.type === 'day')?.value)
+
+    if (!Number.isInteger(year) || !Number.isInteger(month) || !Number.isInteger(day)) {
+      throw new BadRequestException('Failed to resolve medicine calculation business date.')
+    }
+
+    return {
+      value: `${year}-${String(month).padStart(2, '0')}-${String(day).padStart(2, '0')}`,
+      year,
+      month,
+      day,
+      epochDay: Math.floor(Date.UTC(year, month - 1, day) / MILLISECONDS_PER_DAY)
+    }
+  }
+
+  private toUtcMidnight (businessDate: BusinessDate) {
+    return new Date(Date.UTC(businessDate.year, businessDate.month - 1, businessDate.day))
+  }
+
+  private normalizeTargetDays (targetDays: number | undefined) {
+    if (targetDays === undefined) {
+      return DEFAULT_TARGET_DAYS
+    }
+
+    if (!Number.isInteger(targetDays) || targetDays < 1 || targetDays > MAX_TARGET_DAYS) {
+      throw new BadRequestException(`targetDays must be an integer between 1 and ${MAX_TARGET_DAYS}.`)
+    }
+
+    return targetDays
   }
 
   private normalizeName (name: string) {

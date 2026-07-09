@@ -1,4 +1,4 @@
-﻿import { Body, Controller, Get, Param, Patch, Post, UseGuards } from '@nestjs/common'
+﻿import { Body, Controller, Get, Param, Patch, Post, Query, UseGuards } from '@nestjs/common'
 import { ApiBearerAuth, ApiCreatedResponse, ApiOkResponse, ApiTags } from '@nestjs/swagger'
 import { CurrentUser } from '../auth/decorators/current-user.decorator'
 import { JwtAuthGuard } from '../auth/guards/jwt-auth.guard'
@@ -6,6 +6,8 @@ import { AuthenticatedUser } from '../auth/types/authenticated-user'
 import {
   AdjustMedicineStockDto,
   CreateMedicineDto,
+  MedicineCalculatorQueryDto,
+  MedicineCalculatorResponseDto,
   MedicineResponseDto,
   UpdateMedicineDto
 } from './dto/medicine.dto'
@@ -17,6 +19,18 @@ import { ToolboxMedicinesService } from './toolbox-medicines.service'
 @Controller('toolbox/medicines')
 export class ToolboxMedicinesController {
   constructor (private readonly medicinesService: ToolboxMedicinesService) {}
+
+  @Get('calculator')
+  @ApiOkResponse({
+    description: 'Server-calculated medicine inventory and purchase-plan view for the current household.',
+    type: MedicineCalculatorResponseDto
+  })
+  getCalculator (
+    @CurrentUser() user: AuthenticatedUser,
+    @Query() query: MedicineCalculatorQueryDto
+  ): Promise<MedicineCalculatorResponseDto> {
+    return this.medicinesService.getCalculator(user.id, query.targetDays)
+  }
 
   @Get()
   @ApiOkResponse({
