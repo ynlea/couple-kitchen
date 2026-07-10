@@ -22,8 +22,17 @@ import type {
 } from '../services/health-cycle'
 import { useAuthStore } from './auth'
 
+interface LoadCalendarOptions {
+  activate?: boolean
+  force?: boolean
+  silent?: boolean
+}
+
+const CALENDAR_CACHE_LIMIT = 7
+
 export const useHealthCycleStore = defineStore('health-cycle', () => {
   const calendar = ref<HealthCycleCalendarResponse | null>(null)
+  const calendarCache = ref<Record<string, HealthCycleCalendarResponse>>({})
   const options = ref<DailyLogOptionsResponse | null>(null)
   const trendSummary = ref<HealthCycleTrendsResponse | null>(null)
   const settings = ref<HealthCycleSettingsResponse | null>(null)
@@ -31,31 +40,75 @@ export const useHealthCycleStore = defineStore('health-cycle', () => {
   const isSaving = ref(false)
   const lastError = ref<string | null>(null)
   const lastCalendarQuery = ref<HealthCycleCalendarQuery | null>(null)
+  const activeCalendarKey = ref('')
+  const calendarRequests = new Map<string, Promise<HealthCycleCalendarResponse>>()
+  let calendarCacheOrder: string[] = []
+  // A write invalidates requests already in flight so stale responses cannot repopulate the cache.
+  let calendarCacheVersion = 0
 
   const calendarDays = computed(() => calendar.value?.days ?? [])
   const today = computed(() => calendar.value?.today ?? '')
   const selectedDateDefault = computed(() => calendar.value?.selectedDateDefault ?? today.value)
   const hasCalendarData = computed(() => calendarDays.value.length > 0)
 
-  async function loadCalendar (query: HealthCycleCalendarQuery) {
-    isLoading.value = true
-    lastError.value = null
-    lastCalendarQuery.value = query
+  async function loadCalendar (query: HealthCycleCalendarQuery, loadOptions: LoadCalendarOptions = {}) {
+    const { activate = true, force = false, silent = false } = loadOptions
+    const cacheKey = getCalendarCacheKey(query)
+    const cached = calendarCache.value[cacheKey]
+
+    if (activate) {
+      activeCalendarKey.value = cacheKey
+      lastCalendarQuery.value = query
+      lastError.value = null
+      if (cached) {
+        calendar.value = cached
+      }
+    }
+
+    if (cached && !force) {
+      return cached
+    }
+
+    const requestVersion = calendarCacheVersion
+    const requestKey = `${requestVersion}:${cacheKey}`
+    let request = calendarRequests.get(requestKey)
+    if (!request) {
+      request = requireAccessToken().then(token => getCalendar(token, query))
+      calendarRequests.set(requestKey, request)
+    }
+
     try {
-      const token = await requireAccessToken()
-      calendar.value = await getCalendar(token, query)
-      return calendar.value
+      const result = await request
+      if (requestVersion === calendarCacheVersion) {
+        setCachedCalendar(cacheKey, result)
+        if (activate && activeCalendarKey.value === cacheKey) {
+          calendar.value = result
+        }
+      }
+      return result
     } catch (error) {
-      lastError.value = getErrorMessage(error)
+      if (!silent && activeCalendarKey.value === cacheKey) {
+        lastError.value = getErrorMessage(error)
+      }
       throw error
     } finally {
-      isLoading.value = false
+      if (calendarRequests.get(requestKey) === request) {
+        calendarRequests.delete(requestKey)
+      }
     }
+  }
+
+  async function prefetchCalendar (query: HealthCycleCalendarQuery) {
+    return loadCalendar(query, { activate: false, silent: true })
+  }
+
+  function getCachedCalendar (query: HealthCycleCalendarQuery) {
+    return calendarCache.value[getCalendarCacheKey(query)] ?? null
   }
 
   async function reloadCalendar () {
     if (!lastCalendarQuery.value) return null
-    return loadCalendar(lastCalendarQuery.value)
+    return loadCalendar(lastCalendarQuery.value, { force: true })
   }
 
   async function loadOptions () {
@@ -73,6 +126,7 @@ export const useHealthCycleStore = defineStore('health-cycle', () => {
     try {
       const token = await requireAccessToken()
       const log = await saveDailyLog(token, logDate, payload)
+      invalidateInactiveCalendarCache()
       await reloadCalendar()
       return log
     } catch (error) {
@@ -89,6 +143,7 @@ export const useHealthCycleStore = defineStore('health-cycle', () => {
     try {
       const token = await requireAccessToken()
       const result = await startPeriodEvent(token, payload)
+      invalidateInactiveCalendarCache()
       await reloadCalendar()
       return result
     } catch (error) {
@@ -105,6 +160,7 @@ export const useHealthCycleStore = defineStore('health-cycle', () => {
     try {
       const token = await requireAccessToken()
       const result = await endPeriodEvent(token, payload)
+      invalidateInactiveCalendarCache()
       await reloadCalendar()
       return result
     } catch (error) {
@@ -115,7 +171,10 @@ export const useHealthCycleStore = defineStore('health-cycle', () => {
     }
   }
 
-  async function loadTrends () {
+  async function loadTrends (force = false) {
+    if (trendSummary.value && !force) {
+      return trendSummary.value
+    }
     isLoading.value = true
     lastError.value = null
     try {
@@ -130,7 +189,10 @@ export const useHealthCycleStore = defineStore('health-cycle', () => {
     }
   }
 
-  async function loadSettings () {
+  async function loadSettings (force = false) {
+    if (settings.value && !force) {
+      return settings.value
+    }
     isLoading.value = true
     lastError.value = null
     try {
@@ -151,6 +213,7 @@ export const useHealthCycleStore = defineStore('health-cycle', () => {
     try {
       const token = await requireAccessToken()
       settings.value = await updateSettingsRequest(token, payload)
+      invalidateInactiveCalendarCache()
       await reloadCalendar()
       return settings.value
     } catch (error) {
@@ -184,6 +247,40 @@ export const useHealthCycleStore = defineStore('health-cycle', () => {
     return authStore.accessToken
   }
 
+  function getCalendarCacheKey (query: HealthCycleCalendarQuery) {
+    const selectedMonth = query.selectedDate?.slice(0, 7) ?? ''
+    return `${query.startDate}:${query.endDate}:${selectedMonth}`
+  }
+
+  function setCachedCalendar (cacheKey: string, result: HealthCycleCalendarResponse) {
+    const nextCache = {
+      ...calendarCache.value,
+      [cacheKey]: result
+    }
+    calendarCacheOrder = calendarCacheOrder.filter(key => key !== cacheKey)
+    calendarCacheOrder.push(cacheKey)
+
+    while (calendarCacheOrder.length > CALENDAR_CACHE_LIMIT) {
+      const oldestKey = calendarCacheOrder.shift()
+      if (!oldestKey) break
+      if (oldestKey === activeCalendarKey.value) {
+        calendarCacheOrder.push(oldestKey)
+        continue
+      }
+      delete nextCache[oldestKey]
+    }
+
+    calendarCache.value = nextCache
+  }
+
+  function invalidateInactiveCalendarCache () {
+    calendarCacheVersion += 1
+    const activeKey = activeCalendarKey.value
+    const activeValue = activeKey ? calendarCache.value[activeKey] : null
+    calendarCache.value = activeKey && activeValue ? { [activeKey]: activeValue } : {}
+    calendarCacheOrder = activeKey && activeValue ? [activeKey] : []
+  }
+
   function getErrorMessage (error: unknown) {
     return error instanceof Error ? error.message : 'Request failed.'
   }
@@ -201,6 +298,8 @@ export const useHealthCycleStore = defineStore('health-cycle', () => {
     selectedDateDefault,
     hasCalendarData,
     loadCalendar,
+    prefetchCalendar,
+    getCachedCalendar,
     reloadCalendar,
     loadOptions,
     saveDailyState,

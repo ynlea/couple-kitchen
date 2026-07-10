@@ -1,29 +1,23 @@
 <template>
-  <page-shell show-back :back-fallback-url="TOOLBOX_ROUTE">
+  <page-shell show-back back-title="健康周期" :back-fallback-url="TOOLBOX_ROUTE">
     <view class="hc-page">
-      <view class="hc-hero journal-card">
-        <view class="washi-strip" />
-        <view class="hc-hero__copy">
-          <text class="hc-hero__title">健康周期</text>
-          <text class="hc-hero__desc">月历记录经期开始、结束和每日状态，预测仅作日常参考。</text>
-        </view>
-        <view class="hc-hero__icon">
-          <line-icon name="period-tracker" size="86rpx" />
-        </view>
-      </view>
-
       <view class="hc-calendar journal-card">
         <view class="washi-strip" />
         <view class="hc-calendar__toolbar">
-          <button class="hc-icon-btn" @tap="changeMonth(-1)">
+          <button class="hc-icon-btn" aria-label="上个月" @tap="changeMonth(-1)">
             <line-icon name="arrow-left" size="38rpx" />
           </button>
-          <view class="hc-calendar__title">
-            <text class="hc-calendar__month">{{ monthTitle }}</text>
-            <text class="hc-calendar__sub">{{ selectedDateLabel }}</text>
-          </view>
-          <button class="hc-icon-btn" @tap="changeMonth(1)">
-            <line-icon name="arrow-right" size="38rpx" />
+          <picker class="hc-calendar__picker" mode="date" fields="month" :value="calendarMonth" @change="handleMonthPickerChange">
+            <view class="hc-calendar__title">
+              <view class="hc-calendar__month-row">
+                <text class="hc-calendar__month">{{ monthTitle }}</text>
+                <line-icon name="calendar-date" size="24rpx" />
+              </view>
+              <text class="hc-calendar__sub">{{ selectedDateLabel }}</text>
+            </view>
+          </picker>
+          <button class="hc-icon-btn" aria-label="下个月" @tap="changeMonth(1)">
+            <line-icon class="hc-icon--mirror" name="arrow-left" size="38rpx" />
           </button>
         </view>
 
@@ -46,34 +40,51 @@
           <text v-for="weekday in weekdays" :key="weekday" class="hc-weekday">{{ weekday }}</text>
         </view>
 
-        <view v-if="healthStore.isLoading && !healthStore.hasCalendarData" class="hc-state">
+        <view v-if="initialCalendarLoading && !currentCalendar" class="hc-state">
           <line-icon name="period-tracker" size="72rpx" />
           <text>正在同步月历…</text>
         </view>
 
-        <view v-else-if="healthStore.lastError && !healthStore.hasCalendarData" class="hc-state">
+        <view v-else-if="healthStore.lastError && !currentCalendar" class="hc-state">
           <line-icon name="info" size="72rpx" />
           <text>{{ healthStore.lastError }}</text>
           <button class="hc-primary hc-state__action" @tap="loadCalendar">重试</button>
         </view>
 
-        <view v-else class="hc-month-grid">
-          <view v-for="week in calendarWeeks" :key="week[0]?.date" class="hc-week-row">
-            <button
-              v-for="day in week"
-              :key="day.date"
-              :class="dayClass(day)"
-              @tap="selectDay(day)"
-            >
-              <text class="hc-day__num">{{ dayNumber(day.date) }}</text>
-              <text v-if="day.isToday" class="hc-day__today">今</text>
-              <text v-if="day.hasDailyLog" class="hc-day__log" />
-            </button>
-          </view>
-        </view>
+        <swiper
+          v-else
+          class="hc-calendar__swiper"
+          :current="swiperCurrent"
+          :duration="swiperDuration"
+          @change="handleSwiperChange"
+          @animationfinish="handleSwiperAnimationFinish"
+        >
+          <swiper-item v-for="(slideMonth, slideIndex) in slideMonths" :key="slideMonth">
+            <view v-if="shouldRenderMonthSlide(slideIndex) && calendarWeeksForMonth(slideMonth).length" class="hc-month-grid">
+              <view v-for="week in calendarWeeksForMonth(slideMonth)" :key="week[0]?.date" class="hc-week-row">
+                <button
+                  v-for="day in week"
+                  :key="day.date"
+                  :class="dayClass(day)"
+                  @tap="selectDay(day)"
+                >
+                  <text class="hc-day__num">{{ dayNumber(day.date) }}</text>
+                  <text v-if="day.isToday" class="hc-day__today">今</text>
+                  <text v-if="day.hasDailyLog" class="hc-day__log" />
+                </button>
+              </view>
+            </view>
+            <view v-else-if="shouldRenderMonthSlide(slideIndex)" class="hc-month-grid hc-month-grid--placeholder">
+              <view v-for="weekIndex in 6" :key="weekIndex" class="hc-week-row">
+                <view v-for="dayIndex in 7" :key="dayIndex" class="hc-day hc-day--placeholder" />
+              </view>
+            </view>
+            <view v-else class="hc-month-grid" />
+          </swiper-item>
+        </swiper>
 
         <view class="hc-legend">
-          <view v-for="item in healthStore.calendar?.legend ?? fallbackLegend" :key="item.key" class="hc-legend__item">
+          <view v-for="item in currentCalendar?.legend ?? fallbackLegend" :key="item.key" class="hc-legend__item">
             <text :class="['hc-legend__dot', `hc-legend__dot--${item.key}`]" />
             <text>{{ item.label }}</text>
           </view>
@@ -90,15 +101,6 @@
           <line-icon :name="selectedDay?.hasDailyLog ? 'check' : 'note'" size="58rpx" />
         </view>
 
-        <button
-          class="hc-primary"
-          :disabled="!selectedPrimaryAction || selectedPrimaryAction.type === 'none' || healthStore.isSaving"
-          @tap="submitPrimaryAction"
-        >
-          {{ primaryActionLabel }}
-        </button>
-        <text v-if="selectedPrimaryAction?.disabledReason" class="hc-selected__hint">{{ selectedPrimaryAction.disabledReason }}</text>
-
         <view class="hc-status">
           <view class="hc-status__row">
             <text>流量</text>
@@ -112,19 +114,29 @@
             <text>痛经</text>
             <text>{{ painLabel(selectedDay?.dailyLog?.painLevel) }}</text>
           </view>
-          <view class="hc-status__row">
+          <view class="hc-status__row hc-status__row--wide">
             <text>备注</text>
             <text>{{ selectedDay?.dailyLog?.note || '暂无' }}</text>
           </view>
         </view>
 
+        <button
+          class="hc-primary hc-selected__primary"
+          :disabled="!selectedPrimaryAction || selectedPrimaryAction.type === 'none' || healthStore.isSaving"
+          @tap="submitPrimaryAction"
+        >
+          <line-icon name="period-tracker" size="34rpx" />
+          <text>{{ primaryActionLabel }}</text>
+        </button>
+        <text v-if="selectedPrimaryAction?.disabledReason" class="hc-selected__hint">{{ selectedPrimaryAction.disabledReason }}</text>
+
         <view class="hc-actions">
-          <button class="hc-secondary" @tap="openMainRecordSheet">
-            <line-icon name="plus" size="30rpx" />
+          <button class="hc-record-btn hc-record-btn--main" @tap="openMainRecordSheet">
+            <line-icon name="note" size="34rpx" />
             <text>记录状态</text>
           </button>
-          <button class="hc-secondary" @tap="openMoreRecordSheet">
-            <line-icon name="more-tools" size="30rpx" />
+          <button class="hc-record-btn" @tap="openMoreRecordSheet">
+            <line-icon name="more-tools" size="34rpx" />
             <text>更多记录</text>
           </button>
         </view>
@@ -198,13 +210,21 @@
     <view v-if="recordSheetOpen" class="hc-sheet-mask" @tap="closeSheets">
       <view class="hc-sheet" @tap.stop>
         <view class="hc-sheet__handle" />
-        <view class="hc-panel__head">
-          <line-icon name="period-tracker" size="46rpx" />
-          <text>记录状态</text>
+        <view class="hc-sheet__header">
+          <view>
+            <view class="hc-panel__head">
+              <line-icon name="period-tracker" size="46rpx" />
+              <text>记录状态</text>
+            </view>
+            <text class="hc-sheet__date">{{ selectedDateLabel }}</text>
+          </view>
+          <button class="hc-sheet__close" aria-label="关闭" @tap="closeSheets">
+            <line-icon name="close" size="40rpx" />
+          </button>
         </view>
-        <view class="hc-field">
+        <view class="hc-field hc-field--first">
           <text class="hc-field__label">流量</text>
-          <view class="hc-chips">
+          <view class="hc-chips hc-chips--five">
             <button
               v-for="flow in flowOptions"
               :key="flow"
@@ -217,7 +237,7 @@
         </view>
         <view class="hc-field">
           <text class="hc-field__label">经血颜色</text>
-          <view class="hc-chips">
+          <view class="hc-chips hc-chips--five">
             <button
               v-for="color in colorOptions"
               :key="color"
@@ -231,7 +251,7 @@
         </view>
         <view class="hc-field">
           <text class="hc-field__label">痛经</text>
-          <view class="hc-chips">
+          <view class="hc-chips hc-chips--five">
             <button
               v-for="pain in painOptions"
               :key="pain"
@@ -246,23 +266,33 @@
           <text class="hc-field__label">备注</text>
           <input v-model="mainForm.note" class="hc-input" placeholder="今天的状态" />
         </view>
-        <text v-if="formError" class="hc-error">{{ formError }}</text>
-        <button class="hc-primary" :disabled="healthStore.isSaving" @tap="saveMainRecord">
-          {{ healthStore.isSaving ? '保存中…' : '保存记录' }}
-        </button>
+        <view class="hc-sheet__footer">
+          <text v-if="formError" class="hc-error">{{ formError }}</text>
+          <button class="hc-primary" :disabled="healthStore.isSaving" @tap="saveMainRecord">
+            {{ healthStore.isSaving ? '保存中…' : '保存记录' }}
+          </button>
+        </view>
       </view>
     </view>
 
     <view v-if="moreSheetOpen" class="hc-sheet-mask" @tap="closeSheets">
       <view class="hc-sheet" @tap.stop>
         <view class="hc-sheet__handle" />
-        <view class="hc-panel__head">
-          <line-icon name="note" size="46rpx" />
-          <text>更多记录</text>
+        <view class="hc-sheet__header">
+          <view>
+            <view class="hc-panel__head">
+              <line-icon name="note" size="46rpx" />
+              <text>更多记录</text>
+            </view>
+            <text class="hc-sheet__date">{{ selectedDateLabel }}</text>
+          </view>
+          <button class="hc-sheet__close" aria-label="关闭" @tap="closeSheets">
+            <line-icon name="close" size="40rpx" />
+          </button>
         </view>
-        <view class="hc-field">
+        <view class="hc-field hc-field--first">
           <text class="hc-field__label">心情</text>
-          <view class="hc-chips">
+          <view class="hc-chips hc-chips--five">
             <button
               v-for="mood in moodOptions"
               :key="mood"
@@ -275,7 +305,7 @@
         </view>
         <view class="hc-field">
           <text class="hc-field__label">症状</text>
-          <view class="hc-chips">
+          <view class="hc-chips hc-chips--three">
             <button
               v-for="symptom in symptomOptions"
               :key="symptom"
@@ -296,22 +326,32 @@
             <input v-model="moreForm.bbt" class="hc-input" type="digit" placeholder="36.6" />
           </view>
         </view>
-        <view class="hc-field hc-field--split">
-          <view>
-            <text class="hc-field__label">分泌物</text>
-            <input v-model="moreForm.dischargeType" class="hc-input" placeholder="可选" />
-          </view>
-          <view>
-            <text class="hc-field__label">同房</text>
-            <button :class="['hc-toggle', { 'hc-toggle--on': moreForm.sexualActivity === 'true' }]" @tap="toggleSexualActivity">
-              {{ moreForm.sexualActivity === 'true' ? '已记录' : '未选择' }}
+        <view class="hc-field">
+          <text class="hc-field__label">分泌物</text>
+          <view class="hc-chips hc-chips--three">
+            <button
+              v-for="discharge in dischargeOptions"
+              :key="discharge"
+              :class="['hc-chip', { 'hc-chip--active': moreForm.dischargeType === discharge }]"
+              @tap="moreForm.dischargeType = moreForm.dischargeType === discharge ? '' : discharge"
+            >
+              {{ dischargeLabel(discharge) }}
             </button>
           </view>
         </view>
-        <text v-if="formError" class="hc-error">{{ formError }}</text>
-        <button class="hc-primary" :disabled="healthStore.isSaving" @tap="saveMoreRecord">
-          {{ healthStore.isSaving ? '保存中…' : '保存更多' }}
-        </button>
+        <view class="hc-switch-field">
+          <view>
+            <text class="hc-field__label">同房</text>
+            <text class="hc-switch-field__value">{{ moreForm.sexualActivity === 'true' ? '已记录' : '未记录' }}</text>
+          </view>
+          <switch color="#d85d85" :checked="moreForm.sexualActivity === 'true'" @change="handleSexualActivityChange" />
+        </view>
+        <view class="hc-sheet__footer">
+          <text v-if="formError" class="hc-error">{{ formError }}</text>
+          <button class="hc-primary" :disabled="healthStore.isSaving" @tap="saveMoreRecord">
+            {{ healthStore.isSaving ? '保存中…' : '保存更多' }}
+          </button>
+        </view>
       </view>
     </view>
   </page-shell>
@@ -319,7 +359,7 @@
 
 <script setup lang="ts">
 import Taro, { useDidShow } from '@tarojs/taro'
-import { computed, reactive, ref, watch } from 'vue'
+import { computed, nextTick, reactive, ref, watch } from 'vue'
 import LineIcon from '../../components/line-icon/index.vue'
 import PageShell from '../../components/page-shell/index.vue'
 import { TOOLBOX_ROUTE } from '../../constants/navigation'
@@ -328,6 +368,7 @@ import { ensureMainPageAccess } from '../../utils/auth-routing'
 import type {
   HealthCycleCalendarDay,
   HealthCycleCalendarPhase,
+  HealthCycleCalendarQuery,
   HealthCycleFlowColor,
   HealthCycleFlowLevel,
   HealthCyclePainLevel,
@@ -335,6 +376,14 @@ import type {
 } from '../../services/health-cycle'
 
 type SecondaryView = 'none' | 'trends' | 'settings'
+type SwiperChangeEvent = { detail: { current: number } }
+type MonthPickerChangeEvent = { detail: { value: string } }
+type SwitchChangeEvent = { detail: { value: boolean } }
+
+const SWIPER_ANIMATION_DURATION = 260
+const MONTH_WINDOW_RADIUS = 120
+const MONTH_WINDOW_EXTENSION = 120
+const MONTH_WINDOW_EDGE_THRESHOLD = 12
 
 const weekdays = ['一', '二', '三', '四', '五', '六', '日']
 const fallbackLegend: Array<{ key: HealthCycleCalendarPhase; label: string; colorToken: string }> = [
@@ -349,6 +398,12 @@ const healthStore = useHealthCycleStore()
 const todayValue = toDateOnly(new Date())
 const selectedDate = ref(todayValue)
 const calendarMonth = ref(toMonthStart(todayValue))
+const swiperCurrent = ref(MONTH_WINDOW_RADIUS)
+const swiperDuration = ref(SWIPER_ANIMATION_DURATION)
+const slideMonths = ref(createMonthWindow(calendarMonth.value))
+let swiperAnimating = false
+const initialCalendarLoading = ref(true)
+let hasBootstrapped = false
 const secondaryView = ref<SecondaryView>('none')
 const recordSheetOpen = ref(false)
 const moreSheetOpen = ref(false)
@@ -381,15 +436,8 @@ const monthTitle = computed(() => {
   const date = parseDateOnly(calendarMonth.value)
   return `${date.getFullYear()}年${date.getMonth() + 1}月`
 })
-const calendarWeeks = computed(() => {
-  const days = healthStore.calendarDays
-  const weeks: HealthCycleCalendarDay[][] = []
-  for (let index = 0; index < days.length; index += 7) {
-    weeks.push(days.slice(index, index + 7))
-  }
-  return weeks
-})
-const selectedDay = computed(() => healthStore.calendarDays.find(day => day.date === selectedDate.value) ?? null)
+const currentCalendar = computed(() => healthStore.getCachedCalendar(getCalendarQuery(calendarMonth.value)))
+const selectedDay = computed(() => currentCalendar.value?.days.find(day => day.date === selectedDate.value) ?? null)
 const selectedPrimaryAction = computed(() => selectedDay.value?.primaryAction ?? null)
 const selectedDateLabel = computed(() => formatHealthDate(selectedDate.value))
 const selectedPhaseLabel = computed(() => selectedDay.value?.cyclePhase?.label ?? phaseLabel(selectedDay.value?.phase))
@@ -403,6 +451,7 @@ const colorOptions = computed(() => healthStore.options?.flowColors ?? ['light_r
 const painOptions = computed(() => healthStore.options?.painLevels ?? ['none', 'mild', 'moderate', 'severe', 'extreme'])
 const moodOptions = computed(() => (healthStore.options?.moods ?? ['calm', 'good', 'tired', 'irritable', 'anxious']).slice(0, 5))
 const symptomOptions = computed(() => (healthStore.options?.symptoms ?? ['cramps', 'bloating', 'fatigue', 'headache']).slice(0, 6))
+const dischargeOptions = computed(() => healthStore.options?.dischargeTypes ?? ['none', 'dry', 'sticky', 'creamy', 'watery', 'egg_white'])
 
 watch(() => healthStore.settings, settings => {
   if (!settings) return
@@ -422,38 +471,162 @@ useDidShow(() => {
 
 async function loadCalendar () {
   const allowed = await ensureMainPageAccess()
-  if (!allowed) return
-  const range = getVisibleCalendarRange(calendarMonth.value)
+  if (!allowed) {
+    initialCalendarLoading.value = false
+    return
+  }
+  const query = getCalendarQuery(calendarMonth.value)
   try {
-    await healthStore.bootstrapCalendar({
-      startDate: range.startDate,
-      endDate: range.endDate,
-      selectedDate: selectedDate.value
-    })
+    if (hasBootstrapped) {
+      await healthStore.loadCalendar(query, { force: true })
+    } else {
+      const calendarRequest = healthStore.loadCalendar(query)
+      const metadataRequests = [
+        healthStore.loadOptions(),
+        healthStore.loadTrends(),
+        healthStore.loadSettings()
+      ]
+      void Promise.all(metadataRequests).catch(() => null)
+      await calendarRequest
+      hasBootstrapped = true
+    }
+    void prefetchAdjacentMonths(calendarMonth.value)
   } catch {
     return
+  } finally {
+    initialCalendarLoading.value = false
   }
 }
 
 function changeMonth (delta: number) {
-  const nextMonth = addMonths(calendarMonth.value, delta)
+  if (delta === 0 || swiperAnimating) return
+  const targetIndex = swiperCurrent.value + (delta > 0 ? 1 : -1)
+  if (targetIndex < 0 || targetIndex >= slideMonths.value.length) return
+  swiperAnimating = true
+  swiperCurrent.value = targetIndex
+}
+
+function handleSwiperChange (event: SwiperChangeEvent) {
+  const nextIndex = event.detail.current
+  const nextMonth = slideMonths.value[nextIndex]
+  if (!nextMonth) return
+  swiperCurrent.value = nextIndex
   calendarMonth.value = nextMonth
   selectedDate.value = clampSelectedDateToMonth(selectedDate.value, nextMonth)
-  void loadCalendar()
+  void activateCalendarMonth(nextMonth)
+  void prefetchAdjacentMonths(nextMonth)
+}
+
+function handleSwiperAnimationFinish (event: SwiperChangeEvent) {
+  swiperAnimating = false
+  void extendMonthWindowIfNeeded(event.detail.current)
 }
 
 function goToday () {
-  selectedDate.value = todayValue
-  calendarMonth.value = toMonthStart(todayValue)
-  void loadCalendar()
+  void jumpToMonth(toMonthStart(todayValue), todayValue)
+}
+
+function handleMonthPickerChange (event: MonthPickerChangeEvent) {
+  const pickerValue = event.detail.value.length === 7 ? `${event.detail.value}-01` : event.detail.value
+  void jumpToMonth(toMonthStart(pickerValue))
+}
+
+async function jumpToMonth (month: string, selectedValue = clampSelectedDateToMonth(selectedDate.value, month)) {
+  if (swiperAnimating) return
+  swiperAnimating = true
+  calendarMonth.value = month
+  selectedDate.value = selectedValue
+  swiperDuration.value = 0
+  slideMonths.value = createMonthWindow(month)
+  swiperCurrent.value = MONTH_WINDOW_RADIUS
+  await nextTick()
+  await waitForSwiperReset()
+  swiperDuration.value = SWIPER_ANIMATION_DURATION
+  swiperAnimating = false
+  void activateCalendarMonth(month)
+  void prefetchAdjacentMonths(month)
 }
 
 function selectDay (day: HealthCycleCalendarDay) {
   selectedDate.value = day.date
   if (!day.inCurrentMonth) {
-    calendarMonth.value = toMonthStart(day.date)
-    void loadCalendar()
+    changeMonth(day.date < calendarMonth.value ? -1 : 1)
   }
+}
+
+async function activateCalendarMonth (month: string) {
+  try {
+    await healthStore.loadCalendar(getCalendarQuery(month))
+  } catch {
+    return
+  }
+}
+
+async function prefetchAdjacentMonths (month: string) {
+  const previous = healthStore.prefetchCalendar(getCalendarQuery(addMonths(month, -1))).catch(() => null)
+  const next = healthStore.prefetchCalendar(getCalendarQuery(addMonths(month, 1))).catch(() => null)
+  await Promise.all([previous, next])
+}
+
+function calendarWeeksForMonth (month: string) {
+  const days = healthStore.getCachedCalendar(getCalendarQuery(month))?.days ?? []
+  const weeks: HealthCycleCalendarDay[][] = []
+  for (let index = 0; index < days.length; index += 7) {
+    weeks.push(days.slice(index, index + 7))
+  }
+  return weeks
+}
+
+function shouldRenderMonthSlide (slideIndex: number) {
+  return Math.abs(slideIndex - swiperCurrent.value) <= 1
+}
+
+function getCalendarQuery (month: string): HealthCycleCalendarQuery {
+  const range = getVisibleCalendarRange(month)
+  return {
+    startDate: range.startDate,
+    endDate: range.endDate,
+    selectedDate: clampSelectedDateToMonth(selectedDate.value, month)
+  }
+}
+
+function createMonthWindow (centerMonth: string) {
+  return Array.from(
+    { length: (MONTH_WINDOW_RADIUS * 2) + 1 },
+    (_, index) => addMonths(centerMonth, index - MONTH_WINDOW_RADIUS)
+  )
+}
+
+async function extendMonthWindowIfNeeded (currentIndex: number) {
+  if (currentIndex <= MONTH_WINDOW_EDGE_THRESHOLD) {
+    const firstMonth = slideMonths.value[0]
+    if (!firstMonth) return
+    const prependedMonths = Array.from(
+      { length: MONTH_WINDOW_EXTENSION },
+      (_, index) => addMonths(firstMonth, index - MONTH_WINDOW_EXTENSION)
+    )
+    swiperDuration.value = 0
+    slideMonths.value = [...prependedMonths, ...slideMonths.value]
+    swiperCurrent.value = currentIndex + MONTH_WINDOW_EXTENSION
+    await nextTick()
+    await waitForSwiperReset()
+    swiperDuration.value = SWIPER_ANIMATION_DURATION
+    return
+  }
+
+  if (currentIndex >= slideMonths.value.length - MONTH_WINDOW_EDGE_THRESHOLD - 1) {
+    const lastMonth = slideMonths.value[slideMonths.value.length - 1]
+    if (!lastMonth) return
+    const appendedMonths = Array.from(
+      { length: MONTH_WINDOW_EXTENSION },
+      (_, index) => addMonths(lastMonth, index + 1)
+    )
+    slideMonths.value = [...slideMonths.value, ...appendedMonths]
+  }
+}
+
+function waitForSwiperReset () {
+  return new Promise<void>(resolve => setTimeout(resolve, 34))
 }
 
 function toggleSecondary (view: SecondaryView) {
@@ -480,6 +653,7 @@ async function submitPrimaryAction () {
         targetPeriodId: action.targetPeriodId ?? undefined
       })
     }
+    void prefetchAdjacentMonths(calendarMonth.value)
     Taro.showToast({ title: '已更新', icon: 'success' })
   } catch (error) {
     Taro.showToast({ title: getErrorMessage(error), icon: 'none' })
@@ -527,6 +701,7 @@ async function saveMainRecord () {
       painLevel: mainForm.painLevel || undefined,
       note: mainForm.note.trim() || undefined
     })
+    void prefetchAdjacentMonths(calendarMonth.value)
     closeSheets()
     Taro.showToast({ title: '已记录', icon: 'success' })
   } catch (error) {
@@ -546,6 +721,7 @@ async function saveMoreRecord () {
       sexualActivity: moreForm.sexualActivity ? moreForm.sexualActivity === 'true' : undefined,
       bbt: moreForm.bbt ? parseRequiredNumber(moreForm.bbt, '基础体温') : undefined
     })
+    void prefetchAdjacentMonths(calendarMonth.value)
     closeSheets()
     Taro.showToast({ title: '已保存', icon: 'success' })
   } catch (error) {
@@ -583,8 +759,8 @@ function toggleSymptom (symptom: string) {
   moreForm.symptoms = [...moreForm.symptoms, symptom]
 }
 
-function toggleSexualActivity () {
-  moreForm.sexualActivity = moreForm.sexualActivity === 'true' ? '' : 'true'
+function handleSexualActivityChange (event: SwitchChangeEvent) {
+  moreForm.sexualActivity = event.detail.value ? 'true' : ''
 }
 
 async function submitSettings () {
@@ -600,6 +776,7 @@ async function submitSettings () {
         dailySummaryEnabled: settingsForm.dailySummaryEnabled
       }
     })
+    void prefetchAdjacentMonths(calendarMonth.value)
     Taro.showToast({ title: '已保存', icon: 'success' })
   } catch (error) {
     formError.value = getErrorMessage(error)
@@ -695,6 +872,18 @@ function symptomLabel (value: string) {
   return labels[value] ?? value
 }
 
+function dischargeLabel (value: string) {
+  const labels: Record<string, string> = {
+    none: '无',
+    dry: '干燥',
+    sticky: '黏稠',
+    creamy: '乳霜状',
+    watery: '水样',
+    egg_white: '蛋清样'
+  }
+  return labels[value] ?? value
+}
+
 function parseRequiredNumber (value: string, label: string) {
   const parsed = Number(value)
   if (!Number.isFinite(parsed) || parsed < 0) throw new Error(`请填写正确的${label}`)
@@ -761,49 +950,11 @@ function getErrorMessage (error: unknown) {
   padding: 28rpx 32rpx 56rpx;
 }
 
-.hc-hero,
 .hc-calendar,
 .hc-selected,
 .hc-panel {
   position: relative;
   padding: 30rpx;
-}
-
-.hc-hero {
-  display: flex;
-  align-items: center;
-  justify-content: space-between;
-  gap: 24rpx;
-}
-
-.hc-hero__copy {
-  display: flex;
-  min-width: 0;
-  flex: 1;
-  flex-direction: column;
-  gap: 10rpx;
-}
-
-.hc-hero__title {
-  color: var(--text);
-  font-size: 40rpx;
-  font-weight: 800;
-}
-
-.hc-hero__desc {
-  color: var(--text-secondary);
-  font-size: 24rpx;
-  line-height: 1.5;
-}
-
-.hc-hero__icon {
-  display: flex;
-  width: 104rpx;
-  height: 104rpx;
-  flex-shrink: 0;
-  align-items: center;
-  justify-content: center;
-  color: var(--primary);
 }
 
 .hc-calendar__toolbar,
@@ -826,13 +977,25 @@ function getErrorMessage (error: unknown) {
   gap: 18rpx;
 }
 
-.hc-calendar__title {
-  display: flex;
+.hc-calendar__picker {
   min-width: 0;
   flex: 1;
+}
+
+.hc-calendar__title {
+  display: flex;
+  width: 100%;
+  min-width: 0;
   flex-direction: column;
   align-items: center;
   gap: 6rpx;
+}
+
+.hc-calendar__month-row {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 8rpx;
 }
 
 .hc-calendar__month,
@@ -855,10 +1018,18 @@ function getErrorMessage (error: unknown) {
   height: 72rpx;
   align-items: center;
   justify-content: center;
-  border: 2rpx solid var(--border);
-  border-radius: 18rpx;
-  background: rgba(255, 255, 255, 0.72);
+  padding: 0;
+  border: 0;
+  background: transparent;
   color: var(--primary);
+}
+
+.hc-icon-btn::after {
+  border: 0;
+}
+
+.hc-icon--mirror {
+  transform: scaleX(-1);
 }
 
 .hc-calendar__quick {
@@ -866,8 +1037,7 @@ function getErrorMessage (error: unknown) {
   margin-top: 22rpx;
 }
 
-.hc-soft-btn,
-.hc-secondary {
+.hc-soft-btn {
   display: flex;
   min-height: 66rpx;
   align-items: center;
@@ -909,9 +1079,18 @@ function getErrorMessage (error: unknown) {
 
 .hc-month-grid {
   display: flex;
+  height: 100%;
   flex-direction: column;
   gap: 8rpx;
+}
+
+.hc-calendar__swiper {
+  height: 484rpx;
   margin-top: 12rpx;
+}
+
+.hc-month-grid--placeholder {
+  opacity: 0.55;
 }
 
 .hc-week-row {
@@ -931,21 +1110,24 @@ function getErrorMessage (error: unknown) {
 }
 
 .hc-day--period {
-  background: rgba(216, 93, 133, 0.22);
+  border-color: rgba(181, 40, 78, 0.18);
+  background: rgba(204, 54, 94, 0.3);
 }
 
 .hc-day--predicted_period {
-  background: rgba(216, 93, 133, 0.1);
-  border-color: rgba(216, 93, 133, 0.24);
+  border-color: rgba(196, 66, 105, 0.62);
+  border-style: dashed;
+  background: rgba(216, 93, 133, 0.06);
 }
 
 .hc-day--fertile_window {
-  background: rgba(247, 176, 86, 0.18);
+  background: rgba(240, 190, 82, 0.24);
 }
 
 .hc-day--ovulation {
-  background: rgba(247, 176, 86, 0.28);
-  border-color: rgba(197, 121, 40, 0.28);
+  border-color: rgba(119, 67, 148, 0.62);
+  background: rgba(143, 94, 167, 0.22);
+  box-shadow: inset 0 0 0 2rpx rgba(119, 67, 148, 0.1);
 }
 
 .hc-day--ordinary_reference {
@@ -956,8 +1138,14 @@ function getErrorMessage (error: unknown) {
   opacity: 0.48;
 }
 
+.hc-day--placeholder {
+  border-color: transparent;
+  background: rgba(255, 255, 255, 0.4);
+}
+
 .hc-day--selected {
   border-color: var(--primary);
+  border-style: solid;
   box-shadow: 0 0 0 4rpx rgba(216, 93, 133, 0.12);
 }
 
@@ -994,28 +1182,46 @@ function getErrorMessage (error: unknown) {
 }
 
 .hc-legend {
+  display: grid;
+  width: 100%;
+  grid-template-columns: repeat(5, minmax(0, 1fr));
+  gap: 8rpx;
   margin-top: 22rpx;
 }
 
 .hc-legend__item {
   display: flex;
+  min-width: 0;
   align-items: center;
+  justify-content: center;
   gap: 8rpx;
   color: var(--text-secondary);
-  font-size: 22rpx;
+  font-size: 21rpx;
+  white-space: nowrap;
 }
 
 .hc-legend__dot {
   width: 18rpx;
   height: 18rpx;
+  flex-shrink: 0;
   border-radius: 999rpx;
+  box-sizing: border-box;
 }
 
-.hc-legend__dot--period { background: #d85d85; }
-.hc-legend__dot--predicted_period { background: #f1a2bb; }
-.hc-legend__dot--fertile_window { background: #f0c777; }
-.hc-legend__dot--ovulation { background: #c57928; }
-.hc-legend__dot--ordinary_reference { background: #7bb276; }
+.hc-legend__dot--period { background: #cc365e; }
+.hc-legend__dot--predicted_period {
+  border: 3rpx dashed #c44269;
+  background: transparent;
+}
+.hc-legend__dot--fertile_window { background: #e2ad3f; }
+.hc-legend__dot--ovulation {
+  width: 16rpx;
+  height: 16rpx;
+  border-radius: 4rpx;
+  background: #8f5ea7;
+  transform: rotate(45deg);
+}
+.hc-legend__dot--ordinary_reference { background: #6fa56b; }
 
 .hc-state {
   display: flex;
@@ -1059,7 +1265,7 @@ function getErrorMessage (error: unknown) {
 }
 
 .hc-selected .hc-primary {
-  margin-top: 24rpx;
+  margin-top: 20rpx;
 }
 
 .hc-selected__hint {
@@ -1069,35 +1275,97 @@ function getErrorMessage (error: unknown) {
 }
 
 .hc-status {
-  display: flex;
-  flex-direction: column;
-  gap: 12rpx;
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
   margin-top: 24rpx;
-  padding: 20rpx;
-  border: 2rpx dashed var(--border);
-  border-radius: 18rpx;
-  background: rgba(255, 255, 255, 0.48);
+  padding-top: 12rpx;
+  border-top: 2rpx dashed var(--border);
 }
 
 .hc-status__row {
-  gap: 18rpx;
+  min-width: 0;
+  min-height: 84rpx;
+  flex-direction: column;
+  align-items: flex-start;
+  justify-content: center;
+  gap: 4rpx;
+  padding: 4rpx 16rpx 12rpx;
+  border-right: 2rpx solid var(--border);
   color: var(--text-secondary);
-  font-size: 24rpx;
+  font-size: 20rpx;
+  box-sizing: border-box;
 }
 
 .hc-status__row text:last-child {
+  display: block;
+  width: 100%;
   min-width: 0;
   color: var(--text);
+  overflow: hidden;
+  font-size: 23rpx;
+  font-weight: 700;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.hc-status__row:nth-child(3) {
+  border-right: 0;
+}
+
+.hc-status__row--wide {
+  min-height: 66rpx;
+  grid-column: 1 / -1;
+  flex-direction: row;
+  align-items: center;
+  justify-content: space-between;
+  gap: 18rpx;
+  padding: 12rpx 16rpx 2rpx;
+  border-top: 2rpx solid var(--border);
+  border-right: 0;
+}
+
+.hc-status__row--wide text:last-child {
+  width: auto;
+  flex: 1;
   text-align: right;
 }
 
 .hc-actions {
-  gap: 16rpx;
-  margin-top: 22rpx;
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 14rpx;
+  margin-top: 14rpx;
 }
 
-.hc-actions .hc-secondary {
-  flex: 1;
+.hc-record-btn {
+  display: flex;
+  width: 100%;
+  min-height: 76rpx;
+  align-items: center;
+  justify-content: center;
+  gap: 10rpx;
+  padding: 0 18rpx;
+  border: 2rpx solid var(--border);
+  border-radius: 16rpx;
+  background: var(--paper-warm);
+  color: var(--text-secondary);
+  font-size: 24rpx;
+  font-weight: 700;
+  box-sizing: border-box;
+}
+
+.hc-record-btn--main {
+  border-color: rgba(216, 93, 133, 0.28);
+  background: rgba(216, 93, 133, 0.1);
+  color: var(--primary);
+}
+
+.hc-record-btn::after {
+  border: 0;
+}
+
+.hc-selected__primary {
+  gap: 10rpx;
 }
 
 .hc-panel__head {
@@ -1231,19 +1499,145 @@ function getErrorMessage (error: unknown) {
 
 .hc-sheet {
   width: 100%;
-  max-height: 82vh;
+  max-height: 86vh;
   overflow-y: auto;
-  padding: 22rpx 32rpx 48rpx;
+  padding: 16rpx 32rpx 0;
   border-radius: 28rpx 28rpx 0 0;
   background: var(--surface);
   box-shadow: 0 -12rpx 30rpx rgba(78, 54, 67, 0.16);
+  box-sizing: border-box;
 }
 
 .hc-sheet__handle {
   width: 88rpx;
   height: 8rpx;
-  margin: 0 auto 24rpx;
+  margin: 0 auto 14rpx;
   border-radius: 999rpx;
   background: var(--border);
+}
+
+.hc-sheet__header,
+.hc-switch-field {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+}
+
+.hc-sheet__header {
+  min-height: 74rpx;
+  gap: 20rpx;
+}
+
+.hc-sheet__header > view {
+  min-width: 0;
+}
+
+.hc-sheet__date {
+  display: block;
+  margin: 6rpx 0 0 58rpx;
+  color: var(--text-secondary);
+  font-size: 22rpx;
+}
+
+.hc-sheet__close {
+  display: flex;
+  width: 72rpx;
+  height: 72rpx;
+  flex-shrink: 0;
+  align-items: center;
+  justify-content: center;
+  padding: 0;
+  border: 0;
+  background: transparent;
+  color: var(--text-secondary);
+}
+
+.hc-sheet__close::after,
+.hc-sheet .hc-chip::after {
+  border: 0;
+}
+
+.hc-sheet .hc-field {
+  margin-top: 20rpx;
+  padding-top: 20rpx;
+  border-top: 2rpx solid rgba(237, 206, 214, 0.72);
+}
+
+.hc-sheet .hc-field--first {
+  margin-top: 18rpx;
+  padding-top: 0;
+  border-top: 0;
+}
+
+.hc-sheet .hc-field--split {
+  gap: 14rpx;
+}
+
+.hc-sheet .hc-chips {
+  display: grid;
+  gap: 10rpx;
+}
+
+.hc-chips--five {
+  grid-template-columns: repeat(5, minmax(0, 1fr));
+}
+
+.hc-chips--three {
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+}
+
+.hc-sheet .hc-chip {
+  width: 100%;
+  min-height: 64rpx;
+  padding: 0 8rpx;
+  border-radius: 14rpx;
+  background: var(--paper-warm);
+  font-size: 21rpx;
+  white-space: nowrap;
+  box-sizing: border-box;
+}
+
+.hc-sheet .hc-chip--active {
+  border-color: rgba(216, 93, 133, 0.48);
+  background: rgba(216, 93, 133, 0.14);
+  box-shadow: inset 0 0 0 2rpx rgba(216, 93, 133, 0.06);
+}
+
+.hc-sheet .hc-input {
+  width: 100%;
+  background: var(--paper-warm);
+  box-sizing: border-box;
+}
+
+.hc-switch-field {
+  min-height: 82rpx;
+  margin-top: 20rpx;
+  padding: 18rpx 0 0;
+  border-top: 2rpx solid rgba(237, 206, 214, 0.72);
+}
+
+.hc-switch-field .hc-field__label {
+  margin-bottom: 4rpx;
+}
+
+.hc-switch-field__value {
+  display: block;
+  color: var(--text);
+  font-size: 23rpx;
+  font-weight: 700;
+}
+
+.hc-sheet__footer {
+  position: sticky;
+  bottom: 0;
+  z-index: 2;
+  margin: 24rpx -32rpx 0;
+  padding: 16rpx 32rpx calc(18rpx + env(safe-area-inset-bottom));
+  border-top: 2rpx solid var(--border);
+  background: var(--card);
+}
+
+.hc-sheet__footer .hc-error {
+  margin: 0 0 12rpx;
 }
 </style>

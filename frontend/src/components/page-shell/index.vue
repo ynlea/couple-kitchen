@@ -3,8 +3,11 @@
     <!-- 和纸胶带装饰条 -->
     <view class="washi-strip" />
 
-    <view v-if="props.showBack" class="app-shell__back" aria-label="返回" @tap="handleBack">
-      <line-icon name="arrow-left" size="54rpx" />
+    <view v-if="props.showBack" class="app-shell__header">
+      <view class="app-shell__back" aria-label="返回" @tap="handleBack">
+        <line-icon name="arrow-left" size="54rpx" />
+      </view>
+      <text v-if="props.backTitle" class="app-shell__back-title">{{ props.backTitle }}</text>
     </view>
 
     <scroll-view v-if="props.scrollable" :scroll-y="true" class="page-scroll">
@@ -35,10 +38,12 @@ const props = withDefaults(defineProps<{
   currentTab?: PrimaryTabKey
   scrollable?: boolean
   showBack?: boolean
+  backTitle?: string
   backFallbackUrl?: string
 }>(), {
   scrollable: true,
   showBack: false,
+  backTitle: '',
   backFallbackUrl: ''
 })
 
@@ -82,16 +87,33 @@ function handleBack () {
   padding-bottom: env(safe-area-inset-bottom);
 }
 
-.app-shell__back {
+.app-shell__header {
   position: absolute;
   left: 18rpx;
   top: calc(var(--status-safe-top) + 2rpx);
   z-index: 20;
   display: flex;
+  height: 92rpx;
+  align-items: center;
+  max-width: calc(100% - 180rpx);
+}
+
+.app-shell__back {
+  display: flex;
   width: 92rpx;
   height: 92rpx;
+  flex-shrink: 0;
   align-items: center;
   justify-content: center;
   color: var(--primary);
+}
+
+.app-shell__back-title {
+  overflow: hidden;
+  color: var(--text);
+  font-size: 32rpx;
+  font-weight: 800;
+  text-overflow: ellipsis;
+  white-space: nowrap;
 }
 </style>
