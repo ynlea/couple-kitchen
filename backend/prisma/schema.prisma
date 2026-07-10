@@ -95,6 +95,8 @@ model Household {
   healthCycleSettings      HealthCycleSettings?
   healthCyclePeriods       HealthCyclePeriod[]
   healthCycleDailyLogs     HealthCycleDailyLog[]
+  openApiKeys              OpenApiKey[]
+  openApiCallLogs          OpenApiCallLog[]
   createdAt                DateTime              @default(now()) @map("created_at")
   updatedAt                DateTime              @updatedAt @map("updated_at")
 
@@ -299,4 +301,41 @@ model UploadedObject {
 
   @@unique([bucket, objectKey])
   @@map("uploaded_objects")
+}
+
+model OpenApiKey {
+  id          String           @id @default(cuid())
+  householdId String           @map("household_id")
+  name        String
+  keyPrefix   String           @unique @map("key_prefix")
+  secretHash  String           @unique @map("secret_hash")
+  scopes      String[]         @default([])
+  isActive    Boolean          @default(true) @map("is_active")
+  lastUsedAt  DateTime?        @map("last_used_at")
+  revokedAt   DateTime?        @map("revoked_at")
+  household   Household        @relation(fields: [householdId], references: [id], onDelete: Cascade)
+  callLogs    OpenApiCallLog[]
+  createdAt   DateTime         @default(now()) @map("created_at")
+  updatedAt   DateTime         @updatedAt @map("updated_at")
+
+  @@index([householdId])
+  @@map("open_api_keys")
+}
+
+model OpenApiCallLog {
+  id          String     @id @default(cuid())
+  keyId       String     @map("key_id")
+  householdId String     @map("household_id")
+  method      String
+  path        String
+  statusCode  Int        @map("status_code")
+  durationMs  Int        @map("duration_ms")
+  requestId   String?    @map("request_id")
+  key         OpenApiKey @relation(fields: [keyId], references: [id], onDelete: Cascade)
+  household   Household  @relation(fields: [householdId], references: [id], onDelete: Cascade)
+  calledAt    DateTime   @default(now()) @map("called_at")
+
+  @@index([keyId, calledAt])
+  @@index([householdId, calledAt])
+  @@map("open_api_call_logs")
 }

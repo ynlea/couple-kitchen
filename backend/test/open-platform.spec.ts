@@ -1,0 +1,180 @@
+import { BadRequestException, UnauthorizedException } from '@nestjs/common'
+import { OpenApiKeyGuard } from '../src/open-platform/guards/open-api-key.guard'
+import { OpenPlatformKeyService } from '../src/open-platform/open-platform-key.service'
+import { PrismaService } from '../src/prisma/prisma.service'
+
+const originalEnv = { ...process.env }
+
+describe('OpenPlatformKeyService', () => {
+  afterEach(() => {
+    process.env = { ...originalEnv }
+    jest.useRealTimers()
+  })
+
+  it('creates a scoped Bearer API key and returns plaintext only in create response', async () => {
+    process.env.OPEN_API_KEY_PEPPER = 'test-pepper'
+    const createdAt = new Date('2026-07-10T08:00:00.000Z')
+    const prisma = {
+      openApiKey: {
+        create: jest.fn().mockImplementation(({ data }) => Promise.resolve({
+          id: 'key-1',
+          ...data,
+          isActive: true,
+          lastUsedAt: null,
+          revokedAt: null,
+          createdAt,
+          updatedAt: createdAt
+        }))
+      }
+    } as unknown as PrismaService
+    const service = new OpenPlatformKeyService(prisma)
+
+    const result = await service.createKey('household-1', {
+      name: 'Daily Agent',
+      scopes: ['health-cycle:read']
+    })
+
+    expect(result.openApiKey).toMatch(/^ck_live_[a-f0-9]{12}_[A-Za-z0-9_-]+$/)
+    expect(result).toEqual(expect.objectContaining({
+      id: 'key-1',
+      name: 'Daily Agent',
+      scopes: ['health-cycle:read'],
+      isActive: true,
+      lastUsedAt: null
+    }))
+    expect(result.keyPrefix).toBe(result.openApiKey.split('_').slice(0, 3).join('_'))
+    expect(prisma.openApiKey.create).toHaveBeenCalledWith({
+      data: expect.objectContaining({
+        householdId: 'household-1',
+        name: 'Daily Agent',
+        keyPrefix: result.keyPrefix,
+        scopes: ['health-cycle:read']
+      })
+    })
+    expect(prisma.openApiKey.create).toHaveBeenCalledWith({
+      data: expect.objectContaining({
+        secretHash: expect.not.stringContaining(result.openApiKey)
+      })
+    })
+  })
+
+  it('authenticates a valid Bearer API key and updates lastUsedAt', async () => {
+    process.env.OPEN_API_KEY_PEPPER = 'test-pepper'
+    const records = new Map<string, Record<string, unknown>>()
+    const prisma = {
+      openApiKey: {
+        create: jest.fn().mockImplementation(({ data }) => {
+          const record = {
+            id: 'key-1',
+            ...data,
+            isActive: true,
+            lastUsedAt: null,
+            revokedAt: null,
+            createdAt: new Date('2026-07-10T08:00:00.000Z'),
+            updatedAt: new Date('2026-07-10T08:00:00.000Z')
+          }
+          records.set(data.keyPrefix, record)
+          return Promise.resolve(record)
+        }),
+        findUnique: jest.fn().mockImplementation(({ where }) => {
+          return Promise.resolve(records.get(where.keyPrefix) ?? null)
+        }),
+        update: jest.fn().mockResolvedValue({})
+      }
+    } as unknown as PrismaService
+    const service = new OpenPlatformKeyService(prisma)
+    const created = await service.createKey('household-1', {
+      name: 'Daily Agent'
+    })
+
+    const result = await service.authenticate(created.openApiKey)
+
+    expect(result).toEqual({
+      keyId: 'key-1',
+      householdId: 'household-1',
+      scopes: ['health-cycle:read']
+    })
+    expect(prisma.openApiKey.update).toHaveBeenCalledWith({
+      where: { id: 'key-1' },
+      data: { lastUsedAt: expect.any(Date) }
+    })
+  })
+
+  it('rejects malformed, unknown, and revoked API keys', async () => {
+    process.env.OPEN_API_KEY_PEPPER = 'test-pepper'
+    const prisma = {
+      openApiKey: {
+        findUnique: jest.fn().mockResolvedValue({
+          id: 'key-1',
+          householdId: 'household-1',
+          keyPrefix: 'ck_live_123456789abc',
+          secretHash: 'not-the-received-hash',
+          scopes: ['health-cycle:read'],
+          isActive: false,
+          revokedAt: new Date()
+        }),
+        update: jest.fn()
+      }
+    } as unknown as PrismaService
+    const service = new OpenPlatformKeyService(prisma)
+
+    await expect(service.authenticate('bad-key')).rejects.toBeInstanceOf(UnauthorizedException)
+    await expect(service.authenticate('ck_live_123456789abc_secret')).rejects.toBeInstanceOf(UnauthorizedException)
+    expect(prisma.openApiKey.update).not.toHaveBeenCalled()
+  })
+
+  it('rejects invalid scopes during key creation', async () => {
+    const service = new OpenPlatformKeyService({} as PrismaService)
+
+    await expect(service.createKey('household-1', {
+      name: 'Daily Agent',
+      scopes: ['admin:write']
+    })).rejects.toBeInstanceOf(BadRequestException)
+  })
+})
+
+describe('OpenApiKeyGuard', () => {
+  it('attaches the authenticated Open Platform client for a valid bearer key', async () => {
+    const request = {
+      headers: {
+        authorization: 'Bearer ck_live_123456789abc_secret'
+      }
+    }
+    const keyService = {
+      authenticate: jest.fn().mockResolvedValue({
+        keyId: 'key-1',
+        householdId: 'household-1',
+        scopes: ['health-cycle:read']
+      })
+    } as unknown as OpenPlatformKeyService
+    const guard = new OpenApiKeyGuard(keyService)
+
+    await expect(guard.canActivate(createExecutionContext(request))).resolves.toBe(true)
+    expect(request).toEqual(expect.objectContaining({
+      currentOpenClient: {
+        keyId: 'key-1',
+        householdId: 'household-1',
+        scopes: ['health-cycle:read']
+      }
+    }))
+  })
+
+  it('rejects missing bearer credentials', async () => {
+    const guard = new OpenApiKeyGuard({
+      authenticate: jest.fn()
+    } as unknown as OpenPlatformKeyService)
+
+    await expect(guard.canActivate(createExecutionContext({
+      headers: {}
+    }))).rejects.toBeInstanceOf(UnauthorizedException)
+  })
+})
+
+function createExecutionContext (request: unknown) {
+  return {
+    switchToHttp: () => ({
+      getRequest: () => request
+    })
+  } as never
+}
+

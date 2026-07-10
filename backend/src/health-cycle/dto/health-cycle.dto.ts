@@ -658,6 +658,47 @@ export class HealthCycleDateActionDto {
   disabledReason: string | null
 }
 
+export type HealthCyclePhaseKey =
+  'menstrual' |
+  'follicular' |
+  'fertile_window' |
+  'ovulation' |
+  'luteal' |
+  'premenstrual' |
+  'predicted_period' |
+  'delayed'
+
+export class HealthCyclePhaseDto {
+  @ApiProperty({
+    enum: [
+      'menstrual',
+      'follicular',
+      'fertile_window',
+      'ovulation',
+      'luteal',
+      'premenstrual',
+      'predicted_period',
+      'delayed'
+    ]
+  })
+  key: HealthCyclePhaseKey
+
+  @ApiProperty()
+  label: string
+
+  @ApiProperty({ nullable: true })
+  cycleDay: number | null
+
+  @ApiProperty()
+  description: string
+
+  @ApiProperty({ nullable: true })
+  startDate: string | null
+
+  @ApiProperty({ nullable: true })
+  endDate: string | null
+}
+
 export class HealthCycleCalendarDayDto {
   @ApiProperty({ example: '2026-07-09' })
   date: string
@@ -667,6 +708,9 @@ export class HealthCycleCalendarDayDto {
 
   @ApiProperty({ enum: ['period', 'predicted_period', 'fertile_window', 'ovulation', 'ordinary_reference'] })
   phase: 'period' | 'predicted_period' | 'fertile_window' | 'ovulation' | 'ordinary_reference'
+
+  @ApiProperty({ type: HealthCyclePhaseDto, nullable: true })
+  cyclePhase: HealthCyclePhaseDto | null
 
   @ApiProperty()
   isToday: boolean

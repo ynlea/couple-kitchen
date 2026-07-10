@@ -187,8 +187,20 @@ describe('HealthCycleService vNext', () => {
       label: '月经来了'
     }))
     expect(result.days.find(day => day.date === '2026-07-09')).toEqual(expect.objectContaining({
+      cyclePhase: expect.objectContaining({
+        key: 'follicular',
+        label: '卵泡期',
+        cycleDay: 9
+      }),
       hasDailyLog: true,
       dailyLog: expect.objectContaining({ logDate: '2026-07-09' })
+    }))
+    expect(result.days.find(day => day.date === '2026-07-12')).toEqual(expect.objectContaining({
+      cyclePhase: expect.objectContaining({
+        key: 'fertile_window',
+        label: '易孕期',
+        cycleDay: 12
+      })
     }))
   })
 
@@ -286,6 +298,58 @@ describe('HealthCycleService vNext', () => {
 
     expect(verificationSql).toContain('period_households_without_settings')
     expect(verificationSql).toContain('LEFT JOIN health_cycle_settings')
+  })
+
+  it('returns a household-scoped daily briefing for Open Platform reads without creating settings', async () => {
+    const prisma = {
+      healthCycleSettings: {
+        findUnique: jest.fn().mockResolvedValue(null),
+        create: jest.fn()
+      },
+      healthCyclePeriod: {
+        findMany: jest.fn().mockResolvedValue([
+          createPeriod({
+            startDate: new Date('2026-07-01T00:00:00.000Z'),
+            endDate: new Date('2026-07-05T00:00:00.000Z')
+          })
+        ])
+      },
+      healthCycleDailyLog: {
+        findUnique: jest.fn().mockResolvedValue(null),
+        findFirst: jest.fn().mockResolvedValue(null),
+        findMany: jest.fn().mockResolvedValue([])
+      }
+    } as unknown as PrismaService
+    const service = new HealthCycleService(prisma, createSessionService('owner'))
+
+    const result = await service.getDailyBriefingForHousehold('household-open', '2026-07-10')
+
+    expect(result).toEqual(expect.objectContaining({
+      date: '2026-07-10',
+      recording: expect.objectContaining({
+        todayRecorded: false
+      }),
+      summary: expect.objectContaining({
+        mode: HealthCycleMode.period,
+        cycleDay: 10,
+        phase: 'follicular',
+        phaseLabel: '卵泡期',
+        cyclePhase: expect.objectContaining({
+          key: 'follicular',
+          label: '卵泡期',
+          cycleDay: 10
+        })
+      })
+    }))
+    expect(prisma.healthCycleSettings.create).not.toHaveBeenCalled()
+    expect(prisma.healthCycleDailyLog.findUnique).toHaveBeenCalledWith({
+      where: {
+        householdId_logDate: {
+          householdId: 'household-open',
+          logDate: new Date('2026-07-10T00:00:00.000Z')
+        }
+      }
+    })
   })
 })
 

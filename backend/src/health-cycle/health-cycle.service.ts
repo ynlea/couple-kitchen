@@ -3,6 +3,7 @@ import {
   HealthCycleDailyLog,
   HealthCycleFlowColor,
   HealthCycleFlowLevel,
+  HealthCycleMode,
   HealthCyclePainLevel,
   HealthCyclePeriod,
   HealthCyclePeriodSource,
@@ -22,6 +23,8 @@ import {
   HealthCycleDailyLogResponseDto,
   HealthCycleDateActionDto,
   HealthCycleForecastResponseDto,
+  HealthCyclePhaseDto,
+  HealthCyclePhaseKey,
   HealthCyclePeriodResponseDto,
   HealthCyclePeriodEventDto,
   HealthCyclePeriodEventResponseDto,
@@ -42,6 +45,7 @@ const DATE_PATTERN = /^\d{4}-\d{2}-\d{2}$/
 const MILLISECONDS_PER_DAY = 86400000
 const ALGORITHM_VERSION = 'internal-v1'
 const PERIOD_END_EDIT_WINDOW_DAYS = 5
+const PREMENSTRUAL_WINDOW_DAYS = 6
 const FLOW_LEVEL_OPTIONS = [
   HealthCycleFlowLevel.very_light,
   HealthCycleFlowLevel.light,
@@ -308,6 +312,7 @@ export class HealthCycleService {
         date: day.value,
         inCurrentMonth: day.year === selected.year && day.month === selected.month,
         phase: this.resolveCalendarPhase(day, period, forecast),
+        cyclePhase: this.resolveCyclePhase(day, period, forecast),
         isToday: day.value === today.value,
         isSelectedDefault: day.value === selected.value,
         hasDailyLog: log !== null,
@@ -661,7 +666,8 @@ export class HealthCycleService {
 
   async getTrends (userId: string): Promise<HealthCycleTrendsResponseDto> {
     const membership = await this.getCurrentMembershipOrThrow(userId)
-    return this.getTrendsForHousehold(membership.householdId, userId)
+    const settings = await this.getOrCreateSettings(membership.householdId, userId)
+    return this.getTrendsForHousehold(membership.householdId, this.getBusinessDate(undefined, settings.timezone), settings)
   }
 
   async getDailyBriefing (
@@ -670,13 +676,29 @@ export class HealthCycleService {
   ): Promise<DailyBriefingResponseDto> {
     const membership = await this.getCurrentMembershipOrThrow(userId)
     const settings = await this.getOrCreateSettings(membership.householdId, userId)
+    return this.buildDailyBriefingForHousehold(membership.householdId, settings, dateInput)
+  }
+
+  async getDailyBriefingForHousehold (
+    householdId: string,
+    dateInput?: string
+  ): Promise<DailyBriefingResponseDto> {
+    const settings = await this.getSettingsForHouseholdOrDefault(householdId)
+    return this.buildDailyBriefingForHousehold(householdId, settings, dateInput)
+  }
+
+  private async buildDailyBriefingForHousehold (
+    householdId: string,
+    settings: HealthCycleSettings,
+    dateInput?: string
+  ): Promise<DailyBriefingResponseDto> {
     const today = this.parseDateOnly(dateInput ?? this.getBusinessDate(undefined, settings.timezone).value, 'date')
-    const periods = await this.findPeriods(membership.householdId)
+    const periods = await this.findPeriods(householdId)
     const forecast = this.buildHouseholdForecast(settings, periods)
     const todayLog = await this.prisma.healthCycleDailyLog.findUnique({
       where: {
         householdId_logDate: {
-          householdId: membership.householdId,
+          householdId,
           logDate: this.toUtcDate(today)
         }
       }
@@ -693,10 +715,11 @@ export class HealthCycleService {
     const upcoming = forecast
       ? this.buildUpcomingReminders(forecast, this.normalizeReminderSettings(settings.reminders), today, 14).slice(0, 5)
       : []
-    const trends = await this.getTrendsForHousehold(membership.householdId, userId, today)
-    const weightSummary = await this.getWeightSummaryForHousehold(membership.householdId, today)
+    const trends = await this.getTrendsForHousehold(householdId, today, settings)
+    const weightSummary = await this.getWeightSummaryForHousehold(householdId, today)
     const primaryReminder = this.selectPrimaryReminder(remindersToday)
-    const cycleDay = forecast ? Math.max(today.epochDay - this.parseDateOnly(forecast.currentPeriodStart, 'startDate').epochDay + 1, 1) : null
+    const cyclePhase = this.resolveCyclePhase(today, null, forecast)
+    const cycleDay = cyclePhase?.cycleDay ?? null
 
     return {
       date: today.value,
@@ -704,6 +727,10 @@ export class HealthCycleService {
       summary: {
         mode: settings.mode,
         cycleDay,
+        phase: cyclePhase?.key ?? null,
+        phaseLabel: cyclePhase?.label ?? null,
+        phaseDescription: cyclePhase?.description ?? null,
+        cyclePhase,
         todayLog: todayLog ? this.toDailyLogResponse(todayLog) : null,
         nextPeriodStart: forecast?.nextPeriodStart ?? null,
         ovulationDate: forecast?.ovulationDate ?? null,
@@ -758,6 +785,32 @@ export class HealthCycleService {
         lastUpdatedByUserId: userId
       }
     })
+  }
+
+  private async getSettingsForHouseholdOrDefault (householdId: string): Promise<HealthCycleSettings> {
+    const settings = await this.prisma.healthCycleSettings.findUnique({
+      where: { householdId }
+    })
+
+    return settings ?? this.createDefaultSettingsSnapshot(householdId)
+  }
+
+  private createDefaultSettingsSnapshot (householdId: string): HealthCycleSettings {
+    const now = new Date(0)
+
+    return {
+      id: 'default-health-cycle-settings',
+      householdId,
+      mode: HealthCycleMode.period,
+      timezone: BUSINESS_TIMEZONE,
+      averageCycleDays: 28,
+      averagePeriodDays: 5,
+      smartPredictionEnabled: true,
+      reminders: DEFAULT_REMINDERS as unknown as Prisma.JsonValue,
+      lastUpdatedByUserId: null,
+      createdAt: now,
+      updatedAt: now
+    }
   }
 
   private async findPeriods (householdId: string) {
@@ -906,10 +959,9 @@ export class HealthCycleService {
 
   private async getTrendsForHousehold (
     householdId: string,
-    userId: string,
-    today = this.getBusinessDate()
+    today: BusinessDate,
+    settings: HealthCycleSettings
   ): Promise<HealthCycleTrendsResponseDto> {
-    const settings = await this.getOrCreateSettings(householdId, userId)
     const [periods, logs] = await Promise.all([
       this.findPeriods(householdId),
       this.prisma.healthCycleDailyLog.findMany({
@@ -1321,6 +1373,105 @@ export class HealthCycleService {
       return this.addDays(this.parseDateOnly(this.formatDateOnly(next.startDate), 'startDate'), -1)
     }
     return this.addDays(start, Math.max(settings.averagePeriodDays, 1) - 1)
+  }
+
+  private resolveCyclePhase (
+    day: BusinessDate,
+    period: HealthCyclePeriod | null,
+    forecast: ForecastSnapshot | null
+  ): HealthCyclePhaseDto | null {
+    if (period) {
+      const start = this.parseDateOnly(this.formatDateOnly(period.startDate), 'startDate')
+      const end = period.endDate
+        ? this.parseDateOnly(this.formatDateOnly(period.endDate), 'endDate')
+        : this.addDays(start, Math.max(period.periodDays, 1) - 1)
+      return this.cyclePhase(
+        'menstrual',
+        Math.max(day.epochDay - start.epochDay + 1, 1),
+        start,
+        end
+      )
+    }
+
+    if (!forecast) {
+      return null
+    }
+
+    const currentStart = this.parseDateOnly(forecast.currentPeriodStart, 'currentPeriodStart')
+    const currentPeriodEnd = this.parseDateOnly(forecast.currentPeriodEnd, 'currentPeriodEnd')
+    const nextPeriodStart = this.parseDateOnly(forecast.nextPeriodStart, 'nextPeriodStart')
+    const nextPeriodEnd = this.parseDateOnly(forecast.nextPeriodEnd, 'nextPeriodEnd')
+    const ovulation = this.parseDateOnly(forecast.ovulationDate, 'ovulationDate')
+    const fertileStart = this.parseDateOnly(forecast.fertileWindowStart, 'fertileWindowStart')
+    const fertileEnd = this.parseDateOnly(forecast.fertileWindowEnd, 'fertileWindowEnd')
+    const follicularStart = this.parseDateOnly(forecast.follicularPhaseStart, 'follicularPhaseStart')
+    const follicularEnd = this.parseDateOnly(forecast.follicularPhaseEnd, 'follicularPhaseEnd')
+    const lutealStart = this.parseDateOnly(forecast.lutealPhaseStart, 'lutealPhaseStart')
+    const premenstrualStart = this.addDays(nextPeriodStart, -PREMENSTRUAL_WINDOW_DAYS)
+    const currentCycleDay = Math.max(day.epochDay - currentStart.epochDay + 1, 1)
+
+    if (currentStart.epochDay <= day.epochDay && day.epochDay <= currentPeriodEnd.epochDay) {
+      return this.cyclePhase('menstrual', currentCycleDay, currentStart, currentPeriodEnd)
+    }
+    if (nextPeriodStart.epochDay <= day.epochDay && day.epochDay <= nextPeriodEnd.epochDay) {
+      return this.cyclePhase('predicted_period', day.epochDay - nextPeriodStart.epochDay + 1, nextPeriodStart, nextPeriodEnd)
+    }
+    if (day.epochDay > nextPeriodEnd.epochDay) {
+      return this.cyclePhase('delayed', null, nextPeriodStart, null)
+    }
+    if (day.epochDay === ovulation.epochDay) {
+      return this.cyclePhase('ovulation', currentCycleDay, ovulation, ovulation)
+    }
+    if (fertileStart.epochDay <= day.epochDay && day.epochDay <= fertileEnd.epochDay) {
+      return this.cyclePhase('fertile_window', currentCycleDay, fertileStart, fertileEnd)
+    }
+    if (follicularStart.epochDay <= day.epochDay && day.epochDay <= follicularEnd.epochDay) {
+      return this.cyclePhase('follicular', currentCycleDay, follicularStart, follicularEnd)
+    }
+    if (premenstrualStart.epochDay <= day.epochDay && day.epochDay < nextPeriodStart.epochDay) {
+      return this.cyclePhase('premenstrual', currentCycleDay, premenstrualStart, this.addDays(nextPeriodStart, -1))
+    }
+    if (lutealStart.epochDay <= day.epochDay && day.epochDay < premenstrualStart.epochDay) {
+      return this.cyclePhase('luteal', currentCycleDay, lutealStart, this.addDays(premenstrualStart, -1))
+    }
+    return this.cyclePhase('follicular', currentCycleDay, follicularStart, follicularEnd)
+  }
+
+  private cyclePhase (
+    key: HealthCyclePhaseKey,
+    cycleDay: number | null,
+    start: BusinessDate | null,
+    end: BusinessDate | null
+  ): HealthCyclePhaseDto {
+    const labels: Record<HealthCyclePhaseKey, string> = {
+      menstrual: '月经期',
+      follicular: '卵泡期',
+      fertile_window: '易孕期',
+      ovulation: '排卵日',
+      luteal: '黄体期',
+      premenstrual: '经前期',
+      predicted_period: '预计经期',
+      delayed: '推迟观察'
+    }
+    const descriptions: Record<HealthCyclePhaseKey, string> = {
+      menstrual: cycleDay ? `今天是月经期第${cycleDay}天，注意休息和保暖。` : '当前处于月经期。',
+      follicular: cycleDay ? `今天是周期第${cycleDay}天，处于卵泡期。` : '当前处于卵泡期。',
+      fertile_window: cycleDay ? `今天是周期第${cycleDay}天，处于易孕期。` : '当前处于易孕期。',
+      ovulation: cycleDay ? `今天是周期第${cycleDay}天，预计为排卵日。` : '今天预计为排卵日。',
+      luteal: cycleDay ? `今天是周期第${cycleDay}天，处于黄体期。` : '当前处于黄体期。',
+      premenstrual: cycleDay ? `今天是周期第${cycleDay}天，处于经前期。` : '当前处于经前期。',
+      predicted_period: cycleDay ? `预计进入下一轮月经期第${cycleDay}天。` : '预计进入下一轮月经期。',
+      delayed: '预计经期已过，当前进入推迟观察。'
+    }
+
+    return {
+      key,
+      label: labels[key],
+      cycleDay,
+      description: descriptions[key],
+      startDate: start?.value ?? null,
+      endDate: end?.value ?? null
+    }
   }
 
   private resolveCalendarPhase (

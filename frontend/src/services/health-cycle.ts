@@ -7,6 +7,7 @@ export type HealthCyclePainLevel = 'none' | 'mild' | 'moderate' | 'severe' | 'ex
 export type HealthCyclePeriodSource = 'manual' | 'imported' | 'predicted'
 export type ConfidenceLevel = 'low' | 'medium' | 'high'
 export type HealthCycleCalendarPhase = 'period' | 'predicted_period' | 'fertile_window' | 'ovulation' | 'ordinary_reference'
+export type HealthCyclePhaseKey = 'menstrual' | 'follicular' | 'fertile_window' | 'ovulation' | 'luteal' | 'premenstrual' | 'predicted_period' | 'delayed'
 export type HealthCycleDateActionType = 'create_period_start' | 'update_next_period_start' | 'update_previous_period_end' | 'close_open_period' | 'none'
 
 export interface HealthCycleReminders {
@@ -105,12 +106,22 @@ export interface HealthCycleCalendarDay {
   date: string
   inCurrentMonth: boolean
   phase: HealthCycleCalendarPhase
+  cyclePhase: HealthCyclePhase | null
   isToday: boolean
   isSelectedDefault: boolean
   hasDailyLog: boolean
   periodId: string | null
   dailyLog: HealthCycleDailyLogResponse | null
   primaryAction: HealthCycleDateAction
+}
+
+export interface HealthCyclePhase {
+  key: HealthCyclePhaseKey
+  label: string
+  cycleDay: number | null
+  description: string
+  startDate: string | null
+  endDate: string | null
 }
 
 export interface HealthCycleCalendarLegendItem {

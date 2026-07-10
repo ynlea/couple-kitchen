@@ -392,7 +392,7 @@ const calendarWeeks = computed(() => {
 const selectedDay = computed(() => healthStore.calendarDays.find(day => day.date === selectedDate.value) ?? null)
 const selectedPrimaryAction = computed(() => selectedDay.value?.primaryAction ?? null)
 const selectedDateLabel = computed(() => formatHealthDate(selectedDate.value))
-const selectedPhaseLabel = computed(() => phaseLabel(selectedDay.value?.phase))
+const selectedPhaseLabel = computed(() => selectedDay.value?.cyclePhase?.label ?? phaseLabel(selectedDay.value?.phase))
 const primaryActionLabel = computed(() => {
   if (!selectedPrimaryAction.value) return '选择日期'
   if (healthStore.isSaving) return '保存中…'

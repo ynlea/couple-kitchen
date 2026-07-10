@@ -6,6 +6,7 @@ import { HealthCycleService } from './health-cycle.service'
 @Module({
   imports: [AuthModule],
   controllers: [HealthCycleController],
-  providers: [HealthCycleService]
+  providers: [HealthCycleService],
+  exports: [HealthCycleService]
 })
 export class HealthCycleModule {}
