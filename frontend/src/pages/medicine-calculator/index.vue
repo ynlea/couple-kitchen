@@ -1,17 +1,12 @@
 <template>
-  <page-shell show-back :back-fallback-url="DISCOVER_ROUTE" :scrollable="false">
-    <view class="medicine-page">
-      <view class="mc-hero journal-card">
-        <view class="washi-strip" />
-        <view class="mc-hero__text">
-          <text class="mc-hero__title">用药计算器</text>
-          <text class="mc-hero__desc">按库存估算用量，算好要补多少。</text>
-        </view>
-        <view class="mc-hero__add" @tap="openCreateForm">
-          <line-icon name="plus" size="54rpx" />
-        </view>
-      </view>
+  <page-shell show-back back-title="用药计算器" :back-fallback-url="DISCOVER_ROUTE" :scrollable="false">
+    <template #headerAction>
+      <button class="mc-header-add" aria-label="添加药品" @tap="openCreateForm">
+        <line-icon name="plus" size="46rpx" />
+      </button>
+    </template>
 
+    <view class="medicine-page">
       <view class="mc-purchase-bar" @tap="goToPurchaseList">
         <view class="mc-purchase-bar__bg" />
         <line-icon name="cart" size="36rpx" deco />
@@ -53,67 +48,69 @@
       </view>
     </view>
 
-    <view v-if="formMode" class="mc-overlay" @tap="closeForm">
-      <view class="mc-sheet journal-card" @tap.stop>
-        <view class="washi-strip" />
-        <view class="mc-sheet__close" @tap.stop="closeForm">
-          <line-icon name="close" size="54rpx" />
+    <template #floating>
+      <view v-if="formMode" class="mc-overlay" @tap="closeForm">
+        <view class="mc-sheet journal-card" @tap.stop>
+          <view class="washi-strip" />
+          <view class="mc-sheet__close" @tap.stop="closeForm">
+            <line-icon name="close" size="54rpx" />
+          </view>
+          <view class="mc-sheet__head">
+            <text class="mc-sheet__title">{{ formTitle }}</text>
+          </view>
+
+          <template v-if="formMode === 'adjust'">
+            <text class="mc-sheet__hint">当前估算剩余 {{ selectedMedicine ? formatQuantity(selectedMedicine.estimatedRemainingQuantity) : '0' }} {{ selectedMedicine?.unitLabel }}</text>
+            <view class="mc-field">
+              <text class="mc-field__label">直接填写现在实际剩余</text>
+              <input v-model="adjustForm.actualRemainingQuantity" class="mc-field__input" type="digit" placeholder="例如 34" />
+            </view>
+            <view class="mc-field mc-field--split">
+              <view>
+                <text class="mc-field__label">新增盒数</text>
+                <input v-model="adjustForm.addedBoxes" class="mc-field__input" type="digit" placeholder="0" />
+              </view>
+              <view>
+                <text class="mc-field__label">新增零散{{ selectedMedicine?.unitLabel || '片' }}</text>
+                <input v-model="adjustForm.addedUnits" class="mc-field__input" type="digit" placeholder="0" />
+              </view>
+            </view>
+          </template>
+
+          <template v-else>
+            <view class="mc-field">
+              <text class="mc-field__label">药名</text>
+              <input v-model="medicineForm.name" class="mc-field__input" maxlength="80" placeholder="例如 维生素" />
+            </view>
+            <view class="mc-field mc-field--split">
+              <view>
+                <text class="mc-field__label">单位</text>
+                <input v-model="medicineForm.unitLabel" class="mc-field__input" maxlength="8" placeholder="片" />
+              </view>
+              <view>
+                <text class="mc-field__label">一盒数量</text>
+                <input v-model="medicineForm.unitsPerBox" class="mc-field__input" type="digit" placeholder="24" />
+              </view>
+            </view>
+            <view class="mc-field mc-field--split">
+              <view>
+                <text class="mc-field__label">当前剩余</text>
+                <input v-model="medicineForm.baselineRemainingQuantity" class="mc-field__input" type="digit" placeholder="20" />
+              </view>
+              <view>
+                <text class="mc-field__label">每天消耗</text>
+                <input v-model="medicineForm.dailyConsumptionQuantity" class="mc-field__input" type="digit" placeholder="1" />
+              </view>
+            </view>
+          </template>
+
+          <text v-if="formError" class="mc-sheet__error">{{ formError }}</text>
+          <button class="mc-sheet__submit" :disabled="medicineStore.isSaving" @tap="submitForm">
+            {{ medicineStore.isSaving ? '保存中…' : '保存' }}
+          </button>
         </view>
-        <view class="mc-sheet__head">
-          <text class="mc-sheet__title">{{ formTitle }}</text>
-        </view>
-
-        <template v-if="formMode === 'adjust'">
-          <text class="mc-sheet__hint">当前估算剩余 {{ selectedMedicine ? formatQuantity(selectedMedicine.estimatedRemainingQuantity) : '0' }} {{ selectedMedicine?.unitLabel }}</text>
-          <view class="mc-field">
-            <text class="mc-field__label">直接填写现在实际剩余</text>
-            <input v-model="adjustForm.actualRemainingQuantity" class="mc-field__input" type="digit" placeholder="例如 34" />
-          </view>
-          <view class="mc-field mc-field--split">
-            <view>
-              <text class="mc-field__label">新增盒数</text>
-              <input v-model="adjustForm.addedBoxes" class="mc-field__input" type="digit" placeholder="0" />
-            </view>
-            <view>
-              <text class="mc-field__label">新增零散{{ selectedMedicine?.unitLabel || '片' }}</text>
-              <input v-model="adjustForm.addedUnits" class="mc-field__input" type="digit" placeholder="0" />
-            </view>
-          </view>
-        </template>
-
-        <template v-else>
-          <view class="mc-field">
-            <text class="mc-field__label">药名</text>
-            <input v-model="medicineForm.name" class="mc-field__input" maxlength="80" placeholder="例如 维生素" />
-          </view>
-          <view class="mc-field mc-field--split">
-            <view>
-              <text class="mc-field__label">单位</text>
-              <input v-model="medicineForm.unitLabel" class="mc-field__input" maxlength="8" placeholder="片" />
-            </view>
-            <view>
-              <text class="mc-field__label">一盒数量</text>
-              <input v-model="medicineForm.unitsPerBox" class="mc-field__input" type="digit" placeholder="24" />
-            </view>
-          </view>
-          <view class="mc-field mc-field--split">
-            <view>
-              <text class="mc-field__label">当前剩余</text>
-              <input v-model="medicineForm.baselineRemainingQuantity" class="mc-field__input" type="digit" placeholder="20" />
-            </view>
-            <view>
-              <text class="mc-field__label">每天消耗</text>
-              <input v-model="medicineForm.dailyConsumptionQuantity" class="mc-field__input" type="digit" placeholder="1" />
-            </view>
-          </view>
-        </template>
-
-        <text v-if="formError" class="mc-sheet__error">{{ formError }}</text>
-        <button class="mc-sheet__submit" :disabled="medicineStore.isSaving" @tap="submitForm">
-          {{ medicineStore.isSaving ? '保存中…' : '保存' }}
-        </button>
       </view>
-    </view>
+    </template>
   </page-shell>
 </template>
 
@@ -164,7 +161,7 @@ function updateListHeight () {
     const safeAreaBottom = systemInfo.safeArea
       ? Math.max(0, systemInfo.screenHeight - systemInfo.safeArea.bottom)
       : 0
-    const fixedHeaderRpx = 412
+    const fixedHeaderRpx = 240
     const nextHeight = systemInfo.windowHeight - statusBarHeight - safeAreaBottom - (fixedHeaderRpx * rpxRatio)
     listHeight.value = Math.max(260, Math.floor(nextHeight))
   } catch {
@@ -323,48 +320,24 @@ function confirmArchive (medicine: MedicineView) {
   padding: 28rpx 32rpx 0;
 }
 
-.mc-hero {
-  position: relative;
-  overflow: hidden;
+.mc-header-add {
   display: flex;
-  flex-shrink: 0;
-  align-items: center;
-  justify-content: space-between;
-  gap: 24rpx;
-  padding: 32rpx;
-}
-
-.mc-hero__text {
-  display: flex;
-  min-width: 0;
-  flex-direction: column;
-  gap: 8rpx;
-}
-
-.mc-hero__title {
-  color: var(--text);
-  font-size: 38rpx;
-  font-weight: 800;
-}
-
-.mc-hero__desc {
-  color: var(--text-secondary);
-  font-size: 23rpx;
-  line-height: 1.45;
-}
-
-.mc-hero__add,
-.mc-sheet__close {
-  display: flex;
+  width: 76rpx;
+  height: 76rpx;
   flex-shrink: 0;
   align-items: center;
   justify-content: center;
+  margin: 0 20rpx 0 12rpx;
+  padding: 0;
+  border: 0;
+  border-radius: 50%;
+  background: var(--primary-bg);
   color: var(--primary);
+  line-height: 1;
 }
 
-.mc-hero__add {
-  width: 96rpx;
-  height: 96rpx;
+.mc-header-add::after {
+  border: 0;
 }
 
 .mc-purchase-bar {
@@ -374,7 +347,6 @@ function confirmArchive (medicine: MedicineView) {
   flex-shrink: 0;
   align-items: center;
   gap: 12rpx;
-  margin-top: 24rpx;
   padding: 22rpx 24rpx;
   border: 2rpx solid var(--border);
   border-radius: 18rpx 28rpx 28rpx 18rpx;
@@ -493,8 +465,13 @@ function confirmArchive (medicine: MedicineView) {
   top: 12rpx;
   right: 14rpx;
   z-index: 10;
+  display: flex;
   width: 92rpx;
   height: 92rpx;
+  flex-shrink: 0;
+  align-items: center;
+  justify-content: center;
+  color: var(--primary);
 }
 
 .mc-sheet__hint,

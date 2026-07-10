@@ -1,13 +1,14 @@
 <template>
-  <view :class="['app-shell', themeClass, props.showBack ? 'app-shell--with-back' : '', props.currentTab ? '' : 'app-shell--without-tab']" :style="shellStyle">
+  <view :class="['app-shell', themeClass, hasHeader ? 'app-shell--with-header' : '', props.showBack ? 'app-shell--with-back' : '', props.currentTab ? '' : 'app-shell--without-tab']" :style="shellStyle">
     <!-- 和纸胶带装饰条 -->
     <view class="washi-strip" />
 
-    <view v-if="props.showBack" class="app-shell__header">
-      <view class="app-shell__back" aria-label="返回" @tap="handleBack">
+    <view v-if="hasHeader" :class="['app-shell__header', { 'app-shell__header--title-only': !props.showBack }]">
+      <view v-if="props.showBack" class="app-shell__back" aria-label="返回" @tap="handleBack">
         <line-icon name="arrow-left" size="54rpx" />
       </view>
-      <text v-if="props.backTitle" class="app-shell__back-title">{{ props.backTitle }}</text>
+      <text v-if="headerTitle" class="app-shell__back-title">{{ headerTitle }}</text>
+      <slot name="headerAction" />
     </view>
 
     <scroll-view v-if="props.scrollable" :scroll-y="true" class="page-scroll">
@@ -39,16 +40,20 @@ const props = withDefaults(defineProps<{
   scrollable?: boolean
   showBack?: boolean
   backTitle?: string
+  pageTitle?: string
   backFallbackUrl?: string
 }>(), {
   scrollable: true,
   showBack: false,
   backTitle: '',
+  pageTitle: '',
   backFallbackUrl: ''
 })
 
 const themeStore = useThemeStore()
 const themeClass = computed(() => themeStore.currentThemeOption.className)
+const headerTitle = computed(() => props.backTitle || props.pageTitle)
+const hasHeader = computed(() => props.showBack || Boolean(headerTitle.value))
 const statusBarHeight = getStatusBarHeight()
 const shellStyle = computed(() => ({
   '--status-safe-top': `${statusBarHeight}px`
@@ -77,8 +82,8 @@ function handleBack () {
 </script>
 
 <style lang="scss">
-.app-shell--with-back .page-scroll,
-.app-shell--with-back .page-scroll--fixed {
+.app-shell--with-header .page-scroll,
+.app-shell--with-header .page-scroll--fixed {
   padding-top: calc(var(--status-safe-top) + 96rpx);
 }
 
@@ -90,12 +95,16 @@ function handleBack () {
 .app-shell__header {
   position: absolute;
   left: 18rpx;
+  right: 162rpx;
   top: calc(var(--status-safe-top) + 2rpx);
   z-index: 20;
   display: flex;
   height: 92rpx;
   align-items: center;
-  max-width: calc(100% - 180rpx);
+}
+
+.app-shell__header--title-only {
+  left: 32rpx;
 }
 
 .app-shell__back {
@@ -109,6 +118,8 @@ function handleBack () {
 }
 
 .app-shell__back-title {
+  min-width: 0;
+  flex: 1;
   overflow: hidden;
   color: var(--text);
   font-size: 32rpx;

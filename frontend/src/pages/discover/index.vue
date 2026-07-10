@@ -1,7 +1,6 @@
 <template>
-  <page-shell current-tab="discover">
+  <page-shell current-tab="discover" page-title="百宝箱">
     <view class="discover-page">
-      <text class="section-title">百宝箱</text>
       <view class="toolbox-list">
         <button
           v-for="tool in tools"
@@ -48,7 +47,7 @@ function openTool (tool: ToolboxTool) {
 
 <style lang="scss">
 .discover-page {
-  padding: 8rpx 0 28rpx;
+  padding: 28rpx 0;
 }
 
 .toolbox-list {
