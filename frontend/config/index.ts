@@ -11,6 +11,7 @@ const MOCK_LOGIN_FLAG = 'TARO_APP_ENABLE_MOCK_LOGIN'
 const SAKURA_MINI_ICON_FILES = [
   'add.png',
   'back.png',
+  'calendar-date.png',
   'cart.png',
   'check-done.png',
   'close.png',
@@ -37,7 +38,36 @@ const SAKURA_MINI_ICON_FILES = [
   'star-recommendation.png',
   'theme-sun.png',
   'time-clock.png',
-  'toolbox.png'
+  'toolbox.png',
+  // 健康周期页面通过 LineIcon 的绝对资源路径引用这些图标。
+  'bbt-thermometer.png',
+  'cycle-complete-wreath.png',
+  'discharge-droplet.png',
+  'flow-color-swatch.png',
+  'flow-level-droplet.png',
+  'logged-check-stamp.png',
+  'mood-sakura-face.png',
+  'more-record-box.png',
+  'note-journal.png',
+  'pain-hot-bag.png',
+  'phase-fertile-bud.png',
+  'phase-ovulation-star.png',
+  'phase-period-droplet.png',
+  'phase-predicted-droplet.png',
+  'record-status-clipboard.png',
+  'settings-daily-bell.png',
+  'settings-period-bell.png',
+  'settings-smart-prediction.png',
+  'settings-timezone-clock.png',
+  'sexual-activity-hearts.png',
+  'symptom-body.png',
+  'today-sakura-bookmark.png',
+  'trend-cycle-calendar.png',
+  'trend-pain-hot-bag.png',
+  'trend-period-calendar.png',
+  'trend-recent-journal.png',
+  'unlogged-blank-note.png',
+  'weight-scale.png'
 ] as const
 
 loadLocalEnvFiles()
