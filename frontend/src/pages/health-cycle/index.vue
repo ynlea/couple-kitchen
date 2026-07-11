@@ -140,7 +140,6 @@
           <line-icon name="hc-record-status" size="34rpx" />
           <text>{{ primaryActionLabel }}</text>
         </button>
-        <text v-if="selectedPrimaryAction?.disabledReason" class="hc-selected__hint">{{ selectedPrimaryAction.disabledReason }}</text>
 
         <view class="hc-actions">
           <button class="hc-record-btn hc-record-btn--main" :disabled="isOpeningSheet" @tap="openSheet('record')">
@@ -398,9 +397,10 @@ type MonthPickerChangeEvent = { detail: { value: string } }
 type SwitchChangeEvent = { detail: { value: boolean } }
 
 const SWIPER_ANIMATION_DURATION = 260
-const MONTH_WINDOW_RADIUS = 120
-const MONTH_WINDOW_EXTENSION = 120
-const MONTH_WINDOW_EDGE_THRESHOLD = 12
+// Small window: 13 months total. Far cheaper than the old 241-page window, and more stable than 3-page circular.
+const MONTH_WINDOW_RADIUS = 6
+const MONTH_WINDOW_EXTENSION = 6
+const MONTH_WINDOW_EDGE_THRESHOLD = 2
 
 const weekdays = ['一', '二', '三', '四', '五', '六', '日']
 const fallbackLegend: Array<{ key: HealthCycleCalendarPhase; label: string; colorToken: string }> = [
@@ -555,7 +555,10 @@ function handleSwiperChange (event: SwiperChangeEvent) {
   const nextIndex = event.detail.current
   const nextMonth = slideMonths.value[nextIndex]
   if (!nextMonth) return
+
   swiperCurrent.value = nextIndex
+  if (nextMonth === calendarMonth.value) return
+
   calendarMonth.value = nextMonth
   selectedDate.value = clampSelectedDateToMonth(selectedDate.value, nextMonth)
   void activateCalendarMonth(nextMonth)
@@ -563,6 +566,7 @@ function handleSwiperChange (event: SwiperChangeEvent) {
 }
 
 function handleSwiperAnimationFinish (event: SwiperChangeEvent) {
+  swiperCurrent.value = event.detail.current
   swiperAnimating = false
   void extendMonthWindowIfNeeded(event.detail.current)
 }
@@ -578,6 +582,14 @@ function handleMonthPickerChange (event: MonthPickerChangeEvent) {
 
 async function jumpToMonth (month: string, selectedValue = clampSelectedDateToMonth(selectedDate.value, month)) {
   if (swiperAnimating) return
+
+  if (month === calendarMonth.value && slideMonths.value[swiperCurrent.value] === month) {
+    selectedDate.value = selectedValue
+    void activateCalendarMonth(month)
+    void prefetchAdjacentMonths(month)
+    return
+  }
+
   swiperAnimating = true
   calendarMonth.value = month
   selectedDate.value = selectedValue
@@ -1134,8 +1146,7 @@ function getErrorMessage (error: unknown) {
 }
 
 .hc-calendar__sub,
-.hc-selected__phase,
-.hc-selected__hint {
+.hc-selected__phase {
   color: var(--text-secondary);
   font-size: 23rpx;
 }
@@ -1418,12 +1429,6 @@ function getErrorMessage (error: unknown) {
 
 .hc-selected .hc-primary {
   margin-top: 20rpx;
-}
-
-.hc-selected__hint {
-  display: block;
-  margin-top: 12rpx;
-  line-height: 1.45;
 }
 
 .hc-status {
