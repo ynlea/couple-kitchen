@@ -1,4 +1,4 @@
-import { ConflictException, ForbiddenException, NotFoundException, UnauthorizedException } from '@nestjs/common'
+import { BadRequestException, ConflictException, ForbiddenException, NotFoundException, UnauthorizedException } from '@nestjs/common'
 import { ExecutionContext } from '@nestjs/common'
 import { DishReviewRating, HouseholdRole, OrderStatus } from '@prisma/client'
 import { AuthService } from '../src/auth/auth.service'
@@ -113,6 +113,111 @@ describe('AuthService', () => {
     expect(prisma.user.upsert).toHaveBeenCalledWith(expect.objectContaining({
       where: { wechatOpenid: 'wx-openid-2' }
     }))
+  })
+
+  it('updates only provided profile fields and returns session summary', async () => {
+    const prisma = {
+      user: {
+        findUnique: jest.fn().mockResolvedValue({ id: 'user-1' }),
+        update: jest.fn().mockResolvedValue({
+          id: 'user-1',
+          nickname: '新昵称',
+          avatarUrl: null
+        })
+      }
+    } as unknown as PrismaService
+    const currentSessionService = {
+      getSessionForUserId: jest.fn().mockResolvedValue({
+        user: {
+          id: 'user-1',
+          nickname: '新昵称',
+          avatarUrl: null
+        },
+        household: null
+      })
+    } as unknown as CurrentSessionService
+    const service = new AuthService(
+      prisma,
+      currentSessionService,
+      {} as JwtTokenService,
+      {} as WechatAuthClientService
+    )
+
+    const result = await service.updateProfile('user-1', {
+      nickname: '  新昵称  '
+    })
+
+    expect(prisma.user.update).toHaveBeenCalledWith({
+      where: { id: 'user-1' },
+      data: {
+        nickname: '新昵称'
+      }
+    })
+    expect(result.user.nickname).toBe('新昵称')
+  })
+
+  it('rejects profile updates without nickname or avatarUrl', async () => {
+    const service = new AuthService(
+      {} as PrismaService,
+      {} as CurrentSessionService,
+      {} as JwtTokenService,
+      {} as WechatAuthClientService
+    )
+
+    await expect(service.updateProfile('user-1', {})).rejects.toBeInstanceOf(BadRequestException)
+  })
+
+  it('rejects whitespace-only nickname updates', async () => {
+    const service = new AuthService(
+      {} as PrismaService,
+      {} as CurrentSessionService,
+      {} as JwtTokenService,
+      {} as WechatAuthClientService
+    )
+
+    await expect(service.updateProfile('user-1', {
+      nickname: '   '
+    })).rejects.toBeInstanceOf(BadRequestException)
+  })
+
+  it('updates avatar only without touching nickname', async () => {
+    const prisma = {
+      user: {
+        findUnique: jest.fn().mockResolvedValue({ id: 'user-1' }),
+        update: jest.fn().mockResolvedValue({
+          id: 'user-1',
+          nickname: '旧昵称',
+          avatarUrl: 'https://assets.example/avatar.jpg'
+        })
+      }
+    } as unknown as PrismaService
+    const currentSessionService = {
+      getSessionForUserId: jest.fn().mockResolvedValue({
+        user: {
+          id: 'user-1',
+          nickname: '旧昵称',
+          avatarUrl: 'https://assets.example/avatar.jpg'
+        },
+        household: null
+      })
+    } as unknown as CurrentSessionService
+    const service = new AuthService(
+      prisma,
+      currentSessionService,
+      {} as JwtTokenService,
+      {} as WechatAuthClientService
+    )
+
+    await service.updateProfile('user-1', {
+      avatarUrl: '  https://assets.example/avatar.jpg  '
+    })
+
+    expect(prisma.user.update).toHaveBeenCalledWith({
+      where: { id: 'user-1' },
+      data: {
+        avatarUrl: 'https://assets.example/avatar.jpg'
+      }
+    })
   })
 })
 

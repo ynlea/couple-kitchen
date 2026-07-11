@@ -6,8 +6,10 @@ import {
   createHousehold,
   getCurrentSession,
   joinHousehold,
+  updateMyProfile,
   wechatLogin
 } from '../services/auth'
+import type { UpdateProfileRequest } from '../services/auth'
 import type { AuthSessionResponse, AuthUserSummary, HouseholdSummary, SessionSummary } from '../types/auth'
 import { isSessionSummary } from '../types/auth'
 
@@ -130,6 +132,18 @@ export const useAuthStore = defineStore('auth', () => {
     }
   }
 
+  async function updateProfile (request: UpdateProfileRequest) {
+    const token = requireToken()
+    isLoading.value = true
+    try {
+      const session = await updateMyProfile(token, request)
+      setSessionSummary(session)
+      return session
+    } finally {
+      isLoading.value = false
+    }
+  }
+
   function logout () {
     clearSession()
     bootstrapped.value = true
@@ -197,7 +211,9 @@ export const useAuthStore = defineStore('auth', () => {
     loginWithMock,
     createCurrentHousehold,
     joinCurrentHousehold,
+    updateProfile,
     logout,
+    setSessionSummary,
     setCurrentHousehold,
     clearSession
   }

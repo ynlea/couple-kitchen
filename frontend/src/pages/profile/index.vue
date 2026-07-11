@@ -15,11 +15,11 @@
 
     <view v-else-if="space" class="profile-page">
       <view class="profile-hero">
-        <view class="profile-hero__avatar-wrap">
+        <view class="profile-hero__avatar-wrap" @tap="openProfileEditor">
           <image
-            v-if="space.user.avatarUrl"
+            v-if="displayUserAvatarUrl"
             class="profile-hero__avatar profile-hero__avatar--image"
-            :src="space.user.avatarUrl"
+            :src="displayUserAvatarUrl"
             mode="aspectFill"
           />
           <view v-else class="profile-hero__avatar">
@@ -84,9 +84,9 @@
         </view>
         <view v-for="member in space.members" :key="member.id" class="member-row">
           <image
-            v-if="member.avatarUrl"
+            v-if="getMemberAvatarUrl(member.avatarUrl)"
             class="member-row__avatar"
-            :src="member.avatarUrl"
+            :src="getMemberAvatarUrl(member.avatarUrl)"
             mode="aspectFill"
           />
           <view v-else class="member-row__avatar member-row__avatar--empty">
@@ -143,49 +143,115 @@
       @select="changeTheme"
     />
 
-    <view v-if="isAdminCredentialSheetOpen" class="credential-overlay" @tap="closeAdminCredentialSheet">
-      <view class="credential-sheet journal-card" @tap.stop>
-        <view class="washi-strip" />
-        <view class="credential-sheet__head">
-          <view class="credential-sheet__heading">
-            <text class="credential-sheet__title">Web &#31649;&#29702;&#23494;&#30721;</text>
-            <text class="credential-sheet__desc">{{ adminCredentialSheetDescription }}</text>
+    <template #floating>
+      <view v-if="isAdminCredentialSheetOpen" class="credential-overlay" @tap="closeAdminCredentialSheet">
+        <view class="credential-sheet credential-sheet--above-tab journal-card" @tap.stop>
+          <view class="washi-strip" />
+          <view class="credential-sheet__head">
+            <view class="credential-sheet__heading">
+              <text class="credential-sheet__title">Web &#31649;&#29702;&#23494;&#30721;</text>
+              <text class="credential-sheet__desc">{{ adminCredentialSheetDescription }}</text>
+            </view>
+            <button class="credential-sheet__close" @tap="closeAdminCredentialSheet">
+              <line-icon name="close" size="34rpx" />
+            </button>
           </view>
-          <button class="credential-sheet__close" @tap="closeAdminCredentialSheet">
-            <line-icon name="close" size="34rpx" />
+          <view class="credential-field">
+            <text class="credential-field__label">&#26032;&#23494;&#30721;</text>
+            <input
+              v-model="adminCredentialValue"
+              class="credential-field__input"
+              password
+              maxlength="64"
+              placeholder="&#35831;&#36755;&#20837; 4-64 &#20301;&#23494;&#30721;"
+            />
+          </view>
+          <view class="credential-field">
+            <text class="credential-field__label">&#30830;&#35748;&#23494;&#30721;</text>
+            <input
+              v-model="adminCredentialConfirmValue"
+              class="credential-field__input"
+              password
+              maxlength="64"
+              placeholder="&#35831;&#20877;&#27425;&#36755;&#20837;&#23494;&#30721;"
+            />
+          </view>
+          <text v-if="adminCredentialError" class="credential-sheet__error">{{ adminCredentialError }}</text>
+          <text v-else class="credential-sheet__note">Web &#31649;&#29702;&#31471;&#30331;&#24405;&#20351;&#29992;&#36992;&#35831;&#30721;&#21644;&#31649;&#29702;&#23494;&#30721;&#12290;</text>
+          <button
+            class="credential-sheet__submit"
+            :disabled="householdSpaceStore.isSettingAdminCredential"
+            @tap="submitAdminCredential"
+          >
+            {{ householdSpaceStore.isSettingAdminCredential ? '&#20445;&#23384;&#20013;...' : adminCredentialSubmitText }}
           </button>
         </view>
-        <view class="credential-field">
-          <text class="credential-field__label">&#26032;&#23494;&#30721;</text>
-          <input
-            v-model="adminCredentialValue"
-            class="credential-field__input"
-            password
-            maxlength="64"
-            placeholder="&#35831;&#36755;&#20837; 4-64 &#20301;&#23494;&#30721;"
-          />
-        </view>
-        <view class="credential-field">
-          <text class="credential-field__label">&#30830;&#35748;&#23494;&#30721;</text>
-          <input
-            v-model="adminCredentialConfirmValue"
-            class="credential-field__input"
-            password
-            maxlength="64"
-            placeholder="&#35831;&#20877;&#27425;&#36755;&#20837;&#23494;&#30721;"
-          />
-        </view>
-        <text v-if="adminCredentialError" class="credential-sheet__error">{{ adminCredentialError }}</text>
-        <text v-else class="credential-sheet__note">Web &#31649;&#29702;&#31471;&#30331;&#24405;&#20351;&#29992;&#36992;&#35831;&#30721;&#21644;&#31649;&#29702;&#23494;&#30721;&#12290;</text>
-        <button
-          class="credential-sheet__submit"
-          :disabled="householdSpaceStore.isSettingAdminCredential"
-          @tap="submitAdminCredential"
-        >
-          {{ householdSpaceStore.isSettingAdminCredential ? '&#20445;&#23384;&#20013;...' : adminCredentialSubmitText }}
-        </button>
       </view>
-    </view>
+
+      <view v-if="isProfileEditorOpen" class="credential-overlay" @tap="closeProfileEditor">
+        <view class="credential-sheet credential-sheet--above-tab journal-card" @tap.stop>
+          <view class="washi-strip" />
+          <view class="credential-sheet__head">
+            <view class="credential-sheet__heading">
+              <text class="credential-sheet__title">编辑资料</text>
+              <text class="credential-sheet__desc">点下方按钮选择微信头像，昵称可单独保存。</text>
+            </view>
+            <button class="credential-sheet__close" :disabled="isSavingProfile" @tap="closeProfileEditor">
+              <line-icon name="close" size="34rpx" />
+            </button>
+          </view>
+
+          <view class="profile-editor__avatar-block">
+            <view class="profile-editor__avatar-stage">
+              <button
+                class="profile-editor__avatar-picker"
+                open-type="chooseAvatar"
+                hover-class="none"
+                :disabled="isSavingProfile"
+                @chooseavatar="onChooseAvatar"
+              >
+                <image
+                  v-if="profileEditorAvatarPreview"
+                  class="profile-editor__avatar profile-editor__avatar--image"
+                  :src="profileEditorAvatarPreview"
+                  mode="aspectFill"
+                />
+                <view v-else class="profile-editor__avatar">
+                  <line-icon name="profile" size="96rpx" />
+                </view>
+                <text class="profile-editor__avatar-btn">选择微信头像</text>
+              </button>
+            </view>
+          </view>
+
+          <view class="credential-field">
+            <text class="credential-field__label">昵称</text>
+            <input
+              v-model="profileEditorNickname"
+              class="credential-field__input"
+              type="nickname"
+              maxlength="64"
+              :disabled="isSavingProfile"
+              placeholder="请输入昵称"
+              @blur="onNicknameBlur"
+              @input="onNicknameInput"
+              @nicknamereview="onNicknameReview"
+            />
+          </view>
+
+          <text v-if="profileEditorError" class="credential-sheet__error">{{ profileEditorError }}</text>
+          <text v-else class="credential-sheet__note">只改其中一项也可以保存。</text>
+
+          <button
+            class="credential-sheet__submit"
+            :disabled="isSavingProfile || !canSaveProfile"
+            @tap="submitProfileEditor"
+          >
+            {{ isSavingProfile ? '保存中...' : '保存' }}
+          </button>
+        </view>
+      </view>
+    </template>
   </page-shell>
 </template>
 
@@ -197,11 +263,15 @@ import PageShell from '../../components/page-shell/index.vue'
 import ThemeSheet from '../../components/theme-sheet/index.vue'
 import { KITCHEN_ROUTE, LOGIN_ROUTE } from '../../constants/navigation'
 import type { ThemeName } from '../../constants/theme'
+import { uploadAvatar } from '../../services/uploads'
 import { useAuthStore } from '../../stores/auth'
 import { useHouseholdSpaceStore } from '../../stores/household-space'
 import { useThemeStore } from '../../stores/theme'
 import type { HouseholdRole } from '../../types/auth'
 import { ensureMainPageAccess } from '../../utils/auth-routing'
+import { getDisplayImageUrl } from '../../utils/image-url'
+
+const PROFILE_PROMPT_STORAGE_KEY = 'profile.complete-prompt.dismissed'
 
 const authStore = useAuthStore()
 const householdSpaceStore = useHouseholdSpaceStore()
@@ -211,6 +281,12 @@ const isAdminCredentialSheetOpen = ref(false)
 const adminCredentialValue = ref('')
 const adminCredentialConfirmValue = ref('')
 const adminCredentialError = ref('')
+const isProfileEditorOpen = ref(false)
+const isSavingProfile = ref(false)
+const profileEditorNickname = ref('')
+const profileEditorAvatarLocalPath = ref<string | null>(null)
+const profileEditorError = ref('')
+let hasAskedProfileCompletion = false
 
 const space = computed(() => householdSpaceStore.space)
 const isInitialLoading = computed(() => householdSpaceStore.isSpaceLoading && !space.value)
@@ -226,6 +302,23 @@ const adminCredentialSheetDescription = computed(() => hasAdminCredential.value
   ? '\u4fee\u6539\u540e\uff0cWeb \u7ba1\u7406\u7aef\u9700\u8981\u4f7f\u7528\u65b0\u5bc6\u7801\u767b\u5f55\u3002'
   : '\u8bbe\u7f6e\u540e\uff0c\u53ef\u7528\u9080\u8bf7\u7801\u548c\u8be5\u5bc6\u7801\u8fdb\u5165 Web \u7ba1\u7406\u7aef\u3002')
 const adminCredentialSubmitText = computed(() => hasAdminCredential.value ? '\u66f4\u65b0\u5bc6\u7801' : '\u8bbe\u7f6e\u5bc6\u7801')
+const displayUserAvatarUrl = computed(() => {
+  const avatarUrl = space.value?.user.avatarUrl
+  return getDisplayImageUrl(avatarUrl, avatarUrl)
+})
+const profileEditorAvatarPreview = computed(() => {
+  if (profileEditorAvatarLocalPath.value) {
+    return profileEditorAvatarLocalPath.value
+  }
+  return displayUserAvatarUrl.value || null
+})
+const canSaveProfile = computed(() => {
+  const nextNickname = profileEditorNickname.value.trim()
+  const currentNickname = (space.value?.user.nickname || '').trim()
+  const nicknameChanged = nextNickname.length > 0 && nextNickname !== currentNickname
+  const avatarChanged = Boolean(profileEditorAvatarLocalPath.value)
+  return nicknameChanged || avatarChanged
+})
 const stats = computed(() => {
   const currentStats = space.value?.stats
   return [
@@ -239,12 +332,59 @@ useDidShow(() => {
   void loadSpace()
 })
 
+function getMemberAvatarUrl (avatarUrl: string | null | undefined) {
+  return getDisplayImageUrl(avatarUrl)
+}
+
+function isProfileIncomplete () {
+  const user = space.value?.user
+  if (!user) return false
+  return !user.nickname?.trim() || !user.avatarUrl?.trim()
+}
+
+function wasProfilePromptDismissed () {
+  try {
+    return Taro.getStorageSync(PROFILE_PROMPT_STORAGE_KEY) === '1'
+  } catch {
+    return false
+  }
+}
+
+function markProfilePromptDismissed () {
+  try {
+    Taro.setStorageSync(PROFILE_PROMPT_STORAGE_KEY, '1')
+  } catch {
+    // ignore storage failures
+  }
+}
+
+async function maybePromptProfileCompletion () {
+  if (hasAskedProfileCompletion || isProfileEditorOpen.value) return
+  if (!isProfileIncomplete() || wasProfilePromptDismissed()) return
+
+  hasAskedProfileCompletion = true
+  const { confirm } = await Taro.showModal({
+    title: '\u5b8c\u5584\u4e2a\u4eba\u8d44\u6599',
+    content: '\u8fd8\u6ca1\u6709\u5934\u50cf\u6216\u6635\u79f0\uff0c\u73b0\u5728\u53bb\u8bbe\u7f6e\u5417\uff1f',
+    confirmText: '\u53bb\u8bbe\u7f6e',
+    cancelText: '\u7a0d\u540e\u518d\u8bf4'
+  })
+
+  if (confirm) {
+    openProfileEditor()
+    return
+  }
+
+  markProfilePromptDismissed()
+}
+
 async function loadSpace () {
   const allowed = await ensureMainPageAccess()
   if (!allowed) return
 
   try {
     await householdSpaceStore.loadSpace()
+    void maybePromptProfileCompletion()
   } catch {
     return
   }
@@ -283,6 +423,164 @@ async function refreshInviteCode () {
 
 function openThemeSheet () {
   isThemeSheetOpen.value = true
+}
+
+function openProfileEditor () {
+  profileEditorNickname.value = space.value?.user.nickname || ''
+  profileEditorAvatarLocalPath.value = null
+  profileEditorError.value = ''
+  isProfileEditorOpen.value = true
+}
+
+function closeProfileEditor () {
+  if (isSavingProfile.value) return
+  isProfileEditorOpen.value = false
+}
+
+function onChooseAvatar (event: unknown) {
+  const avatarUrl = extractChooseAvatarUrl(event)
+  if (!avatarUrl) {
+    profileEditorError.value = '未获取到微信头像，请重试'
+    return
+  }
+
+  // chooseAvatar 返回本地临时路径：预览直用，保存时再上传。
+  profileEditorAvatarLocalPath.value = avatarUrl
+  profileEditorError.value = ''
+}
+
+function extractChooseAvatarUrl (event: unknown) {
+  if (!event || typeof event !== 'object') return ''
+
+  const record = event as {
+    detail?: { avatarUrl?: unknown, avatar_url?: unknown }
+    mpEvent?: { detail?: { avatarUrl?: unknown, avatar_url?: unknown } }
+  }
+
+  const candidates = [
+    record.detail?.avatarUrl,
+    record.detail?.avatar_url,
+    record.mpEvent?.detail?.avatarUrl,
+    record.mpEvent?.detail?.avatar_url
+  ]
+
+  for (const candidate of candidates) {
+    if (typeof candidate === 'string' && candidate.trim()) {
+      return candidate.trim()
+    }
+  }
+
+  return ''
+}
+
+function onNicknameInput (event: { detail?: { value?: string } }) {
+  if (typeof event.detail?.value === 'string') {
+    profileEditorNickname.value = event.detail.value
+  }
+}
+
+function onNicknameBlur (event: { detail?: { value?: string } }) {
+  if (typeof event.detail?.value === 'string') {
+    profileEditorNickname.value = event.detail.value
+  }
+}
+
+function onNicknameReview (event: { detail?: { value?: string, pass?: boolean, timeout?: boolean } }) {
+  if (event.detail?.pass === false) {
+    profileEditorError.value = '昵称未通过微信审核，请换一个'
+    return
+  }
+  if (typeof event.detail?.value === 'string') {
+    profileEditorNickname.value = event.detail.value
+  }
+}
+
+async function submitProfileEditor () {
+  if (isSavingProfile.value || !canSaveProfile.value) return
+
+  const nextNickname = profileEditorNickname.value.trim()
+  const currentNickname = (space.value?.user.nickname || '').trim()
+  const nicknameChanged = nextNickname.length > 0 && nextNickname !== currentNickname
+  const localAvatarPath = profileEditorAvatarLocalPath.value
+
+  if (!nicknameChanged && !localAvatarPath) {
+    profileEditorError.value = '请先修改头像或昵称'
+    return
+  }
+
+  if (nicknameChanged && (nextNickname.length < 1 || nextNickname.length > 64)) {
+    profileEditorError.value = '昵称需要 1-64 个字符'
+    return
+  }
+
+  isSavingProfile.value = true
+  profileEditorError.value = ''
+
+  try {
+    const token = authStore.accessToken
+    if (!token) {
+      throw new Error('请先登录后再编辑资料')
+    }
+
+    let uploadedAvatarUrl: string | undefined
+    if (localAvatarPath) {
+      const uploaded = await uploadAvatar(token, localAvatarPath)
+      // 存可被小程序读取的公开代理 URL（避免直接写 MinIO/localhost:9000）。
+      uploadedAvatarUrl = getDisplayImageUrl(uploaded.url || uploaded.objectKey, uploaded.id)
+      if (!uploadedAvatarUrl) {
+        throw new Error('头像上传成功，但未拿到可访问地址')
+      }
+    }
+
+    // 先完成资料写入；session 会在 authStore.updateProfile 内同步。
+    const session = await authStore.updateProfile({
+      ...(nicknameChanged ? { nickname: nextNickname } : {}),
+      ...(uploadedAvatarUrl ? { avatarUrl: uploadedAvatarUrl } : {})
+    })
+
+    // 先本地同步本人信息，保证个人页立刻可见；成员列表再走完整 space 刷新。
+    const currentSpace = householdSpaceStore.space
+    if (currentSpace) {
+      householdSpaceStore.space = {
+        ...currentSpace,
+        user: {
+          ...currentSpace.user,
+          nickname: session.user.nickname,
+          avatarUrl: session.user.avatarUrl
+        },
+        members: currentSpace.members.map((member) => {
+          if (member.userId !== session.user.id) return member
+          return {
+            ...member,
+            nickname: session.user.nickname,
+            avatarUrl: session.user.avatarUrl
+          }
+        })
+      }
+    }
+
+    // 完整 space 刷新失败不回滚已保存资料。
+    try {
+      await householdSpaceStore.loadSpace()
+    } catch {
+      // 下次进入页面会再拉。
+    }
+
+    isProfileEditorOpen.value = false
+    profileEditorAvatarLocalPath.value = null
+    Taro.showToast({
+      title: '资料已更新',
+      icon: 'success'
+    })
+  } catch (error) {
+    profileEditorError.value = error instanceof Error ? error.message : '资料保存失败'
+    Taro.showToast({
+      title: profileEditorError.value,
+      icon: 'none'
+    })
+  } finally {
+    isSavingProfile.value = false
+  }
 }
 
 function openAdminCredentialSheet () {
@@ -441,6 +739,7 @@ function formatJoinedAt (value: string) {
   height: 160rpx;
   align-items: center;
   justify-content: center;
+  overflow: hidden;
   border: 2rpx solid var(--border);
   border-radius: 50%;
   background: var(--primary-bg);
@@ -450,6 +749,8 @@ function formatJoinedAt (value: string) {
 
 .profile-hero__avatar--image {
   display: block;
+  width: 160rpx;
+  height: 160rpx;
   background: var(--paper-warm);
 }
 
@@ -468,6 +769,8 @@ function formatJoinedAt (value: string) {
 }
 
 .profile-hero__nickname {
+  position: relative;
+  z-index: 2;
   display: block;
   color: var(--text);
   font-size: 40rpx;
@@ -479,6 +782,71 @@ function formatJoinedAt (value: string) {
   margin-top: 6rpx;
   color: var(--text-secondary);
   font-size: 24rpx;
+}
+
+.profile-editor__avatar-block {
+  display: flex;
+  justify-content: center;
+  margin-bottom: 28rpx;
+}
+
+.profile-editor__avatar-stage {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 12rpx;
+}
+
+.profile-editor__avatar-picker {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 12rpx;
+  padding: 0;
+  margin: 0;
+  background: transparent;
+  line-height: 1.2;
+}
+
+.profile-editor__avatar-picker::after {
+  border: 0;
+}
+
+.profile-editor__avatar-btn {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  min-height: 56rpx;
+  padding: 0 24rpx;
+  border: 2rpx solid var(--border);
+  border-radius: 999rpx;
+  background: var(--card);
+  color: var(--primary);
+  font-size: 22rpx;
+  font-weight: 700;
+  font-family: var(--font-body);
+  line-height: 1.2;
+}
+
+.profile-editor__avatar {
+  display: flex;
+  width: 148rpx;
+  height: 148rpx;
+  align-items: center;
+  justify-content: center;
+  overflow: hidden;
+  border: 2rpx solid var(--border);
+  border-radius: 50%;
+  background: var(--primary-bg);
+  color: var(--primary);
+  box-shadow: 0 6rpx 22rpx var(--sakura-shadow);
+}
+
+.profile-editor__avatar--image {
+  display: block;
+  width: 148rpx;
+  height: 148rpx;
+  background: var(--paper-warm);
 }
 
 .stats-card,
@@ -677,6 +1045,7 @@ function formatJoinedAt (value: string) {
   flex-shrink: 0;
   align-items: center;
   justify-content: center;
+  overflow: hidden;
   border-radius: 50%;
   background: var(--paper-warm);
   color: var(--text-muted);
@@ -684,6 +1053,12 @@ function formatJoinedAt (value: string) {
 
 .member-row__avatar--empty {
   border: 2rpx solid var(--border);
+}
+
+image.member-row__avatar {
+  display: block;
+  width: 80rpx;
+  height: 80rpx;
 }
 
 .member-row__body {
@@ -788,12 +1163,20 @@ function formatJoinedAt (value: string) {
   align-items: flex-end;
   justify-content: center;
   background: rgba(74, 46, 58, 0.20);
+  box-sizing: border-box;
 }
 
 .credential-sheet {
   width: 100%;
   padding: 40rpx 32rpx calc(40rpx + env(safe-area-inset-bottom));
   border-radius: 24rpx 24rpx 0 0;
+  box-sizing: border-box;
+}
+
+.credential-sheet--above-tab {
+  /* Lift above the fixed tab bar (tab height already includes its own layout box). */
+  margin-bottom: calc(var(--tab-height) + env(safe-area-inset-bottom));
+  padding-bottom: 40rpx;
 }
 
 .credential-sheet__head {

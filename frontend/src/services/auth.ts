@@ -23,6 +23,20 @@ export function getCurrentSession (token: string) {
   })
 }
 
+export interface UpdateProfileRequest {
+  nickname?: string
+  avatarUrl?: string
+}
+
+export function updateMyProfile (token: string, request: UpdateProfileRequest) {
+  return apiRequest<SessionSummary>({
+    path: '/auth/me/profile',
+    method: 'PATCH',
+    token,
+    data: toRequestData(request)
+  })
+}
+
 export function createHousehold (token: string, request: CreateHouseholdRequest) {
   return apiRequest<HouseholdSummary>({
     path: '/households',

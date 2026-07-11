@@ -67,10 +67,25 @@ export class UploadsService {
     userId: string,
     file: UploadedReviewPhoto | undefined
   ): Promise<UploadedObjectResponseDto> {
+    return this.uploadScopedImage(userId, file, 'dish-reviews')
+  }
+
+  async uploadAvatar (
+    userId: string,
+    file: UploadedReviewPhoto | undefined
+  ): Promise<UploadedObjectResponseDto> {
+    return this.uploadScopedImage(userId, file, 'avatars')
+  }
+
+  private async uploadScopedImage (
+    userId: string,
+    file: UploadedReviewPhoto | undefined,
+    folder: string
+  ): Promise<UploadedObjectResponseDto> {
     const membership = await this.getCurrentMembershipOrThrow(userId)
     this.validateFile(file)
 
-    const objectKey = this.createObjectKey(membership.householdId, file)
+    const objectKey = this.createObjectKey(membership.householdId, file, folder)
     await this.putObject(objectKey, file)
 
     const uploadedObject = await this.prisma.uploadedObject.create({
@@ -189,6 +204,9 @@ export class UploadsService {
       throw new BadRequestException('Photo file is required.')
     }
 
+    // WeChat chooseAvatar often uploads with empty / octet-stream mime; infer from name or magic bytes.
+    file.mimetype = this.resolveImageMimeType(file)
+
     if (!SUPPORTED_IMAGE_TYPES.has(file.mimetype)) {
       throw new BadRequestException('Only JPEG, PNG, and WebP images are supported.')
     }
@@ -196,6 +214,40 @@ export class UploadsService {
     if (file.size <= 0 || file.size > MAX_UPLOAD_SIZE_BYTES) {
       throw new BadRequestException('Photo size must be between 1 byte and 5 MB.')
     }
+  }
+
+  private resolveImageMimeType (file: UploadedReviewPhoto) {
+    const rawMime = (file.mimetype || '').toLowerCase().trim()
+    if (SUPPORTED_IMAGE_TYPES.has(rawMime)) {
+      return rawMime
+    }
+
+    const lowerName = (file.originalname || '').toLowerCase()
+    if (lowerName.endsWith('.png')) return 'image/png'
+    if (lowerName.endsWith('.webp')) return 'image/webp'
+    if (lowerName.endsWith('.jpg') || lowerName.endsWith('.jpeg')) return 'image/jpeg'
+
+    if (file.buffer?.length >= 12) {
+      if (file.buffer[0] === 0x89 && file.buffer[1] === 0x50 && file.buffer[2] === 0x4e && file.buffer[3] === 0x47) {
+        return 'image/png'
+      }
+      if (file.buffer[0] === 0xff && file.buffer[1] === 0xd8 && file.buffer[2] === 0xff) {
+        return 'image/jpeg'
+      }
+      if (
+        file.buffer.toString('ascii', 0, 4) === 'RIFF' &&
+        file.buffer.toString('ascii', 8, 12) === 'WEBP'
+      ) {
+        return 'image/webp'
+      }
+    }
+
+    // Default WeChat avatar temp files to jpeg when type is missing.
+    if (!rawMime || rawMime === 'application/octet-stream' || rawMime === 'binary/octet-stream') {
+      return 'image/jpeg'
+    }
+
+    return rawMime
   }
 
   private async putObject (objectKey: string, file: UploadedReviewPhoto) {

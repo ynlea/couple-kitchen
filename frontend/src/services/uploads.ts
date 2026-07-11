@@ -15,8 +15,23 @@ export async function uploadDishReviewPhoto (
   token: string,
   filePath: string
 ) {
+  return uploadImageFile(token, filePath, '/uploads/dish-review-photo')
+}
+
+export async function uploadAvatar (
+  token: string,
+  filePath: string
+) {
+  return uploadImageFile(token, filePath, '/uploads/avatar')
+}
+
+async function uploadImageFile (
+  token: string,
+  filePath: string,
+  path: string
+) {
   const response = await Taro.uploadFile({
-    url: buildApiUrl('/uploads/dish-review-photo'),
+    url: buildApiUrl(path),
     filePath,
     name: 'file',
     header: {

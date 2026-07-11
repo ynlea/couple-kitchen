@@ -22,6 +22,51 @@ describe('UploadsService', () => {
       size: 12
     })).rejects.toBeInstanceOf(BadRequestException)
   })
+
+  it('rejects missing avatar files', async () => {
+    const service = new UploadsService({} as PrismaService, createSessionService())
+
+    await expect(service.uploadAvatar('user-1', undefined))
+      .rejects.toBeInstanceOf(BadRequestException)
+  })
+
+  it('accepts WeChat avatar uploads with octet-stream mime by sniffing jpeg magic bytes', async () => {
+    const jpegHeader = Buffer.from([0xff, 0xd8, 0xff, 0xe0, 0x00, 0x10, 0x4a, 0x46, 0x49, 0x46, 0x00, 0x01])
+    const putObject = jest.fn().mockResolvedValue(undefined)
+    const create = jest.fn().mockResolvedValue({
+      id: 'upload-1',
+      bucket: 'couple-meal',
+      objectKey: 'households/household-1/avatars/2026-07/file.jpg',
+      contentType: 'image/jpeg',
+      size: jpegHeader.length,
+      createdAt: new Date('2026-07-11T00:00:00.000Z')
+    })
+
+    const service = new UploadsService(
+      { uploadedObject: { create } } as unknown as PrismaService,
+      createSessionService()
+    )
+
+    // Skip real S3 by stubbing private helpers used in the upload path.
+    ;(service as any).putObject = putObject
+    ;(service as any).getPublicUrl = (objectKey: string) => `https://assets.example/${objectKey}`
+
+    const result = await service.uploadAvatar('user-1', {
+      buffer: jpegHeader,
+      mimetype: 'application/octet-stream',
+      originalname: 'wxfile://tmp_avatar',
+      size: jpegHeader.length
+    })
+
+    expect(putObject).toHaveBeenCalled()
+    expect(create).toHaveBeenCalledWith(expect.objectContaining({
+      data: expect.objectContaining({
+        contentType: 'image/jpeg'
+      })
+    }))
+    expect(result.contentType).toBe('image/jpeg')
+    expect(result.url).toContain('/avatars/')
+  })
 })
 
 function createSessionService () {

@@ -1,7 +1,8 @@
-import { BadRequestException, Injectable } from '@nestjs/common'
+import { BadRequestException, Injectable, UnauthorizedException } from '@nestjs/common'
 import { PrismaService } from '../prisma/prisma.service'
 import { CurrentSessionService } from './current-session.service'
-import { AuthSessionResponseDto } from './dto/auth-session-response.dto'
+import { AuthSessionResponseDto, SessionSummaryDto } from './dto/auth-session-response.dto'
+import { UpdateProfileDto } from './dto/update-profile.dto'
 import { WechatLoginDto } from './dto/wechat-login.dto'
 import { JwtTokenService } from './jwt-token.service'
 import { WechatAuthClientService } from './wechat-auth-client.service'
@@ -38,6 +39,46 @@ export class AuthService {
       }),
       ...session
     }
+  }
+
+  async updateProfile (userId: string, dto: UpdateProfileDto): Promise<SessionSummaryDto> {
+    const nickname = typeof dto.nickname === 'string' ? dto.nickname.trim() : undefined
+    const avatarUrl = typeof dto.avatarUrl === 'string' ? dto.avatarUrl.trim() : undefined
+    const data: { nickname?: string, avatarUrl?: string } = {}
+
+    if (typeof nickname === 'string') {
+      if (nickname.length < 1 || nickname.length > 64) {
+        throw new BadRequestException('Nickname must be between 1 and 64 characters.')
+      }
+      data.nickname = nickname
+    }
+
+    if (typeof avatarUrl === 'string') {
+      if (avatarUrl.length < 1 || avatarUrl.length > 512) {
+        throw new BadRequestException('Avatar URL must be between 1 and 512 characters.')
+      }
+      data.avatarUrl = avatarUrl
+    }
+
+    if (Object.keys(data).length === 0) {
+      throw new BadRequestException('At least one of nickname or avatarUrl is required.')
+    }
+
+    const existingUser = await this.prisma.user.findUnique({
+      where: { id: userId },
+      select: { id: true }
+    })
+
+    if (!existingUser) {
+      throw new UnauthorizedException('Authenticated user no longer exists.')
+    }
+
+    await this.prisma.user.update({
+      where: { id: userId },
+      data
+    })
+
+    return this.currentSessionService.getSessionForUserId(userId)
   }
 
   private async resolveWechatOpenid (dto: WechatLoginDto): Promise<string> {

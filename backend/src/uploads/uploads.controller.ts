@@ -96,6 +96,38 @@ export class UploadsController {
     return this.uploadsService.uploadDishReviewPhoto(user.id, file)
   }
 
+  @Post('avatar')
+  @ApiBearerAuth()
+  @UseGuards(JwtAuthGuard)
+  @UseInterceptors(FileInterceptor('file', {
+    limits: {
+      fileSize: 5 * 1024 * 1024
+    }
+  }))
+  @ApiConsumes('multipart/form-data')
+  @ApiBody({
+    schema: {
+      type: 'object',
+      properties: {
+        file: {
+          type: 'string',
+          format: 'binary'
+        }
+      },
+      required: ['file']
+    }
+  })
+  @ApiCreatedResponse({
+    description: 'Uploaded a profile avatar for the current user.',
+    type: UploadedObjectResponseDto
+  })
+  uploadAvatar (
+    @CurrentUser() user: AuthenticatedUser,
+    @UploadedFile() file: UploadedReviewPhoto | undefined
+  ): Promise<UploadedObjectResponseDto> {
+    return this.uploadsService.uploadAvatar(user.id, file)
+  }
+
   private getPublicObjectKeyFromRequest (request: PublicObjectRequest) {
     const path = (request.originalUrl || request.url).split('?')[0]
     const marker = '/uploads/public/'
