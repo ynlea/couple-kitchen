@@ -4,6 +4,7 @@
 import iconAdd from '../assets/theme/sakura/icons/add.png'
 import iconArchiveManagement from '../assets/theme/sakura/icons/archive-management.png'
 import iconBack from '../assets/theme/sakura/icons/back.png'
+import iconBbtThermometer from '../assets/theme/sakura/icons/bbt-thermometer.png'
 import iconCalendarDate from '../assets/theme/sakura/icons/calendar-date.png'
 import iconCart from '../assets/theme/sakura/icons/cart.png'
 import iconCartWreath from '../assets/theme/sakura/icons/cart-wreath.png'
@@ -11,8 +12,10 @@ import iconCategoryManagement from '../assets/theme/sakura/icons/category-manage
 import iconCheckDone from '../assets/theme/sakura/icons/check-done.png'
 import iconClipboardList from '../assets/theme/sakura/icons/clipboard-list.png'
 import iconClose from '../assets/theme/sakura/icons/close.png'
+import iconCycleCompleteWreath from '../assets/theme/sakura/icons/cycle-complete-wreath.png'
 import iconDashboard from '../assets/theme/sakura/icons/dashboard.png'
 import iconDashedBorder from '../assets/theme/sakura/icons/dashed-border.png'
+import iconDischargeDroplet from '../assets/theme/sakura/icons/discharge-droplet.png'
 import iconDiscover from '../assets/theme/sakura/icons/discover.png'
 import iconDishCardFlower from '../assets/theme/sakura/icons/dish-card-flower.png'
 import iconDishManagement from '../assets/theme/sakura/icons/dish-management.png'
@@ -23,6 +26,8 @@ import iconEmptyBowl from '../assets/theme/sakura/icons/empty-bowl.png'
 import iconEmptyBox from '../assets/theme/sakura/icons/empty-box.png'
 import iconEnterArrowRight from '../assets/theme/sakura/icons/enter-arrow-right.png'
 import iconFallingPetals from '../assets/theme/sakura/icons/falling-petals.png'
+import iconFlowColorSwatch from '../assets/theme/sakura/icons/flow-color-swatch.png'
+import iconFlowLevelDroplet from '../assets/theme/sakura/icons/flow-level-droplet.png'
 import iconGift from '../assets/theme/sakura/icons/gift.png'
 import iconHeartLike from '../assets/theme/sakura/icons/heart-like.png'
 import iconHelpFeedback from '../assets/theme/sakura/icons/help-feedback.png'
@@ -35,23 +40,34 @@ import iconInfo from '../assets/theme/sakura/icons/info.png'
 import iconJournalTape from '../assets/theme/sakura/icons/journal-tape.png'
 import iconKeyChangePassword from '../assets/theme/sakura/icons/key-change-password.png'
 import iconKitchen from '../assets/theme/sakura/icons/kitchen.png'
+import iconLoggedCheckStamp from '../assets/theme/sakura/icons/logged-check-stamp.png'
 import iconLogout from '../assets/theme/sakura/icons/logout.png'
 import iconMedicineCalculator from '../assets/theme/sakura/icons/medicine-calculator.png'
 import iconMenu from '../assets/theme/sakura/icons/menu.png'
+import iconMoodSakuraFace from '../assets/theme/sakura/icons/mood-sakura-face.png'
+import iconMoreRecordBox from '../assets/theme/sakura/icons/more-record-box.png'
 import iconMoreTools from '../assets/theme/sakura/icons/more-tools.png'
 import iconNextPage from '../assets/theme/sakura/icons/next-page.png'
 import iconNote from '../assets/theme/sakura/icons/note.png'
+import iconNoteJournal from '../assets/theme/sakura/icons/note-journal.png'
 import iconOrders from '../assets/theme/sakura/icons/orders.png'
 import iconPageDividerFlowerLine from '../assets/theme/sakura/icons/page-divider-flower-line.png'
+import iconPainHotBag from '../assets/theme/sakura/icons/pain-hot-bag.png'
 import iconPasswordLock from '../assets/theme/sakura/icons/password-lock.png'
 import iconPeriodTracker from '../assets/theme/sakura/icons/period-tracker.png'
+import iconPhaseFertileBud from '../assets/theme/sakura/icons/phase-fertile-bud.png'
+import iconPhaseOvulationStar from '../assets/theme/sakura/icons/phase-ovulation-star.png'
+import iconPhasePeriodDroplet from '../assets/theme/sakura/icons/phase-period-droplet.png'
+import iconPhasePredictedDroplet from '../assets/theme/sakura/icons/phase-predicted-droplet.png'
 import iconPhonePreview from '../assets/theme/sakura/icons/phone-preview.png'
 import iconPhotoFrame from '../assets/theme/sakura/icons/photo-frame.png'
 import iconPreviewMenu from '../assets/theme/sakura/icons/preview-menu.png'
 import iconPreviousPage from '../assets/theme/sakura/icons/previous-page.png'
 import iconProfile from '../assets/theme/sakura/icons/profile.png'
-import iconQuantityDecoration from '../assets/theme/sakura/icons/quantity-decoration.png'
+import iconQuantityAddDeco from '../assets/theme/sakura/icons/quantity-add-deco.png'
+import iconQuantityMinusDeco from '../assets/theme/sakura/icons/quantity-minus-deco.png'
 import iconRatingFlower from '../assets/theme/sakura/icons/rating-flower.png'
+import iconRecordStatusClipboard from '../assets/theme/sakura/icons/record-status-clipboard.png'
 import iconRefreshRetry from '../assets/theme/sakura/icons/refresh-retry.png'
 import iconSakuraBranch from '../assets/theme/sakura/icons/sakura-branch.png'
 import iconSakuraCluster from '../assets/theme/sakura/icons/sakura-cluster.png'
@@ -60,20 +76,34 @@ import iconSakuraPetal from '../assets/theme/sakura/icons/sakura-petal.png'
 import iconSearch from '../assets/theme/sakura/icons/search.png'
 import iconSecurityCheck from '../assets/theme/sakura/icons/security-check.png'
 import iconSettings from '../assets/theme/sakura/icons/settings.png'
+import iconSettingsDailyBell from '../assets/theme/sakura/icons/settings-daily-bell.png'
+import iconSettingsPeriodBell from '../assets/theme/sakura/icons/settings-period-bell.png'
+import iconSettingsSmartPrediction from '../assets/theme/sakura/icons/settings-smart-prediction.png'
+import iconSettingsTimezoneClock from '../assets/theme/sakura/icons/settings-timezone-clock.png'
+import iconSexualActivityHearts from '../assets/theme/sakura/icons/sexual-activity-hearts.png'
 import iconShowPassword from '../assets/theme/sakura/icons/show-password.png'
 import iconStampSticker from '../assets/theme/sakura/icons/stamp-sticker.png'
 import iconStarRecommendation from '../assets/theme/sakura/icons/star-recommendation.png'
+import iconSymptomBody from '../assets/theme/sakura/icons/symptom-body.png'
 import iconThemeSun from '../assets/theme/sakura/icons/theme-sun.png'
 import iconTimeClock from '../assets/theme/sakura/icons/time-clock.png'
+import iconTodaySakuraBookmark from '../assets/theme/sakura/icons/today-sakura-bookmark.png'
 import iconToolbox from '../assets/theme/sakura/icons/toolbox.png'
+import iconTrendCycleCalendar from '../assets/theme/sakura/icons/trend-cycle-calendar.png'
+import iconTrendPainHotBag from '../assets/theme/sakura/icons/trend-pain-hot-bag.png'
+import iconTrendPeriodCalendar from '../assets/theme/sakura/icons/trend-period-calendar.png'
+import iconTrendRecentJournal from '../assets/theme/sakura/icons/trend-recent-journal.png'
+import iconUnloggedBlankNote from '../assets/theme/sakura/icons/unlogged-blank-note.png'
 import iconUploadImage from '../assets/theme/sakura/icons/upload-image.png'
 import iconUserFamily from '../assets/theme/sakura/icons/user-family.png'
 import iconWashiTexture from '../assets/theme/sakura/icons/washi-texture.png'
+import iconWeightScale from '../assets/theme/sakura/icons/weight-scale.png'
 
 export type SakuraIconKey =
   'add'
   | 'archive-management'
   | 'back'
+  | 'bbt-thermometer'
   | 'calendar-date'
   | 'cart'
   | 'cart-wreath'
@@ -81,8 +111,10 @@ export type SakuraIconKey =
   | 'check-done'
   | 'clipboard-list'
   | 'close'
+  | 'cycle-complete-wreath'
   | 'dashboard'
   | 'dashed-border'
+  | 'discharge-droplet'
   | 'discover'
   | 'dish-card-flower'
   | 'dish-management'
@@ -93,6 +125,8 @@ export type SakuraIconKey =
   | 'empty-box'
   | 'enter-arrow-right'
   | 'falling-petals'
+  | 'flow-color-swatch'
+  | 'flow-level-droplet'
   | 'gift'
   | 'heart-like'
   | 'help-feedback'
@@ -105,23 +139,34 @@ export type SakuraIconKey =
   | 'journal-tape'
   | 'key-change-password'
   | 'kitchen'
+  | 'logged-check-stamp'
   | 'logout'
   | 'medicine-calculator'
   | 'menu'
+  | 'mood-sakura-face'
+  | 'more-record-box'
   | 'more-tools'
   | 'next-page'
   | 'note'
+  | 'note-journal'
   | 'orders'
   | 'page-divider-flower-line'
+  | 'pain-hot-bag'
   | 'password-lock'
   | 'period-tracker'
+  | 'phase-fertile-bud'
+  | 'phase-ovulation-star'
+  | 'phase-period-droplet'
+  | 'phase-predicted-droplet'
   | 'phone-preview'
   | 'photo-frame'
   | 'preview-menu'
   | 'previous-page'
   | 'profile'
-  | 'quantity-decoration'
+  | 'quantity-add-deco'
+  | 'quantity-minus-deco'
   | 'rating-flower'
+  | 'record-status-clipboard'
   | 'refresh-retry'
   | 'sakura-branch'
   | 'sakura-cluster'
@@ -130,20 +175,34 @@ export type SakuraIconKey =
   | 'search'
   | 'security-check'
   | 'settings'
+  | 'settings-daily-bell'
+  | 'settings-period-bell'
+  | 'settings-smart-prediction'
+  | 'settings-timezone-clock'
+  | 'sexual-activity-hearts'
   | 'show-password'
   | 'stamp-sticker'
   | 'star-recommendation'
+  | 'symptom-body'
   | 'theme-sun'
   | 'time-clock'
+  | 'today-sakura-bookmark'
   | 'toolbox'
+  | 'trend-cycle-calendar'
+  | 'trend-pain-hot-bag'
+  | 'trend-period-calendar'
+  | 'trend-recent-journal'
+  | 'unlogged-blank-note'
   | 'upload-image'
   | 'user-family'
   | 'washi-texture'
+  | 'weight-scale'
 
 export const SAKURA_ICONS: Record<SakuraIconKey, string> = {
   'add': iconAdd,
   'archive-management': iconArchiveManagement,
   'back': iconBack,
+  'bbt-thermometer': iconBbtThermometer,
   'calendar-date': iconCalendarDate,
   'cart': iconCart,
   'cart-wreath': iconCartWreath,
@@ -151,8 +210,10 @@ export const SAKURA_ICONS: Record<SakuraIconKey, string> = {
   'check-done': iconCheckDone,
   'clipboard-list': iconClipboardList,
   'close': iconClose,
+  'cycle-complete-wreath': iconCycleCompleteWreath,
   'dashboard': iconDashboard,
   'dashed-border': iconDashedBorder,
+  'discharge-droplet': iconDischargeDroplet,
   'discover': iconDiscover,
   'dish-card-flower': iconDishCardFlower,
   'dish-management': iconDishManagement,
@@ -163,6 +224,8 @@ export const SAKURA_ICONS: Record<SakuraIconKey, string> = {
   'empty-box': iconEmptyBox,
   'enter-arrow-right': iconEnterArrowRight,
   'falling-petals': iconFallingPetals,
+  'flow-color-swatch': iconFlowColorSwatch,
+  'flow-level-droplet': iconFlowLevelDroplet,
   'gift': iconGift,
   'heart-like': iconHeartLike,
   'help-feedback': iconHelpFeedback,
@@ -175,23 +238,34 @@ export const SAKURA_ICONS: Record<SakuraIconKey, string> = {
   'journal-tape': iconJournalTape,
   'key-change-password': iconKeyChangePassword,
   'kitchen': iconKitchen,
+  'logged-check-stamp': iconLoggedCheckStamp,
   'logout': iconLogout,
   'medicine-calculator': iconMedicineCalculator,
   'menu': iconMenu,
+  'mood-sakura-face': iconMoodSakuraFace,
+  'more-record-box': iconMoreRecordBox,
   'more-tools': iconMoreTools,
   'next-page': iconNextPage,
   'note': iconNote,
+  'note-journal': iconNoteJournal,
   'orders': iconOrders,
   'page-divider-flower-line': iconPageDividerFlowerLine,
+  'pain-hot-bag': iconPainHotBag,
   'password-lock': iconPasswordLock,
   'period-tracker': iconPeriodTracker,
+  'phase-fertile-bud': iconPhaseFertileBud,
+  'phase-ovulation-star': iconPhaseOvulationStar,
+  'phase-period-droplet': iconPhasePeriodDroplet,
+  'phase-predicted-droplet': iconPhasePredictedDroplet,
   'phone-preview': iconPhonePreview,
   'photo-frame': iconPhotoFrame,
   'preview-menu': iconPreviewMenu,
   'previous-page': iconPreviousPage,
   'profile': iconProfile,
-  'quantity-decoration': iconQuantityDecoration,
+  'quantity-add-deco': iconQuantityAddDeco,
+  'quantity-minus-deco': iconQuantityMinusDeco,
   'rating-flower': iconRatingFlower,
+  'record-status-clipboard': iconRecordStatusClipboard,
   'refresh-retry': iconRefreshRetry,
   'sakura-branch': iconSakuraBranch,
   'sakura-cluster': iconSakuraCluster,
@@ -200,15 +274,28 @@ export const SAKURA_ICONS: Record<SakuraIconKey, string> = {
   'search': iconSearch,
   'security-check': iconSecurityCheck,
   'settings': iconSettings,
+  'settings-daily-bell': iconSettingsDailyBell,
+  'settings-period-bell': iconSettingsPeriodBell,
+  'settings-smart-prediction': iconSettingsSmartPrediction,
+  'settings-timezone-clock': iconSettingsTimezoneClock,
+  'sexual-activity-hearts': iconSexualActivityHearts,
   'show-password': iconShowPassword,
   'stamp-sticker': iconStampSticker,
   'star-recommendation': iconStarRecommendation,
+  'symptom-body': iconSymptomBody,
   'theme-sun': iconThemeSun,
   'time-clock': iconTimeClock,
+  'today-sakura-bookmark': iconTodaySakuraBookmark,
   'toolbox': iconToolbox,
+  'trend-cycle-calendar': iconTrendCycleCalendar,
+  'trend-pain-hot-bag': iconTrendPainHotBag,
+  'trend-period-calendar': iconTrendPeriodCalendar,
+  'trend-recent-journal': iconTrendRecentJournal,
+  'unlogged-blank-note': iconUnloggedBlankNote,
   'upload-image': iconUploadImage,
   'user-family': iconUserFamily,
   'washi-texture': iconWashiTexture,
+  'weight-scale': iconWeightScale,
 }
 
 export const SAKURA_MINI_ICON_ALIASES = {
