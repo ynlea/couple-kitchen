@@ -9,6 +9,7 @@ build/
 **/build/
 deploy_versions/
 **/deploy_versions/
+/outputs/
 .temp/
 **/.temp/
 .rn_temp/
@@ -63,3 +64,4 @@ tmp/
 # Code intelligence and tooling caches
 .codegraph/
 .mindfs/
+/scripts/__pycache__/
