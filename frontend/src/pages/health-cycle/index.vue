@@ -26,11 +26,11 @@
             <line-icon name="calendar-date" size="30rpx" />
             <text>今天</text>
           </button>
-          <button :class="['hc-soft-btn', { 'hc-soft-btn--active': secondaryView === 'trends' }]" @tap="toggleSecondary('trends')">
+          <button :class="['hc-soft-btn', { 'hc-soft-btn--active': activeSheet === 'trends' }]" :disabled="isOpeningSheet" @tap="openSheet('trends')">
             <line-icon name="hc-trend-cycle" size="30rpx" />
             <text>趋势</text>
           </button>
-          <button :class="['hc-soft-btn', { 'hc-soft-btn--active': secondaryView === 'settings' }]" @tap="toggleSecondary('settings')">
+          <button :class="['hc-soft-btn', { 'hc-soft-btn--active': activeSheet === 'settings' }]" :disabled="isOpeningSheet" @tap="openSheet('settings')">
             <line-icon name="hc-settings-smart" size="30rpx" />
             <text>设置</text>
           </button>
@@ -69,8 +69,8 @@
                   @tap="selectDay(day)"
                 >
                   <text class="hc-day__num">{{ dayNumber(day.date) }}</text>
-                  <line-icon v-if="day.isToday" name="hc-today" size="28rpx" />
-                  <line-icon v-if="day.hasDailyLog" name="hc-logged" size="20rpx" />
+                  <line-icon v-if="day.isToday" class="hc-day__today" name="hc-today" size="28rpx" />
+                  <line-icon v-if="day.hasDailyLog" class="hc-day__log" name="hc-logged" size="20rpx" />
                 </button>
               </view>
             </view>
@@ -85,8 +85,7 @@
 
         <view class="hc-legend">
           <view v-for="item in currentCalendar?.legend ?? fallbackLegend" :key="item.key" class="hc-legend__item">
-            <line-icon v-if="item.key !== 'ordinary_reference'" :name="legendIcon(item.key)" size="28rpx" />
-            <text v-else class="hc-legend__dot--ordinary" />
+            <text :class="['hc-legend__swatch', `hc-legend__swatch--${item.key}`]" />
             <text>{{ item.label }}</text>
           </view>
         </view>
@@ -104,19 +103,31 @@
 
         <view class="hc-status">
           <view class="hc-status__row">
-            <text>流量</text>
+            <view class="hc-status__label">
+              <line-icon name="hc-flow-level" size="26rpx" />
+              <text>流量</text>
+            </view>
             <text>{{ flowLabel(selectedDay?.dailyLog?.flowLevel) }}</text>
           </view>
           <view class="hc-status__row">
-            <text>颜色</text>
+            <view class="hc-status__label">
+              <line-icon name="hc-flow-color" size="26rpx" />
+              <text>颜色</text>
+            </view>
             <text>{{ colorLabel(selectedDay?.dailyLog?.flowColor) }}</text>
           </view>
           <view class="hc-status__row">
-            <text>痛经</text>
+            <view class="hc-status__label">
+              <line-icon name="hc-pain" size="26rpx" />
+              <text>痛经</text>
+            </view>
             <text>{{ painLabel(selectedDay?.dailyLog?.painLevel) }}</text>
           </view>
           <view class="hc-status__row hc-status__row--wide">
-            <text>备注</text>
+            <view class="hc-status__label">
+              <line-icon name="hc-note" size="26rpx" />
+              <text>备注</text>
+            </view>
             <text>{{ selectedDay?.dailyLog?.note || '暂无' }}</text>
           </view>
         </view>
@@ -132,272 +143,239 @@
         <text v-if="selectedPrimaryAction?.disabledReason" class="hc-selected__hint">{{ selectedPrimaryAction.disabledReason }}</text>
 
         <view class="hc-actions">
-          <button class="hc-record-btn hc-record-btn--main" @tap="toggleMainRecord">
+          <button class="hc-record-btn hc-record-btn--main" :disabled="isOpeningSheet" @tap="openSheet('record')">
             <line-icon name="hc-record-status" size="34rpx" />
-            <text>{{ recordSheetOpen ? '收起' : '记录状态' }}</text>
+            <text>记录状态</text>
           </button>
-          <button class="hc-record-btn" @tap="toggleMoreRecord">
+          <button class="hc-record-btn" :disabled="isOpeningSheet" @tap="openSheet('more')">
             <line-icon name="hc-more-record" size="34rpx" />
-            <text>{{ moreSheetOpen ? '收起' : '更多记录' }}</text>
+            <text>更多记录</text>
           </button>
         </view>
       </view>
 
-      <view v-if="secondaryView === 'trends'" class="hc-panel journal-card">
-        <view class="washi-strip" />
-        <view class="hc-panel__head">
-          <line-icon name="hc-trend-cycle" size="46rpx" />
-          <text>趋势摘要</text>
-        </view>
-        <view class="hc-grid">
-          <view class="hc-metric">
-            <line-icon class="hc-metric__icon" name="hc-trend-cycle" size="32rpx" />
-            <text class="hc-metric__label">平均周期</text>
-            <text class="hc-metric__value">{{ trend?.cycleTrend.averageCycleDays ?? '暂无' }}</text>
-          </view>
-          <view class="hc-metric">
-            <line-icon class="hc-metric__icon" name="hc-trend-period" size="32rpx" />
-            <text class="hc-metric__label">平均经期</text>
-            <text class="hc-metric__value">{{ trend?.cycleTrend.averagePeriodDays ?? '暂无' }}</text>
-          </view>
-          <view class="hc-metric">
-            <line-icon class="hc-metric__icon" name="hc-trend-recent" size="32rpx" />
-            <text class="hc-metric__label">近 30 天</text>
-            <text class="hc-metric__value">{{ trend?.loggingSummary.last30Days ?? 0 }}</text>
-          </view>
-          <view class="hc-metric">
-            <line-icon class="hc-metric__icon" name="hc-trend-pain" size="32rpx" />
-            <text class="hc-metric__label">痛经记录</text>
-            <text class="hc-metric__value">{{ trend?.painTrend.loggedDays ?? 0 }}</text>
-          </view>
-        </view>
-        <view class="hc-tags">
-          <text v-for="item in trend?.symptomFrequency ?? []" :key="item.symptom" class="hc-tag">{{ symptomLabel(item.symptom) }} {{ item.count }}</text>
-        </view>
-      </view>
-
-      <view v-if="secondaryView === 'settings'" class="hc-panel journal-card">
-        <view class="washi-strip" />
-        <view class="hc-panel__head">
-          <line-icon name="hc-settings-smart" size="46rpx" />
-          <text>周期设置</text>
-        </view>
-        <view class="hc-field">
-          <view class="hc-field__label-row">
-            <line-icon name="hc-settings-timezone" size="28rpx" />
-            <text class="hc-field__label">业务时区</text>
-          </view>
-          <input v-model="settingsForm.timezone" class="hc-input" placeholder="Asia/Shanghai" />
-        </view>
-        <view class="hc-field hc-field--split">
-          <view>
-            <text class="hc-field__label">平均周期</text>
-            <input v-model="settingsForm.averageCycleDays" class="hc-input" type="number" placeholder="28" />
-          </view>
-          <view>
-            <text class="hc-field__label">平均经期</text>
-            <input v-model="settingsForm.averagePeriodDays" class="hc-input" type="number" placeholder="5" />
-          </view>
-        </view>
-        <button :class="['hc-toggle', { 'hc-toggle--on': settingsForm.smartPredictionEnabled }]" @tap="settingsForm.smartPredictionEnabled = !settingsForm.smartPredictionEnabled">
-          <line-icon name="hc-settings-smart" size="28rpx" />
-          <text>智能预测</text>
-          <text class="hc-toggle__status">{{ settingsForm.smartPredictionEnabled ? '开' : '关' }}</text>
-        </button>
-        <button :class="['hc-toggle', { 'hc-toggle--on': settingsForm.periodStartEnabled }]" @tap="settingsForm.periodStartEnabled = !settingsForm.periodStartEnabled">
-          <line-icon name="hc-settings-period-bell" size="28rpx" />
-          <text>经期提醒</text>
-          <text class="hc-toggle__status">{{ settingsForm.periodStartEnabled ? '开' : '关' }}</text>
-        </button>
-        <button :class="['hc-toggle', { 'hc-toggle--on': settingsForm.dailySummaryEnabled }]" @tap="settingsForm.dailySummaryEnabled = !settingsForm.dailySummaryEnabled">
-          <line-icon name="hc-settings-daily-bell" size="28rpx" />
-          <text>每日记录提醒</text>
-          <text class="hc-toggle__status">{{ settingsForm.dailySummaryEnabled ? '开' : '关' }}</text>
-        </button>
-        <text v-if="formError" class="hc-error">{{ formError }}</text>
-        <button class="hc-primary" :disabled="healthStore.isSaving" @tap="submitSettings">
-          {{ healthStore.isSaving ? '保存中…' : '保存设置' }}
-        </button>
-      </view>
     </view>
 
-    <!-- ── 记录状态（沉浸式内联表单） ── -->
-    <view v-if="recordSheetOpen" class="hc-inline-form journal-card">
-      <view class="washi-strip" />
-      <view class="hc-inline-form__head">
-        <view class="hc-panel__head">
-          <line-icon name="hc-record-status" size="42rpx" />
-          <text>记录状态</text>
+    <template #floating>
+      <app-bottom-sheet
+        :open="activeSheet !== 'none'"
+        :title="activeSheetTitle"
+        :description="activeSheetDescription"
+        :icon="activeSheetIcon"
+        :busy="healthStore.isSaving"
+        @close="requestCloseActiveSheet"
+      >
+        <view v-if="activeSheet === 'trends'" class="hc-sheet-content">
+          <view class="hc-grid">
+            <view class="hc-metric">
+              <line-icon class="hc-metric__icon" name="hc-trend-cycle" size="32rpx" />
+              <text class="hc-metric__label">平均周期</text>
+              <text class="hc-metric__value">{{ trend?.cycleTrend.averageCycleDays ?? '暂无' }}</text>
+            </view>
+            <view class="hc-metric">
+              <line-icon class="hc-metric__icon" name="hc-trend-period" size="32rpx" />
+              <text class="hc-metric__label">平均经期</text>
+              <text class="hc-metric__value">{{ trend?.cycleTrend.averagePeriodDays ?? '暂无' }}</text>
+            </view>
+            <view class="hc-metric">
+              <line-icon class="hc-metric__icon" name="hc-trend-recent" size="32rpx" />
+              <text class="hc-metric__label">近 30 天</text>
+              <text class="hc-metric__value">{{ trend?.loggingSummary.last30Days ?? 0 }}</text>
+            </view>
+            <view class="hc-metric">
+              <line-icon class="hc-metric__icon" name="hc-trend-pain" size="32rpx" />
+              <text class="hc-metric__label">痛经记录</text>
+              <text class="hc-metric__value">{{ trend?.painTrend.loggedDays ?? 0 }}</text>
+            </view>
+          </view>
+          <view class="hc-symptom-summary">
+            <view class="hc-field__label-row">
+              <line-icon name="hc-symptom" size="28rpx" />
+              <text class="hc-field__label">症状频次</text>
+            </view>
+            <view class="hc-tags">
+              <text v-for="item in trend?.symptomFrequency ?? []" :key="item.symptom" class="hc-tag">{{ symptomLabel(item.symptom) }} {{ item.count }}</text>
+              <text v-if="!(trend?.symptomFrequency?.length)" class="hc-sheet-empty">暂无症状记录</text>
+            </view>
+          </view>
         </view>
-        <text class="hc-inline-form__date">{{ selectedDateLabel }}</text>
-        <button class="hc-inline-form__close" aria-label="关闭" @tap="closeSheets">
-          <line-icon name="close" size="28rpx" />
-        </button>
-      </view>
-      <view class="hc-field hc-field--first">
-        <view class="hc-field__label-row">
-          <line-icon name="hc-flow-level" size="26rpx" />
-          <text class="hc-field__label">流量</text>
-        </view>
-        <view class="hc-chips hc-chips--five">
-          <button
-            v-for="flow in flowOptions"
-            :key="flow"
-            :class="['hc-chip', { 'hc-chip--active': mainForm.flowLevel === flow }]"
-            @tap="mainForm.flowLevel = mainForm.flowLevel === flow ? '' : flow"
-          >
-            {{ flowLabel(flow) }}
-          </button>
-        </view>
-      </view>
-      <view class="hc-field">
-        <view class="hc-field__label-row">
-          <line-icon name="hc-flow-color" size="26rpx" />
-          <text class="hc-field__label">经血颜色</text>
-        </view>
-        <view class="hc-chips hc-chips--five">
-          <button
-            v-for="color in colorOptions"
-            :key="color"
-            :class="['hc-chip', 'hc-chip--color', { 'hc-chip--active': mainForm.flowColor === color }]"
-            @tap="mainForm.flowColor = mainForm.flowColor === color ? '' : color"
-          >
-            <text :class="['hc-color-swatch', `hc-color-swatch--${color}`]" />
-            {{ colorLabel(color) }}
-          </button>
-        </view>
-      </view>
-      <view class="hc-field">
-        <view class="hc-field__label-row">
-          <line-icon name="hc-pain" size="26rpx" />
-          <text class="hc-field__label">痛经</text>
-        </view>
-        <view class="hc-chips hc-chips--five">
-          <button
-            v-for="pain in painOptions"
-            :key="pain"
-            :class="['hc-chip', { 'hc-chip--active': mainForm.painLevel === pain }]"
-            @tap="mainForm.painLevel = mainForm.painLevel === pain ? '' : pain"
-          >
-            {{ painLabel(pain) }}
-          </button>
-        </view>
-      </view>
-      <view class="hc-field">
-        <view class="hc-field__label-row">
-          <line-icon name="hc-note" size="26rpx" />
-          <text class="hc-field__label">备注</text>
-        </view>
-        <input v-model="mainForm.note" class="hc-input" placeholder="今天的状态" />
-      </view>
-      <view class="hc-inline-form__footer">
-        <text v-if="formError" class="hc-error">{{ formError }}</text>
-        <button class="hc-primary" :disabled="healthStore.isSaving" @tap="saveMainRecord">
-          {{ healthStore.isSaving ? '保存中…' : '保存记录' }}
-        </button>
-      </view>
-    </view>
 
-    <!-- ── 更多记录（沉浸式内联表单） ── -->
-    <view v-if="moreSheetOpen" class="hc-inline-form journal-card">
-      <view class="washi-strip" />
-      <view class="hc-inline-form__head">
-        <view class="hc-panel__head">
-          <line-icon name="hc-more-record" size="42rpx" />
-          <text>更多记录</text>
-        </view>
-        <text class="hc-inline-form__date">{{ selectedDateLabel }}</text>
-        <button class="hc-inline-form__close" aria-label="关闭" @tap="closeSheets">
-          <line-icon name="close" size="28rpx" />
-        </button>
-      </view>
-      <view class="hc-field hc-field--first">
-        <view class="hc-field__label-row">
-          <line-icon name="hc-mood" size="26rpx" />
-          <text class="hc-field__label">心情</text>
-        </view>
-        <view class="hc-chips hc-chips--five">
-          <button
-            v-for="mood in moodOptions"
-            :key="mood"
-            :class="['hc-chip', { 'hc-chip--active': moreForm.mood === mood }]"
-            @tap="moreForm.mood = moreForm.mood === mood ? '' : mood"
-          >
-            {{ moodLabel(mood) }}
-          </button>
-        </view>
-      </view>
-      <view class="hc-field">
-        <view class="hc-field__label-row">
-          <line-icon name="hc-symptom" size="26rpx" />
-          <text class="hc-field__label">症状</text>
-        </view>
-        <view class="hc-chips hc-chips--three">
-          <button
-            v-for="symptom in symptomOptions"
-            :key="symptom"
-            :class="['hc-chip', { 'hc-chip--active': moreForm.symptoms.includes(symptom) }]"
-            @tap="toggleSymptom(symptom)"
-          >
-            {{ symptomLabel(symptom) }}
-          </button>
-        </view>
-      </view>
-      <view class="hc-field hc-field--split">
-        <view>
-          <view class="hc-field__label-row">
-            <line-icon name="hc-weight" size="26rpx" />
-            <text class="hc-field__label">体重 kg</text>
+        <view v-else-if="activeSheet === 'settings'" class="hc-sheet-content">
+          <view class="hc-field hc-field--first">
+            <view class="hc-field__label-row">
+              <line-icon name="hc-settings-timezone" size="28rpx" />
+              <text class="hc-field__label">业务时区</text>
+            </view>
+            <input v-model="settingsForm.timezone" class="hc-input" placeholder="Asia/Shanghai" />
           </view>
-          <input v-model="moreForm.weight" class="hc-input" type="digit" placeholder="52.3" />
-        </view>
-        <view>
-          <view class="hc-field__label-row">
-            <line-icon name="hc-bbt" size="26rpx" />
-            <text class="hc-field__label">基础体温</text>
+          <view class="hc-field hc-field--split">
+            <view>
+              <view class="hc-field__label-row">
+                <line-icon name="hc-trend-cycle" size="28rpx" />
+                <text class="hc-field__label">平均周期</text>
+              </view>
+              <input v-model="settingsForm.averageCycleDays" class="hc-input" type="number" placeholder="28" />
+            </view>
+            <view>
+              <view class="hc-field__label-row">
+                <line-icon name="hc-trend-period" size="28rpx" />
+                <text class="hc-field__label">平均经期</text>
+              </view>
+              <input v-model="settingsForm.averagePeriodDays" class="hc-input" type="number" placeholder="5" />
+            </view>
           </view>
-          <input v-model="moreForm.bbt" class="hc-input" type="digit" placeholder="36.6" />
-        </view>
-      </view>
-      <view class="hc-field">
-        <view class="hc-field__label-row">
-          <line-icon name="hc-discharge" size="26rpx" />
-          <text class="hc-field__label">分泌物</text>
-        </view>
-        <view class="hc-chips hc-chips--three">
-          <button
-            v-for="discharge in dischargeOptions"
-            :key="discharge"
-            :class="['hc-chip', { 'hc-chip--active': moreForm.dischargeType === discharge }]"
-            @tap="moreForm.dischargeType = moreForm.dischargeType === discharge ? '' : discharge"
-          >
-            {{ dischargeLabel(discharge) }}
+          <button :class="['hc-toggle', { 'hc-toggle--on': settingsForm.smartPredictionEnabled }]" @tap="settingsForm.smartPredictionEnabled = !settingsForm.smartPredictionEnabled">
+            <line-icon name="hc-settings-smart" size="28rpx" />
+            <text>智能预测</text>
+            <text class="hc-toggle__status">{{ settingsForm.smartPredictionEnabled ? '开' : '关' }}</text>
           </button>
+          <button :class="['hc-toggle', { 'hc-toggle--on': settingsForm.periodStartEnabled }]" @tap="settingsForm.periodStartEnabled = !settingsForm.periodStartEnabled">
+            <line-icon name="hc-settings-period-bell" size="28rpx" />
+            <text>经期提醒</text>
+            <text class="hc-toggle__status">{{ settingsForm.periodStartEnabled ? '开' : '关' }}</text>
+          </button>
+          <button :class="['hc-toggle', { 'hc-toggle--on': settingsForm.dailySummaryEnabled }]" @tap="settingsForm.dailySummaryEnabled = !settingsForm.dailySummaryEnabled">
+            <line-icon name="hc-settings-daily-bell" size="28rpx" />
+            <text>每日记录提醒</text>
+            <text class="hc-toggle__status">{{ settingsForm.dailySummaryEnabled ? '开' : '关' }}</text>
+          </button>
+          <view class="hc-sheet-actions">
+            <text v-if="formError" class="hc-error">{{ formError }}</text>
+            <button class="hc-primary" :disabled="healthStore.isSaving" @tap="submitSettings">
+              <line-icon name="check" size="32rpx" />
+              <text>{{ healthStore.isSaving ? '保存中…' : '保存设置' }}</text>
+            </button>
+          </view>
         </view>
-      </view>
-      <view class="hc-inline-switch">
-        <view class="hc-field__label-row">
-          <line-icon name="hc-sexual-activity" size="26rpx" />
-          <text class="hc-field__label">同房</text>
+
+        <view v-else-if="activeSheet === 'record'" class="hc-sheet-content">
+          <view class="hc-field hc-field--first">
+            <view class="hc-field__label-row">
+              <line-icon name="hc-flow-level" size="26rpx" />
+              <text class="hc-field__label">流量</text>
+            </view>
+            <view class="hc-chips hc-chips--five">
+              <button v-for="flow in flowOptions" :key="flow" :class="['hc-chip', { 'hc-chip--active': mainForm.flowLevel === flow }]" @tap="mainForm.flowLevel = mainForm.flowLevel === flow ? '' : flow">
+                {{ flowLabel(flow) }}
+              </button>
+            </view>
+          </view>
+          <view class="hc-field">
+            <view class="hc-field__label-row">
+              <line-icon name="hc-flow-color" size="26rpx" />
+              <text class="hc-field__label">经血颜色</text>
+            </view>
+            <view class="hc-chips hc-chips--five">
+              <button v-for="color in colorOptions" :key="color" :class="['hc-chip', 'hc-chip--color', { 'hc-chip--active': mainForm.flowColor === color }]" @tap="mainForm.flowColor = mainForm.flowColor === color ? '' : color">
+                <text :class="['hc-color-swatch', `hc-color-swatch--${color}`]" />
+                {{ colorLabel(color) }}
+              </button>
+            </view>
+          </view>
+          <view class="hc-field">
+            <view class="hc-field__label-row">
+              <line-icon name="hc-pain" size="26rpx" />
+              <text class="hc-field__label">痛经</text>
+            </view>
+            <view class="hc-chips hc-chips--five">
+              <button v-for="pain in painOptions" :key="pain" :class="['hc-chip', { 'hc-chip--active': mainForm.painLevel === pain }]" @tap="mainForm.painLevel = mainForm.painLevel === pain ? '' : pain">
+                {{ painLabel(pain) }}
+              </button>
+            </view>
+          </view>
+          <view class="hc-field">
+            <view class="hc-field__label-row">
+              <line-icon name="hc-note" size="26rpx" />
+              <text class="hc-field__label">备注</text>
+            </view>
+            <input v-model="mainForm.note" class="hc-input" placeholder="今天的状态" />
+          </view>
+          <view class="hc-sheet-actions">
+            <text v-if="formError" class="hc-error">{{ formError }}</text>
+            <button class="hc-primary" :disabled="healthStore.isSaving" @tap="saveMainRecord">
+              <line-icon name="check" size="32rpx" />
+              <text>{{ healthStore.isSaving ? '保存中…' : '保存记录' }}</text>
+            </button>
+          </view>
         </view>
-        <view class="hc-inline-switch__row">
-          <text class="hc-inline-switch__value">{{ moreForm.sexualActivity === 'true' ? '已记录' : '未记录' }}</text>
-          <switch color="#d85d85" :checked="moreForm.sexualActivity === 'true'" @change="handleSexualActivityChange" />
+
+        <view v-else-if="activeSheet === 'more'" class="hc-sheet-content">
+          <view class="hc-field hc-field--first">
+            <view class="hc-field__label-row">
+              <line-icon name="hc-mood" size="26rpx" />
+              <text class="hc-field__label">心情</text>
+            </view>
+            <view class="hc-chips hc-chips--five">
+              <button v-for="mood in moodOptions" :key="mood" :class="['hc-chip', { 'hc-chip--active': moreForm.mood === mood }]" @tap="moreForm.mood = moreForm.mood === mood ? '' : mood">
+                {{ moodLabel(mood) }}
+              </button>
+            </view>
+          </view>
+          <view class="hc-field">
+            <view class="hc-field__label-row">
+              <line-icon name="hc-symptom" size="26rpx" />
+              <text class="hc-field__label">症状</text>
+            </view>
+            <view class="hc-chips hc-chips--three">
+              <button v-for="symptom in symptomOptions" :key="symptom" :class="['hc-chip', { 'hc-chip--active': moreForm.symptoms.includes(symptom) }]" @tap="toggleSymptom(symptom)">
+                {{ symptomLabel(symptom) }}
+              </button>
+            </view>
+          </view>
+          <view class="hc-field hc-field--split">
+            <view>
+              <view class="hc-field__label-row">
+                <line-icon name="hc-weight" size="26rpx" />
+                <text class="hc-field__label">体重 kg</text>
+              </view>
+              <input v-model="moreForm.weight" class="hc-input" type="digit" placeholder="52.3" />
+            </view>
+            <view>
+              <view class="hc-field__label-row">
+                <line-icon name="hc-bbt" size="26rpx" />
+                <text class="hc-field__label">基础体温</text>
+              </view>
+              <input v-model="moreForm.bbt" class="hc-input" type="digit" placeholder="36.6" />
+            </view>
+          </view>
+          <view class="hc-field">
+            <view class="hc-field__label-row">
+              <line-icon name="hc-discharge" size="26rpx" />
+              <text class="hc-field__label">分泌物</text>
+            </view>
+            <view class="hc-chips hc-chips--three">
+              <button v-for="discharge in dischargeOptions" :key="discharge" :class="['hc-chip', { 'hc-chip--active': moreForm.dischargeType === discharge }]" @tap="moreForm.dischargeType = moreForm.dischargeType === discharge ? '' : discharge">
+                {{ dischargeLabel(discharge) }}
+              </button>
+            </view>
+          </view>
+          <view class="hc-inline-switch">
+            <view class="hc-field__label-row">
+              <line-icon name="hc-sexual-activity" size="26rpx" />
+              <text class="hc-field__label">同房</text>
+            </view>
+            <view class="hc-inline-switch__row">
+              <text class="hc-inline-switch__value">{{ moreForm.sexualActivity === 'true' ? '已记录' : '未记录' }}</text>
+              <switch color="#d85d85" :checked="moreForm.sexualActivity === 'true'" @change="handleSexualActivityChange" />
+            </view>
+          </view>
+          <view class="hc-sheet-actions">
+            <text v-if="formError" class="hc-error">{{ formError }}</text>
+            <button class="hc-primary" :disabled="healthStore.isSaving" @tap="saveMoreRecord">
+              <line-icon name="check" size="32rpx" />
+              <text>{{ healthStore.isSaving ? '保存中…' : '保存更多' }}</text>
+            </button>
+          </view>
         </view>
-      </view>
-      <view class="hc-inline-form__footer">
-        <text v-if="formError" class="hc-error">{{ formError }}</text>
-        <button class="hc-primary" :disabled="healthStore.isSaving" @tap="saveMoreRecord">
-          {{ healthStore.isSaving ? '保存中…' : '保存更多' }}
-        </button>
-      </view>
-    </view>
+      </app-bottom-sheet>
+    </template>
   </page-shell>
 </template>
 
 <script setup lang="ts">
 import Taro, { useDidShow } from '@tarojs/taro'
 import { computed, nextTick, reactive, ref, watch } from 'vue'
+import AppBottomSheet from '../../components/app-bottom-sheet/index.vue'
 import LineIcon from '../../components/line-icon/index.vue'
 import PageShell from '../../components/page-shell/index.vue'
 import { TOOLBOX_ROUTE } from '../../constants/navigation'
@@ -414,7 +392,7 @@ import type {
 } from '../../services/health-cycle'
 import type { IconName } from '../../constants/icons'
 
-type SecondaryView = 'none' | 'trends' | 'settings'
+type HealthCycleSheet = 'none' | 'trends' | 'settings' | 'record' | 'more'
 type SwiperChangeEvent = { detail: { current: number } }
 type MonthPickerChangeEvent = { detail: { value: string } }
 type SwitchChangeEvent = { detail: { value: boolean } }
@@ -443,10 +421,12 @@ const slideMonths = ref(createMonthWindow(calendarMonth.value))
 let swiperAnimating = false
 const initialCalendarLoading = ref(true)
 let hasBootstrapped = false
-const secondaryView = ref<SecondaryView>('none')
-const recordSheetOpen = ref(false)
-const moreSheetOpen = ref(false)
+const activeSheet = ref<HealthCycleSheet>('none')
+const isOpeningSheet = ref(false)
 const formError = ref('')
+const settingsSnapshot = ref('')
+const mainFormSnapshot = ref('')
+const moreFormSnapshot = ref('')
 const mainForm = reactive({
   flowLevel: '' as HealthCycleFlowLevel | '',
   flowColor: '' as HealthCycleFlowColor | '',
@@ -471,6 +451,26 @@ const settingsForm = reactive({
 })
 
 const trend = computed(() => healthStore.trendSummary)
+const activeSheetTitle = computed(() => ({
+  none: '',
+  trends: '趋势摘要',
+  settings: '周期设置',
+  record: '记录状态',
+  more: '更多记录'
+})[activeSheet.value])
+const activeSheetDescription = computed(() => {
+  if (activeSheet.value === 'record' || activeSheet.value === 'more') return selectedDateLabel.value
+  if (activeSheet.value === 'settings') return '调整周期参数和提醒偏好'
+  if (activeSheet.value === 'trends') return '查看近期周期与记录概况'
+  return ''
+})
+const activeSheetIcon = computed<IconName | undefined>(() => ({
+  none: undefined,
+  trends: 'hc-trend-cycle',
+  settings: 'hc-settings-smart',
+  record: 'hc-record-status',
+  more: 'hc-more-record'
+})[activeSheet.value] as IconName | undefined)
 const monthTitle = computed(() => {
   const date = parseDateOnly(calendarMonth.value)
   return `${date.getFullYear()}年${date.getMonth() + 1}月`
@@ -491,6 +491,12 @@ const painOptions = computed(() => healthStore.options?.painLevels ?? ['none', '
 const moodOptions = computed(() => (healthStore.options?.moods ?? ['calm', 'good', 'tired', 'irritable', 'anxious']).slice(0, 5))
 const symptomOptions = computed(() => (healthStore.options?.symptoms ?? ['cramps', 'bloating', 'fatigue', 'headache']).slice(0, 6))
 const dischargeOptions = computed(() => healthStore.options?.dischargeTypes ?? ['none', 'dry', 'sticky', 'creamy', 'watery', 'egg_white'])
+const isActiveSheetDirty = computed(() => {
+  if (activeSheet.value === 'settings') return settingsSnapshot.value !== serializeSettingsForm()
+  if (activeSheet.value === 'record') return mainFormSnapshot.value !== serializeMainForm()
+  if (activeSheet.value === 'more') return moreFormSnapshot.value !== serializeMoreForm()
+  return false
+})
 
 watch(() => healthStore.settings, settings => {
   if (!settings) return
@@ -668,8 +674,123 @@ function waitForSwiperReset () {
   return new Promise<void>(resolve => setTimeout(resolve, 34))
 }
 
-function toggleSecondary (view: SecondaryView) {
-  secondaryView.value = secondaryView.value === view ? 'none' : view
+async function openSheet (sheet: Exclude<HealthCycleSheet, 'none'>) {
+  if (isOpeningSheet.value || healthStore.isSaving) return
+  isOpeningSheet.value = true
+  formError.value = ''
+
+  try {
+    if (sheet === 'trends' && !healthStore.trendSummary) {
+      await healthStore.loadTrends()
+    } else if (sheet === 'settings') {
+      if (!healthStore.settings) await healthStore.loadSettings()
+      populateSettingsForm()
+      settingsSnapshot.value = serializeSettingsForm()
+    } else if (sheet === 'record') {
+      populateMainForm()
+      mainFormSnapshot.value = serializeMainForm()
+    } else if (sheet === 'more') {
+      populateMoreForm()
+      moreFormSnapshot.value = serializeMoreForm()
+    }
+
+    activeSheet.value = sheet
+  } catch (error) {
+    Taro.showToast({ title: getErrorMessage(error), icon: 'none' })
+  } finally {
+    isOpeningSheet.value = false
+  }
+}
+
+async function requestCloseActiveSheet () {
+  if (healthStore.isSaving || activeSheet.value === 'none') return
+
+  if (isActiveSheetDirty.value) {
+    const { confirm } = await Taro.showModal({
+      title: '放弃未保存修改？',
+      content: '当前填写的内容尚未保存，关闭后将丢失。',
+      confirmText: '放弃修改',
+      confirmColor: '#d85d85',
+      cancelText: '继续编辑'
+    })
+    if (!confirm) return
+  }
+
+  closeActiveSheet()
+}
+
+function closeActiveSheet () {
+  activeSheet.value = 'none'
+  formError.value = ''
+  settingsSnapshot.value = ''
+  mainFormSnapshot.value = ''
+  moreFormSnapshot.value = ''
+}
+
+function populateSettingsForm () {
+  const settings = healthStore.settings
+  if (!settings) return
+  Object.assign(settingsForm, {
+    timezone: settings.timezone,
+    averageCycleDays: String(settings.averageCycleDays),
+    averagePeriodDays: String(settings.averagePeriodDays),
+    smartPredictionEnabled: settings.smartPredictionEnabled,
+    periodStartEnabled: settings.reminders.periodStartEnabled,
+    dailySummaryEnabled: settings.reminders.dailySummaryEnabled
+  })
+}
+
+function populateMainForm () {
+  const log = selectedDay.value?.dailyLog
+  Object.assign(mainForm, {
+    flowLevel: log?.flowLevel ?? '',
+    flowColor: log?.flowColor ?? '',
+    painLevel: log?.painLevel ?? '',
+    note: log?.note ?? ''
+  })
+}
+
+function populateMoreForm () {
+  const log = selectedDay.value?.dailyLog
+  Object.assign(moreForm, {
+    mood: log?.mood ?? '',
+    symptoms: [...(log?.symptoms ?? [])],
+    weight: log?.weight === null || log?.weight === undefined ? '' : String(log.weight),
+    dischargeType: log?.dischargeType ?? '',
+    sexualActivity: log?.sexualActivity === null || log?.sexualActivity === undefined ? '' : String(log.sexualActivity) as 'true' | 'false',
+    bbt: log?.bbt === null || log?.bbt === undefined ? '' : String(log.bbt)
+  })
+}
+
+function serializeSettingsForm () {
+  return JSON.stringify({
+    timezone: settingsForm.timezone,
+    averageCycleDays: settingsForm.averageCycleDays,
+    averagePeriodDays: settingsForm.averagePeriodDays,
+    smartPredictionEnabled: settingsForm.smartPredictionEnabled,
+    periodStartEnabled: settingsForm.periodStartEnabled,
+    dailySummaryEnabled: settingsForm.dailySummaryEnabled
+  })
+}
+
+function serializeMainForm () {
+  return JSON.stringify({
+    flowLevel: mainForm.flowLevel,
+    flowColor: mainForm.flowColor,
+    painLevel: mainForm.painLevel,
+    note: mainForm.note
+  })
+}
+
+function serializeMoreForm () {
+  return JSON.stringify({
+    mood: moreForm.mood,
+    symptoms: [...moreForm.symptoms].sort(),
+    weight: moreForm.weight,
+    dischargeType: moreForm.dischargeType,
+    sexualActivity: moreForm.sexualActivity,
+    bbt: moreForm.bbt
+  })
 }
 
 async function submitPrimaryAction () {
@@ -699,57 +820,6 @@ async function submitPrimaryAction () {
   }
 }
 
-function toggleMainRecord () {
-  if (recordSheetOpen.value) {
-    recordSheetOpen.value = false
-    return
-  }
-  moreSheetOpen.value = false
-  formError.value = ''
-  const log = selectedDay.value?.dailyLog
-  Object.assign(mainForm, {
-    flowLevel: log?.flowLevel ?? '',
-    flowColor: log?.flowColor ?? '',
-    painLevel: log?.painLevel ?? '',
-    note: log?.note ?? ''
-  })
-  recordSheetOpen.value = true
-}
-
-function toggleMoreRecord () {
-  if (moreSheetOpen.value) {
-    moreSheetOpen.value = false
-    return
-  }
-  recordSheetOpen.value = false
-  formError.value = ''
-  const log = selectedDay.value?.dailyLog
-  Object.assign(moreForm, {
-    mood: log?.mood ?? '',
-    symptoms: [...(log?.symptoms ?? [])],
-    weight: log?.weight === null || log?.weight === undefined ? '' : String(log.weight),
-    dischargeType: log?.dischargeType ?? '',
-    sexualActivity: log?.sexualActivity === null || log?.sexualActivity === undefined ? '' : String(log.sexualActivity) as 'true' | 'false',
-    bbt: log?.bbt === null || log?.bbt === undefined ? '' : String(log.bbt)
-  })
-  moreSheetOpen.value = true
-}
-
-function closeSheets () {
-  recordSheetOpen.value = false
-  moreSheetOpen.value = false
-}
-
-function legendIcon (phase: string): IconName {
-  const map: Record<string, IconName> = {
-    period: 'hc-phase-period',
-    predicted_period: 'hc-phase-predicted',
-    fertile_window: 'hc-phase-fertile',
-    ovulation: 'hc-phase-ovulation'
-  }
-  return map[phase] ?? 'hc-phase-period'
-}
-
 async function saveMainRecord () {
   formError.value = ''
   try {
@@ -761,7 +831,7 @@ async function saveMainRecord () {
       note: mainForm.note.trim() || undefined
     })
     void prefetchAdjacentMonths(calendarMonth.value)
-    closeSheets()
+    closeActiveSheet()
     Taro.showToast({ title: '已记录', icon: 'success' })
   } catch (error) {
     formError.value = getErrorMessage(error)
@@ -781,7 +851,7 @@ async function saveMoreRecord () {
       bbt: moreForm.bbt ? parseRequiredNumber(moreForm.bbt, '基础体温') : undefined
     })
     void prefetchAdjacentMonths(calendarMonth.value)
-    closeSheets()
+    closeActiveSheet()
     Taro.showToast({ title: '已保存', icon: 'success' })
   } catch (error) {
     formError.value = getErrorMessage(error)
@@ -836,6 +906,7 @@ async function submitSettings () {
       }
     })
     void prefetchAdjacentMonths(calendarMonth.value)
+    closeActiveSheet()
     Taro.showToast({ title: '已保存', icon: 'success' })
   } catch (error) {
     formError.value = getErrorMessage(error)
@@ -1010,8 +1081,7 @@ function getErrorMessage (error: unknown) {
 }
 
 .hc-calendar,
-.hc-selected,
-.hc-panel {
+.hc-selected {
   position: relative;
   padding: 30rpx;
 }
@@ -1019,7 +1089,6 @@ function getErrorMessage (error: unknown) {
 .hc-calendar__toolbar,
 .hc-calendar__quick,
 .hc-selected__head,
-.hc-panel__head,
 .hc-actions,
 .hc-status__row {
   display: flex;
@@ -1120,6 +1189,11 @@ function getErrorMessage (error: unknown) {
   color: var(--primary);
 }
 
+.hc-soft-btn[disabled],
+.hc-record-btn[disabled] {
+  opacity: 0.52;
+}
+
 .hc-weekdays,
 .hc-week-row {
   display: grid;
@@ -1159,13 +1233,18 @@ function getErrorMessage (error: unknown) {
 .hc-day {
   position: relative;
   display: flex;
+  width: 100%;
   height: 74rpx;
+  min-width: 0;
   align-items: center;
   justify-content: center;
+  padding: 0;
+  overflow: hidden;
   border: 2rpx solid transparent;
   border-radius: 18rpx;
   background: rgba(255, 255, 255, 0.66);
   color: var(--text);
+  box-sizing: border-box;
 }
 
 .hc-day--period {
@@ -1220,14 +1299,18 @@ function getErrorMessage (error: unknown) {
   right: 4rpx;
   color: var(--primary);
   line-height: 1;
+  pointer-events: none;
 }
 
 .hc-day__log {
   position: absolute;
+  left: 50%;
   bottom: 4rpx;
   color: var(--primary);
   opacity: 0.72;
   line-height: 1;
+  pointer-events: none;
+  transform: translateX(-50%);
 }
 
 .hc-legend,
@@ -1257,18 +1340,38 @@ function getErrorMessage (error: unknown) {
   white-space: nowrap;
 }
 
-.hc-legend__item .line-icon,
-.hc-legend__dot--ordinary {
-  color: var(--text-secondary);
+.hc-legend__swatch {
+  display: inline-block;
+  width: 20rpx;
+  height: 20rpx;
+  flex-shrink: 0;
+  border: 2rpx solid transparent;
+  border-radius: 6rpx;
+  box-sizing: border-box;
 }
 
-.hc-legend__dot--ordinary {
-  display: inline-block;
-  width: 16rpx;
-  height: 16rpx;
-  border-radius: 999rpx;
-  background: #6fa56b;
-  flex-shrink: 0;
+.hc-legend__swatch--period {
+  border-color: rgba(181, 40, 78, 0.18);
+  background: rgba(204, 54, 94, 0.3);
+}
+
+.hc-legend__swatch--predicted_period {
+  border-color: rgba(196, 66, 105, 0.62);
+  border-style: dashed;
+  background: rgba(216, 93, 133, 0.06);
+}
+
+.hc-legend__swatch--fertile_window {
+  background: rgba(240, 190, 82, 0.24);
+}
+
+.hc-legend__swatch--ovulation {
+  border-color: rgba(119, 67, 148, 0.62);
+  background: rgba(143, 94, 167, 0.22);
+}
+
+.hc-legend__swatch--ordinary_reference {
+  background: rgba(123, 178, 118, 0.18);
 }
 
 .hc-state {
@@ -1292,6 +1395,7 @@ function getErrorMessage (error: unknown) {
   min-height: 76rpx;
   align-items: center;
   justify-content: center;
+  gap: 10rpx;
   border-radius: 20rpx;
   background: var(--primary);
   color: #fff;
@@ -1344,7 +1448,7 @@ function getErrorMessage (error: unknown) {
   box-sizing: border-box;
 }
 
-.hc-status__row text:last-child {
+.hc-status__row > text:last-child {
   display: block;
   width: 100%;
   min-width: 0;
@@ -1372,10 +1476,18 @@ function getErrorMessage (error: unknown) {
   border-right: 0;
 }
 
-.hc-status__row--wide text:last-child {
+.hc-status__row--wide > text:last-child {
   width: auto;
   flex: 1;
   text-align: right;
+}
+
+.hc-status__label {
+  display: flex;
+  min-width: 0;
+  align-items: center;
+  gap: 6rpx;
+  color: var(--text-secondary);
 }
 
 .hc-actions {
@@ -1414,13 +1526,6 @@ function getErrorMessage (error: unknown) {
 
 .hc-selected__primary {
   gap: 10rpx;
-}
-
-.hc-panel__head {
-  gap: 12rpx;
-  color: var(--text);
-  font-size: 30rpx;
-  font-weight: 800;
 }
 
 .hc-grid {
@@ -1579,7 +1684,7 @@ function getErrorMessage (error: unknown) {
   font-size: 23rpx;
 }
 
-.hc-inline-form .hc-chip::after {
+.hc-sheet-content .hc-chip::after {
   border: 0;
 }
 
@@ -1591,65 +1696,28 @@ function getErrorMessage (error: unknown) {
   grid-template-columns: repeat(3, minmax(0, 1fr));
 }
 
-/* ── 沉浸式内联表单 ── */
-.hc-inline-form {
-  padding: 24rpx 30rpx 30rpx;
-}
-
-.hc-inline-form__head {
-  display: flex;
-  align-items: center;
-  gap: 10rpx;
-}
-
-.hc-inline-form__head .hc-panel__head {
-  flex: 1;
-}
-
-.hc-inline-form__date {
-  color: var(--text-secondary);
-  font-size: 22rpx;
-}
-
-.hc-inline-form__close {
-  display: flex;
-  width: 52rpx;
-  height: 52rpx;
-  flex-shrink: 0;
-  align-items: center;
-  justify-content: center;
-  padding: 0;
-  border: 0;
-  background: transparent;
-  color: var(--text-secondary);
-}
-
-.hc-inline-form__close::after {
-  border: 0;
-}
-
-.hc-inline-form .hc-field {
+.hc-sheet-content .hc-field {
   margin-top: 20rpx;
   padding-top: 20rpx;
   border-top: 2rpx solid rgba(237, 206, 214, 0.72);
 }
 
-.hc-inline-form .hc-field--first {
-  margin-top: 18rpx;
+.hc-sheet-content .hc-field--first {
+  margin-top: 0;
   padding-top: 0;
   border-top: 0;
 }
 
-.hc-inline-form .hc-field--split {
+.hc-sheet-content .hc-field--split {
   gap: 14rpx;
 }
 
-.hc-inline-form .hc-chips {
+.hc-sheet-content .hc-chips {
   display: grid;
   gap: 10rpx;
 }
 
-.hc-inline-form .hc-chip {
+.hc-sheet-content .hc-chip {
   width: 100%;
   min-height: 64rpx;
   padding: 0 8rpx;
@@ -1660,26 +1728,45 @@ function getErrorMessage (error: unknown) {
   box-sizing: border-box;
 }
 
-.hc-inline-form .hc-chip--active {
+.hc-sheet-content .hc-chip--active {
   border-color: rgba(216, 93, 133, 0.48);
   background: rgba(216, 93, 133, 0.14);
   box-shadow: inset 0 0 0 2rpx rgba(216, 93, 133, 0.06);
 }
 
-.hc-inline-form .hc-input {
+.hc-sheet-content .hc-input {
   width: 100%;
   background: var(--paper-warm);
   box-sizing: border-box;
 }
 
-.hc-inline-form__footer {
+.hc-sheet-actions {
   margin-top: 24rpx;
   padding-top: 16rpx;
   border-top: 2rpx solid var(--border);
 }
 
-.hc-inline-form__footer .hc-error {
+.hc-sheet-actions .hc-error {
   margin: 0 0 12rpx;
+}
+
+.hc-sheet-content .hc-grid {
+  margin-top: 0;
+}
+
+.hc-symptom-summary {
+  margin-top: 24rpx;
+  padding-top: 20rpx;
+  border-top: 2rpx solid var(--border);
+}
+
+.hc-symptom-summary .hc-tags {
+  margin-top: 0;
+}
+
+.hc-sheet-empty {
+  color: var(--text-secondary);
+  font-size: 23rpx;
 }
 
 .hc-inline-switch {
