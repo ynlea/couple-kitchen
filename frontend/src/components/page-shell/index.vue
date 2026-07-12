@@ -84,6 +84,22 @@ function handleBack () {
 <style lang="scss">
 .app-shell {
   position: relative;
+  height: 100vh;
+  display: flex;
+  flex-direction: column;
+  overflow: hidden;
+  background: var(--bg);
+}
+
+.app-shell__header {
+  position: fixed;
+  left: 18rpx;
+  right: 162rpx;
+  top: calc(var(--status-safe-top) + 2rpx);
+  z-index: 20;
+  display: flex;
+  height: 92rpx;
+  align-items: center;
 }
 
 .app-shell--with-header .page-scroll,
@@ -96,15 +112,15 @@ function handleBack () {
   padding-bottom: env(safe-area-inset-bottom);
 }
 
-.app-shell__header {
-  position: absolute;
-  left: 18rpx;
-  right: 162rpx;
-  top: calc(var(--status-safe-top) + 2rpx);
-  z-index: 20;
-  display: flex;
-  height: 92rpx;
-  align-items: center;
+.page-scroll,
+.page-scroll--fixed {
+  flex: 1;
+  min-height: 0;
+  background: var(--bg);
+}
+
+.page-content--fixed {
+  min-height: 100%;
 }
 
 .app-shell__header--title-only {

@@ -40,6 +40,7 @@ const SAKURA_MAIN_ICON_FILES = [
   'sakura-cluster.png',
   'search.png',
   'sakura-petal.png',
+  'settings.png',
   'star-recommendation.png',
   'theme-sun.png',
   'time-clock.png',
