@@ -1,5 +1,5 @@
 import type { IconName } from './icons'
-import { HEALTH_CYCLE_ROUTE, MEDICINE_CALCULATOR_ROUTE } from './navigation'
+import { ANNIVERSARIES_ROUTE, COUPLE_NOTES_ROUTE, HEALTH_CYCLE_ROUTE, JOURNAL_TIMELINE_ROUTE, MEDICINE_CALCULATOR_ROUTE, WEEKLY_JOURNAL_ROUTE } from './navigation'
 
 export interface ToolboxTool {
   key: string
@@ -19,11 +19,39 @@ export const TOOLBOX_TOOLS: ToolboxTool[] = [
     route: MEDICINE_CALCULATOR_ROUTE
   },
   {
-    key: 'period-tracker',
-    title: '经期记录器',
+    key: 'health-cycle',
+    title: '健康周期',
     description: '记录周期、每日状态、趋势和提醒。',
     icon: 'period-tracker',
     route: HEALTH_CYCLE_ROUTE
+  },
+  {
+    key: 'couple-notes',
+    title: '小事备忘录',
+    description: '收好共同生活线索，也可以悄悄准备惊喜。',
+    icon: 'note',
+    route: COUPLE_NOTES_ROUTE
+  },
+  {
+    key: 'couple-timeline',
+    title: '我们的时光线',
+    description: '把共同点餐、评价和纪念日收进一页手帐。',
+    icon: 'heart',
+    route: JOURNAL_TIMELINE_ROUTE
+  },
+  {
+    key: 'weekly-journal',
+    title: '本周手帐',
+    description: '看看这一周一起留下了多少生活痕迹。',
+    icon: 'note',
+    route: WEEKLY_JOURNAL_ROUTE
+  },
+  {
+    key: 'anniversaries',
+    title: '纪念日',
+    description: '记住相伴的日子，也期待下一次重要时刻。',
+    icon: 'calendar-date',
+    route: ANNIVERSARIES_ROUTE
   },
   {
     key: 'more-tools',

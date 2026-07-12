@@ -1,5 +1,5 @@
 <template>
-  <page-shell show-back back-title="健康周期" :back-fallback-url="TOOLBOX_ROUTE">
+  <page-shell show-back back-title="健康周期" :back-fallback-url="DISCOVER_ROUTE">
     <view class="hc-page">
       <view class="hc-calendar journal-card">
         <view class="washi-strip" />
@@ -385,7 +385,7 @@ import LineIcon from '../../components/line-icon/index.vue'
 import PageShell from '../../components/page-shell/index.vue'
 import HealthCycleIcon from './components/health-cycle-icon.vue'
 import type { HealthCycleIconName } from './health-cycle-icons'
-import { TOOLBOX_ROUTE } from '../../constants/navigation'
+import { DISCOVER_ROUTE } from '../../constants/navigation'
 import { formatHealthDate, useHealthCycleStore } from '../../stores/health-cycle'
 import { ensureMainPageAccess } from '../../utils/auth-routing'
 import type {

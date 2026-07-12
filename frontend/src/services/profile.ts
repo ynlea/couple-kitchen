@@ -105,3 +105,11 @@ export function setAdminCredential (token: string, credential: string) {
     }
   })
 }
+
+export function leaveCurrentHousehold (token: string) {
+  return apiRequest<{ left: true }>({
+    path: '/households/current/membership',
+    method: 'DELETE',
+    token
+  })
+}

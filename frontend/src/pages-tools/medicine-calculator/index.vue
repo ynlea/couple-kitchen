@@ -92,15 +92,23 @@
                 <input v-model="medicineForm.unitsPerBox" class="mc-field__input" type="digit" placeholder="24" />
               </view>
             </view>
-            <view class="mc-field mc-field--split">
-              <view>
-                <text class="mc-field__label">当前剩余</text>
-                <input v-model="medicineForm.baselineRemainingQuantity" class="mc-field__input" type="digit" placeholder="20" />
+            <view class="mc-field">
+              <text class="mc-field__label">当前剩余</text>
+              <view class="mc-remaining-inputs">
+                <view class="mc-remaining-input">
+                  <input v-model="medicineForm.baselineRemainingBoxes" type="number" placeholder="0" />
+                  <text>盒</text>
+                </view>
+                <text class="mc-remaining-plus">+</text>
+                <view class="mc-remaining-input">
+                  <input v-model="medicineForm.baselineRemainingUnits" type="digit" placeholder="0" />
+                  <text>{{ medicineForm.unitLabel.trim() || '片' }}</text>
+                </view>
               </view>
-              <view>
-                <text class="mc-field__label">每天消耗</text>
-                <input v-model="medicineForm.dailyConsumptionQuantity" class="mc-field__input" type="digit" placeholder="1" />
-              </view>
+            </view>
+            <view class="mc-field">
+              <text class="mc-field__label">每天消耗（{{ medicineForm.unitLabel.trim() || '片' }}）</text>
+              <input v-model="medicineForm.dailyConsumptionQuantity" class="mc-field__input" type="digit" placeholder="1" />
             </view>
           </template>
 
@@ -133,7 +141,8 @@ const listHeight = ref(360)
 const medicineForm = reactive({
   name: '',
   unitLabel: '片',
-  baselineRemainingQuantity: '',
+  baselineRemainingBoxes: '',
+  baselineRemainingUnits: '',
   dailyConsumptionQuantity: '',
   unitsPerBox: ''
 })
@@ -190,20 +199,26 @@ function openCreateForm () {
   Object.assign(medicineForm, {
     name: '',
     unitLabel: '片',
-    baselineRemainingQuantity: '',
+    baselineRemainingBoxes: '',
+    baselineRemainingUnits: '',
     dailyConsumptionQuantity: '',
     unitsPerBox: ''
   })
 }
 
 function openEditForm (medicine: MedicineView) {
+  const remaining = splitRemainingQuantity(
+    medicine.estimatedRemainingQuantity,
+    medicine.unitsPerBox
+  )
   selectedMedicine.value = medicine
   formMode.value = 'edit'
   formError.value = ''
   Object.assign(medicineForm, {
     name: medicine.name,
     unitLabel: medicine.unitLabel,
-    baselineRemainingQuantity: formatQuantity(medicine.estimatedRemainingQuantity),
+    baselineRemainingBoxes: remaining.boxes,
+    baselineRemainingUnits: remaining.units,
     dailyConsumptionQuantity: formatQuantity(medicine.dailyConsumptionQuantity),
     unitsPerBox: formatQuantity(medicine.unitsPerBox)
   })
@@ -271,26 +286,48 @@ async function submitAdjustForm () {
 function getMedicineFormData () {
   const name = medicineForm.name.trim()
   const unitLabel = medicineForm.unitLabel.trim() || '片'
-  const baselineRemainingQuantity = parseRequiredQuantity(medicineForm.baselineRemainingQuantity, '当前剩余')
   const dailyConsumptionQuantity = parseRequiredQuantity(medicineForm.dailyConsumptionQuantity, '每天消耗')
   const unitsPerBox = parseRequiredQuantity(medicineForm.unitsPerBox, '一盒数量')
+  const remainingBoxes = parseOptionalBoxQuantity(medicineForm.baselineRemainingBoxes) ?? 0
+  const remainingUnits = parseOptionalQuantity(medicineForm.baselineRemainingUnits) ?? 0
+  const baselineRemainingQuantity = (remainingBoxes * unitsPerBox) + remainingUnits
   if (!name) throw new Error('请填写药名')
   if (dailyConsumptionQuantity <= 0) throw new Error('每天消耗必须大于 0')
   if (unitsPerBox <= 0) throw new Error('一盒数量必须大于 0')
   return { name, unitLabel, baselineRemainingQuantity, dailyConsumptionQuantity, unitsPerBox }
 }
 
-function parseRequiredQuantity (value: string, label: string) {
+function parseRequiredQuantity (value: string | number, label: string) {
   const quantity = Number(value)
   if (!Number.isFinite(quantity) || quantity < 0) throw new Error(`请填写正确的${label}`)
   return quantity
 }
 
-function parseOptionalQuantity (value: string) {
-  if (!value.trim()) return undefined
+function parseOptionalQuantity (value: string | number) {
+  if (String(value).trim() === '') return undefined
   const quantity = Number(value)
   if (!Number.isFinite(quantity) || quantity < 0) throw new Error('请填写正确的数量')
   return quantity
+}
+
+function parseOptionalBoxQuantity (value: string | number) {
+  const quantity = parseOptionalQuantity(value)
+  if (quantity !== undefined && !Number.isInteger(quantity)) {
+    throw new Error('盒数需要填写整数')
+  }
+  return quantity
+}
+
+function splitRemainingQuantity (total: number, unitsPerBox: number) {
+  if (!Number.isFinite(unitsPerBox) || unitsPerBox <= 0) {
+    return { boxes: '0', units: formatQuantity(total) }
+  }
+  const boxes = Math.floor(total / unitsPerBox)
+  const units = Math.max(0, total - (boxes * unitsPerBox))
+  return {
+    boxes: String(boxes),
+    units: formatQuantity(units)
+  }
 }
 
 function confirmArchive (medicine: MedicineView) {
@@ -518,6 +555,49 @@ function confirmArchive (medicine: MedicineView) {
   color: var(--text);
   font-size: 26rpx;
   box-sizing: border-box;
+}
+
+.mc-remaining-inputs {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) 34rpx minmax(0, 1fr);
+  align-items: center;
+  gap: 10rpx;
+}
+
+.mc-remaining-input {
+  display: flex;
+  min-width: 0;
+  height: 78rpx;
+  align-items: center;
+  padding: 0 18rpx;
+  border: 2rpx solid var(--border);
+  border-radius: 16rpx 26rpx 26rpx 16rpx;
+  background: var(--paper-warm);
+  box-sizing: border-box;
+}
+
+.mc-remaining-input input {
+  min-width: 0;
+  flex: 1;
+  color: var(--text);
+  font-size: 26rpx;
+}
+
+.mc-remaining-input text {
+  overflow: hidden;
+  max-width: 86rpx;
+  flex-shrink: 0;
+  color: var(--text-secondary);
+  font-size: 23rpx;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.mc-remaining-plus {
+  color: var(--primary);
+  font-size: 30rpx;
+  font-weight: 800;
+  text-align: center;
 }
 
 .mc-sheet__submit {

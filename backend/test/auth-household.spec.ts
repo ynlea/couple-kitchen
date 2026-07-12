@@ -584,6 +584,37 @@ describe('HouseholdsService', () => {
       }
     }))
   })
+
+  it('allows a regular member to leave only their current household membership', async () => {
+    const deleteMany = jest.fn().mockResolvedValue({ count: 1 })
+    const service = new HouseholdsService(
+      { householdMember: { deleteMany } } as unknown as PrismaService,
+      { getCurrentMembershipForUserId: jest.fn().mockResolvedValue({ id: 'membership-1', householdId: 'household-1', userId: 'user-2', role: HouseholdRole.member }) } as unknown as CurrentSessionService
+    )
+
+    await expect(service.leaveHousehold('user-2')).resolves.toEqual({ left: true })
+    expect(deleteMany).toHaveBeenCalledWith({ where: { userId: 'user-2', householdId: 'household-1', role: HouseholdRole.member } })
+  })
+
+  it('does not allow the household owner to leave directly', async () => {
+    const deleteMany = jest.fn()
+    const service = new HouseholdsService(
+      { householdMember: { deleteMany } } as unknown as PrismaService,
+      { getCurrentMembershipForUserId: jest.fn().mockResolvedValue({ id: 'membership-1', householdId: 'household-1', userId: 'user-1', role: HouseholdRole.owner }) } as unknown as CurrentSessionService
+    )
+
+    await expect(service.leaveHousehold('user-1')).rejects.toThrow('Household owners must transfer ownership or dissolve the household before leaving.')
+    expect(deleteMany).not.toHaveBeenCalled()
+  })
+
+  it('rejects a leave when the membership changed concurrently', async () => {
+    const service = new HouseholdsService(
+      { householdMember: { deleteMany: jest.fn().mockResolvedValue({ count: 0 }) } } as unknown as PrismaService,
+      { getCurrentMembershipForUserId: jest.fn().mockResolvedValue({ id: 'membership-1', householdId: 'household-1', userId: 'user-2', role: HouseholdRole.member }) } as unknown as CurrentSessionService
+    )
+
+    await expect(service.leaveHousehold('user-2')).rejects.toThrow('Household membership changed. Reload and retry.')
+  })
 })
 
 function createExecutionContext (request: AuthenticatedRequest): ExecutionContext {

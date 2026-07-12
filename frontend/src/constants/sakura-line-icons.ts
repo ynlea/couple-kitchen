@@ -53,5 +53,18 @@ export const SAKURA_LINE_ICONS: Record<IconName, string> = {
   'hot-dish': buildIconPath('hot-dish-soup-bowl.png'),
   home: buildIconPath('home-family.png'),
   user: buildIconPath('user-family.png'),
-  coffee: buildIconPath('drink-coffee.png')
+  coffee: buildIconPath('drink-coffee.png'),
+  'check-done': buildIconPath('check-done.png'),
+  'heart-like': buildIconPath('heart-like.png'),
+  'history-file': buildIconPath('history-file.png'),
+  'home-family': buildIconPath('home-family.png'),
+  'key-change-password': buildIconPath('key-change-password.png'),
+  'note-journal': buildIconPath('note-journal.png'),
+  orders: buildIconPath('orders.png'),
+  'page-divider-flower-line': buildIconPath('page-divider-flower-line.png'),
+  'password-lock': buildIconPath('password-lock.png'),
+  refresh: buildIconPath('refresh-retry.png'),
+  'security-check': buildIconPath('security-check.png'),
+  'theme-sun': buildIconPath('theme-sun.png'),
+  'user-family': buildIconPath('user-family.png')
 }

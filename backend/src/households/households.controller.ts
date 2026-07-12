@@ -1,4 +1,4 @@
-import { Body, Controller, Get, Post, Put, UseGuards } from '@nestjs/common'
+import { Body, Controller, Delete, Get, Post, Put, UseGuards } from '@nestjs/common'
 import { ApiBearerAuth, ApiCreatedResponse, ApiOkResponse, ApiTags } from '@nestjs/swagger'
 import { CurrentUser } from '../auth/decorators/current-user.decorator'
 import { HouseholdSummaryDto } from '../auth/dto/auth-session-response.dto'
@@ -64,6 +64,12 @@ export class HouseholdsController {
     @CurrentUser() user: AuthenticatedUser
   ): Promise<HouseholdActivityResponseDto> {
     return this.householdsService.getCurrentHouseholdActivity(user.id)
+  }
+
+  @Delete('current/membership')
+  @ApiOkResponse({ description: 'Leave the current household. Household owners must transfer ownership or dissolve the household first.' })
+  leaveCurrentHousehold (@CurrentUser() user: AuthenticatedUser): Promise<{ left: true }> {
+    return this.householdsService.leaveHousehold(user.id)
   }
 
   @Post('join')

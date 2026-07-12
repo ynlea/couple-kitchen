@@ -3,6 +3,7 @@ import { computed, ref } from 'vue'
 import {
   getHouseholdActivity,
   getHouseholdSpace,
+  leaveCurrentHousehold,
   refreshHouseholdInviteCode,
   setAdminCredential
 } from '../services/profile'
@@ -19,6 +20,7 @@ export const useHouseholdSpaceStore = defineStore('householdSpace', () => {
   const isActivityLoading = ref(false)
   const isRefreshingInviteCode = ref(false)
   const isSettingAdminCredential = ref(false)
+  const isLeavingHousehold = ref(false)
   const spaceError = ref<string | null>(null)
   const activityError = ref<string | null>(null)
 
@@ -116,6 +118,25 @@ export const useHouseholdSpaceStore = defineStore('householdSpace', () => {
     }
   }
 
+  async function leaveHousehold () {
+    isLeavingHousehold.value = true
+    spaceError.value = null
+    try {
+      const token = await requireAccessToken()
+      const response = await leaveCurrentHousehold(token)
+      const authStore = useAuthStore()
+      authStore.setCurrentHousehold(null)
+      space.value = null
+      activity.value = null
+      return response
+    } catch (error) {
+      spaceError.value = getErrorMessage(error)
+      throw error
+    } finally {
+      isLeavingHousehold.value = false
+    }
+  }
+
   async function requireAccessToken () {
     const authStore = useAuthStore()
 
@@ -141,12 +162,14 @@ export const useHouseholdSpaceStore = defineStore('householdSpace', () => {
     isActivityLoading,
     isRefreshingInviteCode,
     isSettingAdminCredential,
+    isLeavingHousehold,
     spaceError,
     activityError,
     hasRecentActivity,
     loadSpace,
     loadActivity,
     refreshInviteCode,
-    saveAdminCredential
+    saveAdminCredential,
+    leaveHousehold
   }
 })

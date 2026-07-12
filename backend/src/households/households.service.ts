@@ -200,6 +200,18 @@ export class HouseholdsService {
     }
   }
 
+  async leaveHousehold (userId: string): Promise<{ left: true }> {
+    const membership = await this.getCurrentMembershipOrThrow(userId)
+    if (membership.role === HouseholdRole.owner) {
+      throw new ConflictException('Household owners must transfer ownership or dissolve the household before leaving.')
+    }
+    const result = await this.prisma.householdMember.deleteMany({
+      where: { userId, householdId: membership.householdId, role: HouseholdRole.member }
+    })
+    if (result.count !== 1) throw new ConflictException('Household membership changed. Reload and retry.')
+    return { left: true }
+  }
+
   async refreshInviteCode (userId: string): Promise<HouseholdSummaryDto> {
     const currentMembership = await this.getCurrentMembershipOrThrow(userId)
 
