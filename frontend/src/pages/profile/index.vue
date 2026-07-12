@@ -291,7 +291,7 @@ let hasAskedProfileCompletion = false
 const space = computed(() => householdSpaceStore.space)
 const isInitialLoading = computed(() => householdSpaceStore.isSpaceLoading && !space.value)
 const isInitialError = computed(() => Boolean(householdSpaceStore.spaceError) && !space.value)
-const userName = computed(() => space.value?.user.nickname || '\u5fae\u4fe1\u7528\u6237')
+const userName = computed(() => authStore.user?.nickname || '\u5fae\u4fe1\u7528\u6237')
 const householdName = computed(() => space.value?.household.name || '\u6211\u4eec\u7684\u5c0f\u5bb6')
 const roleLabel = computed(() => getRoleLabel(space.value?.household.role ?? 'member'))
 const isOwner = computed(() => space.value?.household.role === 'owner')
@@ -303,7 +303,7 @@ const adminCredentialSheetDescription = computed(() => hasAdminCredential.value
   : '\u8bbe\u7f6e\u540e\uff0c\u53ef\u7528\u9080\u8bf7\u7801\u548c\u8be5\u5bc6\u7801\u8fdb\u5165 Web \u7ba1\u7406\u7aef\u3002')
 const adminCredentialSubmitText = computed(() => hasAdminCredential.value ? '\u66f4\u65b0\u5bc6\u7801' : '\u8bbe\u7f6e\u5bc6\u7801')
 const displayUserAvatarUrl = computed(() => {
-  const avatarUrl = space.value?.user.avatarUrl
+  const avatarUrl = authStore.user?.avatarUrl
   return getDisplayImageUrl(avatarUrl, avatarUrl)
 })
 const profileEditorAvatarPreview = computed(() => {
@@ -314,7 +314,7 @@ const profileEditorAvatarPreview = computed(() => {
 })
 const canSaveProfile = computed(() => {
   const nextNickname = profileEditorNickname.value.trim()
-  const currentNickname = (space.value?.user.nickname || '').trim()
+  const currentNickname = (authStore.user?.nickname || '').trim()
   const nicknameChanged = nextNickname.length > 0 && nextNickname !== currentNickname
   const avatarChanged = Boolean(profileEditorAvatarLocalPath.value)
   return nicknameChanged || avatarChanged
@@ -329,7 +329,9 @@ const stats = computed(() => {
   ]
 })
 useDidShow(() => {
-  void loadSpace()
+  if (!space.value) {
+    void loadSpace()
+  }
 })
 
 function getMemberAvatarUrl (avatarUrl: string | null | undefined) {
@@ -337,7 +339,7 @@ function getMemberAvatarUrl (avatarUrl: string | null | undefined) {
 }
 
 function isProfileIncomplete () {
-  const user = space.value?.user
+  const user = authStore.user
   if (!user) return false
   return !user.nickname?.trim() || !user.avatarUrl?.trim()
 }
@@ -426,7 +428,7 @@ function openThemeSheet () {
 }
 
 function openProfileEditor () {
-  profileEditorNickname.value = space.value?.user.nickname || ''
+  profileEditorNickname.value = authStore.user?.nickname || ''
   profileEditorAvatarLocalPath.value = null
   profileEditorError.value = ''
   isProfileEditorOpen.value = true
@@ -499,7 +501,7 @@ async function submitProfileEditor () {
   if (isSavingProfile.value || !canSaveProfile.value) return
 
   const nextNickname = profileEditorNickname.value.trim()
-  const currentNickname = (space.value?.user.nickname || '').trim()
+  const currentNickname = (authStore.user?.nickname || '').trim()
   const nicknameChanged = nextNickname.length > 0 && nextNickname !== currentNickname
   const localAvatarPath = profileEditorAvatarLocalPath.value
 
