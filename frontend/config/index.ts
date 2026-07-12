@@ -17,10 +17,14 @@ const SAKURA_MAIN_ICON_FILES = [
   'close.png',
   'dish-card-flower.png',
   'discover.png',
+  'drink-coffee.png',
   'edit.png',
   'enter-arrow-right.png',
+  'gift.png',
   'heart-like.png',
   'history-file.png',
+  'home-family.png',
+  'hot-dish-soup-bowl.png',
   'info.png',
   'kitchen.png',
   'logout.png',
@@ -39,7 +43,8 @@ const SAKURA_MAIN_ICON_FILES = [
   'star-recommendation.png',
   'theme-sun.png',
   'time-clock.png',
-  'toolbox.png'
+  'toolbox.png',
+  'user-family.png'
 ] as const
 
 // 健康周期专用图标只输出到健康分包，避免继续占用主包体积。

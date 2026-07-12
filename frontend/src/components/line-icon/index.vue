@@ -26,6 +26,7 @@ const props = withDefaults(defineProps<{
 })
 
 const iconSrc = computed(() => SAKURA_LINE_ICONS[props.name])
+
 const iconStyle = computed(() => ({
   width: props.size,
   height: props.size

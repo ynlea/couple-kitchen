@@ -27,6 +27,14 @@
         'medicine-calculator/index',
         'medicine-purchase-list/index'
       ]
+    },
+    {
+      root: 'pages-profile',
+      pages: [
+        'our-records/index',
+        'household-management/index',
+        'preferences/index'
+      ]
     }
   ],
   window: {

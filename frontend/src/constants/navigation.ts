@@ -20,6 +20,9 @@ export const TOOLBOX_ROUTE = '/pages-tools/toolbox/index'
 export const MEDICINE_CALCULATOR_ROUTE = '/pages-tools/medicine-calculator/index'
 export const MEDICINE_PURCHASE_LIST_ROUTE = '/pages-tools/medicine-purchase-list/index'
 export const HEALTH_CYCLE_ROUTE = '/pages-health/health-cycle/index'
+export const OUR_RECORDS_ROUTE = '/pages-profile/our-records/index'
+export const HOUSEHOLD_MANAGEMENT_ROUTE = '/pages-profile/household-management/index'
+export const PREFERENCES_ROUTE = '/pages-profile/preferences/index'
 
 export const PRIMARY_TABS: NavigationItem[] = [
   { key: 'menu', label: '\u83dc\u5355', route: MENU_ROUTE, icon: 'menu' },

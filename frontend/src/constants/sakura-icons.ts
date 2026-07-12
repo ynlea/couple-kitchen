@@ -308,7 +308,9 @@ export const SAKURA_MINI_ICON_ALIASES = {
   'compass': 'discover',
   'edit': 'edit',
   'file': 'history-file',
+  'gift': 'gift',
   'heart': 'heart-like',
+  'home': 'home-family',
   'info': 'info',
   'kitchen': 'kitchen',
   'logout': 'logout',
@@ -322,4 +324,5 @@ export const SAKURA_MINI_ICON_ALIASES = {
   'search': 'search',
   'sun': 'theme-sun',
   'toolbox': 'toolbox',
+  'user': 'user-family',
 } as const satisfies Record<string, SakuraIconKey>

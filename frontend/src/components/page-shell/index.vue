@@ -82,6 +82,10 @@ function handleBack () {
 </script>
 
 <style lang="scss">
+.app-shell {
+  position: relative;
+}
+
 .app-shell--with-header .page-scroll,
 .app-shell--with-header .page-scroll--fixed {
   padding-top: calc(var(--status-safe-top) + 96rpx);
