@@ -4,7 +4,10 @@
       <view class="washi-strip" />
 
       <view class="app-bottom-sheet__header">
-        <line-icon v-if="icon" class="app-bottom-sheet__icon" :name="icon" size="44rpx" />
+        <view v-if="slots.icon" class="app-bottom-sheet__icon">
+          <slot name="icon" />
+        </view>
+        <line-icon v-else-if="icon" class="app-bottom-sheet__icon" :name="icon" size="44rpx" />
         <view class="app-bottom-sheet__heading">
           <text class="app-bottom-sheet__title">{{ title }}</text>
           <text v-if="description" class="app-bottom-sheet__description">{{ description }}</text>

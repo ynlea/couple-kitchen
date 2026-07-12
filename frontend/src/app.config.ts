@@ -1,16 +1,33 @@
 ﻿export default defineAppConfig({
   pages: [
     'pages/login/index',
-    'pages/household/index',
     'pages/menu/index',
     'pages/orders/index',
     'pages/discover/index',
-    'pages/profile/index',
-    'pages/toolbox/index',
-    'pages/health-cycle/index',
-    'pages/medicine-calculator/index',
-    'pages/medicine-purchase-list/index',
-    'pages/kitchen/index'
+    'pages/profile/index'
+  ],
+  subPackages: [
+    {
+      root: 'pages-aux',
+      pages: [
+        'household/index',
+        'kitchen/index'
+      ]
+    },
+    {
+      root: 'pages-health',
+      pages: [
+        'health-cycle/index'
+      ]
+    },
+    {
+      root: 'pages-tools',
+      pages: [
+        'toolbox/index',
+        'medicine-calculator/index',
+        'medicine-purchase-list/index'
+      ]
+    }
   ],
   window: {
     navigationStyle: 'custom',

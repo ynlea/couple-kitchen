@@ -245,6 +245,7 @@ import LineIcon from '../../components/line-icon/index.vue'
 import PageShell from '../../components/page-shell/index.vue'
 import { DISH_REVIEW_RATING_LABELS } from '../../constants/dish-reviews'
 import type { IconName } from '../../constants/icons'
+import { ORDERS_ROUTE } from '../../constants/navigation'
 import { useImageLoadFailures } from '../../hooks/use-image-load-failures'
 import { useCartStore } from '../../stores/cart'
 import { useDishReviewStore } from '../../stores/dish-reviews'
@@ -517,7 +518,7 @@ async function submitOrder () {
       title: '订单已提交',
       icon: 'success'
     })
-    Taro.redirectTo({ url: '/pages/orders/index' })
+    Taro.redirectTo({ url: ORDERS_ROUTE })
   } catch {
     Taro.showToast({
       title: '提交失败',

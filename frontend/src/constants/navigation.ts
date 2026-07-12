@@ -10,15 +10,16 @@ export interface NavigationItem {
 }
 
 export const LOGIN_ROUTE = '/pages/login/index'
-export const HOUSEHOLD_ROUTE = '/pages/household/index'
+export const HOUSEHOLD_ROUTE = '/pages-aux/household/index'
 export const MENU_ROUTE = '/pages/menu/index'
 export const ORDERS_ROUTE = '/pages/orders/index'
 export const DISCOVER_ROUTE = '/pages/discover/index'
 export const PROFILE_ROUTE = '/pages/profile/index'
-export const KITCHEN_ROUTE = '/pages/kitchen/index'
-export const TOOLBOX_ROUTE = '/pages/toolbox/index'
-export const MEDICINE_CALCULATOR_ROUTE = '/pages/medicine-calculator/index'
-export const HEALTH_CYCLE_ROUTE = '/pages/health-cycle/index'
+export const KITCHEN_ROUTE = '/pages-aux/kitchen/index'
+export const TOOLBOX_ROUTE = '/pages-tools/toolbox/index'
+export const MEDICINE_CALCULATOR_ROUTE = '/pages-tools/medicine-calculator/index'
+export const MEDICINE_PURCHASE_LIST_ROUTE = '/pages-tools/medicine-purchase-list/index'
+export const HEALTH_CYCLE_ROUTE = '/pages-health/health-cycle/index'
 
 export const PRIMARY_TABS: NavigationItem[] = [
   { key: 'menu', label: '\u83dc\u5355', route: MENU_ROUTE, icon: 'menu' },

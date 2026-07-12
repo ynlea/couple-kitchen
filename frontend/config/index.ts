@@ -8,7 +8,7 @@ import prodConfig from './prod'
 const LOCAL_API_BASE_URL = 'http://127.0.0.1:3000/api/v1'
 const LOCAL_API_ALLOW_FLAG = 'TARO_APP_ALLOW_LOCAL_API_BASE_URL'
 const MOCK_LOGIN_FLAG = 'TARO_APP_ENABLE_MOCK_LOGIN'
-const SAKURA_MINI_ICON_FILES = [
+const SAKURA_MAIN_ICON_FILES = [
   'add.png',
   'back.png',
   'calendar-date.png',
@@ -35,11 +35,15 @@ const SAKURA_MINI_ICON_FILES = [
   'quantity-minus-deco.png',
   'sakura-cluster.png',
   'search.png',
+  'sakura-petal.png',
   'star-recommendation.png',
   'theme-sun.png',
   'time-clock.png',
-  'toolbox.png',
-  // 健康周期页面通过 LineIcon 的绝对资源路径引用这些图标。
+  'toolbox.png'
+] as const
+
+// 健康周期专用图标只输出到健康分包，避免继续占用主包体积。
+const SAKURA_HEALTH_ICON_FILES = [
   'bbt-thermometer.png',
   'cycle-complete-wreath.png',
   'discharge-droplet.png',
@@ -246,9 +250,13 @@ export default defineConfig<'vite'>(async (merge) => {
     },
     copy: {
       patterns: [
-        ...SAKURA_MINI_ICON_FILES.map((fileName) => ({
+        ...SAKURA_MAIN_ICON_FILES.map((fileName) => ({
           from: `src/assets/theme/sakura/icons/${fileName}`,
           to: `assets/theme/sakura/icons/${fileName}`
+        })),
+        ...SAKURA_HEALTH_ICON_FILES.map((fileName) => ({
+          from: `src/assets/theme/sakura/icons/${fileName}`,
+          to: `pages-health/assets/icons/${fileName}`
         }))
       ],
       options: {

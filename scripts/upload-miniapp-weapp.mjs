@@ -81,6 +81,7 @@ Options:
   --preview             Generate preview QR instead of upload
   --build               Run production weapp build first
   --check               Run release dist checks
+  --check-only          Check release dist locally without a private key or network request
   --appid <id>          Mini-program appid
   --private-key <path>  Upload private key path
   --project-path <path> Path containing project.config.json (default: frontend)
@@ -102,6 +103,7 @@ function parseArgs (argv) {
     preview: false,
     build: false,
     check: false,
+    checkOnly: false,
     appid: process.env.WECHAT_MP_APPID || '',
     privateKeyPath: process.env.WECHAT_MP_PRIVATE_KEY_PATH || defaultPrivateKeyPath,
     projectPath: process.env.WECHAT_MP_PROJECT_PATH || defaultProjectPath,
@@ -127,6 +129,9 @@ function parseArgs (argv) {
         break
       case '--check':
         options.check = true
+        break
+      case '--check-only':
+        options.checkOnly = true
         break
       case '--version':
       case '-v':
@@ -329,6 +334,20 @@ async function main () {
   }
 
   const projectPath = resolvePath(options.projectPath)
+
+  if (options.build) {
+    console.log('[build] pnpm --dir frontend build:weapp')
+    run('pnpm', ['--dir', frontendDir, 'build:weapp'], repoRoot)
+  }
+
+  ensureDistReady(projectPath)
+
+  if (options.checkOnly) {
+    checkReleaseDist(projectPath)
+    console.log('[check-only] done')
+    return
+  }
+
   const privateKeyPath = resolvePath(options.privateKeyPath)
   const qrcodePath = resolvePath(options.qrcodePath)
   const appid = options.appid || readAppIdFromProjectConfig(projectPath)
@@ -343,13 +362,6 @@ async function main () {
   if (!Number.isInteger(options.robot) || options.robot < 1 || options.robot > 30) {
     throw new Error('--robot must be an integer between 1 and 30')
   }
-
-  if (options.build) {
-    console.log('[build] pnpm --dir frontend build:weapp')
-    run('pnpm', ['--dir', frontendDir, 'build:weapp'], repoRoot)
-  }
-
-  ensureDistReady(projectPath)
 
   // Always check before upload; preview checks only when --check is set.
   if (!options.preview || options.check) {
