@@ -2,7 +2,12 @@ import { BadRequestException } from '@nestjs/common'
 import { Buffer } from 'buffer'
 import { CurrentSessionService } from '../src/auth/current-session.service'
 import { PrismaService } from '../src/prisma/prisma.service'
-import { UploadsService } from '../src/uploads/uploads.service'
+import { UploadsService, type UploadedReviewPhoto } from '../src/uploads/uploads.service'
+
+interface UploadsServiceTestOverrides {
+  putObject: (objectKey: string, file: UploadedReviewPhoto) => Promise<void>
+  getPublicUrl: (objectKey: string) => string
+}
 
 describe('UploadsService', () => {
   it('rejects missing review photo files', async () => {
@@ -48,8 +53,9 @@ describe('UploadsService', () => {
     )
 
     // Skip real S3 by stubbing private helpers used in the upload path.
-    ;(service as any).putObject = putObject
-    ;(service as any).getPublicUrl = (objectKey: string) => `https://assets.example/${objectKey}`
+    const serviceOverrides = service as unknown as UploadsServiceTestOverrides
+    serviceOverrides.putObject = putObject
+    serviceOverrides.getPublicUrl = (objectKey: string) => `https://assets.example/${objectKey}`
 
     const result = await service.uploadAvatar('user-1', {
       buffer: jpegHeader,

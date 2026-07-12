@@ -227,7 +227,7 @@ async function seedDefaultMenu () {
     })
 
     for (const dish of category.dishes) {
-      await prisma.dish.upsert({
+      const savedDish = await prisma.dish.upsert({
         where: {
           id: dish.id
         },
@@ -251,6 +251,26 @@ async function seedDefaultMenu () {
           isActive: true
         }
       })
+
+      if (dish.imageUrl) {
+        await prisma.dishImage.upsert({
+          where: {
+            dishId_sortOrder: {
+              dishId: savedDish.id,
+              sortOrder: 0
+            }
+          },
+          update: {
+            imageUrl: dish.imageUrl,
+            imageObjectKey: null
+          },
+          create: {
+            dishId: savedDish.id,
+            imageUrl: dish.imageUrl,
+            sortOrder: 0
+          }
+        })
+      }
     }
   }
 }

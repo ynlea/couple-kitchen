@@ -8,8 +8,36 @@ import {
   IsOptional,
   IsString,
   MaxLength,
-  Min
+  Min,
+  ValidateNested,
 } from 'class-validator'
+
+export class AdminDishImageResponseDto {
+  @ApiProperty()
+  id: string
+
+  @ApiProperty()
+  imageUrl: string
+
+  @ApiProperty({ nullable: true })
+  imageObjectKey: string | null
+
+  @ApiProperty()
+  sortOrder: number
+}
+
+export class AdminDishImageInputDto {
+  @ApiProperty()
+  @IsString()
+  @MaxLength(1024)
+  imageUrl: string
+
+  @ApiPropertyOptional()
+  @IsOptional()
+  @IsString()
+  @MaxLength(512)
+  imageObjectKey?: string
+}
 
 export class AdminDishResponseDto {
   @ApiProperty()
@@ -29,6 +57,9 @@ export class AdminDishResponseDto {
 
   @ApiProperty({ nullable: true })
   imageObjectKey: string | null
+
+  @ApiProperty({ type: [AdminDishImageResponseDto] })
+  images: AdminDishImageResponseDto[]
 
   @ApiProperty({ type: [String] })
   tags: string[]
@@ -143,6 +174,14 @@ export class CreateAdminDishDto {
   @MaxLength(512)
   imageObjectKey?: string
 
+  @ApiPropertyOptional({ type: [AdminDishImageInputDto], maxItems: 6 })
+  @IsOptional()
+  @IsArray()
+  @ArrayMaxSize(6)
+  @ValidateNested({ each: true })
+  @Type(() => AdminDishImageInputDto)
+  images?: AdminDishImageInputDto[]
+
   @ApiPropertyOptional({ minimum: 0 })
   @IsOptional()
   @Type(() => Number)
@@ -194,6 +233,14 @@ export class UpdateAdminDishDto {
   @IsString()
   @MaxLength(512)
   imageObjectKey?: string
+
+  @ApiPropertyOptional({ type: [AdminDishImageInputDto], maxItems: 6 })
+  @IsOptional()
+  @IsArray()
+  @ArrayMaxSize(6)
+  @ValidateNested({ each: true })
+  @Type(() => AdminDishImageInputDto)
+  images?: AdminDishImageInputDto[]
 
   @ApiPropertyOptional({ minimum: 0 })
   @IsOptional()

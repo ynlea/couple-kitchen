@@ -143,12 +143,27 @@ model Dish {
   isActive       Boolean      @default(true) @map("is_active")
   archivedAt     DateTime?    @map("archived_at")
   category       DishCategory @relation(fields: [categoryId], references: [id], onDelete: Cascade)
+  images         DishImage[]
   orderItems     OrderItem[]
   reviews        DishReview[]
   createdAt      DateTime     @default(now()) @map("created_at")
   updatedAt      DateTime     @updatedAt @map("updated_at")
 
   @@map("dishes")
+}
+
+model DishImage {
+  id             String   @id @default(cuid())
+  dishId         String   @map("dish_id")
+  imageUrl       String   @map("image_url")
+  imageObjectKey String?  @map("image_object_key")
+  sortOrder      Int      @default(0) @map("sort_order")
+  dish           Dish     @relation(fields: [dishId], references: [id], onDelete: Cascade)
+  createdAt      DateTime @default(now()) @map("created_at")
+  updatedAt      DateTime @updatedAt @map("updated_at")
+
+  @@unique([dishId, sortOrder])
+  @@map("dish_images")
 }
 
 model Order {
@@ -203,6 +218,8 @@ model DishReview {
   createdAt      DateTime          @default(now()) @map("created_at")
   updatedAt      DateTime          @updatedAt @map("updated_at")
 
+  @@index([householdId, dishId, updatedAt, id])
+  @@index([householdId, dishId, rating, updatedAt, id])
   @@map("dish_reviews")
 }
 

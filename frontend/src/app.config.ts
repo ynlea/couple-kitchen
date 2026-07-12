@@ -35,6 +35,13 @@
         'household-management/index',
         'preferences/index'
       ]
+    },
+    {
+      root: 'pages-menu',
+      pages: [
+        'dish-detail/index',
+        'dish-reviews/index'
+      ]
     }
   ],
   window: {

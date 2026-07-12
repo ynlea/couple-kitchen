@@ -1,0 +1,659 @@
+<template>
+  <page-shell
+    show-back
+    immersive
+    :back-title="dish?.name || '菜品详情'"
+    :back-fallback-url="MENU_ROUTE"
+    :compact-title-threshold="heroCompactThreshold"
+  >
+    <view v-if="isDishLoading" class="detail-state detail-state--hero">
+      <line-icon name="hot-dish" size="96rpx" />
+      <text class="detail-state__title">菜品详情加载中</text>
+    </view>
+
+    <view v-else-if="dishError || !dish" class="detail-state detail-state--hero">
+      <line-icon name="info" size="96rpx" />
+      <text class="detail-state__title">这道菜暂时无法查看</text>
+      <text class="detail-state__desc">{{ dishError || '菜品可能已下架或不存在' }}</text>
+      <button class="detail-state__action" @tap="loadDish">重新加载</button>
+    </view>
+
+    <view v-else class="dish-detail-page">
+      <view class="dish-hero">
+        <swiper
+          v-if="gallery.length > 0"
+          class="dish-hero__swiper"
+          :current="activeImageIndex"
+          :circular="false"
+          @change="handleSwiperChange"
+        >
+          <swiper-item v-for="(imageItem, index) in gallery" :key="imageItem.id">
+            <image
+              v-if="!hasImageFailed(getOfficialImageKey(imageItem))"
+              class="dish-hero__image"
+              :src="getOfficialImageSrc(imageItem)"
+              mode="aspectFill"
+              :aria-label="`预览第 ${index + 1} 张菜品图片`"
+              role="button"
+              @tap="previewGallery(index)"
+              @error="markImageFailed(getOfficialImageKey(imageItem))"
+            />
+            <view v-else class="dish-hero__empty">
+              <line-icon name="photo-frame" size="88rpx" />
+              <text>图片暂时无法显示</text>
+            </view>
+          </swiper-item>
+        </swiper>
+        <view v-else class="dish-hero__empty">
+          <line-icon name="photo-frame" size="96rpx" />
+          <text>还没有上传菜品图片</text>
+        </view>
+        <text v-if="gallery.length > 1" class="dish-hero__counter">{{ activeImageIndex + 1 }} / {{ gallery.length }}</text>
+      </view>
+
+      <scroll-view v-if="gallery.length > 1" class="dish-thumbnails" :scroll-x="true" :show-scrollbar="false">
+        <view class="dish-thumbnails__row">
+          <view
+            v-for="(imageItem, index) in gallery"
+            :key="imageItem.id"
+            class="dish-thumbnail"
+            :class="{ 'dish-thumbnail--active': index === activeImageIndex }"
+            :aria-label="`查看第 ${index + 1} 张菜品图片`"
+            :aria-selected="index === activeImageIndex"
+            role="button"
+            @tap="activeImageIndex = index"
+          >
+            <image
+              v-if="!hasImageFailed(getOfficialImageKey(imageItem))"
+              class="dish-thumbnail__image"
+              :src="getOfficialImageSrc(imageItem)"
+              mode="aspectFill"
+              @error="markImageFailed(getOfficialImageKey(imageItem))"
+            />
+            <line-icon v-else name="photo-frame" size="42rpx" />
+          </view>
+        </view>
+      </scroll-view>
+
+      <view class="dish-intro">
+        <text class="dish-intro__name">{{ dish.name }}</text>
+        <view v-if="dish.tags.length > 0" class="dish-intro__tags">
+          <text v-for="tag in dish.tags" :key="tag" class="dish-intro__tag">{{ tag }}</text>
+        </view>
+        <text class="dish-intro__description">{{ dish.description || '还没有添加菜品介绍' }}</text>
+      </view>
+
+      <view class="review-section">
+        <view class="review-section__head">
+          <view>
+            <text class="review-section__title">历史评价</text>
+            <text v-if="reviewSummary" class="review-section__total">共 {{ reviewSummary.summary.total }} 条</text>
+          </view>
+          <view v-if="reviewSummary && reviewSummary.summary.total > 3" class="review-section__all" aria-label="查看全部历史评价" role="button" @tap="openAllReviews()">
+            <text>查看全部</text>
+            <line-icon name="arrow-right" size="32rpx" />
+          </view>
+        </view>
+
+        <view v-if="reviewSummary" class="review-stats">
+          <view
+            v-for="item in ratingStats"
+            :key="item.rating"
+            class="review-stat"
+            :aria-label="`${item.label} ${item.count} 条，查看对应评价`"
+            role="button"
+            @tap="openAllReviews(item.rating)"
+          >
+            <text class="review-stat__count">{{ item.count }}</text>
+            <text class="review-stat__label">{{ item.label }}</text>
+          </view>
+        </view>
+
+        <view v-if="isReviewLoading" class="review-state">
+          <text>正在加载最近评价…</text>
+        </view>
+        <view v-else-if="reviewError" class="review-state">
+          <line-icon name="info" size="56rpx" />
+          <text>{{ reviewError }}</text>
+          <button class="review-state__action" @tap="loadReviewSummary">重试</button>
+        </view>
+        <view v-else-if="reviewSummary && reviewSummary.recent.length > 0" class="review-list">
+          <dish-review-item
+            v-for="review in reviewSummary.recent"
+            :key="review.id"
+            :review="review"
+            @preview="previewReviewPhoto"
+          />
+        </view>
+        <view v-else class="review-state review-state--empty">
+          <line-icon name="note" size="64rpx" />
+          <text>还没有这道菜的评价</text>
+        </view>
+      </view>
+    </view>
+
+    <template v-if="dish" #floating>
+      <view class="detail-cart-action">
+        <view class="detail-stepper">
+          <view
+            class="detail-stepper__button"
+            :class="{ 'detail-stepper__button--disabled': dishCount <= 0 }"
+            aria-label="减少一份"
+            :aria-disabled="dishCount <= 0"
+            role="button"
+            @tap="decreaseDish"
+          >
+            <line-icon name="quantity-minus-deco" size="58rpx" />
+          </view>
+          <text class="detail-stepper__count" :aria-label="`当前数量 ${dishCount}`">{{ dishCount }}</text>
+          <view class="detail-stepper__button" aria-label="增加一份" role="button" @tap="addDish">
+            <line-icon name="quantity-add-deco" size="58rpx" />
+          </view>
+        </view>
+        <button class="detail-cart-action__button" @tap="addDish">
+          {{ dishCount > 0 ? '再加一份' : '加入菜单' }}
+        </button>
+      </view>
+    </template>
+  </page-shell>
+</template>
+
+<script setup lang="ts">
+import Taro from '@tarojs/taro'
+import { computed, ref } from 'vue'
+import LineIcon from '../../components/line-icon/index.vue'
+import PageShell from '../../components/page-shell/index.vue'
+import { DISH_REVIEW_RATING_LABELS } from '../../constants/dish-reviews'
+import { buildDishReviewsRoute, MENU_ROUTE } from '../../constants/navigation'
+import { useImageLoadFailures } from '../../hooks/use-image-load-failures'
+import { getDishReviewSummary } from '../../services/dish-reviews'
+import { ApiError } from '../../services/http'
+import { getMenuDishDetail } from '../../services/menu'
+import { useAuthStore } from '../../stores/auth'
+import { useCartStore } from '../../stores/cart'
+import type { DishReview, DishReviewRating, DishReviewSummary } from '../../types/dish-review'
+import type { DishDetail, DishImage } from '../../types/dish'
+import { ensureMainPageAccess } from '../../utils/auth-routing'
+import { getDisplayImageUrl, getImageCacheKey } from '../../utils/image-url'
+import DishReviewItem from '../components/dish-review-item.vue'
+
+const authStore = useAuthStore()
+const cartStore = useCartStore()
+const { hasImageFailed, markImageFailed } = useImageLoadFailures()
+const dishId = getDishIdFromRoute()
+const dish = ref<DishDetail | null>(null)
+const reviewSummary = ref<DishReviewSummary | null>(null)
+const isDishLoading = ref(Boolean(dishId))
+const isReviewLoading = ref(Boolean(dishId))
+const dishError = ref('')
+const reviewError = ref('')
+const activeImageIndex = ref(0)
+const heroCompactThreshold = getHeroCompactThreshold()
+
+const gallery = computed<DishImage[]>(() => {
+  if (!dish.value) return []
+  const images = dish.value.images
+    .filter(imageItem => Boolean(imageItem.imageUrl?.trim()))
+    .slice()
+    .sort((left, right) => left.sortOrder - right.sortOrder)
+    .slice(0, 6)
+
+  if (images.length > 0 || !dish.value.imageUrl) return images
+  return [{ id: `cover-${dish.value.id}`, imageUrl: dish.value.imageUrl, sortOrder: 0 }]
+})
+
+const dishCount = computed(() => dish.value ? cartStore.countMap[dish.value.id] ?? 0 : 0)
+const ratingStats = computed(() => {
+  const summary = reviewSummary.value?.summary
+  return (['like', 'normal', 'adjust'] as DishReviewRating[]).map(rating => ({
+    rating,
+    label: DISH_REVIEW_RATING_LABELS[rating],
+    count: summary?.[rating] ?? 0
+  }))
+})
+
+void initializePage()
+
+async function initializePage () {
+  if (!dishId) {
+    dishError.value = '菜品参数无效'
+    isDishLoading.value = false
+    isReviewLoading.value = false
+    return
+  }
+
+  try {
+    const allowed = await ensureMainPageAccess()
+    if (!allowed) return
+
+    void loadDish()
+    void loadReviewSummary()
+  } catch (error) {
+    const message = error instanceof Error ? error.message : '访问状态校验失败'
+    dishError.value = message
+    reviewError.value = message
+    isDishLoading.value = false
+    isReviewLoading.value = false
+  }
+}
+
+async function loadDish () {
+  if (!dishId) return
+  isDishLoading.value = true
+  dishError.value = ''
+  try {
+    dish.value = await getMenuDishDetail(await requireAccessToken(), dishId)
+    activeImageIndex.value = 0
+  } catch (error) {
+    dish.value = null
+    dishError.value = getDishErrorMessage(error)
+  } finally {
+    isDishLoading.value = false
+  }
+}
+
+async function loadReviewSummary () {
+  if (!dishId) return
+  isReviewLoading.value = true
+  reviewError.value = ''
+  try {
+    reviewSummary.value = await getDishReviewSummary(await requireAccessToken(), dishId, 3)
+  } catch (error) {
+    reviewSummary.value = null
+    reviewError.value = error instanceof Error ? error.message : '评价加载失败'
+  } finally {
+    isReviewLoading.value = false
+  }
+}
+
+function getDishIdFromRoute () {
+  const value = Taro.getCurrentInstance().router?.params?.dishId
+  return typeof value === 'string' ? value.trim() : ''
+}
+
+function getHeroCompactThreshold () {
+  try {
+    return Taro.getSystemInfoSync().windowWidth * 0.74
+  } catch {
+    return 280
+  }
+}
+
+async function requireAccessToken () {
+  if (!authStore.accessToken) await authStore.bootstrap()
+  if (!authStore.accessToken) throw new Error('请重新登录后再试')
+  return authStore.accessToken
+}
+
+function getDishErrorMessage (error: unknown) {
+  if (error instanceof ApiError && error.statusCode === 404) {
+    return '菜品可能已下架或不存在'
+  }
+  return error instanceof Error ? error.message : '菜品加载失败'
+}
+
+function handleSwiperChange (event: { detail?: { current?: number } }) {
+  const current = event.detail?.current
+  if (typeof current === 'number') activeImageIndex.value = current
+}
+
+function getOfficialImageKey (imageItem: DishImage) {
+  return getImageCacheKey('dish-image', imageItem.id, imageItem.imageUrl)
+}
+
+function getOfficialImageSrc (imageItem: DishImage) {
+  return getDisplayImageUrl(imageItem.imageUrl, imageItem.id)
+}
+
+function previewGallery (index: number) {
+  const urls = gallery.value.map(getOfficialImageSrc).filter(Boolean)
+  if (urls.length === 0) return
+  Taro.previewImage({ current: urls[index] ?? urls[0], urls })
+}
+
+function previewReviewPhoto (review: DishReview) {
+  if (!review.photoUrl || !reviewSummary.value) return
+  const urls = reviewSummary.value.recent
+    .map(item => getDisplayImageUrl(item.photoUrl, item.updatedAt || item.id))
+    .filter(Boolean)
+  Taro.previewImage({ current: getDisplayImageUrl(review.photoUrl, review.updatedAt || review.id), urls })
+}
+
+function openAllReviews (rating?: DishReviewRating) {
+  if (!dish.value) return
+  Taro.navigateTo({ url: buildDishReviewsRoute(dish.value.id, rating) })
+}
+
+function addDish () {
+  if (dish.value) cartStore.addDish(dish.value)
+}
+
+function decreaseDish () {
+  if (dish.value && dishCount.value > 0) cartStore.changeQuantity(dish.value.id, -1)
+}
+</script>
+
+<style lang="scss">
+.dish-detail-page {
+  min-height: 100%;
+  padding-bottom: calc(190rpx + env(safe-area-inset-bottom));
+  background: var(--bg);
+}
+
+.detail-state {
+  display: flex;
+  min-height: 100vh;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 16rpx;
+  padding: 180rpx 56rpx;
+  color: var(--text-muted);
+  text-align: center;
+}
+
+.detail-state__title,
+.detail-state__desc {
+  display: block;
+}
+
+.detail-state__title {
+  color: var(--text);
+  font-size: 32rpx;
+  font-weight: 700;
+}
+
+.detail-state__desc {
+  color: var(--text-secondary);
+  font-size: 24rpx;
+  line-height: 1.5;
+}
+
+.detail-state__action,
+.review-state__action {
+  margin-top: 12rpx;
+  padding: 14rpx 34rpx;
+  border: 2rpx solid var(--primary);
+  border-radius: 8rpx;
+  background: var(--card);
+  color: var(--primary-strong);
+  font-size: 24rpx;
+}
+
+.dish-hero,
+.dish-hero__swiper,
+.dish-hero__empty {
+  width: 100%;
+  height: 75vw;
+  min-height: 500rpx;
+  max-height: 620rpx;
+}
+
+.dish-hero {
+  position: relative;
+  overflow: hidden;
+  background: var(--paper-warm);
+}
+
+.dish-hero__image {
+  width: 100%;
+  height: 100%;
+}
+
+.dish-hero__empty {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 14rpx;
+  color: var(--text-muted);
+  font-size: 24rpx;
+}
+
+.dish-hero__counter {
+  position: absolute;
+  right: 28rpx;
+  bottom: 24rpx;
+  min-width: 76rpx;
+  padding: 8rpx 16rpx;
+  border-radius: 999rpx;
+  background: rgba(58, 39, 46, 0.68);
+  color: #fff;
+  font-size: 22rpx;
+  text-align: center;
+}
+
+.dish-thumbnails {
+  width: 100%;
+  padding: 18rpx 0;
+  background: var(--paper);
+  white-space: nowrap;
+}
+
+.dish-thumbnails__row {
+  display: inline-flex;
+  gap: 14rpx;
+  padding: 0 28rpx;
+}
+
+.dish-thumbnail {
+  display: flex;
+  width: 104rpx;
+  height: 82rpx;
+  flex-shrink: 0;
+  align-items: center;
+  justify-content: center;
+  overflow: hidden;
+  border: 3rpx solid transparent;
+  border-radius: 8rpx;
+  background: var(--gray-bg);
+  color: var(--text-muted);
+}
+
+.dish-thumbnail--active {
+  border-color: var(--primary);
+}
+
+.dish-thumbnail__image {
+  width: 100%;
+  height: 100%;
+}
+
+.dish-intro,
+.review-section {
+  padding: 34rpx 32rpx;
+}
+
+.dish-intro {
+  background: var(--paper);
+  border-bottom: 2rpx solid var(--border);
+}
+
+.dish-intro__name,
+.dish-intro__description {
+  display: block;
+}
+
+.dish-intro__name {
+  color: var(--text);
+  font-size: 44rpx;
+  font-weight: 800;
+  line-height: 1.25;
+}
+
+.dish-intro__tags {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 10rpx;
+  margin-top: 20rpx;
+}
+
+.dish-intro__tag {
+  padding: 6rpx 16rpx;
+  border: 2rpx solid var(--border);
+  border-radius: 6rpx 20rpx 20rpx 6rpx;
+  background: var(--green-bg);
+  color: var(--text-secondary);
+  font-size: 21rpx;
+}
+
+.dish-intro__description {
+  margin-top: 22rpx;
+  color: var(--text-secondary);
+  font-size: 26rpx;
+  line-height: 1.7;
+  word-break: break-word;
+}
+
+.review-section {
+  background: var(--bg);
+}
+
+.review-section__head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 24rpx;
+}
+
+.review-section__title,
+.review-section__total {
+  display: block;
+}
+
+.review-section__title {
+  color: var(--text);
+  font-size: 32rpx;
+  font-weight: 800;
+}
+
+.review-section__total {
+  margin-top: 6rpx;
+  color: var(--text-muted);
+  font-size: 22rpx;
+}
+
+.review-section__all {
+  display: flex;
+  min-height: 64rpx;
+  align-items: center;
+  gap: 4rpx;
+  color: var(--primary-strong);
+  font-size: 24rpx;
+}
+
+.review-stats {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  margin-top: 24rpx;
+  border: 2rpx solid var(--border);
+  border-radius: 8rpx;
+  background: var(--paper);
+}
+
+.review-stat {
+  display: flex;
+  min-width: 0;
+  min-height: 112rpx;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  border-right: 2rpx solid var(--border);
+}
+
+.review-stat:last-child {
+  border-right: 0;
+}
+
+.review-stat__count {
+  color: var(--primary-strong);
+  font-size: 32rpx;
+  font-weight: 800;
+}
+
+.review-stat__label {
+  margin-top: 6rpx;
+  overflow: hidden;
+  color: var(--text-secondary);
+  font-size: 21rpx;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.review-list {
+  margin-top: 18rpx;
+}
+
+.review-state {
+  display: flex;
+  min-height: 200rpx;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 12rpx;
+  color: var(--text-secondary);
+  font-size: 24rpx;
+  text-align: center;
+}
+
+.review-state--empty {
+  color: var(--text-muted);
+}
+
+.detail-cart-action {
+  position: fixed;
+  left: 0;
+  right: 0;
+  bottom: 0;
+  z-index: 30;
+  display: flex;
+  min-height: 128rpx;
+  align-items: center;
+  gap: 22rpx;
+  padding: 18rpx 28rpx calc(18rpx + env(safe-area-inset-bottom));
+  border-top: 2rpx solid var(--border);
+  background: rgba(254, 250, 247, 0.97);
+  box-shadow: 0 -8rpx 28rpx rgba(91, 54, 68, 0.10);
+}
+
+.detail-stepper {
+  display: flex;
+  min-width: 220rpx;
+  align-items: center;
+  justify-content: space-between;
+}
+
+.detail-stepper__button {
+  display: flex;
+  width: 68rpx;
+  height: 68rpx;
+  align-items: center;
+  justify-content: center;
+}
+
+.detail-stepper__button--disabled {
+  opacity: 0.36;
+}
+
+.detail-stepper__count {
+  min-width: 54rpx;
+  color: var(--text);
+  font-size: 30rpx;
+  font-weight: 800;
+  text-align: center;
+}
+
+.detail-cart-action__button {
+  flex: 1;
+  min-width: 0;
+  height: 76rpx;
+  border: 0;
+  border-radius: 8rpx 26rpx 26rpx 8rpx;
+  background: var(--primary);
+  color: #fff;
+  font-size: 27rpx;
+  font-weight: 700;
+  line-height: 76rpx;
+  box-shadow: 3rpx 4rpx 0 var(--primary-strong);
+}
+</style>

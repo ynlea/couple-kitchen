@@ -1,0 +1,376 @@
+<template>
+  <page-shell
+    show-back
+    :back-title="dishName ? `${dishName}的评价` : '全部评价'"
+    :back-fallback-url="dishId ? buildDishDetailRoute(dishId) : MENU_ROUTE"
+    @scrolltolower="loadNextPage"
+  >
+    <view class="reviews-page">
+      <view class="reviews-heading">
+        <text class="reviews-heading__title">{{ dishName || '菜品评价' }}</text>
+        <text v-if="summary" class="reviews-heading__count">共 {{ summary.total }} 条历史评价</text>
+      </view>
+
+      <scroll-view class="review-filters" :scroll-x="true" :show-scrollbar="false">
+        <view class="review-filters__row" aria-label="评价筛选" role="tablist">
+          <view
+            v-for="filter in filters"
+            :key="filter.value || 'all'"
+            class="review-filter"
+            :class="{ 'review-filter--active': activeRating === filter.value }"
+            :aria-label="`${filter.label}${summary ? ` ${getFilterCount(filter.value)} 条` : ''}`"
+            :aria-selected="activeRating === filter.value"
+            role="tab"
+            @tap="selectFilter(filter.value)"
+          >
+            <text>{{ filter.label }}</text>
+            <text v-if="summary" class="review-filter__count">{{ getFilterCount(filter.value) }}</text>
+          </view>
+        </view>
+      </scroll-view>
+
+      <view v-if="routeError" class="reviews-state">
+        <line-icon name="info" size="72rpx" />
+        <text class="reviews-state__title">无法打开评价记录</text>
+        <text class="reviews-state__desc">{{ routeError }}</text>
+      </view>
+
+      <view v-else-if="isInitialLoading" class="reviews-state">
+        <line-icon name="rating-flower" size="72rpx" />
+        <text class="reviews-state__title">评价加载中</text>
+      </view>
+
+      <view v-else-if="initialError" class="reviews-state">
+        <line-icon name="info" size="72rpx" />
+        <text class="reviews-state__title">评价加载失败</text>
+        <text class="reviews-state__desc">{{ initialError }}</text>
+        <button class="reviews-state__action" @tap="reloadCurrentFilter">重试</button>
+      </view>
+
+      <view v-else-if="reviews.length === 0" class="reviews-state">
+        <line-icon name="note" size="72rpx" />
+        <text class="reviews-state__title">{{ activeFilterLabel }}还没有记录</text>
+        <text class="reviews-state__desc">换一个筛选看看吧</text>
+      </view>
+
+      <view v-else class="reviews-list">
+        <dish-review-item
+          v-for="review in reviews"
+          :key="review.id"
+          :review="review"
+          @preview="previewReviewPhoto"
+        />
+
+        <view v-if="isLoadingMore" class="reviews-more">正在加载更多…</view>
+        <view v-else-if="loadMoreError" class="reviews-more reviews-more--error">
+          <text>{{ loadMoreError }}</text>
+          <button class="reviews-more__action" @tap="loadNextPage">重试</button>
+        </view>
+        <view v-else-if="!hasMore" class="reviews-more">已经看完全部评价</view>
+      </view>
+    </view>
+  </page-shell>
+</template>
+
+<script setup lang="ts">
+import Taro from '@tarojs/taro'
+import { computed, ref } from 'vue'
+import LineIcon from '../../components/line-icon/index.vue'
+import PageShell from '../../components/page-shell/index.vue'
+import { DISH_REVIEW_RATING_LABELS } from '../../constants/dish-reviews'
+import { buildDishDetailRoute, MENU_ROUTE } from '../../constants/navigation'
+import { getDishReviewSummary, listDishReviewPage } from '../../services/dish-reviews'
+import { getMenuDishDetail } from '../../services/menu'
+import { useAuthStore } from '../../stores/auth'
+import type { DishReview, DishReviewRating, DishReviewSummaryCounts } from '../../types/dish-review'
+import { isDishReviewRating } from '../../types/dish-review'
+import { ensureMainPageAccess } from '../../utils/auth-routing'
+import { getDisplayImageUrl } from '../../utils/image-url'
+import DishReviewItem from '../components/dish-review-item.vue'
+
+type ReviewFilter = DishReviewRating | null
+
+const filters: Array<{ value: ReviewFilter, label: string }> = [
+  { value: null, label: '全部' },
+  { value: 'like', label: DISH_REVIEW_RATING_LABELS.like },
+  { value: 'normal', label: DISH_REVIEW_RATING_LABELS.normal },
+  { value: 'adjust', label: DISH_REVIEW_RATING_LABELS.adjust }
+]
+
+const authStore = useAuthStore()
+const routeParams = Taro.getCurrentInstance().router?.params
+const dishId = typeof routeParams?.dishId === 'string' ? routeParams.dishId.trim() : ''
+const initialRatingValue = typeof routeParams?.rating === 'string' ? routeParams.rating.trim() : ''
+const activeRating = ref<ReviewFilter>(isDishReviewRating(initialRatingValue) ? initialRatingValue : null)
+const dishName = ref('')
+const summary = ref<DishReviewSummaryCounts | null>(null)
+const reviews = ref<DishReview[]>([])
+const nextCursor = ref<string | null>(null)
+const hasMore = ref(false)
+const isInitialLoading = ref(Boolean(dishId))
+const isLoadingMore = ref(false)
+const initialError = ref('')
+const loadMoreError = ref('')
+const routeError = ref('')
+let requestVersion = 0
+
+const activeFilterLabel = computed(() => {
+  return filters.find(filter => filter.value === activeRating.value)?.label ?? '当前筛选'
+})
+
+void initializePage()
+
+async function initializePage () {
+  if (!dishId) {
+    routeError.value = '菜品参数无效'
+    isInitialLoading.value = false
+    return
+  }
+  if (initialRatingValue && !isDishReviewRating(initialRatingValue)) {
+    routeError.value = '评价筛选参数无效'
+    isInitialLoading.value = false
+    return
+  }
+
+  try {
+    const allowed = await ensureMainPageAccess()
+    if (!allowed) return
+
+    void loadDishIdentity()
+    void loadSummary()
+    void reloadCurrentFilter()
+  } catch (error) {
+    routeError.value = error instanceof Error ? error.message : '访问状态校验失败'
+    isInitialLoading.value = false
+  }
+}
+
+async function loadDishIdentity () {
+  try {
+    dishName.value = (await getMenuDishDetail(await requireAccessToken(), dishId)).name
+  } catch {
+    dishName.value = ''
+  }
+}
+
+async function loadSummary () {
+  try {
+    summary.value = (await getDishReviewSummary(await requireAccessToken(), dishId, 1)).summary
+  } catch {
+    summary.value = null
+  }
+}
+
+function selectFilter (rating: ReviewFilter) {
+  if (activeRating.value === rating) return
+  activeRating.value = rating
+  void reloadCurrentFilter()
+}
+
+async function reloadCurrentFilter () {
+  const version = ++requestVersion
+  reviews.value = []
+  nextCursor.value = null
+  hasMore.value = false
+  initialError.value = ''
+  loadMoreError.value = ''
+  isLoadingMore.value = false
+  isInitialLoading.value = true
+
+  try {
+    const page = await listDishReviewPage(await requireAccessToken(), dishId, {
+      limit: 20,
+      rating: activeRating.value
+    })
+    if (version !== requestVersion) return
+    reviews.value = uniqueReviews(page.items)
+    nextCursor.value = page.nextCursor
+    hasMore.value = page.hasMore
+  } catch (error) {
+    if (version !== requestVersion) return
+    initialError.value = error instanceof Error ? error.message : '评价加载失败'
+  } finally {
+    if (version === requestVersion) isInitialLoading.value = false
+  }
+}
+
+async function loadNextPage () {
+  if (isInitialLoading.value || isLoadingMore.value || !hasMore.value || !nextCursor.value) return
+  const version = requestVersion
+  const cursor = nextCursor.value
+  isLoadingMore.value = true
+  loadMoreError.value = ''
+
+  try {
+    const page = await listDishReviewPage(await requireAccessToken(), dishId, {
+      limit: 20,
+      cursor,
+      rating: activeRating.value
+    })
+    if (version !== requestVersion) return
+    reviews.value = uniqueReviews([...reviews.value, ...page.items])
+    nextCursor.value = page.nextCursor
+    hasMore.value = page.hasMore
+  } catch (error) {
+    if (version !== requestVersion) return
+    loadMoreError.value = error instanceof Error ? error.message : '继续加载失败'
+  } finally {
+    if (version === requestVersion) isLoadingMore.value = false
+  }
+}
+
+function uniqueReviews (items: DishReview[]) {
+  const seen = new Set<string>()
+  return items.filter(review => {
+    if (seen.has(review.id)) return false
+    seen.add(review.id)
+    return true
+  })
+}
+
+function getFilterCount (rating: ReviewFilter) {
+  if (!summary.value) return 0
+  return rating ? summary.value[rating] : summary.value.total
+}
+
+async function requireAccessToken () {
+  if (!authStore.accessToken) await authStore.bootstrap()
+  if (!authStore.accessToken) throw new Error('请重新登录后再试')
+  return authStore.accessToken
+}
+
+function previewReviewPhoto (review: DishReview) {
+  if (!review.photoUrl) return
+  const urls = reviews.value
+    .map(item => getDisplayImageUrl(item.photoUrl, item.updatedAt || item.id))
+    .filter(Boolean)
+  Taro.previewImage({ current: getDisplayImageUrl(review.photoUrl, review.updatedAt || review.id), urls })
+}
+</script>
+
+<style lang="scss">
+.reviews-page {
+  min-height: 100%;
+  padding: 10rpx 32rpx calc(44rpx + env(safe-area-inset-bottom));
+  background: var(--bg);
+}
+
+.reviews-heading {
+  padding: 18rpx 0 24rpx;
+}
+
+.reviews-heading__title,
+.reviews-heading__count {
+  display: block;
+}
+
+.reviews-heading__title {
+  color: var(--text);
+  font-size: 38rpx;
+  font-weight: 800;
+  line-height: 1.3;
+}
+
+.reviews-heading__count {
+  margin-top: 8rpx;
+  color: var(--text-muted);
+  font-size: 23rpx;
+}
+
+.review-filters {
+  width: 100%;
+  padding-bottom: 22rpx;
+  white-space: nowrap;
+}
+
+.review-filters__row {
+  display: inline-flex;
+  gap: 12rpx;
+}
+
+.review-filter {
+  display: flex;
+  min-width: 138rpx;
+  height: 70rpx;
+  align-items: center;
+  justify-content: center;
+  gap: 8rpx;
+  padding: 0 22rpx;
+  border: 2rpx solid var(--border);
+  border-radius: 8rpx;
+  background: var(--paper);
+  color: var(--text-secondary);
+  font-size: 24rpx;
+}
+
+.review-filter--active {
+  border-color: var(--primary);
+  background: var(--primary-bg);
+  color: var(--primary-strong);
+  font-weight: 700;
+}
+
+.review-filter__count {
+  color: var(--text-muted);
+  font-size: 20rpx;
+}
+
+.reviews-list {
+  padding: 6rpx 0;
+}
+
+.reviews-state {
+  display: flex;
+  min-height: 480rpx;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 14rpx;
+  color: var(--text-muted);
+  text-align: center;
+}
+
+.reviews-state__title,
+.reviews-state__desc {
+  display: block;
+}
+
+.reviews-state__title {
+  color: var(--text);
+  font-size: 29rpx;
+  font-weight: 700;
+}
+
+.reviews-state__desc {
+  max-width: 540rpx;
+  color: var(--text-secondary);
+  font-size: 23rpx;
+  line-height: 1.5;
+}
+
+.reviews-state__action,
+.reviews-more__action {
+  margin-top: 10rpx;
+  padding: 14rpx 32rpx;
+  border: 2rpx solid var(--primary);
+  border-radius: 8rpx;
+  background: var(--card);
+  color: var(--primary-strong);
+  font-size: 23rpx;
+}
+
+.reviews-more {
+  display: flex;
+  min-height: 112rpx;
+  align-items: center;
+  justify-content: center;
+  gap: 12rpx;
+  color: var(--text-muted);
+  font-size: 22rpx;
+}
+
+.reviews-more--error {
+  flex-direction: column;
+  color: var(--text-secondary);
+}
+</style>

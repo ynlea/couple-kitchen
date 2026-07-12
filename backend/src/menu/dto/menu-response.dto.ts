@@ -17,6 +17,22 @@ export class MenuDishResponseDto {
   tags: string[]
 }
 
+export class MenuDishImageResponseDto {
+  @ApiProperty()
+  id: string
+
+  @ApiProperty()
+  imageUrl: string
+
+  @ApiProperty()
+  sortOrder: number
+}
+
+export class MenuDishDetailResponseDto extends MenuDishResponseDto {
+  @ApiProperty({ type: [MenuDishImageResponseDto] })
+  images: MenuDishImageResponseDto[]
+}
+
 export class MenuCategoryResponseDto {
   @ApiProperty()
   id: string

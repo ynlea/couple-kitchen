@@ -23,6 +23,24 @@ export interface DishReviewInput {
   note?: string | null
 }
 
+export interface DishReviewSummaryCounts {
+  total: number
+  like: number
+  normal: number
+  adjust: number
+}
+
+export interface DishReviewSummary {
+  summary: DishReviewSummaryCounts
+  recent: DishReview[]
+}
+
+export interface DishReviewPage {
+  items: DishReview[]
+  nextCursor: string | null
+  hasMore: boolean
+}
+
 export function isDishReviewRating (value: unknown): value is DishReviewRating {
   return value === 'like' || value === 'normal' || value === 'adjust'
 }

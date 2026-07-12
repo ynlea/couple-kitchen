@@ -1,8 +1,18 @@
-import { BadRequestException, Injectable, NotFoundException } from '@nestjs/common'
+import {
+  BadRequestException,
+  Injectable,
+  NotFoundException,
+} from '@nestjs/common'
 import { DishReviewRating, Prisma } from '@prisma/client'
+import { Buffer } from 'buffer'
 import { CurrentSessionService } from '../auth/current-session.service'
 import { PrismaService } from '../prisma/prisma.service'
 import { UploadsService } from '../uploads/uploads.service'
+import {
+  DishReviewPageQueryDto,
+  DishReviewPageResponseDto,
+  DishReviewSummaryResponseDto,
+} from './dto/dish-review-history.dto'
 import { DishReviewResponseDto } from './dto/dish-review-response.dto'
 import { UpsertDishReviewDto } from './dto/upsert-dish-review.dto'
 
@@ -12,31 +22,36 @@ type DishReviewWithOrderItem = Prisma.DishReviewGetPayload<{
   }
 }>
 
+interface DishReviewCursor {
+  updatedAt: string
+  id: string
+}
+
 @Injectable()
 export class DishReviewsService {
-  constructor (
+  constructor(
     private readonly prisma: PrismaService,
     private readonly currentSessionService: CurrentSessionService,
-    private readonly uploadsService: UploadsService
+    private readonly uploadsService: UploadsService,
   ) {}
 
-  async upsertReviewForOrderItem (
+  async upsertReviewForOrderItem(
     userId: string,
     orderItemId: string,
-    dto: UpsertDishReviewDto
+    dto: UpsertDishReviewDto,
   ): Promise<DishReviewResponseDto> {
     const membership = await this.getCurrentMembershipOrThrow(userId)
     const orderItem = await this.prisma.orderItem.findFirst({
       where: {
         id: orderItemId,
         order: {
-          householdId: membership.householdId
-        }
+          householdId: membership.householdId,
+        },
       },
       include: {
         order: true,
-        review: true
-      }
+        review: true,
+      },
     })
 
     if (!orderItem) {
@@ -46,16 +61,22 @@ export class DishReviewsService {
     const nextContent = await this.resolveNextContent(
       membership.householdId,
       orderItem.review,
-      dto
+      dto,
     )
 
-    if (!nextContent.photoObjectKey && !nextContent.rating && !nextContent.note) {
-      throw new BadRequestException('Review must include a photo, rating, or note.')
+    if (
+      !nextContent.photoObjectKey &&
+      !nextContent.rating &&
+      !nextContent.note
+    ) {
+      throw new BadRequestException(
+        'Review must include a photo, rating, or note.',
+      )
     }
 
     const review = await this.prisma.dishReview.upsert({
       where: {
-        orderItemId: orderItem.id
+        orderItemId: orderItem.id,
       },
       create: {
         householdId: membership.householdId,
@@ -65,44 +86,139 @@ export class DishReviewsService {
         photoObjectKey: nextContent.photoObjectKey,
         photoUrl: nextContent.photoUrl,
         rating: nextContent.rating,
-        note: nextContent.note
+        note: nextContent.note,
       },
       update: {
         photoObjectKey: nextContent.photoObjectKey,
         photoUrl: nextContent.photoUrl,
         rating: nextContent.rating,
-        note: nextContent.note
+        note: nextContent.note,
       },
       include: {
-        orderItem: true
-      }
+        orderItem: true,
+      },
     })
 
     return this.toDishReviewResponse(review)
   }
 
-  async listReviewsForDish (
+  async listReviewsForDish(
     userId: string,
-    dishId: string
+    dishId: string,
   ): Promise<DishReviewResponseDto[]> {
     const membership = await this.getCurrentMembershipOrThrow(userId)
     const reviews = await this.prisma.dishReview.findMany({
       where: {
         householdId: membership.householdId,
-        dishId
+        dishId,
       },
       orderBy: {
-        updatedAt: 'desc'
+        updatedAt: 'desc',
       },
       include: {
-        orderItem: true
-      }
+        orderItem: true,
+      },
     })
 
-    return reviews.map(review => this.toDishReviewResponse(review))
+    return reviews.map((review) => this.toDishReviewResponse(review))
   }
 
-  toDishReviewResponse (review: DishReviewWithOrderItem): DishReviewResponseDto {
+  async getReviewSummary(
+    userId: string,
+    dishId: string,
+    recentLimit: number,
+  ): Promise<DishReviewSummaryResponseDto> {
+    const membership = await this.getCurrentMembershipOrThrow(userId)
+    await this.assertAccessibleDish(membership.householdId, dishId)
+    const where = {
+      householdId: membership.householdId,
+      dishId,
+    }
+    const [total, ratingGroups, recent] = await Promise.all([
+      this.prisma.dishReview.count({ where }),
+      this.prisma.dishReview.groupBy({
+        by: ['rating'],
+        where,
+        _count: {
+          _all: true,
+        },
+      }),
+      this.prisma.dishReview.findMany({
+        where,
+        orderBy: [{ updatedAt: 'desc' }, { id: 'desc' }],
+        take: recentLimit,
+        include: {
+          orderItem: true,
+        },
+      }),
+    ])
+    const counts = {
+      total,
+      like: 0,
+      normal: 0,
+      adjust: 0,
+    }
+
+    for (const group of ratingGroups) {
+      if (group.rating) {
+        counts[group.rating] = group._count._all
+      }
+    }
+
+    return {
+      summary: counts,
+      recent: recent.map((review) => this.toDishReviewResponse(review)),
+    }
+  }
+
+  async getReviewPage(
+    userId: string,
+    dishId: string,
+    query: DishReviewPageQueryDto,
+  ): Promise<DishReviewPageResponseDto> {
+    const membership = await this.getCurrentMembershipOrThrow(userId)
+    await this.assertAccessibleDish(membership.householdId, dishId)
+    const limit = query.limit ?? 20
+    const cursor = query.cursor ? this.decodeCursor(query.cursor) : null
+    const where: Prisma.DishReviewWhereInput = {
+      householdId: membership.householdId,
+      dishId,
+      rating: query.rating,
+      ...(cursor
+        ? {
+            OR: [
+              { updatedAt: { lt: new Date(cursor.updatedAt) } },
+              {
+                updatedAt: new Date(cursor.updatedAt),
+                id: { lt: cursor.id },
+              },
+            ],
+          }
+        : {}),
+    }
+    const reviews = await this.prisma.dishReview.findMany({
+      where,
+      orderBy: [{ updatedAt: 'desc' }, { id: 'desc' }],
+      take: limit + 1,
+      include: {
+        orderItem: true,
+      },
+    })
+    const hasMore = reviews.length > limit
+    const pageItems = hasMore ? reviews.slice(0, limit) : reviews
+    const lastItem = pageItems.at(-1)
+
+    return {
+      items: pageItems.map((review) => this.toDishReviewResponse(review)),
+      nextCursor:
+        hasMore && lastItem
+          ? this.encodeCursor(lastItem.updatedAt, lastItem.id)
+          : null,
+      hasMore,
+    }
+  }
+
+  toDishReviewResponse(review: DishReviewWithOrderItem): DishReviewResponseDto {
     return {
       id: review.id,
       orderId: review.orderId,
@@ -116,31 +232,37 @@ export class DishReviewsService {
       rating: review.rating,
       note: review.note,
       createdAt: review.createdAt.toISOString(),
-      updatedAt: review.updatedAt.toISOString()
+      updatedAt: review.updatedAt.toISOString(),
     }
   }
 
-  private async resolveNextContent (
+  private async resolveNextContent(
     householdId: string,
     existingReview: {
       photoObjectKey: string | null
       rating: DishReviewRating | null
       note: string | null
     } | null,
-    dto: UpsertDishReviewDto
+    dto: UpsertDishReviewDto,
   ) {
-    const photoObjectKey = dto.photoObjectKey === undefined
-      ? existingReview?.photoObjectKey ?? null
-      : this.normalizeNullableText(dto.photoObjectKey)
-    const rating = dto.rating === undefined
-      ? existingReview?.rating ?? null
-      : dto.rating ?? null
-    const note = dto.note === undefined
-      ? existingReview?.note ?? null
-      : this.normalizeNullableText(dto.note)
+    const photoObjectKey =
+      dto.photoObjectKey === undefined
+        ? (existingReview?.photoObjectKey ?? null)
+        : this.normalizeNullableText(dto.photoObjectKey)
+    const rating =
+      dto.rating === undefined
+        ? (existingReview?.rating ?? null)
+        : (dto.rating ?? null)
+    const note =
+      dto.note === undefined
+        ? (existingReview?.note ?? null)
+        : this.normalizeNullableText(dto.note)
 
     if (photoObjectKey) {
-      const uploadedObject = await this.uploadsService.findScopedObject(householdId, photoObjectKey)
+      const uploadedObject = await this.uploadsService.findScopedObject(
+        householdId,
+        photoObjectKey,
+      )
 
       if (!uploadedObject) {
         throw new BadRequestException('Review photo is unavailable.')
@@ -149,14 +271,17 @@ export class DishReviewsService {
 
     return {
       photoObjectKey,
-      photoUrl: photoObjectKey ? this.uploadsService.getPublicUrl(photoObjectKey) : null,
+      photoUrl: photoObjectKey
+        ? this.uploadsService.getPublicUrl(photoObjectKey)
+        : null,
       rating,
-      note
+      note,
     }
   }
 
-  private async getCurrentMembershipOrThrow (userId: string) {
-    const membership = await this.currentSessionService.getCurrentMembershipForUserId(userId)
+  private async getCurrentMembershipOrThrow(userId: string) {
+    const membership =
+      await this.currentSessionService.getCurrentMembershipForUserId(userId)
 
     if (!membership) {
       throw new NotFoundException('User does not belong to a household.')
@@ -165,7 +290,68 @@ export class DishReviewsService {
     return membership
   }
 
-  private normalizeNullableText (value: string | null | undefined) {
+  private async assertAccessibleDish(
+    householdId: string,
+    dishId: string,
+  ): Promise<void> {
+    const dish = await this.prisma.dish.findFirst({
+      where: {
+        id: dishId,
+        isActive: true,
+        archivedAt: null,
+        category: {
+          householdId,
+          archivedAt: null,
+        },
+      },
+      select: {
+        id: true,
+      },
+    })
+
+    if (!dish) {
+      throw new NotFoundException('Dish not found.')
+    }
+  }
+
+  private encodeCursor(updatedAt: Date, id: string): string {
+    return Buffer.from(
+      JSON.stringify({
+        updatedAt: updatedAt.toISOString(),
+        id,
+      } satisfies DishReviewCursor),
+    ).toString('base64url')
+  }
+
+  private decodeCursor(cursor: string): DishReviewCursor {
+    try {
+      const decoded = JSON.parse(
+        Buffer.from(cursor, 'base64url').toString('utf8'),
+      ) as Partial<DishReviewCursor>
+      const updatedAt =
+        typeof decoded.updatedAt === 'string'
+          ? new Date(decoded.updatedAt)
+          : null
+
+      if (
+        !updatedAt ||
+        Number.isNaN(updatedAt.getTime()) ||
+        typeof decoded.id !== 'string' ||
+        !decoded.id.trim()
+      ) {
+        throw new Error('Invalid cursor payload.')
+      }
+
+      return {
+        updatedAt: updatedAt.toISOString(),
+        id: decoded.id,
+      }
+    } catch {
+      throw new BadRequestException('Invalid review cursor.')
+    }
+  }
+
+  private normalizeNullableText(value: string | null | undefined) {
     const normalized = value?.trim()
     return normalized ? normalized : null
   }

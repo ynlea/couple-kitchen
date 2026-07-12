@@ -1,5 +1,7 @@
 ﻿import type { IconName } from './icons'
 
+import type { DishReviewRating } from '../types/dish-review'
+
 export type PrimaryTabKey = 'menu' | 'orders' | 'discover' | 'profile'
 
 export interface NavigationItem {
@@ -23,6 +25,18 @@ export const HEALTH_CYCLE_ROUTE = '/pages-health/health-cycle/index'
 export const OUR_RECORDS_ROUTE = '/pages-profile/our-records/index'
 export const HOUSEHOLD_MANAGEMENT_ROUTE = '/pages-profile/household-management/index'
 export const PREFERENCES_ROUTE = '/pages-profile/preferences/index'
+export const DISH_DETAIL_ROUTE = '/pages-menu/dish-detail/index'
+export const DISH_REVIEWS_ROUTE = '/pages-menu/dish-reviews/index'
+
+export function buildDishDetailRoute (dishId: string) {
+  return `${DISH_DETAIL_ROUTE}?dishId=${encodeURIComponent(dishId)}`
+}
+
+export function buildDishReviewsRoute (dishId: string, rating?: DishReviewRating | null) {
+  const query = [`dishId=${encodeURIComponent(dishId)}`]
+  if (rating) query.push(`rating=${encodeURIComponent(rating)}`)
+  return `${DISH_REVIEWS_ROUTE}?${query.join('&')}`
+}
 
 export const PRIMARY_TABS: NavigationItem[] = [
   { key: 'menu', label: '\u83dc\u5355', route: MENU_ROUTE, icon: 'menu' },
