@@ -70,6 +70,13 @@ export class UploadsService {
     return this.uploadScopedImage(userId, file, 'dish-reviews')
   }
 
+  async uploadJournalSupplementPhoto (
+    userId: string,
+    file: UploadedReviewPhoto | undefined
+  ): Promise<UploadedObjectResponseDto> {
+    return this.uploadScopedImage(userId, file, 'journal-supplements')
+  }
+
   async uploadAvatar (
     userId: string,
     file: UploadedReviewPhoto | undefined

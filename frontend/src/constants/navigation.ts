@@ -29,6 +29,11 @@ export const DISH_DETAIL_ROUTE = '/pages-menu/dish-detail/index'
 export const DISH_REVIEWS_ROUTE = '/pages-menu/dish-reviews/index'
 export const ORDER_DETAIL_ROUTE = '/pages-orders/order-detail/index'
 export const ORDER_REVIEW_ROUTE = '/pages-orders/order-review/index'
+export const JOURNAL_TIMELINE_ROUTE = '/pages-journal/timeline/index'
+export const JOURNAL_TIMELINE_DETAIL_ROUTE = '/pages-journal/timeline-detail/index'
+export const COUPLE_NOTES_ROUTE = '/pages-journal/notes/index'
+export const WEEKLY_JOURNAL_ROUTE = '/pages-journal/weekly/index'
+export const ANNIVERSARIES_ROUTE = '/pages-journal/anniversaries/index'
 
 export function buildDishDetailRoute (dishId: string) {
   return `${DISH_DETAIL_ROUTE}?dishId=${encodeURIComponent(dishId)}`
@@ -46,6 +51,10 @@ export function buildOrderDetailRoute (orderId: string) {
 
 export function buildOrderReviewRoute (orderId: string, orderItemId: string) {
   return `${ORDER_REVIEW_ROUTE}?orderId=${encodeURIComponent(orderId)}&orderItemId=${encodeURIComponent(orderItemId)}`
+}
+
+export function buildJournalTimelineDetailRoute (eventId: string) {
+  return `${JOURNAL_TIMELINE_DETAIL_ROUTE}?eventId=${encodeURIComponent(eventId)}`
 }
 
 export const PRIMARY_TABS: NavigationItem[] = [

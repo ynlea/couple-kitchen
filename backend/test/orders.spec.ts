@@ -1,6 +1,7 @@
 import { BadRequestException, ConflictException, NotFoundException } from '@nestjs/common'
 import { DishReviewRating, OrderStatus } from '@prisma/client'
 import { CurrentSessionService } from '../src/auth/current-session.service'
+import { JournalEventProjectionService } from '../src/journal-events/journal-event-projection.service'
 import { OrdersService } from '../src/orders/orders.service'
 import { PrismaService } from '../src/prisma/prisma.service'
 
@@ -34,7 +35,7 @@ describe('OrdersService', () => {
     const prisma = {
       $transaction: jest.fn().mockImplementation(async callback => callback(tx))
     } as unknown as PrismaService
-    const service = new OrdersService(prisma, createSessionService())
+    const service = new OrdersService(prisma, createSessionService(), createProjectionService())
 
     const result = await service.createOrder('user-1', {
       items: [
@@ -86,7 +87,7 @@ describe('OrdersService', () => {
     const prisma = {
       $transaction: jest.fn().mockImplementation(async callback => callback(tx))
     } as unknown as PrismaService
-    const service = new OrdersService(prisma, createSessionService())
+    const service = new OrdersService(prisma, createSessionService(), createProjectionService())
 
     await expect(service.createOrder('user-1', {
       items: [
@@ -106,7 +107,7 @@ describe('OrdersService', () => {
         ])
       }
     } as unknown as PrismaService
-    const service = new OrdersService(prisma, createSessionService())
+    const service = new OrdersService(prisma, createSessionService(), createProjectionService())
 
     const result = await service.listOrders('user-1', { scope: 'active' })
 
@@ -127,7 +128,7 @@ describe('OrdersService', () => {
         findFirst: jest.fn().mockResolvedValue(null)
       }
     } as unknown as PrismaService
-    const service = new OrdersService(prisma, createSessionService())
+    const service = new OrdersService(prisma, createSessionService(), createProjectionService())
 
     await expect(service.getOrder('user-1', 'order-2')).rejects.toBeInstanceOf(NotFoundException)
     expect(prisma.order.findFirst).toHaveBeenCalledWith(expect.objectContaining({
@@ -154,7 +155,7 @@ describe('OrdersService', () => {
         }))
       }
     } as unknown as PrismaService
-    const service = new OrdersService(prisma, createSessionService())
+    const service = new OrdersService(prisma, createSessionService(), createProjectionService())
 
     const result = await service.getOrder('user-1', 'order-1')
 
@@ -170,19 +171,21 @@ describe('OrdersService', () => {
   })
 
   it('cancels an active order', async () => {
+    const order = {
+      findFirst: jest.fn().mockResolvedValue(createOrder({
+        id: 'order-1',
+        status: OrderStatus.pending
+      })),
+      update: jest.fn().mockResolvedValue(createOrder({
+        id: 'order-1',
+        status: OrderStatus.cancelled
+      }))
+    }
     const prisma = {
-      order: {
-        findFirst: jest.fn().mockResolvedValue(createOrder({
-          id: 'order-1',
-          status: OrderStatus.pending
-        })),
-        update: jest.fn().mockResolvedValue(createOrder({
-          id: 'order-1',
-          status: OrderStatus.cancelled
-        }))
-      }
+      order,
+      $transaction: jest.fn().mockImplementation(async callback => callback({ order }))
     } as unknown as PrismaService
-    const service = new OrdersService(prisma, createSessionService())
+    const service = new OrdersService(prisma, createSessionService(), createProjectionService())
 
     const result = await service.cancelOrder('user-1', 'order-1')
 
@@ -202,29 +205,46 @@ describe('OrdersService', () => {
         }))
       }
     } as unknown as PrismaService
-    const service = new OrdersService(prisma, createSessionService())
+    const service = new OrdersService(prisma, createSessionService(), createProjectionService())
 
     await expect(service.cancelOrder('user-1', 'order-1')).rejects.toBeInstanceOf(ConflictException)
   })
 
   it('advances pending orders to cooking', async () => {
+    const order = {
+      findFirst: jest.fn().mockResolvedValue(createOrder({
+        id: 'order-1',
+        status: OrderStatus.pending
+      })),
+      update: jest.fn().mockResolvedValue(createOrder({
+        id: 'order-1',
+        status: OrderStatus.cooking
+      }))
+    }
     const prisma = {
-      order: {
-        findFirst: jest.fn().mockResolvedValue(createOrder({
-          id: 'order-1',
-          status: OrderStatus.pending
-        })),
-        update: jest.fn().mockResolvedValue(createOrder({
-          id: 'order-1',
-          status: OrderStatus.cooking
-        }))
-      }
+      order,
+      $transaction: jest.fn().mockImplementation(async callback => callback({ order }))
     } as unknown as PrismaService
-    const service = new OrdersService(prisma, createSessionService())
+    const service = new OrdersService(prisma, createSessionService(), createProjectionService())
 
     const result = await service.advanceOrder('user-1', 'order-1')
 
     expect(result.status).toBe(OrderStatus.cooking)
+  })
+
+  it('projects an event when an order reaches done', async () => {
+    const completed = createOrder({ id: 'order-1', status: OrderStatus.done })
+    const order = {
+      findFirst: jest.fn().mockResolvedValue(createOrder({ id: 'order-1', status: OrderStatus.cooking })),
+      update: jest.fn().mockResolvedValue(completed)
+    }
+    const prisma = { order, $transaction: jest.fn().mockImplementation(async callback => callback({ order })) } as unknown as PrismaService
+    const projector = createProjectionService()
+    const service = new OrdersService(prisma, createSessionService(), projector)
+
+    await service.advanceOrder('user-1', 'order-1')
+
+    expect(projector.projectCompletedOrder).toHaveBeenCalledWith(expect.objectContaining({ order }), completed)
   })
 })
 
@@ -235,6 +255,10 @@ function createSessionService () {
       role: 'owner'
     })
   } as unknown as CurrentSessionService
+}
+
+function createProjectionService () {
+  return { projectCompletedOrder: jest.fn().mockResolvedValue(undefined) } as unknown as JournalEventProjectionService
 }
 
 function createOrder (overrides: Record<string, unknown> = {}) {

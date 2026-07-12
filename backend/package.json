@@ -17,6 +17,7 @@
     "prisma:migrate:dev": "prisma migrate dev",
     "prisma:migrate:reset": "prisma migrate reset",
     "prisma:seed": "prisma db seed",
+    "journal:backfill": "ts-node scripts/backfill-journal-events.ts",
     "prisma:validate": "cross-env DATABASE_URL=postgresql://couple_meal:couple_meal_password@127.0.0.1:15432/couple_meal?schema=public prisma validate"
   },
   "dependencies": {
@@ -28,6 +29,7 @@
     "@prisma/client": "^6.1.0",
     "class-transformer": "^0.5.1",
     "class-validator": "^0.14.1",
+    "pdfkit": "^0.19.1",
     "reflect-metadata": "^0.2.2",
     "rxjs": "^7.8.1"
   },
@@ -38,6 +40,7 @@
     "@nestjs/testing": "^10.4.15",
     "@types/jest": "^29.5.14",
     "@types/node": "^22.10.2",
+    "@types/pdfkit": "^0.17.6",
     "@typescript-eslint/eslint-plugin": "^8.18.1",
     "@typescript-eslint/parser": "^8.18.1",
     "cross-env": "^10.1.0",

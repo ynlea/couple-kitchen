@@ -25,6 +25,75 @@ enum DishReviewRating {
   adjust
 }
 
+enum JournalEventKind {
+  order_completed
+  review_saved
+  wish_completed
+  anniversary
+}
+
+enum JournalEventSourceType {
+  order
+  review
+  wish
+  anniversary_occurrence
+}
+
+enum JournalReactionType {
+  heart
+  star
+  flower
+}
+
+enum BackgroundJobStatus {
+  queued
+  processing
+  succeeded
+  failed
+}
+
+enum DateWishStatus {
+  idea
+  planned
+  completed
+  archived
+}
+
+enum CoupleNoteVisibility {
+  shared
+  private
+}
+
+enum AnniversaryRecurrence {
+  once
+  yearly
+}
+
+enum SubscriptionGrantStatus {
+  accepted
+  rejected
+}
+
+enum NotificationChannel {
+  in_app
+  wechat
+}
+
+enum NotificationDeliveryStatus {
+  pending
+  sent
+  failed
+  skipped
+}
+
+enum MemoryExportStatus {
+  queued
+  processing
+  succeeded
+  failed
+  expired
+}
+
 enum HealthCycleMode {
   period
   trying
@@ -70,6 +139,17 @@ model User {
   memberships                 HouseholdMember[]
   createdOrders               Order[]               @relation("OrderCreatedBy")
   uploadedObjects             UploadedObject[]
+  journalSupplements          JournalEventSupplement[]
+  journalReactions            JournalEventReaction[]
+  createdDateWishes           DateWish[]             @relation("DateWishCreatedBy")
+  updatedDateWishes           DateWish[]             @relation("DateWishLastUpdatedBy")
+  coupleNotes                 CoupleNote[]
+  weeklyJournalReflections    WeeklyJournalReflection[]
+  createdAnniversaries        Anniversary[]            @relation("AnniversaryCreatedBy")
+  updatedAnniversaries        Anniversary[]            @relation("AnniversaryLastUpdatedBy")
+  subscriptionGrants          SubscriptionGrant[]
+  notificationDeliveries      NotificationDelivery[]
+  requestedMemoryExports      MemoryExport[]
   updatedMedicines            Medicine[]            @relation("MedicineLastUpdatedBy")
   updatedHealthCycleSettings  HealthCycleSettings[] @relation("HealthCycleSettingsLastUpdatedBy")
   updatedHealthCyclePeriods   HealthCyclePeriod[]   @relation("HealthCyclePeriodLastUpdatedBy")
@@ -86,11 +166,20 @@ model Household {
   inviteCode               String                @unique @map("invite_code")
   adminCredentialHash      String?               @map("admin_credential_hash")
   adminCredentialUpdatedAt DateTime?             @map("admin_credential_updated_at")
+  timezone                 String                @default("Asia/Shanghai")
   members                  HouseholdMember[]
   categories               DishCategory[]
   orders                   Order[]
   reviews                  DishReview[]
   uploadedObjects          UploadedObject[]
+  journalEvents            JournalEvent[]
+  backgroundJobs           BackgroundJob[]
+  dateWishes               DateWish[]
+  coupleNotes              CoupleNote[]
+  weeklyJournals           WeeklyJournal[]
+  anniversaries            Anniversary[]
+  notificationDeliveries   NotificationDelivery[]
+  memoryExports            MemoryExport[]
   medicines                Medicine[]
   healthCycleSettings      HealthCycleSettings?
   healthCyclePeriods       HealthCyclePeriod[]
@@ -313,11 +402,279 @@ model UploadedObject {
   size        Int
   household   Household @relation(fields: [householdId], references: [id], onDelete: Cascade)
   ownerUser   User?     @relation(fields: [ownerUserId], references: [id], onDelete: Restrict)
+  journalSupplementImages JournalEventSupplementImage[]
   createdAt   DateTime  @default(now()) @map("created_at")
   updatedAt   DateTime  @updatedAt @map("updated_at")
 
   @@unique([bucket, objectKey])
   @@map("uploaded_objects")
+}
+
+model JournalEvent {
+  id              String                 @id @default(cuid())
+  householdId     String                 @map("household_id")
+  kind            JournalEventKind
+  sourceType      JournalEventSourceType @map("source_type")
+  sourceId        String                 @map("source_id")
+  occurredAt      DateTime               @map("occurred_at")
+  titleSnapshot   String                 @map("title_snapshot")
+  summarySnapshot String?                @map("summary_snapshot")
+  payloadSnapshot Json                   @default("{}") @map("payload_snapshot")
+  hiddenAt        DateTime?              @map("hidden_at")
+  household       Household              @relation(fields: [householdId], references: [id], onDelete: Cascade)
+  supplements     JournalEventSupplement[]
+  reactions       JournalEventReaction[]
+  createdAt       DateTime               @default(now()) @map("created_at")
+  updatedAt       DateTime               @updatedAt @map("updated_at")
+
+  @@unique([householdId, sourceType, sourceId])
+  @@index([householdId, occurredAt, id])
+  @@index([householdId, kind, occurredAt, id])
+  @@map("journal_events")
+}
+
+model JournalEventSupplement {
+  id           String                        @id @default(cuid())
+  eventId      String                        @map("event_id")
+  authorUserId String                        @map("author_user_id")
+  note         String?
+  event        JournalEvent                  @relation(fields: [eventId], references: [id], onDelete: Cascade)
+  author       User                          @relation(fields: [authorUserId], references: [id], onDelete: Cascade)
+  images       JournalEventSupplementImage[]
+  createdAt    DateTime                      @default(now()) @map("created_at")
+  updatedAt    DateTime                      @updatedAt @map("updated_at")
+
+  @@unique([eventId, authorUserId])
+  @@map("journal_event_supplements")
+}
+
+model JournalEventSupplementImage {
+  id               String                 @id @default(cuid())
+  supplementId     String                 @map("supplement_id")
+  uploadedObjectId String                 @map("uploaded_object_id")
+  sortOrder        Int                    @default(0) @map("sort_order")
+  supplement       JournalEventSupplement @relation(fields: [supplementId], references: [id], onDelete: Cascade)
+  uploadedObject   UploadedObject         @relation(fields: [uploadedObjectId], references: [id], onDelete: Restrict)
+  createdAt        DateTime               @default(now()) @map("created_at")
+
+  @@unique([supplementId, sortOrder])
+  @@unique([supplementId, uploadedObjectId])
+  @@map("journal_event_supplement_images")
+}
+
+model JournalEventReaction {
+  id        String              @id @default(cuid())
+  eventId   String              @map("event_id")
+  userId    String              @map("user_id")
+  type      JournalReactionType
+  event     JournalEvent        @relation(fields: [eventId], references: [id], onDelete: Cascade)
+  user      User                @relation(fields: [userId], references: [id], onDelete: Cascade)
+  createdAt DateTime            @default(now()) @map("created_at")
+
+  @@unique([eventId, userId, type])
+  @@index([eventId, type])
+  @@map("journal_event_reactions")
+}
+
+model BackgroundJob {
+  id             String              @id @default(cuid())
+  householdId    String?             @map("household_id")
+  kind           String
+  dedupeKey      String              @map("dedupe_key")
+  payload        Json                @default("{}")
+  status         BackgroundJobStatus @default(queued)
+  availableAt    DateTime            @default(now()) @map("available_at")
+  attempts       Int                 @default(0)
+  maxAttempts    Int                 @default(5) @map("max_attempts")
+  leaseOwner     String?             @map("lease_owner")
+  leaseExpiresAt DateTime?           @map("lease_expires_at")
+  lastError      String?             @map("last_error")
+  completedAt    DateTime?           @map("completed_at")
+  household      Household?          @relation(fields: [householdId], references: [id], onDelete: Cascade)
+  createdAt      DateTime            @default(now()) @map("created_at")
+  updatedAt      DateTime            @updatedAt @map("updated_at")
+
+  @@unique([kind, dedupeKey])
+  @@index([status, availableAt])
+  @@index([leaseExpiresAt])
+  @@map("background_jobs")
+}
+
+model MemoryExport {
+  id               String             @id @default(cuid())
+  householdId      String             @map("household_id")
+  requesterUserId  String             @map("requester_user_id")
+  rangeStart       DateTime           @map("range_start")
+  rangeEnd         DateTime           @map("range_end")
+  kinds            JournalEventKind[] @default([])
+  eventIdsSnapshot String[]           @default([]) @map("event_ids_snapshot")
+  status           MemoryExportStatus @default(queued)
+  objectKey        String?            @map("object_key")
+  fileSize         Int?               @map("file_size")
+  expiresAt        DateTime?          @map("expires_at")
+  errorCode        String?            @map("error_code")
+  warnings         String[]           @default([])
+  startedAt        DateTime?          @map("started_at")
+  completedAt      DateTime?          @map("completed_at")
+  household        Household          @relation(fields: [householdId], references: [id], onDelete: Cascade)
+  requester        User               @relation(fields: [requesterUserId], references: [id], onDelete: Restrict)
+  createdAt        DateTime           @default(now()) @map("created_at")
+  updatedAt        DateTime           @updatedAt @map("updated_at")
+
+  @@index([householdId, createdAt])
+  @@index([status, expiresAt])
+  @@map("memory_exports")
+}
+
+model DateWish {
+  id                  String         @id @default(cuid())
+  householdId         String         @map("household_id")
+  title               String
+  description         String?
+  category            String
+  budgetLevel         String?        @map("budget_level")
+  timeFrame           String?        @map("time_frame")
+  status              DateWishStatus @default(idea)
+  sortOrder           Int            @default(0) @map("sort_order")
+  version             Int            @default(1)
+  createdByUserId     String         @map("created_by_user_id")
+  lastUpdatedByUserId String         @map("last_updated_by_user_id")
+  completedAt         DateTime?      @map("completed_at")
+  archivedAt          DateTime?      @map("archived_at")
+  household           Household      @relation(fields: [householdId], references: [id], onDelete: Cascade)
+  createdBy           User           @relation("DateWishCreatedBy", fields: [createdByUserId], references: [id], onDelete: Restrict)
+  lastUpdatedBy       User           @relation("DateWishLastUpdatedBy", fields: [lastUpdatedByUserId], references: [id], onDelete: Restrict)
+  createdAt           DateTime       @default(now()) @map("created_at")
+  updatedAt           DateTime       @updatedAt @map("updated_at")
+
+  @@index([householdId, status, sortOrder, id])
+  @@index([householdId, updatedAt])
+  @@map("date_wishes")
+}
+
+model CoupleNote {
+  id           String               @id @default(cuid())
+  householdId  String               @map("household_id")
+  authorUserId String               @map("author_user_id")
+  title        String
+  content      String
+  category     String
+  visibility   CoupleNoteVisibility @default(shared)
+  pinned       Boolean              @default(false)
+  deletedAt    DateTime?            @map("deleted_at")
+  household    Household            @relation(fields: [householdId], references: [id], onDelete: Cascade)
+  author       User                 @relation(fields: [authorUserId], references: [id], onDelete: Cascade)
+  createdAt    DateTime             @default(now()) @map("created_at")
+  updatedAt    DateTime             @updatedAt @map("updated_at")
+
+  @@index([householdId, visibility, pinned, updatedAt])
+  @@index([authorUserId, visibility, updatedAt])
+  @@map("couple_notes")
+}
+
+model WeeklyJournal {
+  id              String                    @id @default(cuid())
+  householdId     String                    @map("household_id")
+  weekStartDate   DateTime                  @map("week_start_date") @db.Date
+  weekEndDate     DateTime                  @map("week_end_date") @db.Date
+  timezone        String
+  snapshotVersion Int                       @default(1) @map("snapshot_version")
+  snapshot        Json
+  eventCount      Int                       @default(0) @map("event_count")
+  orderCount      Int                       @default(0) @map("order_count")
+  reviewCount     Int                       @default(0) @map("review_count")
+  photoCount      Int                       @default(0) @map("photo_count")
+  wishCount       Int                       @default(0) @map("wish_count")
+  frozenAt        DateTime                  @default(now()) @map("frozen_at")
+  household       Household                 @relation(fields: [householdId], references: [id], onDelete: Cascade)
+  reflections     WeeklyJournalReflection[]
+  createdAt       DateTime                  @default(now()) @map("created_at")
+  updatedAt       DateTime                  @updatedAt @map("updated_at")
+
+  @@unique([householdId, weekStartDate])
+  @@index([householdId, weekStartDate])
+  @@map("weekly_journals")
+}
+
+model WeeklyJournalReflection {
+  id              String        @id @default(cuid())
+  weeklyJournalId String        @map("weekly_journal_id")
+  userId          String        @map("user_id")
+  mood            String?
+  note            String?
+  weeklyJournal   WeeklyJournal @relation(fields: [weeklyJournalId], references: [id], onDelete: Cascade)
+  user            User          @relation(fields: [userId], references: [id], onDelete: Cascade)
+  createdAt       DateTime      @default(now()) @map("created_at")
+  updatedAt       DateTime      @updatedAt @map("updated_at")
+
+  @@unique([weeklyJournalId, userId])
+  @@map("weekly_journal_reflections")
+}
+
+model Anniversary {
+  id                  String                @id @default(cuid())
+  householdId         String                @map("household_id")
+  title               String
+  description         String?
+  category            String
+  eventDate           DateTime              @map("event_date") @db.Date
+  recurrence          AnniversaryRecurrence @default(yearly)
+  reminderOffsets     Int[]                 @default([30, 7, 1, 0]) @map("reminder_offsets")
+  reminderEnabled     Boolean               @default(true) @map("reminder_enabled")
+  coverObjectKey      String?               @map("cover_object_key")
+  version             Int                   @default(1)
+  createdByUserId     String                @map("created_by_user_id")
+  lastUpdatedByUserId String                @map("last_updated_by_user_id")
+  archivedAt          DateTime?             @map("archived_at")
+  household           Household             @relation(fields: [householdId], references: [id], onDelete: Cascade)
+  createdBy           User                  @relation("AnniversaryCreatedBy", fields: [createdByUserId], references: [id], onDelete: Restrict)
+  lastUpdatedBy       User                  @relation("AnniversaryLastUpdatedBy", fields: [lastUpdatedByUserId], references: [id], onDelete: Restrict)
+  createdAt           DateTime              @default(now()) @map("created_at")
+  updatedAt           DateTime              @updatedAt @map("updated_at")
+
+  @@index([householdId, eventDate])
+  @@map("anniversaries")
+}
+
+model SubscriptionGrant {
+  id             String                  @id @default(cuid())
+  userId         String                  @map("user_id")
+  templateId     String                  @map("template_id")
+  status         SubscriptionGrantStatus
+  availableCount Int                     @default(0) @map("available_count")
+  user           User                    @relation(fields: [userId], references: [id], onDelete: Cascade)
+  createdAt      DateTime                @default(now()) @map("created_at")
+  updatedAt      DateTime                @updatedAt @map("updated_at")
+
+  @@unique([userId, templateId])
+  @@map("subscription_grants")
+}
+
+model NotificationDelivery {
+  id              String                     @id @default(cuid())
+  householdId     String                     @map("household_id")
+  userId          String                     @map("user_id")
+  kind            String
+  sourceType      String                     @map("source_type")
+  sourceId        String                     @map("source_id")
+  dedupeKey       String                     @map("dedupe_key")
+  templateId      String?                    @map("template_id")
+  channel         NotificationChannel
+  payloadSnapshot Json                       @default("{}") @map("payload_snapshot")
+  status          NotificationDeliveryStatus @default(pending)
+  scheduledAt     DateTime                   @map("scheduled_at")
+  sentAt          DateTime?                  @map("sent_at")
+  errorCode       String?                    @map("error_code")
+  household       Household                  @relation(fields: [householdId], references: [id], onDelete: Cascade)
+  user            User                       @relation(fields: [userId], references: [id], onDelete: Cascade)
+  createdAt       DateTime                   @default(now()) @map("created_at")
+  updatedAt       DateTime                   @updatedAt @map("updated_at")
+
+  @@unique([householdId, userId, channel, dedupeKey])
+  @@index([userId, channel, status, scheduledAt])
+  @@index([householdId, kind, scheduledAt])
+  @@index([sourceType, sourceId])
+  @@map("notification_deliveries")
 }
 
 model OpenApiKey {

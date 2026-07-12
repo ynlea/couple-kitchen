@@ -1,6 +1,7 @@
 import { BadRequestException, NotFoundException } from '@nestjs/common'
 import { DishReviewRating } from '@prisma/client'
 import { CurrentSessionService } from '../src/auth/current-session.service'
+import { JournalEventProjectionService } from '../src/journal-events/journal-event-projection.service'
 import { DishReviewsService } from '../src/dish-reviews/dish-reviews.service'
 import { PrismaService } from '../src/prisma/prisma.service'
 import { UploadsService } from '../src/uploads/uploads.service'
@@ -20,6 +21,7 @@ describe('DishReviewsService', () => {
       prisma,
       createSessionService(),
       createUploadsService(),
+      createProjectionService(),
     )
 
     await expect(
@@ -37,6 +39,7 @@ describe('DishReviewsService', () => {
       prisma,
       createSessionService(),
       createUploadsService(),
+      createProjectionService(),
     )
 
     await expect(
@@ -74,6 +77,7 @@ describe('DishReviewsService', () => {
       prisma,
       createSessionService(),
       uploadsService,
+      createProjectionService(),
     )
 
     await expect(
@@ -92,27 +96,33 @@ describe('DishReviewsService', () => {
     const orderItem = createOrderItem({
       review: null,
     })
+    const dishReview = {
+      upsert: jest.fn().mockResolvedValue(
+        createReview({
+          photoObjectKey: 'households/household-1/dish-reviews/photo.jpg',
+          photoUrl: 'http://assets/photo.jpg',
+          rating: DishReviewRating.like,
+          note: 'Keep this one.',
+          orderItem,
+        }),
+      ),
+    }
     const prisma = {
       orderItem: {
         findFirst: jest.fn().mockResolvedValue(orderItem),
       },
-      dishReview: {
-        upsert: jest.fn().mockResolvedValue(
-          createReview({
-            photoObjectKey: 'households/household-1/dish-reviews/photo.jpg',
-            photoUrl: 'http://assets/photo.jpg',
-            rating: DishReviewRating.like,
-            note: 'Keep this one.',
-            orderItem,
-          }),
-        ),
-      },
+      dishReview,
+      $transaction: jest.fn().mockImplementation(async callback => callback({
+        dishReview,
+      })),
     } as unknown as PrismaService
     const uploadsService = createUploadsService()
+    const projector = createProjectionService()
     const service = new DishReviewsService(
       prisma,
       createSessionService(),
       uploadsService,
+      projector,
     )
 
     const result = await service.upsertReviewForOrderItem('user-1', 'item-1', {
@@ -145,6 +155,7 @@ describe('DishReviewsService', () => {
         }),
       }),
     )
+    expect(projector.projectReview).toHaveBeenCalledWith(expect.objectContaining({ dishReview }), expect.objectContaining({ id: 'review-1' }))
   })
 
   it('lists dish review history for the current household', async () => {
@@ -158,6 +169,7 @@ describe('DishReviewsService', () => {
       prisma,
       createSessionService(),
       createUploadsService(),
+      createProjectionService(),
     )
 
     const result = await service.listReviewsForDish('user-1', 'dish-1')
@@ -209,6 +221,7 @@ describe('DishReviewsService', () => {
       prisma,
       createSessionService(),
       createUploadsService(),
+      createProjectionService(),
     )
 
     const result = await service.getReviewSummary('user-1', 'dish-1', 3)
@@ -256,6 +269,7 @@ describe('DishReviewsService', () => {
       prisma,
       createSessionService(),
       createUploadsService(),
+      createProjectionService(),
     )
 
     const first = await service.getReviewPage('user-1', 'dish-1', {
@@ -304,6 +318,7 @@ describe('DishReviewsService', () => {
       prisma,
       createSessionService(),
       createUploadsService(),
+      createProjectionService(),
     )
 
     await expect(
@@ -323,6 +338,7 @@ describe('DishReviewsService', () => {
       prisma,
       createSessionService(),
       createUploadsService(),
+      createProjectionService(),
     )
 
     await expect(
@@ -364,6 +380,10 @@ function createUploadsService(overrides: Partial<UploadsService> = {}) {
     getPublicUrl: jest.fn().mockReturnValue('http://assets/photo.jpg'),
     ...overrides,
   } as unknown as UploadsService
+}
+
+function createProjectionService () {
+  return { projectReview: jest.fn().mockResolvedValue(undefined) } as unknown as JournalEventProjectionService
 }
 
 function createOrderItem(overrides: Record<string, unknown> = {}) {

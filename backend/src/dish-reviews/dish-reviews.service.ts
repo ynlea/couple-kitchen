@@ -6,6 +6,7 @@ import {
 import { DishReviewRating, Prisma } from '@prisma/client'
 import { Buffer } from 'buffer'
 import { CurrentSessionService } from '../auth/current-session.service'
+import { JournalEventProjectionService } from '../journal-events/journal-event-projection.service'
 import { PrismaService } from '../prisma/prisma.service'
 import { UploadsService } from '../uploads/uploads.service'
 import {
@@ -33,6 +34,7 @@ export class DishReviewsService {
     private readonly prisma: PrismaService,
     private readonly currentSessionService: CurrentSessionService,
     private readonly uploadsService: UploadsService,
+    private readonly journalEventProjectionService: JournalEventProjectionService,
   ) {}
 
   async upsertReviewForOrderItem(
@@ -74,29 +76,33 @@ export class DishReviewsService {
       )
     }
 
-    const review = await this.prisma.dishReview.upsert({
-      where: {
-        orderItemId: orderItem.id,
-      },
-      create: {
-        householdId: membership.householdId,
-        orderId: orderItem.orderId,
-        orderItemId: orderItem.id,
-        dishId: orderItem.dishId,
-        photoObjectKey: nextContent.photoObjectKey,
-        photoUrl: nextContent.photoUrl,
-        rating: nextContent.rating,
-        note: nextContent.note,
-      },
-      update: {
-        photoObjectKey: nextContent.photoObjectKey,
-        photoUrl: nextContent.photoUrl,
-        rating: nextContent.rating,
-        note: nextContent.note,
-      },
-      include: {
-        orderItem: true,
-      },
+    const review = await this.prisma.$transaction(async tx => {
+      const saved = await tx.dishReview.upsert({
+        where: {
+          orderItemId: orderItem.id,
+        },
+        create: {
+          householdId: membership.householdId,
+          orderId: orderItem.orderId,
+          orderItemId: orderItem.id,
+          dishId: orderItem.dishId,
+          photoObjectKey: nextContent.photoObjectKey,
+          photoUrl: nextContent.photoUrl,
+          rating: nextContent.rating,
+          note: nextContent.note,
+        },
+        update: {
+          photoObjectKey: nextContent.photoObjectKey,
+          photoUrl: nextContent.photoUrl,
+          rating: nextContent.rating,
+          note: nextContent.note,
+        },
+        include: {
+          orderItem: true,
+        },
+      })
+      await this.journalEventProjectionService.projectReview(tx, saved)
+      return saved
     })
 
     return this.toDishReviewResponse(review)

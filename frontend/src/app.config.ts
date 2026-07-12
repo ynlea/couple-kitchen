@@ -49,6 +49,16 @@
         'order-detail/index',
         'order-review/index'
       ]
+    },
+    {
+      root: 'pages-journal',
+      pages: [
+        'timeline/index',
+        'timeline-detail/index',
+        'notes/index',
+        'weekly/index',
+        'anniversaries/index'
+      ]
     }
   ],
   window: {

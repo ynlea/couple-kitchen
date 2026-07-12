@@ -17,6 +17,10 @@ RUN pnpm build
 FROM node:22-alpine AS runner
 WORKDIR /app
 ENV NODE_ENV=production
+ENV PDF_FONT_PATH=/usr/share/fonts/noto/NotoSansCJK-Regular.ttc
+ENV PDF_FONT_FAMILY=NotoSansCJKsc-Regular
+COPY --from=build /app/assets/fonts/NotoSansCJK-Regular.ttc /usr/share/fonts/noto/NotoSansCJK-Regular.ttc
+COPY --from=build /app/assets/fonts/NOTO-CJK-COPYRIGHT.txt /usr/share/licenses/noto-cjk/COPYRIGHT.txt
 RUN corepack enable
 COPY --from=build /app/package.json ./package.json
 COPY --from=build /app/node_modules ./node_modules

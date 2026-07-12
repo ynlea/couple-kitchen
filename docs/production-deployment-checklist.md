@@ -24,10 +24,13 @@ JWT_ACCESS_TOKEN_TTL_SECONDS=604800
 AUTH_MOCK_LOGIN_ENABLED=false
 WECHAT_APP_ID=<wechat-mini-program-app-id>
 WECHAT_APP_SECRET=<wechat-mini-program-app-secret>
+WECHAT_ANNIVERSARY_TEMPLATE_ID=<anniversary-subscription-template-id>
+WECHAT_MINIPROGRAM_STATE=formal
 
 S3_ENDPOINT=<s3-compatible-endpoint>
 S3_REGION=<region>
 S3_BUCKET=couple-meal
+S3_EXPORT_BUCKET=couple-meal-exports
 S3_ACCESS_KEY_ID=<access-key>
 S3_SECRET_ACCESS_KEY=<secret-key>
 S3_SKIP_BUCKET_POLICY=true
@@ -41,7 +44,9 @@ Production checks:
 - `JWT_SECRET` is not `replace-with-a-long-random-secret`.
 - `AUTH_MOCK_LOGIN_ENABLED` is not `true`.
 - `WECHAT_APP_ID` and `WECHAT_APP_SECRET` are real values, not placeholders.
+- `WECHAT_ANNIVERSARY_TEMPLATE_ID` matches the approved mini-program template.
 - `PUBLIC_ASSETS_BASE_URL` can serve uploaded review photos over HTTPS.
+- `S3_EXPORT_BUCKET` is a separate private bucket without anonymous read policy.
 
 ## 3. Database And Migrations
 
@@ -54,7 +59,9 @@ pnpm --dir backend prisma:generate
 pnpm --dir backend prisma:migrate:deploy
 ```
 
-Take a database backup before migration when the service already has real data.
+`scripts/deploy-backend.sh` takes and verifies a database backup before running
+`prisma migrate deploy`. Keep the backup outside ephemeral containers and test
+restore procedures before a production release.
 Do not run `prisma:migrate:reset` or the local seed command against production.
 
 ## 4. Backend Start
@@ -71,6 +78,14 @@ Health check:
 
 ```powershell
 Invoke-RestMethod https://api.<your-domain>/api/v1/health
+```
+
+After login, run the read-only journal smoke checks with a real household token:
+
+```bash
+ACCESS_TOKEN='<access-token>' \
+API_BASE_URL='https://api.<your-domain>/api/v1' \
+bash scripts/smoke-journal-api.sh
 ```
 
 Swagger docs are disabled when `NODE_ENV=production`.

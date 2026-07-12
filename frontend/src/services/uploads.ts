@@ -25,6 +25,13 @@ export async function uploadAvatar (
   return uploadImageFile(token, filePath, '/uploads/avatar')
 }
 
+export async function uploadJournalSupplementPhoto (
+  token: string,
+  filePath: string
+) {
+  return uploadImageFile(token, filePath, '/uploads/journal-supplements')
+}
+
 async function uploadImageFile (
   token: string,
   filePath: string,

@@ -7,6 +7,7 @@ import {
 import { OrderStatus, Prisma } from '@prisma/client'
 import { CurrentSessionService } from '../auth/current-session.service'
 import { DishReviewResponseDto } from '../dish-reviews/dto/dish-review-response.dto'
+import { JournalEventProjectionService } from '../journal-events/journal-event-projection.service'
 import { PrismaService } from '../prisma/prisma.service'
 import { CreateOrderDto, CreateOrderItemDto } from './dto/create-order.dto'
 import { OrderQueryDto } from './dto/order-query.dto'
@@ -41,7 +42,8 @@ interface ResolvedOrderItem {
 export class OrdersService {
   constructor (
     private readonly prisma: PrismaService,
-    private readonly currentSessionService: CurrentSessionService
+    private readonly currentSessionService: CurrentSessionService,
+    private readonly journalEventProjectionService: JournalEventProjectionService
   ) {}
 
   async createOrder (userId: string, dto: CreateOrderDto): Promise<OrderResponseDto> {
@@ -180,14 +182,20 @@ export class OrdersService {
     orderId: string,
     status: OrderStatus
   ): Promise<OrderResponseDto> {
-    const order = await this.prisma.order.update({
-      where: {
-        id: orderId
-      },
-      data: {
-        status
-      },
-      include: this.orderInclude()
+    const order = await this.prisma.$transaction(async tx => {
+      const updated = await tx.order.update({
+        where: {
+          id: orderId
+        },
+        data: {
+          status
+        },
+        include: this.orderInclude()
+      })
+      if (status === OrderStatus.done) {
+        await this.journalEventProjectionService.projectCompletedOrder(tx, updated)
+      }
+      return updated
     })
 
     return this.toOrderResponse(order)
