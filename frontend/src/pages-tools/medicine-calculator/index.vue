@@ -120,7 +120,7 @@ import { computed, reactive, ref } from 'vue'
 import LineIcon from '../../components/line-icon/index.vue'
 import MedicineCardList from '../../components/medicine-card-list/index.vue'
 import PageShell from '../../components/page-shell/index.vue'
-import { DISCOVER_ROUTE } from '../../constants/navigation'
+import { DISCOVER_ROUTE, MEDICINE_PURCHASE_LIST_ROUTE } from '../../constants/navigation'
 import { formatQuantity, useMedicineStore } from '../../stores/medicines'
 import type { MedicineView } from '../../stores/medicines'
 import { ensureMainPageAccess } from '../../utils/auth-routing'
@@ -180,7 +180,7 @@ async function loadMedicines () {
 }
 
 function goToPurchaseList () {
-  Taro.navigateTo({ url: '/pages/medicine-purchase-list/index' })
+  Taro.navigateTo({ url: MEDICINE_PURCHASE_LIST_ROUTE })
 }
 
 function openCreateForm () {

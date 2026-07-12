@@ -41,6 +41,7 @@ import { computed, ref } from 'vue'
 import LineIcon from '../../components/line-icon/index.vue'
 import OrderCard from '../../components/order-card/index.vue'
 import PageShell from '../../components/page-shell/index.vue'
+import { PROFILE_ROUTE } from '../../constants/navigation'
 import { useOrderStore } from '../../stores/orders'
 import type { KitchenStatus } from '../../types/order'
 import { ensureMainPageAccess } from '../../utils/auth-routing'
@@ -101,7 +102,7 @@ function goBack () {
     return
   }
 
-  Taro.redirectTo({ url: '/pages/profile/index' })
+  Taro.redirectTo({ url: PROFILE_ROUTE })
 }
 </script>
 

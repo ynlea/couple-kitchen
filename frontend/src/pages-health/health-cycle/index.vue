@@ -27,11 +27,11 @@
             <text>今天</text>
           </button>
           <button :class="['hc-soft-btn', { 'hc-soft-btn--active': activeSheet === 'trends' }]" :disabled="isOpeningSheet" @tap="openSheet('trends')">
-            <line-icon name="hc-trend-cycle" size="30rpx" />
+            <health-cycle-icon name="hc-trend-cycle" size="30rpx" />
             <text>趋势</text>
           </button>
           <button :class="['hc-soft-btn', { 'hc-soft-btn--active': activeSheet === 'settings' }]" :disabled="isOpeningSheet" @tap="openSheet('settings')">
-            <line-icon name="hc-settings-smart" size="30rpx" />
+            <health-cycle-icon name="hc-settings-smart" size="30rpx" />
             <text>设置</text>
           </button>
         </view>
@@ -41,12 +41,12 @@
         </view>
 
         <view v-if="initialCalendarLoading && !currentCalendar" class="hc-state">
-          <line-icon name="hc-record-status" size="72rpx" />
+          <health-cycle-icon name="hc-record-status" size="72rpx" />
           <text>正在同步月历…</text>
         </view>
 
         <view v-else-if="healthStore.lastError && !currentCalendar" class="hc-state">
-          <line-icon name="hc-record-status" size="72rpx" />
+          <health-cycle-icon name="hc-record-status" size="72rpx" />
           <text>{{ healthStore.lastError }}</text>
           <button class="hc-primary hc-state__action" @tap="loadCalendar">重试</button>
         </view>
@@ -69,8 +69,8 @@
                   @tap="selectDay(day)"
                 >
                   <text class="hc-day__num">{{ dayNumber(day.date) }}</text>
-                  <line-icon v-if="day.isToday" class="hc-day__today" name="hc-today" size="28rpx" />
-                  <line-icon v-if="day.hasDailyLog" class="hc-day__log" name="hc-logged" size="20rpx" />
+                  <health-cycle-icon v-if="day.isToday" class="hc-day__today" name="hc-today" size="28rpx" />
+                  <health-cycle-icon v-if="day.hasDailyLog" class="hc-day__log" name="hc-logged" size="20rpx" />
                 </button>
               </view>
             </view>
@@ -98,34 +98,34 @@
             <text class="hc-selected__date">{{ selectedDateLabel }}</text>
             <text class="hc-selected__phase">{{ selectedPhaseLabel }}</text>
           </view>
-          <line-icon :name="selectedDay?.hasDailyLog ? 'hc-logged' : 'hc-unlogged'" size="58rpx" />
+          <health-cycle-icon :name="selectedDay?.hasDailyLog ? 'hc-logged' : 'hc-unlogged'" size="58rpx" />
         </view>
 
         <view class="hc-status">
           <view class="hc-status__row">
             <view class="hc-status__label">
-              <line-icon name="hc-flow-level" size="26rpx" />
+              <health-cycle-icon name="hc-flow-level" size="26rpx" />
               <text>流量</text>
             </view>
             <text>{{ flowLabel(selectedDay?.dailyLog?.flowLevel) }}</text>
           </view>
           <view class="hc-status__row">
             <view class="hc-status__label">
-              <line-icon name="hc-flow-color" size="26rpx" />
+              <health-cycle-icon name="hc-flow-color" size="26rpx" />
               <text>颜色</text>
             </view>
             <text>{{ colorLabel(selectedDay?.dailyLog?.flowColor) }}</text>
           </view>
           <view class="hc-status__row">
             <view class="hc-status__label">
-              <line-icon name="hc-pain" size="26rpx" />
+              <health-cycle-icon name="hc-pain" size="26rpx" />
               <text>痛经</text>
             </view>
             <text>{{ painLabel(selectedDay?.dailyLog?.painLevel) }}</text>
           </view>
           <view class="hc-status__row hc-status__row--wide">
             <view class="hc-status__label">
-              <line-icon name="hc-note" size="26rpx" />
+              <health-cycle-icon name="hc-note" size="26rpx" />
               <text>备注</text>
             </view>
             <text>{{ selectedDay?.dailyLog?.note || '暂无' }}</text>
@@ -137,17 +137,17 @@
           :disabled="!selectedPrimaryAction || selectedPrimaryAction.type === 'none' || healthStore.isSaving"
           @tap="submitPrimaryAction"
         >
-          <line-icon name="hc-record-status" size="34rpx" />
+          <health-cycle-icon name="hc-record-status" size="34rpx" />
           <text>{{ primaryActionLabel }}</text>
         </button>
 
         <view class="hc-actions">
           <button class="hc-record-btn hc-record-btn--main" :disabled="isOpeningSheet" @tap="openSheet('record')">
-            <line-icon name="hc-record-status" size="34rpx" />
+            <health-cycle-icon name="hc-record-status" size="34rpx" />
             <text>记录状态</text>
           </button>
           <button class="hc-record-btn" :disabled="isOpeningSheet" @tap="openSheet('more')">
-            <line-icon name="hc-more-record" size="34rpx" />
+            <health-cycle-icon name="hc-more-record" size="34rpx" />
             <text>更多记录</text>
           </button>
         </view>
@@ -160,36 +160,42 @@
         :open="activeSheet !== 'none'"
         :title="activeSheetTitle"
         :description="activeSheetDescription"
-        :icon="activeSheetIcon"
         :busy="healthStore.isSaving"
         @close="requestCloseActiveSheet"
       >
+        <template #icon>
+          <health-cycle-icon
+            v-if="activeSheetIcon"
+            :name="activeSheetIcon"
+            size="44rpx"
+          />
+        </template>
         <view v-if="activeSheet === 'trends'" class="hc-sheet-content">
           <view class="hc-grid">
             <view class="hc-metric">
-              <line-icon class="hc-metric__icon" name="hc-trend-cycle" size="32rpx" />
+              <health-cycle-icon class="hc-metric__icon" name="hc-trend-cycle" size="32rpx" />
               <text class="hc-metric__label">平均周期</text>
               <text class="hc-metric__value">{{ trend?.cycleTrend.averageCycleDays ?? '暂无' }}</text>
             </view>
             <view class="hc-metric">
-              <line-icon class="hc-metric__icon" name="hc-trend-period" size="32rpx" />
+              <health-cycle-icon class="hc-metric__icon" name="hc-trend-period" size="32rpx" />
               <text class="hc-metric__label">平均经期</text>
               <text class="hc-metric__value">{{ trend?.cycleTrend.averagePeriodDays ?? '暂无' }}</text>
             </view>
             <view class="hc-metric">
-              <line-icon class="hc-metric__icon" name="hc-trend-recent" size="32rpx" />
+              <health-cycle-icon class="hc-metric__icon" name="hc-trend-recent" size="32rpx" />
               <text class="hc-metric__label">近 30 天</text>
               <text class="hc-metric__value">{{ trend?.loggingSummary.last30Days ?? 0 }}</text>
             </view>
             <view class="hc-metric">
-              <line-icon class="hc-metric__icon" name="hc-trend-pain" size="32rpx" />
+              <health-cycle-icon class="hc-metric__icon" name="hc-trend-pain" size="32rpx" />
               <text class="hc-metric__label">痛经记录</text>
               <text class="hc-metric__value">{{ trend?.painTrend.loggedDays ?? 0 }}</text>
             </view>
           </view>
           <view class="hc-symptom-summary">
             <view class="hc-field__label-row">
-              <line-icon name="hc-symptom" size="28rpx" />
+              <health-cycle-icon name="hc-symptom" size="28rpx" />
               <text class="hc-field__label">症状频次</text>
             </view>
             <view class="hc-tags">
@@ -202,7 +208,7 @@
         <view v-else-if="activeSheet === 'settings'" class="hc-sheet-content">
           <view class="hc-field hc-field--first">
             <view class="hc-field__label-row">
-              <line-icon name="hc-settings-timezone" size="28rpx" />
+              <health-cycle-icon name="hc-settings-timezone" size="28rpx" />
               <text class="hc-field__label">业务时区</text>
             </view>
             <input v-model="settingsForm.timezone" class="hc-input" placeholder="Asia/Shanghai" />
@@ -210,31 +216,31 @@
           <view class="hc-field hc-field--split">
             <view>
               <view class="hc-field__label-row">
-                <line-icon name="hc-trend-cycle" size="28rpx" />
+                <health-cycle-icon name="hc-trend-cycle" size="28rpx" />
                 <text class="hc-field__label">平均周期</text>
               </view>
               <input v-model="settingsForm.averageCycleDays" class="hc-input" type="number" placeholder="28" />
             </view>
             <view>
               <view class="hc-field__label-row">
-                <line-icon name="hc-trend-period" size="28rpx" />
+                <health-cycle-icon name="hc-trend-period" size="28rpx" />
                 <text class="hc-field__label">平均经期</text>
               </view>
               <input v-model="settingsForm.averagePeriodDays" class="hc-input" type="number" placeholder="5" />
             </view>
           </view>
           <button :class="['hc-toggle', { 'hc-toggle--on': settingsForm.smartPredictionEnabled }]" @tap="settingsForm.smartPredictionEnabled = !settingsForm.smartPredictionEnabled">
-            <line-icon name="hc-settings-smart" size="28rpx" />
+            <health-cycle-icon name="hc-settings-smart" size="28rpx" />
             <text>智能预测</text>
             <text class="hc-toggle__status">{{ settingsForm.smartPredictionEnabled ? '开' : '关' }}</text>
           </button>
           <button :class="['hc-toggle', { 'hc-toggle--on': settingsForm.periodStartEnabled }]" @tap="settingsForm.periodStartEnabled = !settingsForm.periodStartEnabled">
-            <line-icon name="hc-settings-period-bell" size="28rpx" />
+            <health-cycle-icon name="hc-settings-period-bell" size="28rpx" />
             <text>经期提醒</text>
             <text class="hc-toggle__status">{{ settingsForm.periodStartEnabled ? '开' : '关' }}</text>
           </button>
           <button :class="['hc-toggle', { 'hc-toggle--on': settingsForm.dailySummaryEnabled }]" @tap="settingsForm.dailySummaryEnabled = !settingsForm.dailySummaryEnabled">
-            <line-icon name="hc-settings-daily-bell" size="28rpx" />
+            <health-cycle-icon name="hc-settings-daily-bell" size="28rpx" />
             <text>每日记录提醒</text>
             <text class="hc-toggle__status">{{ settingsForm.dailySummaryEnabled ? '开' : '关' }}</text>
           </button>
@@ -250,7 +256,7 @@
         <view v-else-if="activeSheet === 'record'" class="hc-sheet-content">
           <view class="hc-field hc-field--first">
             <view class="hc-field__label-row">
-              <line-icon name="hc-flow-level" size="26rpx" />
+              <health-cycle-icon name="hc-flow-level" size="26rpx" />
               <text class="hc-field__label">流量</text>
             </view>
             <view class="hc-chips hc-chips--five">
@@ -261,7 +267,7 @@
           </view>
           <view class="hc-field">
             <view class="hc-field__label-row">
-              <line-icon name="hc-flow-color" size="26rpx" />
+              <health-cycle-icon name="hc-flow-color" size="26rpx" />
               <text class="hc-field__label">经血颜色</text>
             </view>
             <view class="hc-chips hc-chips--five">
@@ -273,7 +279,7 @@
           </view>
           <view class="hc-field">
             <view class="hc-field__label-row">
-              <line-icon name="hc-pain" size="26rpx" />
+              <health-cycle-icon name="hc-pain" size="26rpx" />
               <text class="hc-field__label">痛经</text>
             </view>
             <view class="hc-chips hc-chips--five">
@@ -284,7 +290,7 @@
           </view>
           <view class="hc-field">
             <view class="hc-field__label-row">
-              <line-icon name="hc-note" size="26rpx" />
+              <health-cycle-icon name="hc-note" size="26rpx" />
               <text class="hc-field__label">备注</text>
             </view>
             <input v-model="mainForm.note" class="hc-input" placeholder="今天的状态" />
@@ -301,7 +307,7 @@
         <view v-else-if="activeSheet === 'more'" class="hc-sheet-content">
           <view class="hc-field hc-field--first">
             <view class="hc-field__label-row">
-              <line-icon name="hc-mood" size="26rpx" />
+              <health-cycle-icon name="hc-mood" size="26rpx" />
               <text class="hc-field__label">心情</text>
             </view>
             <view class="hc-chips hc-chips--five">
@@ -312,7 +318,7 @@
           </view>
           <view class="hc-field">
             <view class="hc-field__label-row">
-              <line-icon name="hc-symptom" size="26rpx" />
+              <health-cycle-icon name="hc-symptom" size="26rpx" />
               <text class="hc-field__label">症状</text>
             </view>
             <view class="hc-chips hc-chips--three">
@@ -324,14 +330,14 @@
           <view class="hc-field hc-field--split">
             <view>
               <view class="hc-field__label-row">
-                <line-icon name="hc-weight" size="26rpx" />
+                <health-cycle-icon name="hc-weight" size="26rpx" />
                 <text class="hc-field__label">体重 kg</text>
               </view>
               <input v-model="moreForm.weight" class="hc-input" type="digit" placeholder="52.3" />
             </view>
             <view>
               <view class="hc-field__label-row">
-                <line-icon name="hc-bbt" size="26rpx" />
+                <health-cycle-icon name="hc-bbt" size="26rpx" />
                 <text class="hc-field__label">基础体温</text>
               </view>
               <input v-model="moreForm.bbt" class="hc-input" type="digit" placeholder="36.6" />
@@ -339,7 +345,7 @@
           </view>
           <view class="hc-field">
             <view class="hc-field__label-row">
-              <line-icon name="hc-discharge" size="26rpx" />
+              <health-cycle-icon name="hc-discharge" size="26rpx" />
               <text class="hc-field__label">分泌物</text>
             </view>
             <view class="hc-chips hc-chips--three">
@@ -350,7 +356,7 @@
           </view>
           <view class="hc-inline-switch">
             <view class="hc-field__label-row">
-              <line-icon name="hc-sexual-activity" size="26rpx" />
+              <health-cycle-icon name="hc-sexual-activity" size="26rpx" />
               <text class="hc-field__label">同房</text>
             </view>
             <view class="hc-inline-switch__row">
@@ -377,6 +383,8 @@ import { computed, nextTick, reactive, ref, watch } from 'vue'
 import AppBottomSheet from '../../components/app-bottom-sheet/index.vue'
 import LineIcon from '../../components/line-icon/index.vue'
 import PageShell from '../../components/page-shell/index.vue'
+import HealthCycleIcon from './components/health-cycle-icon.vue'
+import type { HealthCycleIconName } from './health-cycle-icons'
 import { TOOLBOX_ROUTE } from '../../constants/navigation'
 import { formatHealthDate, useHealthCycleStore } from '../../stores/health-cycle'
 import { ensureMainPageAccess } from '../../utils/auth-routing'
@@ -389,7 +397,6 @@ import type {
   HealthCyclePainLevel,
   UpsertHealthCycleDailyLogRequest
 } from '../../services/health-cycle'
-import type { IconName } from '../../constants/icons'
 
 type HealthCycleSheet = 'none' | 'trends' | 'settings' | 'record' | 'more'
 type SwiperChangeEvent = { detail: { current: number } }
@@ -464,13 +471,13 @@ const activeSheetDescription = computed(() => {
   if (activeSheet.value === 'trends') return '查看近期周期与记录概况'
   return ''
 })
-const activeSheetIcon = computed<IconName | undefined>(() => ({
+const activeSheetIcon = computed<HealthCycleIconName | undefined>(() => ({
   none: undefined,
   trends: 'hc-trend-cycle',
   settings: 'hc-settings-smart',
   record: 'hc-record-status',
   more: 'hc-more-record'
-})[activeSheet.value] as IconName | undefined)
+})[activeSheet.value] as HealthCycleIconName | undefined)
 const monthTitle = computed(() => {
   const date = parseDateOnly(calendarMonth.value)
   return `${date.getFullYear()}年${date.getMonth() + 1}月`
