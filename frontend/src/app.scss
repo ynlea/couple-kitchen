@@ -89,29 +89,8 @@ button::after {
 }
 
 // ── 页面滚动容器 ──
-.page-scroll {
-  position: relative;
-  z-index: 2;
-  min-height: 100vh;
-  padding-top: var(--status-safe-top);
-  padding-bottom: calc(var(--tab-height) + env(safe-area-inset-bottom));
-}
-
-.page-scroll--fixed {
-  height: 100vh;
-  min-height: 0;
-  overflow: hidden;
-}
-
-.page-content {
-  position: relative;
-  z-index: 2;
-}
-
-.page-content--fixed {
-  height: 100%;
-  overflow: hidden;
-}
+// 由 page-shell 组件接管，此处不再声明
+// 保留占位避免文件内引用报错
 
 // ── 通用标题 ──
 .section-title {

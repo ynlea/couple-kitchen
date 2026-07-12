@@ -11,13 +11,8 @@
       <slot name="headerAction" />
     </view>
 
-    <scroll-view v-if="props.scrollable" :scroll-y="true" class="page-scroll">
+    <view :class="['page-scroll', { 'page-scroll--scroll': props.scrollable }]">
       <view class="page-content">
-        <slot />
-      </view>
-    </scroll-view>
-    <view v-else class="page-scroll page-scroll--fixed">
-      <view class="page-content page-content--fixed">
         <slot />
       </view>
     </view>
@@ -88,7 +83,6 @@ function handleBack () {
   display: flex;
   flex-direction: column;
   overflow: hidden;
-  background: var(--bg);
 }
 
 .app-shell__header {
@@ -102,25 +96,24 @@ function handleBack () {
   align-items: center;
 }
 
-.app-shell--with-header .page-scroll,
-.app-shell--with-header .page-scroll--fixed {
+.app-shell--with-header .page-scroll {
   padding-top: calc(var(--status-safe-top) + 96rpx);
 }
 
-.app-shell--without-tab .page-scroll,
-.app-shell--without-tab .page-scroll--fixed {
+.app-shell--without-tab .page-scroll {
   padding-bottom: env(safe-area-inset-bottom);
 }
 
-.page-scroll,
-.page-scroll--fixed {
+.page-scroll {
   flex: 1;
   min-height: 0;
   background: var(--bg);
+  overflow-y: hidden;
 }
 
-.page-content--fixed {
-  min-height: 100%;
+.page-scroll--scroll {
+  overflow-y: auto;
+  -webkit-overflow-scrolling: touch;
 }
 
 .app-shell__header--title-only {
