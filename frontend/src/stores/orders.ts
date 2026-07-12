@@ -4,6 +4,7 @@ import {
   advanceOrder as advanceOrderRequest,
   cancelOrder as cancelOrderRequest,
   createOrder,
+  getOrder as getOrderRequest,
   listOrders,
   updateOrderStatus
 } from '../services/orders'
@@ -17,6 +18,7 @@ import type {
   RuntimeOrderStatus
 } from '../types/order'
 import type { OrderResponse } from '../services/orders'
+import { getMealLabelForDate } from '../utils/order-view'
 
 const TERMINAL_STATUSES: RuntimeOrderStatus[] = ['done', 'cancelled']
 
@@ -93,6 +95,19 @@ export const useOrderStore = defineStore('orders', () => {
     }
   }
 
+  async function loadOrder (orderId: string) {
+    lastError.value = null
+    try {
+      const token = await requireAccessToken()
+      const order = toRuntimeOrder(await getOrderRequest(token, orderId))
+      replaceOrder(order)
+      return order
+    } catch (error) {
+      lastError.value = getErrorMessage(error)
+      throw error
+    }
+  }
+
   async function submitOrder (cartItems: CartItem[]) {
     const totalCount = cartItems.reduce((sum, item) => sum + item.quantity, 0)
     if (totalCount <= 0) return null
@@ -102,7 +117,7 @@ export const useOrderStore = defineStore('orders', () => {
     try {
       const token = await requireAccessToken()
       const response = await createOrder(token, {
-        mealLabel: '今日点餐',
+        mealLabel: getMealLabelForDate(new Date()),
         items: toCreateOrderItems(cartItems)
       })
       const order = toRuntimeOrder(response)
@@ -220,6 +235,7 @@ export const useOrderStore = defineStore('orders', () => {
     isSubmitting,
     lastError,
     loadOrders,
+    loadOrder,
     submitOrder,
     updateStatus,
     advanceOrder,

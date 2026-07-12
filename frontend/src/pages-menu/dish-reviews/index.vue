@@ -7,8 +7,12 @@
   >
     <view class="reviews-page">
       <view class="reviews-heading">
-        <text class="reviews-heading__title">{{ dishName || '菜品评价' }}</text>
-        <text v-if="summary" class="reviews-heading__count">共 {{ summary.total }} 条历史评价</text>
+        <line-icon class="reviews-heading__flower" name="sakura-cluster" size="104rpx" />
+        <view class="reviews-heading__copy">
+          <text class="reviews-heading__title">{{ dishName || '菜品评价' }}</text>
+          <text v-if="summary" class="reviews-heading__count">共 {{ summary.total }} 条历史评价</text>
+        </view>
+        <line-icon class="reviews-heading__divider" name="page-divider" size="148rpx" />
       </view>
 
       <scroll-view class="review-filters" :scroll-x="true" :show-scrollbar="false">
@@ -23,8 +27,15 @@
             role="tab"
             @tap="selectFilter(filter.value)"
           >
+            <line-icon :name="filter.icon" size="34rpx" />
             <text>{{ filter.label }}</text>
             <text v-if="summary" class="review-filter__count">{{ getFilterCount(filter.value) }}</text>
+            <line-icon
+              v-if="activeRating === filter.value"
+              class="review-filter__active-line"
+              name="page-divider"
+              size="74rpx"
+            />
           </view>
         </view>
       </scroll-view>
@@ -48,7 +59,7 @@
       </view>
 
       <view v-else-if="reviews.length === 0" class="reviews-state">
-        <line-icon name="note" size="72rpx" />
+        <line-icon name="sakura-cluster" size="96rpx" />
         <text class="reviews-state__title">{{ activeFilterLabel }}还没有记录</text>
         <text class="reviews-state__desc">换一个筛选看看吧</text>
       </view>
@@ -78,6 +89,7 @@ import { computed, ref } from 'vue'
 import LineIcon from '../../components/line-icon/index.vue'
 import PageShell from '../../components/page-shell/index.vue'
 import { DISH_REVIEW_RATING_LABELS } from '../../constants/dish-reviews'
+import type { IconName } from '../../constants/icons'
 import { buildDishDetailRoute, MENU_ROUTE } from '../../constants/navigation'
 import { getDishReviewSummary, listDishReviewPage } from '../../services/dish-reviews'
 import { getMenuDishDetail } from '../../services/menu'
@@ -90,11 +102,11 @@ import DishReviewItem from '../components/dish-review-item.vue'
 
 type ReviewFilter = DishReviewRating | null
 
-const filters: Array<{ value: ReviewFilter, label: string }> = [
-  { value: null, label: '全部' },
-  { value: 'like', label: DISH_REVIEW_RATING_LABELS.like },
-  { value: 'normal', label: DISH_REVIEW_RATING_LABELS.normal },
-  { value: 'adjust', label: DISH_REVIEW_RATING_LABELS.adjust }
+const filters: Array<{ value: ReviewFilter, label: string, icon: IconName }> = [
+  { value: null, label: '全部', icon: 'rating-flower' },
+  { value: 'like', label: DISH_REVIEW_RATING_LABELS.like, icon: 'heart' },
+  { value: 'normal', label: DISH_REVIEW_RATING_LABELS.normal, icon: 'star' },
+  { value: 'adjust', label: DISH_REVIEW_RATING_LABELS.adjust, icon: 'edit' }
 ]
 
 const authStore = useAuthStore()
@@ -251,12 +263,38 @@ function previewReviewPhoto (review: DishReview) {
 <style lang="scss">
 .reviews-page {
   min-height: 100%;
-  padding: 10rpx 32rpx calc(44rpx + env(safe-area-inset-bottom));
+  padding: 10rpx 28rpx calc(54rpx + env(safe-area-inset-bottom));
   background: var(--bg);
 }
 
 .reviews-heading {
-  padding: 18rpx 0 24rpx;
+  position: relative;
+  min-height: 142rpx;
+  overflow: hidden;
+  padding: 24rpx 112rpx 32rpx 10rpx;
+  border-bottom: 2rpx dashed rgba(224, 174, 187, 0.68);
+}
+
+.reviews-heading__copy {
+  position: relative;
+  z-index: 2;
+}
+
+.reviews-heading__flower {
+  position: absolute;
+  top: 8rpx;
+  right: -8rpx;
+  opacity: 0.3;
+  pointer-events: none;
+  transform: rotate(7deg);
+}
+
+.reviews-heading__divider {
+  position: absolute;
+  left: 6rpx;
+  bottom: 4rpx;
+  opacity: 0.54;
+  pointer-events: none;
 }
 
 .reviews-heading__title,
@@ -279,35 +317,42 @@ function previewReviewPhoto (review: DishReview) {
 
 .review-filters {
   width: 100%;
-  padding-bottom: 22rpx;
+  padding: 18rpx 0 24rpx;
   white-space: nowrap;
 }
 
 .review-filters__row {
   display: inline-flex;
-  gap: 12rpx;
+  gap: 6rpx;
 }
 
 .review-filter {
+  position: relative;
   display: flex;
-  min-width: 138rpx;
-  height: 70rpx;
+  min-width: 148rpx;
+  height: 78rpx;
   align-items: center;
   justify-content: center;
   gap: 8rpx;
-  padding: 0 22rpx;
-  border: 2rpx solid var(--border);
-  border-radius: 8rpx;
-  background: var(--paper);
+  padding: 0 16rpx 10rpx;
+  border: 0;
+  background: transparent;
   color: var(--text-secondary);
   font-size: 24rpx;
 }
 
 .review-filter--active {
-  border-color: var(--primary);
-  background: var(--primary-bg);
   color: var(--primary-strong);
   font-weight: 700;
+}
+
+.review-filter__active-line {
+  position: absolute;
+  bottom: -2rpx;
+  left: 50%;
+  opacity: 0.68;
+  pointer-events: none;
+  transform: translateX(-50%);
 }
 
 .review-filter__count {
@@ -316,7 +361,7 @@ function previewReviewPhoto (review: DishReview) {
 }
 
 .reviews-list {
-  padding: 6rpx 0;
+  padding: 6rpx 0 18rpx;
 }
 
 .reviews-state {

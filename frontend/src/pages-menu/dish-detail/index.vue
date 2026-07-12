@@ -76,6 +76,8 @@
       </scroll-view>
 
       <view class="dish-intro">
+        <line-icon class="dish-intro__flower" name="dish-flower" size="112rpx" />
+        <line-icon class="dish-intro__petal" name="sakura-petal" size="38rpx" />
         <text class="dish-intro__name">{{ dish.name }}</text>
         <view v-if="dish.tags.length > 0" class="dish-intro__tags">
           <text v-for="tag in dish.tags" :key="tag" class="dish-intro__tag">{{ tag }}</text>
@@ -85,9 +87,12 @@
 
       <view class="review-section">
         <view class="review-section__head">
-          <view>
-            <text class="review-section__title">历史评价</text>
-            <text v-if="reviewSummary" class="review-section__total">共 {{ reviewSummary.summary.total }} 条</text>
+          <view class="review-section__heading-copy">
+            <line-icon name="rating-flower" size="48rpx" />
+            <view>
+              <text class="review-section__title">历史评价</text>
+              <text v-if="reviewSummary" class="review-section__total">共 {{ reviewSummary.summary.total }} 条</text>
+            </view>
           </view>
           <view v-if="reviewSummary && reviewSummary.summary.total > 3" class="review-section__all" aria-label="查看全部历史评价" role="button" @tap="openAllReviews()">
             <text>查看全部</text>
@@ -104,6 +109,7 @@
             role="button"
             @tap="openAllReviews(item.rating)"
           >
+            <line-icon :name="getRatingIcon(item.rating)" size="42rpx" />
             <text class="review-stat__count">{{ item.count }}</text>
             <text class="review-stat__label">{{ item.label }}</text>
           </view>
@@ -126,7 +132,7 @@
           />
         </view>
         <view v-else class="review-state review-state--empty">
-          <line-icon name="note" size="64rpx" />
+          <line-icon name="sakura-cluster" size="84rpx" />
           <text>还没有这道菜的评价</text>
         </view>
       </view>
@@ -164,6 +170,7 @@ import { computed, ref } from 'vue'
 import LineIcon from '../../components/line-icon/index.vue'
 import PageShell from '../../components/page-shell/index.vue'
 import { DISH_REVIEW_RATING_LABELS } from '../../constants/dish-reviews'
+import type { IconName } from '../../constants/icons'
 import { buildDishReviewsRoute, MENU_ROUTE } from '../../constants/navigation'
 import { useImageLoadFailures } from '../../hooks/use-image-load-failures'
 import { getDishReviewSummary } from '../../services/dish-reviews'
@@ -324,6 +331,12 @@ function openAllReviews (rating?: DishReviewRating) {
   Taro.navigateTo({ url: buildDishReviewsRoute(dish.value.id, rating) })
 }
 
+function getRatingIcon (rating: DishReviewRating): IconName {
+  if (rating === 'like') return 'heart'
+  if (rating === 'normal') return 'star'
+  return 'edit'
+}
+
 function addDish () {
   if (dish.value) cartStore.addDish(dish.value)
 }
@@ -426,7 +439,8 @@ function decreaseDish () {
 .dish-thumbnails {
   width: 100%;
   padding: 18rpx 0;
-  background: var(--paper);
+  border-bottom: 2rpx dashed rgba(224, 174, 187, 0.62);
+  background: rgba(254, 250, 247, 0.96);
   white-space: nowrap;
 }
 
@@ -445,13 +459,17 @@ function decreaseDish () {
   justify-content: center;
   overflow: hidden;
   border: 3rpx solid transparent;
-  border-radius: 8rpx;
+  border-radius: 6rpx 18rpx 16rpx 6rpx;
   background: var(--gray-bg);
   color: var(--text-muted);
+  box-shadow: 2rpx 3rpx 0 rgba(224, 174, 187, 0.16);
+  transform: rotate(-1deg);
 }
 
 .dish-thumbnail--active {
   border-color: var(--primary);
+  box-shadow: 3rpx 4rpx 0 var(--sakura-shadow);
+  transform: rotate(1deg) translateY(-2rpx);
 }
 
 .dish-thumbnail__image {
@@ -465,8 +483,29 @@ function decreaseDish () {
 }
 
 .dish-intro {
-  background: var(--paper);
-  border-bottom: 2rpx solid var(--border);
+  position: relative;
+  overflow: hidden;
+  padding-top: 42rpx;
+  border-bottom: 2rpx dashed var(--border);
+  background: rgba(254, 250, 247, 0.96);
+}
+
+.dish-intro__flower {
+  position: absolute;
+  right: -12rpx;
+  bottom: -12rpx;
+  opacity: 0.14;
+  pointer-events: none;
+  transform: rotate(9deg);
+}
+
+.dish-intro__petal {
+  position: absolute;
+  top: 18rpx;
+  right: 36rpx;
+  opacity: 0.72;
+  pointer-events: none;
+  transform: rotate(-16deg);
 }
 
 .dish-intro__name,
@@ -475,6 +514,8 @@ function decreaseDish () {
 }
 
 .dish-intro__name {
+  position: relative;
+  z-index: 2;
   color: var(--text);
   font-size: 44rpx;
   font-weight: 800;
@@ -482,6 +523,8 @@ function decreaseDish () {
 }
 
 .dish-intro__tags {
+  position: relative;
+  z-index: 2;
   display: flex;
   flex-wrap: wrap;
   gap: 10rpx;
@@ -495,9 +538,12 @@ function decreaseDish () {
   background: var(--green-bg);
   color: var(--text-secondary);
   font-size: 21rpx;
+  box-shadow: 2rpx 2rpx 0 rgba(139, 183, 160, 0.16);
 }
 
 .dish-intro__description {
+  position: relative;
+  z-index: 2;
   margin-top: 22rpx;
   color: var(--text-secondary);
   font-size: 26rpx;
@@ -506,6 +552,7 @@ function decreaseDish () {
 }
 
 .review-section {
+  padding-top: 40rpx;
   background: var(--bg);
 }
 
@@ -514,6 +561,17 @@ function decreaseDish () {
   align-items: center;
   justify-content: space-between;
   gap: 24rpx;
+}
+
+.review-section__heading-copy {
+  display: flex;
+  min-width: 0;
+  align-items: center;
+  gap: 12rpx;
+}
+
+.review-section__heading-copy > view {
+  min-width: 0;
 }
 
 .review-section__title,
@@ -545,27 +603,30 @@ function decreaseDish () {
 .review-stats {
   display: grid;
   grid-template-columns: repeat(3, minmax(0, 1fr));
-  margin-top: 24rpx;
-  border: 2rpx solid var(--border);
-  border-radius: 8rpx;
-  background: var(--paper);
+  gap: 12rpx;
+  margin-top: 26rpx;
 }
 
 .review-stat {
   display: flex;
   min-width: 0;
-  min-height: 112rpx;
+  min-height: 132rpx;
   flex-direction: column;
   align-items: center;
   justify-content: center;
-  border-right: 2rpx solid var(--border);
+  padding: 12rpx 6rpx;
+  border: 2rpx dashed var(--border);
+  border-radius: 8rpx 24rpx 20rpx 8rpx;
+  background: rgba(254, 250, 247, 0.9);
+  box-shadow: 2rpx 3rpx 0 rgba(224, 174, 187, 0.15);
 }
 
-.review-stat:last-child {
-  border-right: 0;
+.review-stat:nth-child(2) {
+  transform: translateY(4rpx);
 }
 
 .review-stat__count {
+  margin-top: 4rpx;
   color: var(--primary-strong);
   font-size: 32rpx;
   font-weight: 800;
@@ -581,7 +642,7 @@ function decreaseDish () {
 }
 
 .review-list {
-  margin-top: 18rpx;
+  margin-top: 24rpx;
 }
 
 .review-state {

@@ -44,6 +44,7 @@ const props = withDefaults(defineProps<{
   backFallbackUrl?: string
   immersive?: boolean
   compactTitleThreshold?: number
+  interceptBack?: boolean
 }>(), {
   scrollable: true,
   showBack: false,
@@ -51,12 +52,14 @@ const props = withDefaults(defineProps<{
   pageTitle: '',
   backFallbackUrl: '',
   immersive: false,
-  compactTitleThreshold: 260
+  compactTitleThreshold: 260,
+  interceptBack: false
 })
 
 const emit = defineEmits<{
   scroll: [scrollTop: number]
   scrolltolower: []
+  back: []
 }>()
 
 const themeStore = useThemeStore()
@@ -94,6 +97,11 @@ function getCapsuleRightInset () {
 }
 
 function handleBack () {
+  if (props.interceptBack) {
+    emit('back')
+    return
+  }
+
   const pages = Taro.getCurrentPages()
 
   if (pages.length > 1) {

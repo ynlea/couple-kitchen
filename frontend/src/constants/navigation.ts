@@ -27,6 +27,8 @@ export const HOUSEHOLD_MANAGEMENT_ROUTE = '/pages-profile/household-management/i
 export const PREFERENCES_ROUTE = '/pages-profile/preferences/index'
 export const DISH_DETAIL_ROUTE = '/pages-menu/dish-detail/index'
 export const DISH_REVIEWS_ROUTE = '/pages-menu/dish-reviews/index'
+export const ORDER_DETAIL_ROUTE = '/pages-orders/order-detail/index'
+export const ORDER_REVIEW_ROUTE = '/pages-orders/order-review/index'
 
 export function buildDishDetailRoute (dishId: string) {
   return `${DISH_DETAIL_ROUTE}?dishId=${encodeURIComponent(dishId)}`
@@ -36,6 +38,14 @@ export function buildDishReviewsRoute (dishId: string, rating?: DishReviewRating
   const query = [`dishId=${encodeURIComponent(dishId)}`]
   if (rating) query.push(`rating=${encodeURIComponent(rating)}`)
   return `${DISH_REVIEWS_ROUTE}?${query.join('&')}`
+}
+
+export function buildOrderDetailRoute (orderId: string) {
+  return `${ORDER_DETAIL_ROUTE}?orderId=${encodeURIComponent(orderId)}`
+}
+
+export function buildOrderReviewRoute (orderId: string, orderItemId: string) {
+  return `${ORDER_REVIEW_ROUTE}?orderId=${encodeURIComponent(orderId)}&orderItemId=${encodeURIComponent(orderItemId)}`
 }
 
 export const PRIMARY_TABS: NavigationItem[] = [

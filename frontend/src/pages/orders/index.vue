@@ -1,284 +1,89 @@
 <template>
   <page-shell current-tab="orders" :scrollable="false">
     <view class="orders-page">
-      <view class="orders-header">
-        <view class="orders-header-search">
-          <line-icon class="orders-header-search__icon" name="search" size="38rpx" />
+      <view class="orders-toolbar">
+        <view class="orders-search">
+          <line-icon class="orders-search__icon" name="search" size="36rpx" />
           <input
             v-model="searchKeyword"
-            class="orders-header-search__input"
+            class="orders-search__input"
             confirm-type="search"
             maxlength="30"
-            placeholder="搜订单"
+            placeholder="搜索订单号、菜品或日期"
           />
+        </view>
+
+        <view class="orders-tabs" role="tablist" aria-label="订单筛选">
+          <view
+            v-for="tab in ORDER_LIST_TABS"
+            :key="tab.key"
+            class="orders-tab"
+            :class="{ 'orders-tab--active': activeView === tab.key }"
+            role="tab"
+            :aria-selected="activeView === tab.key"
+            @tap="activeView = tab.key"
+          >
+            <text>{{ tab.label }}</text>
+            <text class="orders-tab__count">{{ getTabCount(tab.key) }}</text>
+            <line-icon
+              v-if="activeView === tab.key"
+              class="orders-tab__divider"
+              name="page-divider"
+              size="82rpx"
+            />
+          </view>
         </view>
       </view>
 
-      <view class="history-panel">
+      <view class="orders-content">
         <scroll-view
           :scroll-y="true"
           :enable-flex="true"
-          class="history-list"
+          class="orders-list"
         >
-          <view class="history-list__content">
-            <view
-              v-for="order in visibleOrders"
-              :key="order.id"
-              class="history-card journal-card"
-              @tap="openHistoryOrder(order)"
-            >
-              <view class="washi-strip" />
-              <view class="history-card__preview">
-                <image
-                  v-if="shouldShowOrderPreviewImage(order)"
-                  :key="getOrderPreviewImageKey(order)"
-                  class="history-card__image"
-                  :src="getOrderPreviewImageSrc(order)"
-                  mode="aspectFill"
-                  @error="markImageFailed(getOrderPreviewImageKey(order))"
-                />
-                <view v-else class="history-card__image history-card__image--empty">
-                  <line-icon name="file" size="46rpx" />
-                </view>
-                <view class="history-card__date">
-                  <text class="history-card__day">{{ order.day }}</text>
-                  <text class="history-card__month">{{ order.month }}</text>
-                </view>
+          <view class="orders-list__content">
+            <view v-if="requestError && orderList.length > 0" class="orders-refresh-error">
+              <view>
+                <text class="orders-refresh-error__title">刷新失败</text>
+                <text class="orders-refresh-error__desc">当前显示上次加载的订单</text>
               </view>
-              <view class="history-card__info">
-                <text class="history-card__summary">{{ order.summary }}</text>
-                <text class="history-card__meta">{{ order.meta }}</text>
-                <text v-if="order.reviewable" class="history-card__review">
-                  菜品记录 {{ getReviewProgressText(order.sourceOrder) }}
-                </text>
-              </view>
-              <text class="history-card__status" :class="`history-card__status--${order.status}`">
-                {{ statusLabel[order.status] }}
-              </text>
-              <line-icon class="history-card__arrow" name="arrow-right" size="34rpx" />
+              <button class="orders-refresh-error__action" :disabled="isRefreshing" @tap="loadOrders">
+                {{ isRefreshing ? '加载中' : '重试' }}
+              </button>
             </view>
-            <view v-if="visibleOrders.length === 0" class="orders-empty sakura-empty-card">
-              <line-icon name="file" size="96rpx" />
-              <text class="orders-empty__title">{{ orderList.length === 0 ? '还没有订单' : '没有找到这份订单' }}</text>
-              <text class="orders-empty__desc">{{ orderList.length === 0 ? '从菜单提交后，这里会显示全部订单进度' : '换个关键词试试看' }}</text>
+
+            <view v-if="showInitialLoading" class="orders-state">
+              <view class="orders-state__loader" />
+              <text class="orders-state__title">正在整理订单</text>
+              <text class="orders-state__desc">请稍候</text>
             </view>
+
+            <view v-else-if="showBlockingError" class="orders-state">
+              <line-icon name="info" size="74rpx" />
+              <text class="orders-state__title">订单加载失败</text>
+              <text class="orders-state__desc">网络可能开了小差，请重新加载</text>
+              <button class="orders-state__action" :disabled="isRefreshing" @tap="loadOrders">
+                {{ isRefreshing ? '加载中' : '重新加载' }}
+              </button>
+            </view>
+
+            <view v-else-if="emptyState" class="orders-state">
+              <line-icon name="sakura-cluster" size="92rpx" />
+              <text class="orders-state__title">{{ emptyState.title }}</text>
+              <text class="orders-state__desc">{{ emptyState.description }}</text>
+            </view>
+
+            <template v-else>
+              <order-summary-item
+                v-for="order in visibleOrders"
+                :key="order.id"
+                :order="order"
+                :pending-review-count="getPendingReviewItemCount(order)"
+                @open="openOrderDetail"
+              />
+            </template>
           </view>
         </scroll-view>
-      </view>
-    </view>
-
-    <view v-if="selectedHistoryOrder" class="history-detail-mask" @tap="closeHistoryOrder">
-      <view class="history-detail" @tap.stop>
-        <button class="history-detail__close" @tap="closeHistoryOrder" aria-label="关闭">
-          <line-icon name="close" size="36rpx" />
-        </button>
-        <image
-          v-if="shouldShowOrderPreviewImage(selectedHistoryOrder)"
-          :key="getOrderPreviewImageKey(selectedHistoryOrder)"
-          class="history-detail__hero"
-          :src="getOrderPreviewImageSrc(selectedHistoryOrder)"
-          mode="aspectFill"
-          @error="markImageFailed(getOrderPreviewImageKey(selectedHistoryOrder))"
-        />
-        <view v-else class="history-detail__hero history-detail__hero--empty">
-          <line-icon name="file" size="72rpx" />
-        </view>
-        <view class="history-detail__content">
-          <view class="history-detail__head">
-            <view>
-              <text class="history-detail__title">订单详情</text>
-              <text class="history-detail__id">{{ selectedHistoryOrder.id }}</text>
-            </view>
-          </view>
-
-          <view class="history-detail__meta">
-            <text class="history-card__status" :class="`history-card__status--${selectedHistoryOrder.status}`">
-              {{ statusLabel[selectedHistoryOrder.status] }}
-            </text>
-            <text>{{ selectedHistoryOrder.mealLabel }}</text>
-            <text>{{ selectedHistoryOrder.submittedAt }}</text>
-            <text v-if="selectedHistoryOrder.reviewable">菜品记录 {{ getReviewProgressText(selectedHistoryOrder.sourceOrder) }}</text>
-          </view>
-
-          <view v-if="selectedHistoryOrder.reviewable" class="history-detail__review-callout">
-            <view>
-              <text class="history-detail__review-title">记录这顿菜</text>
-              <text class="history-detail__review-desc">给每道菜单独留照片和评价</text>
-            </view>
-            <button class="history-detail__review-btn" @tap="openReviewPanel">
-              记录菜品
-            </button>
-          </view>
-          <view v-else-if="selectedHistoryOrder.status === 'cancelled'" class="history-detail__review-disabled">
-            已取消订单不记录菜品
-          </view>
-
-          <view v-if="selectedHistoryOrder.items.length > 0" class="history-detail__items">
-            <view v-for="item in selectedHistoryOrder.items" :key="item.id" class="history-detail__item">
-              <image
-                v-if="shouldShowOrderItemImage(selectedHistoryOrder, item)"
-                :key="getOrderItemImageKey(selectedHistoryOrder, item)"
-                class="history-detail__thumb"
-                :src="getOrderItemImageSrc(selectedHistoryOrder, item)"
-                mode="aspectFill"
-                @error="markImageFailed(getOrderItemImageKey(selectedHistoryOrder, item))"
-              />
-              <view v-else class="history-detail__thumb history-detail__thumb--empty">
-                <line-icon name="file" size="36rpx" />
-              </view>
-              <view class="history-detail__item-main">
-                <text class="history-detail__name">{{ item.name }}</text>
-                <view
-                  v-if="getOrderItemReview(selectedHistoryOrder.id, item.id)"
-                  class="history-detail__review"
-                >
-                  <image
-                    v-if="shouldShowOrderItemReviewPhoto(selectedHistoryOrder.id, item.id)"
-                    :key="getOrderItemReviewPhotoKey(selectedHistoryOrder.id, item.id)"
-                    class="history-detail__review-photo"
-                    :src="getOrderItemReviewPhotoSrc(selectedHistoryOrder.id, item.id)"
-                    mode="aspectFill"
-                    @error="markImageFailed(getOrderItemReviewPhotoKey(selectedHistoryOrder.id, item.id))"
-                    @tap.stop="previewOrderItemReviewPhoto(selectedHistoryOrder.id, item.id)"
-                  />
-                  <view
-                    v-else-if="getOrderItemReview(selectedHistoryOrder.id, item.id)?.photoUrl"
-                    class="history-detail__review-photo history-detail__review-photo--empty"
-                    @tap.stop="previewOrderItemReviewPhoto(selectedHistoryOrder.id, item.id)"
-                  >
-                    <line-icon name="note" size="36rpx" />
-                  </view>
-                  <view class="history-detail__review-copy">
-                    <text
-                      v-if="getOrderItemReview(selectedHistoryOrder.id, item.id)?.rating"
-                      class="history-detail__review-rating"
-                    >
-                      {{ getReviewRatingLabel(selectedHistoryOrder.id, item.id) }}
-                    </text>
-                    <text
-                      v-if="getOrderItemReview(selectedHistoryOrder.id, item.id)?.note"
-                      class="history-detail__review-note"
-                    >
-                      {{ getOrderItemReview(selectedHistoryOrder.id, item.id)?.note }}
-                    </text>
-                  </view>
-                </view>
-              </view>
-              <text class="history-detail__qty">x {{ item.quantity }}</text>
-            </view>
-          </view>
-          <view v-else class="history-detail__summary">
-            <text>{{ selectedHistoryOrder.summary }}</text>
-            <text>{{ selectedHistoryOrder.meta }}</text>
-          </view>
-
-          <view class="history-detail__footer">
-            <text>共 {{ selectedHistoryOrder.totalCount }} 道菜</text>
-            <text v-if="selectedHistoryOrder.totalPrice > 0">约 ¥{{ selectedHistoryOrder.totalPrice }}</text>
-          </view>
-        </view>
-      </view>
-    </view>
-
-    <view v-if="isReviewPanelOpen && reviewOrder" class="review-mask" @tap="closeReviewPanel">
-      <view class="review-panel journal-card" @tap.stop>
-        <view class="washi-strip" />
-        <button class="review-panel__close" @tap="closeReviewPanel" aria-label="关闭">
-          <line-icon name="close" size="36rpx" />
-        </button>
-        <view class="review-panel__head">
-          <text class="review-panel__title">记录这顿菜</text>
-          <text class="review-panel__desc">已记录 {{ dishReviewStore.getReviewedCountForOrder(reviewOrder) }}/{{ reviewOrder.items.length }}</text>
-        </view>
-
-        <view v-if="!editingReviewItem" class="review-list">
-          <view
-            v-for="item in reviewOrder.items"
-            :key="item.id"
-            class="review-card"
-            @tap="openReviewEditor(item)"
-          >
-            <image
-              v-if="shouldShowReviewListItemImage(item)"
-              :key="getReviewListItemImageKey(item)"
-              class="review-card__image"
-              :src="getReviewListItemImageSrc(item)"
-              mode="aspectFill"
-              @error="markImageFailed(getReviewListItemImageKey(item))"
-            />
-            <view v-else class="review-card__image review-card__image--empty">
-              <line-icon name="file" size="40rpx" />
-            </view>
-            <view class="review-card__body">
-              <text class="review-card__name">{{ item.name }}</text>
-              <text class="review-card__meta">x {{ item.quantity }}</text>
-              <text class="review-card__state" :class="{ 'review-card__state--done': Boolean(getOrderItemReview(reviewOrder.id, item.id)) }">
-                {{ getOrderItemReview(reviewOrder.id, item.id) ? '已记录' : '未记录' }}
-              </text>
-            </view>
-            <line-icon name="arrow-right" size="32rpx" />
-          </view>
-        </view>
-
-        <view v-else class="review-editor">
-          <button class="review-editor__back" @tap="closeReviewEditor">
-            <line-icon name="arrow-left" size="32rpx" />
-            <text>返回列表</text>
-          </button>
-          <view class="review-editor__dish">
-            <image
-              v-if="shouldShowReviewListItemImage(editingReviewItem)"
-              :key="getReviewListItemImageKey(editingReviewItem)"
-              class="review-editor__dish-image"
-              :src="getReviewListItemImageSrc(editingReviewItem)"
-              mode="aspectFill"
-              @error="markImageFailed(getReviewListItemImageKey(editingReviewItem))"
-            />
-            <view v-else class="review-editor__dish-image review-editor__dish-image--empty">
-              <line-icon name="file" size="48rpx" />
-            </view>
-            <view>
-              <text class="review-editor__dish-name">{{ editingReviewItem.name }}</text>
-              <text class="review-editor__dish-meta">x {{ editingReviewItem.quantity }}</text>
-            </view>
-          </view>
-
-          <button class="review-photo" @tap="chooseReviewPhoto">
-            <image v-if="reviewPhotoPath" class="review-photo__image" :src="reviewPhotoPath" mode="aspectFill" />
-            <view v-else class="review-photo__empty">
-              <line-icon name="plus" size="44rpx" />
-              <text>添加照片</text>
-            </view>
-          </button>
-
-          <view class="review-ratings">
-            <button
-              v-for="option in ratingOptions"
-              :key="option.value"
-              class="review-rating"
-              :class="{ 'review-rating--active': reviewRating === option.value }"
-              @tap="reviewRating = option.value"
-            >
-              <text class="review-rating__label">{{ option.label }}</text>
-              <text class="review-rating__hint">{{ option.hint }}</text>
-            </button>
-          </view>
-
-          <textarea
-            v-model="reviewNote"
-            class="review-note-input"
-            maxlength="80"
-            placeholder="写一句下次要记住的小提示"
-          />
-
-          <button
-            class="review-save"
-            :class="{ 'review-save--disabled': isSavingReview }"
-            @tap="saveDishReview"
-          >
-            {{ isSavingReview ? '保存中' : '保存记录' }}
-          </button>
-        </view>
       </view>
     </view>
   </page-shell>
@@ -288,334 +93,101 @@
 import Taro, { useDidShow } from '@tarojs/taro'
 import { computed, ref } from 'vue'
 import LineIcon from '../../components/line-icon/index.vue'
+import OrderSummaryItem from '../../components/order-summary-item/index.vue'
 import PageShell from '../../components/page-shell/index.vue'
-import { DISH_REVIEW_RATING_LABELS, DISH_REVIEW_RATING_OPTIONS } from '../../constants/dish-reviews'
-import { useImageLoadFailures } from '../../hooks/use-image-load-failures'
-import { menuCategories } from '../../mock/menu'
-import { useDishReviewStore } from '../../stores/dish-reviews'
+import { buildOrderDetailRoute } from '../../constants/navigation'
+import {
+  ORDER_LIST_TABS,
+  type OrderListTabKey
+} from '../../constants/orders'
 import { useOrderStore } from '../../stores/orders'
-import type { DishReviewRating } from '../../types/dish-review'
-import type { RuntimeOrder, RuntimeOrderItem, RuntimeOrderStatus } from '../../types/order'
 import { ensureMainPageAccess } from '../../utils/auth-routing'
-import { getDisplayImageUrl, getImageCacheKey } from '../../utils/image-url'
+import {
+  getOrderSearchText,
+  getPendingReviewItemCount,
+  isOrderPendingReview
+} from '../../utils/order-view'
 
-interface OrderListItem {
-  id: string
-  day: string
-  month: string
-  summary: string
-  meta: string
-  status: RuntimeOrderStatus
-  previewImageUrl: string
-  items: RuntimeOrderItem[]
-  totalCount: number
-  totalPrice: number
-  submittedAt: string
-  mealLabel: string
-  sourceOrder?: RuntimeOrder
-  reviewable: boolean
+interface EmptyStateContent {
+  title: string
+  description: string
 }
 
 const orderStore = useOrderStore()
-const dishReviewStore = useDishReviewStore()
-const { hasImageFailed, markImageFailed } = useImageLoadFailures()
-const fallbackPreviewImage = menuCategories[0]?.dishes[0]?.imageUrl ?? ''
-const ratingOptions = DISH_REVIEW_RATING_OPTIONS
-const ratingLabels = DISH_REVIEW_RATING_LABELS
-const statusLabel: Record<RuntimeOrderStatus, string> = {
-  pending: '待处理',
-  cooking: '制作中',
-  done: '已完成',
-  cancelled: '已取消'
-}
-
 const searchKeyword = ref('')
-const orderList = computed(() => orderStore.runtimeOrders.map(toOrderListItem))
+const activeView = ref<OrderListTabKey>('all')
+const requestError = ref(false)
+const isRefreshing = ref(false)
+
+const orderList = computed(() => orderStore.runtimeOrders)
+const pendingOrders = computed(() => orderList.value.filter(isOrderPendingReview))
+const activeTabOrders = computed(() => {
+  return activeView.value === 'pending-review' ? pendingOrders.value : orderList.value
+})
 const normalizedSearchKeyword = computed(() => searchKeyword.value.trim().toLocaleLowerCase())
 const visibleOrders = computed(() => {
   const keyword = normalizedSearchKeyword.value
-  if (!keyword) return orderList.value
-  return orderList.value.filter(order => isOrderMatched(order, keyword))
+  if (!keyword) return activeTabOrders.value
+  return activeTabOrders.value.filter(order => getOrderSearchText(order).includes(keyword))
 })
-const selectedHistoryOrder = ref<OrderListItem | null>(null)
-const isReviewPanelOpen = ref(false)
-const editingReviewItem = ref<RuntimeOrderItem | null>(null)
-const reviewPhotoPath = ref('')
-const reviewPhotoObjectKey = ref('')
-const isReviewPhotoChanged = ref(false)
-const isSavingReview = ref(false)
-const reviewRating = ref<DishReviewRating | null>(null)
-const reviewNote = ref('')
-const reviewOrder = computed(() => selectedHistoryOrder.value?.sourceOrder ?? null)
+const showInitialLoading = computed(() => isRefreshing.value && orderList.value.length === 0)
+const showBlockingError = computed(() => requestError.value && orderList.value.length === 0)
+const emptyState = computed<EmptyStateContent | null>(() => {
+  if (showInitialLoading.value || showBlockingError.value || visibleOrders.value.length > 0) return null
+
+  if (orderList.value.length === 0) {
+    return {
+      title: '还没有订单',
+      description: '从菜单提交后，这里会记录每一顿饭'
+    }
+  }
+
+  if (normalizedSearchKeyword.value) {
+    return {
+      title: '没有找到相关订单',
+      description: activeView.value === 'pending-review'
+        ? '当前待评价订单中没有匹配结果'
+        : '换个订单号、菜品或日期试试'
+    }
+  }
+
+  if (activeView.value === 'pending-review') {
+    return {
+      title: '都评价完成了',
+      description: '暂时没有需要评价的订单'
+    }
+  }
+
+  return null
+})
 
 useDidShow(() => {
   void loadOrders()
 })
 
-function toOrderListItem (order: RuntimeOrder): OrderListItem {
-  const itemCount = order.items.reduce((sum, item) => sum + item.quantity, 0)
-  const dateParts = parseOrderDate(order.createdAt)
-
-  return {
-    id: order.id,
-    day: dateParts.day,
-    month: dateParts.month,
-    summary: order.items.map(item => `${item.name} x ${item.quantity}`).join('、'),
-    meta: `${itemCount} 道菜 · ${order.mealLabel} · ${order.submittedAt}`,
-    status: order.status,
-    previewImageUrl: order.items[0]?.imageUrl ?? getPreviewImageBySummary(order.items[0]?.name ?? ''),
-    items: order.items,
-    totalCount: itemCount,
-    totalPrice: order.totalPrice,
-    submittedAt: `${order.submittedAt} 提交`,
-    mealLabel: order.mealLabel,
-    sourceOrder: order,
-    reviewable: order.status === 'done'
-  }
-}
-
-function isOrderMatched (order: OrderListItem, keyword: string) {
-  return [
-    order.id,
-    order.summary,
-    order.meta,
-    order.mealLabel,
-    order.submittedAt,
-    statusLabel[order.status],
-    ...order.items.map(item => item.name)
-  ].some(value => value.toLocaleLowerCase().includes(keyword))
-}
-
-function getPreviewImageBySummary (summary: string) {
-  const dishes = menuCategories.flatMap(category => category.dishes)
-  return dishes.find(dish => summary.includes(dish.name))?.imageUrl ?? fallbackPreviewImage
-}
-
-function getOrderPreviewImageKey (order: OrderListItem) {
-  return getImageCacheKey('history-order', order.id, order.previewImageUrl)
-}
-
-function getOrderPreviewImageSrc (order: OrderListItem) {
-  return getDisplayImageUrl(order.previewImageUrl, order.id)
-}
-
-function shouldShowOrderPreviewImage (order: OrderListItem) {
-  return Boolean(order.previewImageUrl) && !hasImageFailed(getOrderPreviewImageKey(order))
-}
-
-function getOrderItemImageUrl (order: OrderListItem, item: RuntimeOrderItem) {
-  return item.imageUrl || order.previewImageUrl
-}
-
-function getOrderItemImageKey (order: OrderListItem, item: RuntimeOrderItem) {
-  return getImageCacheKey('history-order-item', order.id, item.id, getOrderItemImageUrl(order, item))
-}
-
-function getOrderItemImageSrc (order: OrderListItem, item: RuntimeOrderItem) {
-  return getDisplayImageUrl(getOrderItemImageUrl(order, item), getOrderItemImageKey(order, item))
-}
-
-function shouldShowOrderItemImage (order: OrderListItem, item: RuntimeOrderItem) {
-  return Boolean(getOrderItemImageUrl(order, item)) && !hasImageFailed(getOrderItemImageKey(order, item))
-}
-
-function getReviewListItemImageUrl (item: RuntimeOrderItem) {
-  return item.imageUrl || selectedHistoryOrder.value?.previewImageUrl || fallbackPreviewImage
-}
-
-function getReviewListItemImageKey (item: RuntimeOrderItem) {
-  return getImageCacheKey('review-list-item', selectedHistoryOrder.value?.id, item.id, getReviewListItemImageUrl(item))
-}
-
-function getReviewListItemImageSrc (item: RuntimeOrderItem) {
-  return getDisplayImageUrl(getReviewListItemImageUrl(item), getReviewListItemImageKey(item))
-}
-
-function shouldShowReviewListItemImage (item: RuntimeOrderItem) {
-  return Boolean(getReviewListItemImageUrl(item)) && !hasImageFailed(getReviewListItemImageKey(item))
-}
-
-function parseOrderDate (createdAt: string) {
-  const date = new Date(createdAt)
-
-  if (Number.isNaN(date.getTime())) {
-    return {
-      day: '今',
-      month: '今天'
-    }
-  }
-
-  return {
-    day: String(date.getDate()),
-    month: `${date.getMonth() + 1}月`
-  }
-}
-
 async function loadOrders () {
-  const allowed = await ensureMainPageAccess()
-  if (!allowed) return
+  if (isRefreshing.value) return
+
+  isRefreshing.value = true
+  requestError.value = false
 
   try {
+    const allowed = await ensureMainPageAccess()
+    if (!allowed) return
     await orderStore.loadOrders()
   } catch {
-    Taro.showToast({
-      title: '订单加载失败',
-      icon: 'none'
-    })
-  }
-}
-
-function openHistoryOrder (order: OrderListItem) {
-  selectedHistoryOrder.value = order
-}
-
-function closeHistoryOrder () {
-  selectedHistoryOrder.value = null
-  closeReviewPanel()
-}
-
-function getReviewProgressText (order?: RuntimeOrder) {
-  if (!order) return '0/0'
-  return `${dishReviewStore.getReviewedCountForOrder(order)}/${order.items.length}`
-}
-
-function getOrderItemReview (orderId: string, orderItemId: string) {
-  return dishReviewStore.getReviewForOrderItem(orderId, orderItemId)
-}
-
-function getOrderItemReviewPhotoKey (orderId: string, orderItemId: string) {
-  const review = getOrderItemReview(orderId, orderItemId)
-  return getImageCacheKey('order-item-review', review?.id, review?.photoUrl, review?.updatedAt)
-}
-
-function getOrderItemReviewPhotoSrc (orderId: string, orderItemId: string) {
-  const review = getOrderItemReview(orderId, orderItemId)
-  return getDisplayImageUrl(review?.photoUrl, review?.updatedAt || review?.id)
-}
-
-function shouldShowOrderItemReviewPhoto (orderId: string, orderItemId: string) {
-  const review = getOrderItemReview(orderId, orderItemId)
-  return Boolean(review?.photoUrl) && !hasImageFailed(getOrderItemReviewPhotoKey(orderId, orderItemId))
-}
-
-function getReviewRatingLabel (orderId: string, orderItemId: string) {
-  const rating = getOrderItemReview(orderId, orderItemId)?.rating
-  return rating ? ratingLabels[rating] : ''
-}
-
-function openReviewPanel () {
-  if (!selectedHistoryOrder.value?.reviewable) return
-  isReviewPanelOpen.value = true
-}
-
-function closeReviewPanel () {
-  isReviewPanelOpen.value = false
-  closeReviewEditor()
-}
-
-function openReviewEditor (item: RuntimeOrderItem) {
-  const order = reviewOrder.value
-  if (!order) return
-
-  const existing = dishReviewStore.getReviewForOrderItem(order.id, item.id)
-  editingReviewItem.value = item
-  reviewPhotoPath.value = existing?.photoUrl ?? ''
-  reviewPhotoObjectKey.value = existing?.photoObjectKey ?? ''
-  isReviewPhotoChanged.value = false
-  reviewRating.value = existing?.rating ?? null
-  reviewNote.value = existing?.note ?? ''
-}
-
-function closeReviewEditor () {
-  editingReviewItem.value = null
-  reviewPhotoPath.value = ''
-  reviewPhotoObjectKey.value = ''
-  isReviewPhotoChanged.value = false
-  reviewRating.value = null
-  reviewNote.value = ''
-}
-
-function chooseReviewPhoto () {
-  Taro.chooseImage({
-    count: 1,
-    sizeType: ['compressed'],
-    sourceType: ['album', 'camera']
-  }).then(result => {
-    const tempFilePath = result.tempFilePaths[0]
-    if (!tempFilePath) return
-
-    reviewPhotoPath.value = tempFilePath
-    reviewPhotoObjectKey.value = ''
-    isReviewPhotoChanged.value = true
-  })
-}
-
-async function saveDishReview () {
-  const order = reviewOrder.value
-  const item = editingReviewItem.value
-  if (!order || !item || isSavingReview.value) return
-
-  if (!reviewPhotoPath.value && !reviewPhotoObjectKey.value && !reviewRating.value && !reviewNote.value.trim()) {
-    Taro.showToast({
-      title: '至少记录一点内容',
-      icon: 'none'
-    })
-    return
-  }
-
-  isSavingReview.value = true
-  try {
-    let photoObjectKey = reviewPhotoObjectKey.value || undefined
-
-    if (isReviewPhotoChanged.value && reviewPhotoPath.value) {
-      const uploadedPhoto = await dishReviewStore.uploadPhoto(reviewPhotoPath.value)
-      photoObjectKey = uploadedPhoto.objectKey
-    }
-
-    const review = await dishReviewStore.saveReview({
-      orderItemId: item.id,
-      photoObjectKey,
-      rating: reviewRating.value,
-      note: reviewNote.value
-    })
-
-    if (!review) return
-
-    orderStore.applyDishReview(review)
-    refreshSelectedHistoryOrder(review.orderId)
-    Taro.showToast({
-      title: '已记录这道菜',
-      icon: 'success'
-    })
-    closeReviewEditor()
-  } catch {
-    Taro.showToast({
-      title: '保存失败',
-      icon: 'none'
-    })
+    requestError.value = true
   } finally {
-    isSavingReview.value = false
+    isRefreshing.value = false
   }
 }
 
-function refreshSelectedHistoryOrder (orderId: string) {
-  const updatedOrder = orderStore.runtimeOrders.find(order => order.id === orderId)
-  if (!updatedOrder) return
-  selectedHistoryOrder.value = toOrderListItem(updatedOrder)
+function getTabCount (tab: OrderListTabKey) {
+  return tab === 'pending-review' ? pendingOrders.value.length : orderList.value.length
 }
 
-function previewOrderItemReviewPhoto (orderId: string, orderItemId: string) {
-  const review = dishReviewStore.getReviewForOrderItem(orderId, orderItemId)
-  if (!review?.photoUrl) return
-
-  const urls = dishReviewStore.getReviewsForOrder(orderId)
-    .map(item => item.photoUrl)
-    .filter((photoUrl): photoUrl is string => Boolean(photoUrl))
-
-  Taro.previewImage({
-    current: review.photoUrl,
-    urls: urls.length > 0 ? urls : [review.photoUrl]
-  })
+function openOrderDetail (orderId: string) {
+  Taro.navigateTo({ url: buildOrderDetailRoute(orderId) })
 }
 </script>
 
@@ -625,777 +197,207 @@ function previewOrderItemReviewPhoto (orderId: string, orderItemId: string) {
   height: 100%;
   min-height: 0;
   flex-direction: column;
-  overflow: hidden;
 }
 
-.orders-header {
-  display: flex;
-  height: 88rpx;
-  flex-shrink: 0;
-  align-items: center;
-  padding: 10rpx 32rpx 0;
-}
-
-.orders-header-search {
-  display: flex;
-  width: 500rpx;
-  max-width: 100%;
-  height: 64rpx;
-  align-items: center;
-  gap: 10rpx;
-  padding: 0 18rpx;
-  border: 2rpx solid var(--border-strong);
-  border-radius: 12rpx 28rpx 28rpx 12rpx;
-  background: var(--card);
-  box-shadow: 2rpx 2rpx 0 var(--sakura-shadow);
-}
-
-.orders-header-search__icon {
-  flex-shrink: 0;
-  color: var(--text-secondary);
-}
-
-.orders-header-search__input {
-  flex: 1;
-  min-width: 0;
-  height: 100%;
-  color: var(--text);
-  font-size: 24rpx;
-  font-family: var(--font-body);
-}
-
-.orders-empty {
-  display: flex;
-  min-height: 420rpx;
-  flex-direction: column;
-  align-items: center;
-  justify-content: center;
-  gap: 10rpx;
-  margin: 8rpx 32rpx 24rpx;
-  padding: 64rpx 32rpx;
-  color: var(--text-muted);
-  text-align: center;
-}
-
-.orders-empty__title {
-  color: var(--text-secondary);
-  font-size: 28rpx;
-  font-weight: 600;
-}
-
-.orders-empty__desc {
-  font-size: 22rpx;
-}
-
-.history-panel {
-  display: flex;
-  min-height: 0;
-  flex: 1;
-  flex-direction: column;
-  margin-top: 8rpx;
-  overflow: hidden;
-}
-
-.history-list {
-  min-height: 0;
-  height: 100%;
-  flex: 1;
-  overflow: hidden;
-}
-
-.history-list__content {
-  padding: 8rpx 0 24rpx;
-}
-
-.history-card {
-  display: flex;
-  align-items: center;
-  gap: 20rpx;
-  margin: 0 32rpx 20rpx;
-  padding: 20rpx 24rpx;
-}
-
-.history-card__preview {
+.orders-toolbar {
   position: relative;
-  z-index: 2;
-  width: 120rpx;
-  height: 120rpx;
-  flex-shrink: 0;
-}
-
-.history-card__image {
-  width: 120rpx;
-  height: 120rpx;
-  border: 2rpx solid var(--border);
-  border-radius: 10rpx 26rpx 26rpx 10rpx;
-  background: var(--paper-warm);
-}
-
-.history-card__image--empty {
-  display: flex;
-  align-items: center;
-  justify-content: center;
-  color: var(--text-muted);
-}
-
-.history-card__date {
-  position: absolute;
-  left: 6rpx;
-  bottom: 6rpx;
-  min-width: 58rpx;
-  padding: 4rpx 8rpx;
-  border-radius: 10rpx;
-  border: 2rpx solid rgba(241, 214, 221, 0.72);
-  background: rgba(254, 250, 247, 0.94);
-  text-align: center;
-  box-shadow: 0 3rpx 8rpx rgba(80, 45, 58, 0.06);
-}
-
-.history-card__day,
-.history-card__month,
-.history-card__summary,
-.history-card__meta {
-  display: block;
-}
-
-.history-card__day {
-  font-size: 24rpx;
-  font-weight: 700;
-  color: var(--text);
-  line-height: 1.2;
-}
-
-.history-card__month {
-  font-size: 16rpx;
-  color: var(--text-secondary);
-}
-
-.history-card__info {
-  position: relative;
-  z-index: 2;
-  flex: 1;
-  min-width: 0;
-}
-
-.history-card__summary {
-  font-size: 26rpx;
-  font-weight: 500;
-  color: var(--text);
-  white-space: nowrap;
-  overflow: hidden;
-  text-overflow: ellipsis;
-}
-
-.history-card__meta {
-  margin-top: 6rpx;
-  font-size: 22rpx;
-  color: var(--text-secondary);
-}
-
-.history-card__review {
-  display: block;
-  margin-top: 8rpx;
-  color: var(--primary);
-  font-size: 20rpx;
-  font-weight: 600;
-}
-
-.history-card__status {
-  position: relative;
-  z-index: 2;
-  flex-shrink: 0;
-  padding: 6rpx 18rpx;
-  border: 2rpx solid var(--border);
-  border-radius: 999rpx;
-  background: rgba(254, 250, 247, 0.78);
-  font-size: 20rpx;
-  font-weight: 600;
-}
-
-.history-card__arrow {
-  position: relative;
-  z-index: 2;
-  flex-shrink: 0;
-  color: var(--text-muted);
-}
-
-.history-card__status--pending {
-  border-color: rgba(240, 127, 168, 0.58);
-  background: var(--primary-bg);
-  color: var(--primary);
-}
-
-.history-card__status--cooking {
-  border-color: rgba(240, 127, 168, 0.72);
-  background: rgba(255, 246, 226, 0.90);
-  color: var(--primary);
-}
-
-.history-card__status--done {
-  border-color: rgba(139, 183, 160, 0.72);
-  color: var(--accent-strong);
-}
-
-.history-card__status--cancelled {
-  background: var(--gray-bg);
-  color: var(--text-muted);
-}
-
-.history-detail-mask {
-  position: fixed;
-  inset: 0;
-  z-index: 520;
-  display: flex;
-  align-items: flex-end;
-  padding: 32rpx 32rpx calc(var(--tab-height) + env(safe-area-inset-bottom) + 24rpx);
-  background: rgba(74, 46, 58, 0.20);
-}
-
-.history-detail {
-  position: relative;
-  width: 100%;
-  max-height: 78vh;
-  overflow: hidden;
-  background: var(--card);
-  border-radius: 20rpx 42rpx 20rpx 42rpx;
-  box-shadow: var(--shadow-lg);
-  border: 2rpx solid var(--border);
-}
-
-.history-detail::after {
-  content: '';
-  position: absolute;
-  right: 14rpx;
-  bottom: 12rpx;
-  width: 60rpx;
-  height: 44rpx;
-  border-radius: 48% 52% 44% 56%;
-  background:
-    radial-gradient(circle at 30% 44%, rgba(247, 168, 189, 0.34) 0 9rpx, transparent 10rpx),
-    radial-gradient(circle at 58% 32%, rgba(255, 226, 232, 0.60) 0 10rpx, transparent 11rpx);
-  opacity: 0.48;
-  pointer-events: none;
-}
-
-.history-detail__hero {
-  display: block;
-  width: 100%;
-  height: 260rpx;
-  background: var(--gray-bg);
-}
-
-.history-detail__hero--empty {
-  display: flex;
-  align-items: center;
-  justify-content: center;
-  color: var(--text-muted);
-}
-
-.history-detail__content {
-  max-height: calc(78vh - 260rpx);
-  overflow-y: auto;
-  padding: 28rpx 32rpx 40rpx;
-}
-
-.history-detail__head {
-  display: flex;
-  justify-content: space-between;
-  align-items: flex-start;
-  gap: 24rpx;
-}
-
-.history-detail__title,
-.history-detail__id {
-  display: block;
-}
-
-.history-detail__title {
-  font-size: 34rpx;
-  font-weight: 700;
-  color: var(--text);
-}
-
-.history-detail__id {
-  margin-top: 8rpx;
-  font-size: 22rpx;
-  color: var(--text-secondary);
-}
-
-.history-detail__close {
-  position: absolute;
-  top: 18rpx;
-  right: 18rpx;
   z-index: 3;
-  display: flex;
-  width: 60rpx;
-  height: 60rpx;
-  align-items: center;
-  justify-content: center;
-  border: 2rpx solid rgba(255, 255, 255, 0.74);
-  border-radius: 50%;
-  background: rgba(254, 250, 247, 0.92);
-  color: var(--text-secondary);
-  box-shadow: 0 6rpx 14rpx rgba(80, 45, 58, 0.10);
-}
-
-.history-detail__meta {
-  display: flex;
-  flex-wrap: wrap;
-  align-items: center;
-  gap: 12rpx;
-  margin-top: 20rpx;
-  font-size: 22rpx;
-  color: var(--text-secondary);
-}
-
-.history-detail__items {
-  margin-top: 24rpx;
-}
-
-.history-detail__item {
-  display: flex;
-  align-items: center;
-  gap: 18rpx;
-  padding: 16rpx 0;
-  border-bottom: 2rpx solid var(--border);
-}
-
-.history-detail__item:last-child {
-  border-bottom: none;
-}
-
-.history-detail__thumb {
-  width: 80rpx;
-  height: 80rpx;
   flex-shrink: 0;
-  border: 2rpx solid var(--border);
-  border-radius: 8rpx 20rpx 20rpx 8rpx;
-  background: var(--paper-warm);
+  padding: 24rpx 32rpx 0;
+  background: rgba(250, 245, 242, 0.96);
+  border-bottom: 2rpx solid rgba(237, 206, 214, 0.58);
 }
 
-.history-detail__thumb--empty {
+.orders-search {
   display: flex;
-  align-items: center;
-  justify-content: center;
-  color: var(--text-muted);
-}
-
-.history-detail__item-main {
-  flex: 1;
-  min-width: 0;
-}
-
-.history-detail__name {
-  display: block;
-  color: var(--text);
-  font-size: 26rpx;
-  font-weight: 600;
-}
-
-.history-detail__review {
-  display: flex;
-  align-items: center;
-  gap: 12rpx;
-  margin-top: 10rpx;
-  padding: 12rpx;
-  border: 2rpx dashed var(--border);
-  border-radius: 14rpx;
-  background: var(--paper-warm);
-}
-
-.history-detail__review-photo {
-  width: 80rpx;
-  height: 80rpx;
-  flex-shrink: 0;
-  border-radius: 10rpx 20rpx 20rpx 10rpx;
-  background: var(--paper-warm);
-}
-
-.history-detail__review-photo--empty {
-  display: flex;
-  align-items: center;
-  justify-content: center;
-  color: var(--text-muted);
-}
-
-.history-detail__review-copy {
-  flex: 1;
-  min-width: 0;
-}
-
-.history-detail__review-rating,
-.history-detail__review-note {
-  display: block;
-}
-
-.history-detail__review-rating {
-  color: var(--primary);
-  font-size: 22rpx;
-  font-weight: 700;
-}
-
-.history-detail__review-note {
-  margin-top: 4rpx;
-  color: var(--text-secondary);
-  font-size: 21rpx;
-  line-height: 1.35;
-}
-
-.history-detail__qty {
-  color: var(--primary);
-  font-size: 24rpx;
-  font-weight: 600;
-}
-
-.history-detail__summary {
-  display: flex;
-  flex-direction: column;
-  gap: 10rpx;
-  margin-top: 24rpx;
-  padding: 20rpx;
-  border: 2rpx dashed var(--border);
-  border-radius: 20rpx;
-  background: var(--paper-warm);
-  color: var(--text-secondary);
-  font-size: 24rpx;
-}
-
-.history-detail__footer {
-  display: flex;
-  justify-content: space-between;
-  margin-top: 24rpx;
-  padding-top: 20rpx;
-  border-top: 2rpx solid var(--border);
-  color: var(--primary);
-  font-size: 28rpx;
-  font-weight: 700;
-}
-
-.history-detail__review-callout {
-  display: flex;
-  align-items: center;
-  justify-content: space-between;
-  gap: 18rpx;
-  margin-top: 24rpx;
-  padding: 20rpx;
-  border: 2rpx solid var(--border-strong);
-  border-radius: 14rpx 30rpx 30rpx 14rpx;
-  background: var(--primary-bg);
-}
-
-.history-detail__review-title,
-.history-detail__review-desc {
-  display: block;
-}
-
-.history-detail__review-title {
-  color: var(--primary);
-  font-size: 26rpx;
-  font-weight: 700;
-}
-
-.history-detail__review-desc {
-  margin-top: 6rpx;
-  color: var(--text-secondary);
-  font-size: 20rpx;
-}
-
-.history-detail__review-btn {
-  display: flex;
-  flex-shrink: 0;
-  width: 168rpx;
   height: 76rpx;
   align-items: center;
-  justify-content: center;
-  border: 2rpx solid var(--primary);
-  border-radius: 14rpx 26rpx 26rpx 14rpx;
-  background: var(--primary);
-  color: #fff;
-  font-size: 26rpx;
-  font-weight: 700;
-  font-family: var(--font-body);
-  box-shadow: 3rpx 3rpx 0 var(--sakura-shadow);
-}
-
-.history-detail__review-disabled {
-  margin-top: 22rpx;
-  padding: 18rpx 20rpx;
-  border: 2rpx dashed var(--border);
-  border-radius: 16rpx;
-  background: var(--paper-warm);
-  color: var(--text-muted);
-  font-size: 22rpx;
-}
-
-.review-mask {
-  position: fixed;
-  inset: 0;
-  z-index: 560;
-  display: flex;
-  align-items: flex-end;
-  padding: 32rpx 32rpx calc(var(--tab-height) + env(safe-area-inset-bottom) + 24rpx);
-  background: rgba(74, 46, 58, 0.22);
-}
-
-.review-panel {
-  width: 100%;
-  max-height: 82vh;
-  overflow-y: auto;
-  padding: 32rpx;
-  border-radius: 24rpx 24rpx 0 0;
-}
-
-.review-panel__close {
-  position: absolute;
-  top: 18rpx;
-  right: 18rpx;
-  z-index: 2;
-  display: flex;
-  width: 60rpx;
-  height: 60rpx;
-  align-items: center;
-  justify-content: center;
-  border: 2rpx solid var(--border);
-  border-radius: 50%;
-  background: rgba(254, 250, 247, 0.92);
-  color: var(--text-secondary);
-  box-shadow: 0 6rpx 14rpx rgba(80, 45, 58, 0.10);
-}
-
-.review-panel__head {
-  padding-right: 72rpx;
-}
-
-.review-panel__title,
-.review-panel__desc {
-  display: block;
-}
-
-.review-panel__title {
-  color: var(--text);
-  font-size: 34rpx;
-  font-weight: 700;
-}
-
-.review-panel__desc {
-  margin-top: 8rpx;
-  color: var(--text-secondary);
-  font-size: 22rpx;
-}
-
-.review-list {
-  margin-top: 24rpx;
-}
-
-.review-card {
-  position: relative;
-  display: flex;
-  align-items: center;
-  gap: 18rpx;
-  margin-bottom: 18rpx;
-  padding: 18rpx;
-  border: 2rpx solid var(--border);
-  border-radius: 10rpx 28rpx 28rpx 10rpx;
-  background: var(--paper-warm);
-  color: var(--text-muted);
-}
-
-.review-card__image {
-  width: 100rpx;
-  height: 100rpx;
-  flex-shrink: 0;
-  border-radius: 8rpx 22rpx 22rpx 8rpx;
-  background: var(--paper-warm);
-}
-
-.review-card__image--empty {
-  display: flex;
-  align-items: center;
-  justify-content: center;
-  color: var(--text-muted);
-}
-
-.review-card__body {
-  flex: 1;
-  min-width: 0;
-}
-
-.review-card__name,
-.review-card__meta,
-.review-card__state {
-  display: block;
-}
-
-.review-card__name {
-  color: var(--text);
-  font-size: 26rpx;
-  font-weight: 700;
-}
-
-.review-card__meta {
-  margin-top: 4rpx;
-  color: var(--text-secondary);
-  font-size: 22rpx;
-}
-
-.review-card__state {
-  margin-top: 8rpx;
-  color: var(--text-muted);
-  font-size: 22rpx;
-}
-
-.review-card__state--done {
-  color: var(--primary);
-  font-weight: 700;
-}
-
-.review-editor__back {
-  display: inline-flex;
-  align-items: center;
-  gap: 8rpx;
-  margin-top: 24rpx;
-  color: var(--primary);
-  font-size: 24rpx;
-  font-family: var(--font-body);
-}
-
-.review-editor__dish {
-  display: flex;
-  align-items: center;
-  gap: 18rpx;
-  margin-top: 22rpx;
-  padding: 18rpx;
-  border: 2rpx solid var(--border);
-  border-radius: 10rpx 28rpx 28rpx 10rpx;
-  background: var(--paper-warm);
-}
-
-.review-editor__dish-image {
-  width: 112rpx;
-  height: 112rpx;
-  flex-shrink: 0;
-  border-radius: 8rpx 24rpx 24rpx 8rpx;
-}
-
-.review-editor__dish-image--empty {
-  display: flex;
-  align-items: center;
-  justify-content: center;
-  background: var(--paper-warm);
-  color: var(--text-muted);
-}
-
-.review-editor__dish-name,
-.review-editor__dish-meta {
-  display: block;
-}
-
-.review-editor__dish-name {
-  color: var(--text);
-  font-size: 28rpx;
-  font-weight: 700;
-}
-
-.review-editor__dish-meta {
-  margin-top: 8rpx;
-  color: var(--text-secondary);
-  font-size: 22rpx;
-}
-
-.review-photo {
-  width: 100%;
-  height: 260rpx;
-  margin-top: 24rpx;
-  overflow: hidden;
-  border: 2rpx dashed var(--border-strong);
-  border-radius: 14rpx 38rpx 38rpx 14rpx;
-  background: var(--paper-warm);
-  color: var(--text-muted);
-}
-
-.review-photo__image {
-  width: 100%;
-  height: 100%;
-}
-
-.review-photo__empty {
-  display: flex;
-  height: 100%;
-  flex-direction: column;
-  align-items: center;
-  justify-content: center;
-  gap: 10rpx;
-  font-size: 24rpx;
-}
-
-.review-ratings {
-  display: grid;
-  grid-template-columns: repeat(3, minmax(0, 1fr));
-  gap: 12rpx;
-  margin-top: 24rpx;
-}
-
-.review-rating {
-  min-width: 0;
-  padding: 16rpx 10rpx;
+  gap: 14rpx;
+  padding: 0 22rpx;
   border: 2rpx solid var(--border);
   border-radius: 12rpx;
   background: var(--card);
+  box-shadow: var(--shadow-sm);
+}
+
+.orders-search__icon {
+  flex-shrink: 0;
+  color: var(--text-muted);
+}
+
+.orders-search__input {
+  min-width: 0;
+  height: 100%;
+  flex: 1;
+  color: var(--text);
+  font-size: 25rpx;
+}
+
+.orders-tabs {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  margin-top: 12rpx;
+}
+
+.orders-tab {
+  position: relative;
+  display: flex;
+  min-width: 0;
+  height: 82rpx;
+  align-items: center;
+  justify-content: center;
+  gap: 8rpx;
   color: var(--text-secondary);
-  font-family: var(--font-body);
+  font-size: 25rpx;
+  font-weight: 600;
 }
 
-.review-rating--active {
-  border-color: var(--primary);
-  background: var(--primary-bg);
-  color: var(--primary);
-  box-shadow: 3rpx 3rpx 0 rgba(240, 150, 180, 0.10);
+.orders-tab::after {
+  content: none;
 }
 
-.review-rating__label,
-.review-rating__hint {
+.orders-tab--active {
+  color: var(--text);
+  font-weight: 750;
+}
+
+.orders-tab__count {
+  color: var(--text-muted);
+  font-size: 20rpx;
+  font-weight: 600;
+}
+
+.orders-tab--active .orders-tab__count {
+  color: var(--primary-strong);
+}
+
+.orders-tab__divider {
+  position: absolute;
+  bottom: -4rpx;
+  left: 50%;
+  opacity: 0.72;
+  pointer-events: none;
+  transform: translateX(-50%);
+}
+
+.orders-content,
+.orders-list {
+  flex: 1;
+  min-height: 0;
+}
+
+.orders-list {
+  height: 100%;
+}
+
+.orders-list__content {
+  display: flex;
+  flex-direction: column;
+  gap: 16rpx;
+  padding: 24rpx 32rpx 40rpx;
+}
+
+.orders-refresh-error {
+  display: flex;
+  min-height: 78rpx;
+  align-items: center;
+  justify-content: space-between;
+  gap: 20rpx;
+  padding: 14rpx 18rpx;
+  border: 2rpx solid rgba(224, 174, 187, 0.72);
+  border-radius: 10rpx;
+  background: rgba(255, 240, 244, 0.76);
+}
+
+.orders-refresh-error__title,
+.orders-refresh-error__desc {
   display: block;
 }
 
-.review-rating__label {
-  font-size: 24rpx;
+.orders-refresh-error__title {
+  color: var(--text);
+  font-size: 23rpx;
   font-weight: 700;
 }
 
-.review-rating__hint {
+.orders-refresh-error__desc {
   margin-top: 6rpx;
-  font-size: 18rpx;
+  color: var(--text-secondary);
+  font-size: 20rpx;
 }
 
-.review-note-input {
-  width: 100%;
-  min-height: 140rpx;
-  margin-top: 24rpx;
-  padding: 20rpx;
-  border: 2rpx solid var(--border);
-  border-radius: 16rpx;
-  background: var(--paper-warm);
-  color: var(--text);
-  font-size: 24rpx;
+.orders-refresh-error__action,
+.orders-state__action {
+  flex-shrink: 0;
+  border: 2rpx solid var(--border-strong);
+  border-radius: 10rpx;
+  background: var(--card);
+  color: var(--primary-strong);
+  font-size: 23rpx;
+  font-weight: 700;
 }
 
-.review-save {
+.orders-refresh-error__action {
+  min-width: 100rpx;
+  height: 56rpx;
+  line-height: 54rpx;
+}
+
+.orders-state {
   display: flex;
-  width: 100%;
-  height: 76rpx;
+  min-height: 420rpx;
   align-items: center;
   justify-content: center;
-  margin-top: 24rpx;
-  border: 2rpx solid var(--primary);
-  border-radius: 14rpx 26rpx 26rpx 14rpx;
-  background: var(--primary);
-  color: #fff;
-  font-size: 26rpx;
-  font-weight: 700;
-  font-family: var(--font-body);
+  flex-direction: column;
+  padding: 56rpx 38rpx;
+  color: var(--text-muted);
+  text-align: center;
 }
 
-.review-save--disabled {
-  opacity: 0.62;
+.orders-state__loader {
+  width: 58rpx;
+  height: 58rpx;
+  border: 5rpx solid var(--border);
+  border-top-color: var(--primary);
+  border-radius: 50%;
+  animation: orders-loading 780ms linear infinite;
+}
+
+.orders-state__title,
+.orders-state__desc {
+  display: block;
+}
+
+.orders-state__title {
+  margin-top: 24rpx;
+  color: var(--text);
+  font-size: 29rpx;
+  font-weight: 750;
+}
+
+.orders-state__desc {
+  max-width: 480rpx;
+  margin-top: 12rpx;
+  color: var(--text-secondary);
+  font-size: 23rpx;
+  line-height: 1.55;
+}
+
+.orders-state__action {
+  min-width: 192rpx;
+  height: 72rpx;
+  margin-top: 28rpx;
+  line-height: 70rpx;
+}
+
+.orders-refresh-error__action[disabled],
+.orders-state__action[disabled] {
+  opacity: 0.56;
+}
+
+@keyframes orders-loading {
+  to {
+    transform: rotate(360deg);
+  }
 }
 </style>

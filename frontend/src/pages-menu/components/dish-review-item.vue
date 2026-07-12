@@ -1,5 +1,6 @@
 <template>
   <view class="review-item" :class="{ 'review-item--photo': Boolean(review.photoUrl) }">
+    <line-icon class="review-item__petal" name="sakura-petal" size="34rpx" />
     <image
       v-if="review.photoUrl && !hasImageFailed(photoKey)"
       class="review-item__photo"
@@ -16,7 +17,10 @@
 
     <view class="review-item__body">
       <view class="review-item__meta">
-        <text v-if="review.rating" class="review-item__rating">{{ ratingLabels[review.rating] }}</text>
+        <view v-if="review.rating" class="review-item__rating">
+          <line-icon :name="ratingIcon" size="30rpx" />
+          <text>{{ ratingLabels[review.rating] }}</text>
+        </view>
         <text class="review-item__date">{{ formattedDate }}</text>
       </view>
       <text v-if="review.note" class="review-item__note">{{ review.note }}</text>
@@ -33,6 +37,7 @@
 import { computed } from 'vue'
 import LineIcon from '../../components/line-icon/index.vue'
 import { DISH_REVIEW_RATING_LABELS } from '../../constants/dish-reviews'
+import type { IconName } from '../../constants/icons'
 import { useImageLoadFailures } from '../../hooks/use-image-load-failures'
 import type { DishReview } from '../../types/dish-review'
 import { getDisplayImageUrl, getImageCacheKey } from '../../utils/image-url'
@@ -50,6 +55,11 @@ const { hasImageFailed, markImageFailed } = useImageLoadFailures()
 const photoKey = computed(() => getImageCacheKey('dish-review', props.review.id, props.review.photoUrl, props.review.updatedAt))
 const photoSrc = computed(() => getDisplayImageUrl(props.review.photoUrl, props.review.updatedAt || props.review.id))
 const formattedDate = computed(() => formatReviewDate(props.review.updatedAt))
+const ratingIcon = computed<IconName>(() => {
+  if (props.review.rating === 'like') return 'heart'
+  if (props.review.rating === 'normal') return 'star'
+  return 'edit'
+})
 
 function formatReviewDate (value: string) {
   const date = new Date(value)
@@ -65,25 +75,42 @@ function formatReviewDate (value: string) {
 
 <style lang="scss">
 .review-item {
+  position: relative;
   display: flex;
   min-height: 128rpx;
   align-items: center;
   gap: 18rpx;
-  padding: 20rpx 0;
-  border-bottom: 2rpx solid var(--border);
+  margin-bottom: 18rpx;
+  overflow: hidden;
+  padding: 22rpx 20rpx;
+  border: 2rpx solid var(--border);
+  border-radius: 8rpx 26rpx 22rpx 8rpx;
+  background: rgba(254, 250, 247, 0.94);
+  box-shadow: 3rpx 4rpx 0 rgba(224, 174, 187, 0.16);
 }
 
 .review-item:last-child {
-  border-bottom: 0;
+  margin-bottom: 0;
+}
+
+.review-item__petal {
+  position: absolute;
+  top: 8rpx;
+  right: 10rpx;
+  opacity: 0.45;
+  pointer-events: none;
+  transform: rotate(18deg);
 }
 
 .review-item__photo {
   width: 116rpx;
   height: 116rpx;
   flex-shrink: 0;
-  border: 2rpx solid var(--border);
-  border-radius: 8rpx;
+  border: 3rpx solid rgba(255, 255, 255, 0.94);
+  border-radius: 7rpx 24rpx 20rpx 7rpx;
   background: var(--paper-warm);
+  box-shadow: 0 5rpx 12rpx rgba(96, 54, 70, 0.12);
+  transform: rotate(-1deg);
 }
 
 .review-item__photo--empty {
@@ -94,6 +121,8 @@ function formatReviewDate (value: string) {
 }
 
 .review-item__body {
+  position: relative;
+  z-index: 2;
   flex: 1;
   min-width: 0;
 }
@@ -108,9 +137,13 @@ function formatReviewDate (value: string) {
 }
 
 .review-item__rating {
-  padding: 4rpx 14rpx;
+  display: inline-flex;
+  align-items: center;
+  gap: 5rpx;
+  padding: 4rpx 12rpx;
+  border: 2rpx dashed rgba(224, 174, 187, 0.62);
   border-radius: 6rpx 20rpx 20rpx 6rpx;
-  background: var(--primary-bg);
+  background: rgba(255, 240, 244, 0.7);
   color: var(--primary-strong);
   font-weight: 700;
 }

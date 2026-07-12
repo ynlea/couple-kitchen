@@ -42,6 +42,13 @@
         'dish-detail/index',
         'dish-reviews/index'
       ]
+    },
+    {
+      root: 'pages-orders',
+      pages: [
+        'order-detail/index',
+        'order-review/index'
+      ]
     }
   ],
   window: {
