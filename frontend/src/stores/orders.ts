@@ -1,7 +1,5 @@
-import Taro from '@tarojs/taro'
 import { defineStore } from 'pinia'
 import { computed, ref } from 'vue'
-import { ORDERS_STORAGE_KEY } from '../constants/storage'
 import {
   advanceOrder as advanceOrderRequest,
   cancelOrder as cancelOrderRequest,
@@ -13,60 +11,14 @@ import { useAuthStore } from './auth'
 import { useDishReviewStore } from './dish-reviews'
 import type { CartItem } from './cart'
 import type { DishReview } from '../types/dish-review'
-import { isDishReview } from '../types/dish-review'
 import type {
   KitchenStatus,
   RuntimeOrder,
-  RuntimeOrderItem,
   RuntimeOrderStatus
 } from '../types/order'
 import type { OrderResponse } from '../services/orders'
 
-const STATUS_FLOW: RuntimeOrderStatus[] = ['pending', 'cooking', 'done', 'cancelled']
 const TERMINAL_STATUSES: RuntimeOrderStatus[] = ['done', 'cancelled']
-
-function isRuntimeOrderItem (value: unknown): value is RuntimeOrderItem {
-  if (!value || typeof value !== 'object') return false
-
-  const item = value as Partial<RuntimeOrderItem>
-  return typeof item.id === 'string' &&
-    typeof item.dishId === 'string' &&
-    typeof item.name === 'string' &&
-    (typeof item.imageUrl === 'undefined' || typeof item.imageUrl === 'string') &&
-    typeof item.quantity === 'number' &&
-    item.quantity > 0 &&
-    (typeof item.unitPrice === 'undefined' || typeof item.unitPrice === 'number') &&
-    (typeof item.review === 'undefined' || item.review === null || isDishReview(item.review))
-}
-
-function isRuntimeOrderStatus (status: unknown): status is RuntimeOrderStatus {
-  return STATUS_FLOW.includes(status as RuntimeOrderStatus)
-}
-
-function isRuntimeOrder (value: unknown): value is RuntimeOrder {
-  if (!value || typeof value !== 'object') return false
-
-  const order = value as Partial<RuntimeOrder>
-  return typeof order.id === 'string' &&
-    typeof order.createdAt === 'string' &&
-    typeof order.submittedAt === 'string' &&
-    typeof order.mealLabel === 'string' &&
-    isRuntimeOrderStatus(order.status) &&
-    Array.isArray(order.items) &&
-    order.items.every(isRuntimeOrderItem) &&
-    typeof order.totalPrice === 'number'
-}
-
-function getInitialOrders (): RuntimeOrder[] {
-  try {
-    const stored = Taro.getStorageSync(ORDERS_STORAGE_KEY) as unknown
-    if (!Array.isArray(stored)) return []
-    return stored.filter(isRuntimeOrder)
-  } catch (error) {
-    console.warn('Failed to read orders.', error)
-    return []
-  }
-}
 
 function toCreateOrderItems (cartItems: CartItem[]) {
   return cartItems.map(item => ({
@@ -99,7 +51,7 @@ function toRuntimeOrder (order: OrderResponse): RuntimeOrder {
 }
 
 export const useOrderStore = defineStore('orders', () => {
-  const orders = ref<RuntimeOrder[]>(getInitialOrders())
+  const orders = ref<RuntimeOrder[]>([])
   const isLoading = ref(false)
   const isSubmitting = ref(false)
   const lastError = ref<string | null>(null)
@@ -133,7 +85,6 @@ export const useOrderStore = defineStore('orders', () => {
       const response = await listOrders(token, { scope: 'all' })
       orders.value = response.map(toRuntimeOrder)
       syncDishReviews()
-      persistOrders()
     } catch (error) {
       lastError.value = getErrorMessage(error)
       throw error
@@ -213,7 +164,6 @@ export const useOrderStore = defineStore('orders', () => {
       orders.value = [nextOrder, ...orders.value]
     }
 
-    persistOrders()
     syncDishReviews()
   }
 
@@ -234,12 +184,7 @@ export const useOrderStore = defineStore('orders', () => {
       }
     })
 
-    persistOrders()
     syncDishReviews()
-  }
-
-  function persistOrders () {
-    Taro.setStorageSync(ORDERS_STORAGE_KEY, orders.value)
   }
 
   function syncDishReviews () {
