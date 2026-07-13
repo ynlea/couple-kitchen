@@ -1,29 +1,47 @@
 <template>
   <page-shell show-back back-title="小事备忘录">
+    <template #headerAction>
+      <button class="notes-header-add" aria-label="记下一件小事" @tap="openEditor(null)">
+        <line-icon name="plus" size="46rpx" />
+      </button>
+    </template>
+
     <view class="notes-page">
       <view class="notes-heading">
-        <line-icon name="note" size="94rpx" />
-        <view>
-          <text class="eyebrow">LITTLE THINGS</text>
-          <text class="title">记住关于你的事</text>
-          <text class="desc">喜欢的味道、重要尺寸，也可以藏一份惊喜</text>
+        <line-icon name="note" size="96rpx" />
+        <view class="notes-heading__copy">
+          <text class="notes-heading__eyebrow">LITTLE THINGS</text>
+          <text class="notes-heading__title">记住关于你的事</text>
+          <text class="notes-heading__desc">喜欢的味道、重要尺寸，也可以藏一份惊喜</text>
         </view>
-        <line-icon class="heading-petal" name="sakura-petal" size="42rpx" />
+        <line-icon class="notes-heading__petal" name="sakura-petal" size="42rpx" />
       </view>
 
       <view class="notes-toolbar journal-card">
         <view class="washi-strip" />
+        <line-icon class="notes-toolbar__tape" name="journal-tape" size="96rpx" />
         <view class="notes-search">
-          <line-icon name="search" size="36rpx" />
-          <input v-model="search" placeholder="搜索备忘" confirm-type="search" @confirm="load" />
+          <line-icon name="search" size="34rpx" />
+          <input
+            v-model="search"
+            class="notes-search__input"
+            placeholder="搜索备忘"
+            confirm-type="search"
+            @confirm="load"
+          />
         </view>
-        <scroll-view :scroll-x="true" class="category-scroll">
-          <view class="category-row">
-            <button :class="['category', { active: !category }]" @tap="selectCategory(null)">全部</button>
+        <scroll-view class="notes-filters" :scroll-x="true">
+          <view class="notes-filters__row">
+            <button
+              :class="['notes-filter', { 'notes-filter--active': !category }]"
+              @tap="selectCategory(null)"
+            >
+              全部
+            </button>
             <button
               v-for="item in COUPLE_NOTE_CATEGORIES"
               :key="item.key"
-              :class="['category', { active: category === item.key }]"
+              :class="['notes-filter', { 'notes-filter--active': category === item.key }]"
               @tap="selectCategory(item.key)"
             >
               {{ item.label }}
@@ -41,7 +59,7 @@
         <view class="washi-strip" />
         <line-icon name="info" size="72rpx" />
         <text>{{ error }}</text>
-        <button @tap="load">重试</button>
+        <view class="state-action" role="button" @tap="load">重试</view>
       </view>
       <view v-else-if="!notes.length" class="state journal-card">
         <view class="washi-strip" />
@@ -49,220 +67,256 @@
         <text class="state-title">还没有写下小事</text>
         <text class="state-desc">下一次注意到 TA 的喜好，就收进这里</text>
       </view>
+
       <view v-else class="notes-wall">
         <view v-if="pinnedNotes.length" class="wall-section">
           <view class="section-head">
-            <line-icon name="heart" size="28rpx" />
+            <line-icon name="journal-tape" size="36rpx" />
             <text>置顶便签</text>
           </view>
           <button
             v-for="(note, index) in pinnedNotes"
             :key="note.id"
-            :class="['note-card', 'journal-card', paperTone(index), { overdue: isOverdue(note) }]"
+            :class="['note-card', 'journal-card', paperTone(index), { overdue: isOverdue(note), tilt: index % 2 === 1 }]"
             @tap="openEditor(note)"
           >
             <view class="washi-strip" />
-            <line-icon class="note-corner" name="sakura-corner" size="88rpx" />
+            <line-icon class="note-card__tape" name="journal-tape" size="92rpx" />
+            <line-icon class="note-card__deco" name="sakura-corner" size="96rpx" />
             <view class="note-meta">
-              <text>{{ categoryLabel(note.category) }}</text>
+              <text class="note-tag">{{ categoryLabel(note.category) }}</text>
               <view class="visibility">
-                <line-icon :name="note.visibility === 'private' ? 'settings' : 'heart'" size="30rpx" />
-                <text>{{ note.visibility === 'private' ? '仅自己可见' : '双方可见' }}</text>
+                <line-icon :name="note.visibility === 'private' ? 'settings' : 'heart'" size="28rpx" />
+                <text>{{ note.visibility === 'private' ? '仅自己' : '双方可见' }}</text>
               </view>
             </view>
             <text class="note-title">{{ note.title }}</text>
             <text class="note-content">{{ note.content }}</text>
             <view class="note-foot">
               <view v-if="hasReminder(note)" :class="['remind-chip', { overdue: isOverdue(note) }]">
-                <line-icon name="clock" size="28rpx" />
+                <line-icon name="clock" size="26rpx" />
                 <text>{{ reminderLabel(note) }}</text>
               </view>
-              <text v-else />
-              <text>{{ note.authorUserId === currentUserId ? '我写的' : 'TA 写的' }}</text>
+              <text v-else class="note-author">{{ note.authorUserId === currentUserId ? '我写的' : 'TA 写的' }}</text>
+              <text v-if="hasReminder(note)" class="note-author">{{ note.authorUserId === currentUserId ? '我写的' : 'TA 写的' }}</text>
             </view>
           </button>
         </view>
 
         <view v-if="regularNotes.length" class="wall-section">
           <view v-if="pinnedNotes.length" class="section-head muted">
-            <line-icon name="note" size="28rpx" />
+            <line-icon name="note" size="32rpx" />
             <text>其他便签</text>
           </view>
           <button
             v-for="(note, index) in regularNotes"
             :key="note.id"
-            :class="['note-card', 'journal-card', paperTone(index + pinnedNotes.length), { overdue: isOverdue(note) }]"
+            :class="['note-card', 'journal-card', paperTone(index + pinnedNotes.length), { overdue: isOverdue(note), tilt: index % 2 === 1 }]"
             @tap="openEditor(note)"
           >
             <view class="washi-strip" />
+            <line-icon
+              class="note-card__deco"
+              :name="index % 2 === 0 ? 'sakura-petal' : 'heart'"
+              size="42rpx"
+            />
             <view class="note-meta">
-              <text>{{ categoryLabel(note.category) }}</text>
+              <text class="note-tag">{{ categoryLabel(note.category) }}</text>
               <view class="visibility">
-                <line-icon :name="note.visibility === 'private' ? 'settings' : 'heart'" size="30rpx" />
-                <text>{{ note.visibility === 'private' ? '仅自己可见' : '双方可见' }}</text>
+                <line-icon :name="note.visibility === 'private' ? 'settings' : 'heart'" size="28rpx" />
+                <text>{{ note.visibility === 'private' ? '仅自己' : '双方可见' }}</text>
               </view>
             </view>
             <text class="note-title">{{ note.title }}</text>
             <text class="note-content">{{ note.content }}</text>
             <view class="note-foot">
               <view v-if="hasReminder(note)" :class="['remind-chip', { overdue: isOverdue(note) }]">
-                <line-icon name="clock" size="28rpx" />
+                <line-icon name="clock" size="26rpx" />
                 <text>{{ reminderLabel(note) }}</text>
               </view>
-              <text v-else />
-              <text>{{ note.authorUserId === currentUserId ? '我写的' : 'TA 写的' }}</text>
+              <text v-else class="note-author">{{ note.authorUserId === currentUserId ? '我写的' : 'TA 写的' }}</text>
+              <text v-if="hasReminder(note)" class="note-author">{{ note.authorUserId === currentUserId ? '我写的' : 'TA 写的' }}</text>
             </view>
           </button>
         </view>
       </view>
-
-      <button class="note-add" @tap="openEditor(null)">
-        <line-icon name="plus" size="38rpx" />
-        <text>记下一件小事</text>
-      </button>
     </view>
 
     <template #floating>
       <view v-if="editorOpen" class="overlay" @tap="closeEditor">
-        <view class="editor journal-card" @tap.stop>
-          <view class="washi-strip" />
-          <view class="editor-head">
-            <text>{{ isPartnerReadonly ? '查看小事' : (editing ? '编辑小事' : '新备忘') }}</text>
-            <button @tap="closeEditor"><line-icon name="close" size="34rpx" /></button>
-          </view>
+        <view class="editor" @tap.stop>
+          <view class="editor-paper">
+            <view class="washi-strip" />
+            <line-icon class="editor-deco" name="sakura-corner" size="122rpx" />
 
-          <text class="field-label">标题</text>
-          <input
-            v-model="form.title"
-            class="field-input"
-            maxlength="80"
-            placeholder="例如：咖啡不要加糖"
-            :disabled="isPartnerReadonly"
-          />
-
-          <text class="field-label">内容</text>
-          <textarea
-            v-model="form.content"
-            class="field-textarea"
-            maxlength="2000"
-            placeholder="把具体的小细节写在这里"
-            :disabled="isPartnerReadonly"
-          />
-
-          <text class="field-label">分类</text>
-          <picker :range="categoryLabels" :value="categoryIndex" :disabled="isPartnerReadonly" @change="changeCategory">
-            <view class="field-input">{{ categoryLabel(form.category) }}</view>
-          </picker>
-
-          <text class="field-label">谁可以看见</text>
-          <view class="visibility-options">
-            <button
-              :class="{ selected: form.visibility === 'shared' }"
-              :disabled="isPartnerReadonly"
-              @tap="setVisibility('shared')"
-            >
-              <line-icon name="heart" size="42rpx" />
-              <text>双方可见</text>
-              <small>适合共同生活线索</small>
-            </button>
-            <button
-              :class="{ selected: form.visibility === 'private' }"
-              :disabled="isPartnerReadonly"
-              @tap="setVisibility('private')"
-            >
-              <line-icon name="settings" size="42rpx" />
-              <text>仅自己可见</text>
-              <small>适合准备惊喜</small>
-            </button>
-          </view>
-
-          <label class="pin-row">
-            <checkbox
-              :checked="form.pinned"
-              color="#d76689"
-              :disabled="isPartnerReadonly"
-              @tap="!isPartnerReadonly && (form.pinned = !form.pinned)"
-            />
-            <text>置顶这张纸条</text>
-          </label>
-
-          <view class="remind-block">
-            <view class="remind-head">
+            <view class="editor-head">
               <view>
-                <text class="field-label tight">提醒</text>
-                <text class="remind-hint">
-                  {{ isPartnerReadonly ? '仅作者可修改提醒' : '可选。仅日期时默认当天 09:00' }}
+                <text class="editor-eyebrow">STICKY NOTE</text>
+                <text class="editor-title">
+                  {{ isPartnerReadonly ? '查看小事' : (editing ? '编辑小事' : '新备忘') }}
                 </text>
               </view>
-              <switch
-                :checked="reminderEnabled"
-                color="#d76689"
-                :disabled="isPartnerReadonly"
-                @change="toggleReminder"
-              />
+              <view class="editor-close" role="button" aria-label="关闭" @tap="closeEditor">
+                <line-icon name="close" size="48rpx" />
+              </view>
+            </view>
+            <view class="editor-divider">
+              <line-icon name="sakura-petal" size="30rpx" />
             </view>
 
-            <view v-if="reminderEnabled" class="remind-fields">
-              <text class="field-label">日期</text>
-              <picker
-                mode="date"
-                :value="form.remindDate || todayKey"
-                :disabled="isPartnerReadonly"
-                @change="changeRemindDate"
-              >
-                <view :class="['field-input', { placeholder: !form.remindDate }]">
-                  {{ form.remindDate || '选择提醒日期' }}
-                </view>
-              </picker>
+            <text class="field-label">标题</text>
+            <input
+              v-model="form.title"
+              class="field-input"
+              maxlength="80"
+              placeholder="例如：咖啡不要加糖"
+              :disabled="isPartnerReadonly"
+            />
 
-              <text class="field-label">时间（可选）</text>
-              <view class="time-row">
-                <picker
-                  mode="time"
-                  :value="form.remindTime || '09:00'"
+            <text class="field-label">内容</text>
+            <textarea
+              v-model="form.content"
+              class="field-textarea"
+              maxlength="2000"
+              placeholder="把具体的小细节写在这里"
+              :disabled="isPartnerReadonly"
+            />
+
+            <text class="field-label">分类</text>
+            <picker
+              :range="categoryLabels"
+              :value="categoryIndex"
+              :disabled="isPartnerReadonly"
+              @change="changeCategory"
+            >
+              <view class="field-input">{{ categoryLabel(form.category) }}</view>
+            </picker>
+
+            <text class="field-label">谁可以看见</text>
+            <view class="choice-grid">
+              <view
+                :class="['choice-card', { active: form.visibility === 'shared' }]"
+                role="button"
+                @tap="!isPartnerReadonly && setVisibility('shared')"
+              >
+                <line-icon name="heart" size="40rpx" />
+                <text class="choice-card__title">双方可见</text>
+                <text class="choice-card__desc">共同生活线索</text>
+              </view>
+              <view
+                :class="['choice-card', { active: form.visibility === 'private' }]"
+                role="button"
+                @tap="!isPartnerReadonly && setVisibility('private')"
+              >
+                <line-icon name="settings" size="40rpx" />
+                <text class="choice-card__title">仅自己可见</text>
+                <text class="choice-card__desc">适合准备惊喜</text>
+              </view>
+            </view>
+
+            <view class="pin-row" role="button" @tap="!isPartnerReadonly && (form.pinned = !form.pinned)">
+              <view :class="['pin-check', { active: form.pinned }]">
+                <line-icon v-if="form.pinned" name="heart" size="26rpx" />
+              </view>
+              <text>置顶这张纸条</text>
+            </view>
+
+            <view class="remind-block">
+              <view class="remind-head">
+                <view>
+                  <text class="remind-title">提醒</text>
+                  <text class="remind-hint">
+                    {{ isPartnerReadonly ? '仅作者可修改提醒' : '可选。仅日期时默认当天 09:00' }}
+                  </text>
+                </view>
+                <switch
+                  :checked="reminderEnabled"
+                  color="#d76689"
                   :disabled="isPartnerReadonly"
-                  @change="changeRemindTime"
-                >
-                  <view :class="['field-input', { placeholder: !form.remindTime }]">
-                    {{ form.remindTime || '默认 09:00' }}
+                  @change="toggleReminder"
+                />
+              </view>
+
+              <view v-if="reminderEnabled" class="remind-fields">
+                <view class="field-grid">
+                  <view>
+                    <text class="field-label">日期</text>
+                    <picker
+                      mode="date"
+                      :value="form.remindDate || todayKey"
+                      :disabled="isPartnerReadonly"
+                      @change="changeRemindDate"
+                    >
+                      <view :class="['field-input', { placeholder: !form.remindDate }]">
+                        {{ form.remindDate || '选择日期' }}
+                      </view>
+                    </picker>
                   </view>
-                </picker>
-                <button
+                  <view>
+                    <text class="field-label">时间</text>
+                    <picker
+                      mode="time"
+                      :value="form.remindTime || '09:00'"
+                      :disabled="isPartnerReadonly"
+                      @change="changeRemindTime"
+                    >
+                      <view :class="['field-input', { placeholder: !form.remindTime }]">
+                        {{ form.remindTime || '默认 09:00' }}
+                      </view>
+                    </picker>
+                  </view>
+                </view>
+                <view
                   v-if="form.remindTime && !isPartnerReadonly"
                   class="clear-time"
+                  role="button"
                   @tap="form.remindTime = null"
                 >
-                  清除时间
-                </button>
-              </view>
+                  清除时间，改用默认 09:00
+                </view>
 
-              <view v-if="form.visibility === 'shared'" class="audience-block">
-                <text class="field-label">提醒谁</text>
-                <view class="segmented">
-                  <view
-                    :class="{ active: form.remindAudience === 'self' }"
-                    @tap="!isPartnerReadonly && (form.remindAudience = 'self')"
-                  >
-                    提醒我
-                  </view>
-                  <view
-                    :class="{ active: form.remindAudience === 'both' }"
-                    @tap="!isPartnerReadonly && (form.remindAudience = 'both')"
-                  >
-                    提醒我们
+                <view v-if="form.visibility === 'shared'" class="audience-block">
+                  <text class="field-label">提醒谁</text>
+                  <view class="segmented">
+                    <view
+                      :class="{ active: form.remindAudience === 'self' }"
+                      role="button"
+                      @tap="!isPartnerReadonly && (form.remindAudience = 'self')"
+                    >
+                      提醒我
+                    </view>
+                    <view
+                      :class="{ active: form.remindAudience === 'both' }"
+                      role="button"
+                      @tap="!isPartnerReadonly && (form.remindAudience = 'both')"
+                    >
+                      提醒我们
+                    </view>
                   </view>
                 </view>
+                <text v-else class="remind-hint private">私密备忘只会提醒你自己</text>
               </view>
-              <text v-else class="remind-hint private">私密备忘只会提醒你自己</text>
             </view>
-          </view>
 
-          <text v-if="editorError" class="editor-error">{{ editorError }}</text>
-          <view class="editor-actions">
-            <button v-if="editing && !isPartnerReadonly" class="delete" @tap="remove">删除</button>
-            <button class="save" :disabled="isPartnerReadonly" @tap="save">
-              {{ isPartnerReadonly ? '只能查看 TA 的备忘' : '保存' }}
-            </button>
+            <text v-if="editorError" class="editor-error">{{ editorError }}</text>
+            <view class="editor-actions">
+              <view
+                v-if="editing && !isPartnerReadonly"
+                class="delete"
+                role="button"
+                @tap="remove"
+              >
+                删除
+              </view>
+              <view
+                class="save"
+                :class="{ disabled: isPartnerReadonly }"
+                role="button"
+                @tap="save"
+              >
+                {{ isPartnerReadonly ? '只能查看 TA 的备忘' : (editing ? '保存修改' : '收进便签') }}
+              </view>
+            </view>
           </view>
         </view>
       </view>
@@ -433,6 +487,7 @@ async function maybeRequestNoteSubscription () {
 }
 
 async function save () {
+  if (isPartnerReadonly.value) return
   if (!form.title.trim() || !form.content.trim()) {
     editorError.value = '请填写标题和内容'
     return
@@ -456,7 +511,7 @@ async function save () {
 }
 
 async function remove () {
-  if (!editing.value) return
+  if (!editing.value || isPartnerReadonly.value) return
   const { confirm } = await Taro.showModal({ title: '删除这张备忘？', content: '删除后无法恢复。' })
   if (!confirm) return
   await deleteCoupleNote(await token(), editing.value.id)
@@ -502,8 +557,22 @@ function message (reason: unknown) {
 <style lang="scss">
 .notes-page {
   min-height: 100%;
-  padding: 12rpx 28rpx calc(132rpx + env(safe-area-inset-bottom));
+  padding: 12rpx 28rpx calc(42rpx + env(safe-area-inset-bottom));
   box-sizing: border-box;
+}
+
+.notes-header-add {
+  display: flex;
+  width: 68rpx;
+  height: 68rpx;
+  align-items: center;
+  justify-content: center;
+  padding: 0;
+  border: 0;
+  border-radius: 18rpx 28rpx 22rpx 16rpx;
+  background: var(--primary-bg);
+  box-shadow: 2rpx 3rpx 0 var(--sakura-shadow);
+  line-height: 1;
 }
 
 .notes-heading {
@@ -514,41 +583,106 @@ function message (reason: unknown) {
   padding: 4rpx 10rpx 20rpx;
 }
 
-.notes-heading > view { min-width: 0; flex: 1; }
-.eyebrow { display: block; color: var(--primary); font-size: 19rpx; font-weight: 700; }
-.title { display: block; color: var(--text); font-size: 38rpx; font-weight: 800; }
-.desc { display: block; margin-top: 4rpx; color: var(--text-secondary); font-size: 22rpx; }
-.heading-petal { position: absolute; right: 0; top: -4rpx; pointer-events: none; }
+.notes-heading__copy {
+  min-width: 0;
+  flex: 1;
+}
+
+.notes-heading__eyebrow {
+  display: block;
+  color: var(--primary);
+  font-size: 19rpx;
+  font-weight: 700;
+  letter-spacing: 0.08em;
+}
+
+.notes-heading__title {
+  display: block;
+  margin-top: 2rpx;
+  color: var(--text);
+  font-size: 38rpx;
+  font-weight: 800;
+}
+
+.notes-heading__desc {
+  display: block;
+  margin-top: 4rpx;
+  color: var(--text-secondary);
+  font-size: 22rpx;
+}
+
+.notes-heading__petal {
+  position: absolute;
+  right: 0;
+  top: -4rpx;
+  pointer-events: none;
+}
 
 .notes-toolbar {
   position: relative;
-  padding: 34rpx 20rpx 12rpx;
+  padding: 34rpx 20rpx 18rpx;
   margin-bottom: 22rpx;
   overflow: hidden;
+}
+
+.notes-toolbar__tape {
+  position: absolute;
+  right: 10rpx;
+  top: 8rpx;
+  opacity: 0.34;
+  pointer-events: none;
 }
 
 .notes-search {
   display: flex;
   align-items: center;
   gap: 12rpx;
-  padding: 14rpx 18rpx;
+  min-height: 76rpx;
+  padding: 0 18rpx;
   border: 2rpx dashed var(--border);
-  border-radius: 8rpx 20rpx 16rpx 10rpx;
+  border-radius: 10rpx 24rpx 18rpx 12rpx;
   background: var(--paper-warm);
+  box-sizing: border-box;
 }
 
-.notes-search input { min-width: 0; flex: 1; font-size: 24rpx; }
-.category-scroll { margin-top: 10rpx; white-space: nowrap; }
-.category-row { display: inline-flex; gap: 6rpx; }
-.category {
-  padding: 11rpx 18rpx;
-  border: 0;
-  border-bottom: 4rpx solid transparent;
-  background: transparent;
+.notes-search__input {
+  min-width: 0;
+  flex: 1;
+  height: 72rpx;
+  font-size: 24rpx;
+}
+
+.notes-filters {
+  margin-top: 14rpx;
+  white-space: nowrap;
+}
+
+.notes-filters__row {
+  display: inline-flex;
+  gap: 10rpx;
+  padding-right: 8rpx;
+}
+
+.notes-filter {
+  flex: 0 0 auto;
+  min-width: 0;
+  height: 60rpx;
+  padding: 0 22rpx;
+  border: 2rpx solid transparent;
+  border-radius: 999rpx;
+  background: rgba(255, 255, 255, 0.55);
   color: var(--text-secondary);
   font-size: 22rpx;
+  line-height: 56rpx;
+  box-shadow: 0 4rpx 0 rgba(155, 65, 95, 0.05);
 }
-.category.active { border-bottom-color: var(--primary); color: var(--primary); font-weight: 700; }
+
+.notes-filter--active {
+  border-color: rgba(215, 102, 137, 0.35);
+  background: var(--primary-bg);
+  color: var(--primary);
+  font-weight: 700;
+}
 
 .state {
   position: relative;
@@ -560,40 +694,104 @@ function message (reason: unknown) {
   color: var(--text-secondary);
   text-align: center;
 }
-.state button { padding: 12rpx 28rpx; border: 0; background: var(--primary); color: #fff; }
-.state-title { color: var(--text); font-size: 28rpx; font-weight: 700; }
-.state-desc { font-size: 22rpx; }
 
-.notes-wall { display: flex; flex-direction: column; gap: 28rpx; }
-.wall-section { display: flex; flex-direction: column; gap: 18rpx; }
+.state-title {
+  color: var(--text);
+  font-size: 28rpx;
+  font-weight: 700;
+}
+
+.state-desc {
+  max-width: 460rpx;
+  font-size: 22rpx;
+  line-height: 1.55;
+}
+
+.state-action {
+  margin-top: 8rpx;
+  padding: 14rpx 34rpx;
+  border-radius: 10rpx 24rpx 18rpx 12rpx;
+  background: var(--primary);
+  box-shadow: 3rpx 5rpx 0 var(--sakura-shadow);
+  color: #fff;
+  font-size: 23rpx;
+  font-weight: 700;
+}
+
+.notes-wall {
+  display: flex;
+  flex-direction: column;
+  gap: 28rpx;
+}
+
+.wall-section {
+  display: flex;
+  flex-direction: column;
+  gap: 18rpx;
+}
+
 .section-head {
   display: flex;
   align-items: center;
   gap: 8rpx;
   padding: 0 8rpx;
-  color: var(--primary);
-  font-size: 22rpx;
+  color: var(--text);
+  font-size: 24rpx;
+  font-weight: 800;
+}
+
+.section-head.muted {
+  color: var(--text-secondary);
   font-weight: 700;
 }
-.section-head.muted { color: var(--text-secondary); }
 
 .note-card {
   position: relative;
   width: 100%;
-  padding: 36rpx 24rpx 20rpx;
+  padding: 34rpx 22rpx 18rpx;
   overflow: hidden;
   color: var(--text);
   text-align: left;
+  box-shadow: 4rpx 8rpx 0 rgba(155, 65, 95, 0.06);
 }
-.note-card.tone-a { background: var(--paper); }
-.note-card.tone-b { background: var(--paper-warm); transform: rotate(.35deg); }
-.note-card.tone-c { background: var(--primary-bg); transform: rotate(-.3deg); }
-.note-card.overdue { box-shadow: inset 0 0 0 2rpx rgba(201, 72, 93, .28); }
-.note-corner {
+
+.note-card.tone-a {
+  background: #fffdf9;
+}
+
+.note-card.tone-b {
+  background: var(--paper-warm);
+}
+
+.note-card.tone-c {
+  background: var(--primary-bg);
+}
+
+.note-card.tilt {
+  transform: rotate(0.35deg);
+}
+
+.note-card.overdue {
+  box-shadow:
+    inset 0 0 0 2rpx rgba(201, 72, 93, 0.24),
+    4rpx 8rpx 0 rgba(155, 65, 95, 0.06);
+}
+
+.note-card__tape {
   position: absolute;
-  right: 8rpx;
-  top: 8rpx;
-  opacity: .35;
+  left: 50%;
+  top: -10rpx;
+  z-index: 2;
+  transform: translateX(-50%) rotate(-4deg);
+  opacity: 0.72;
+  pointer-events: none;
+}
+
+.note-card__deco {
+  position: absolute;
+  right: 10rpx;
+  top: 10rpx;
+  opacity: 0.28;
   pointer-events: none;
 }
 
@@ -603,14 +801,33 @@ function message (reason: unknown) {
   align-items: center;
   justify-content: space-between;
   gap: 12rpx;
+}
+
+.note-tag {
   color: var(--primary);
   font-size: 20rpx;
+  font-weight: 700;
 }
-.visibility { display: flex; align-items: center; gap: 6rpx; color: var(--text-secondary); }
-.note-title { display: block; margin-top: 10rpx; font-size: 29rpx; font-weight: 800; }
+
+.visibility {
+  display: flex;
+  align-items: center;
+  gap: 6rpx;
+  color: var(--text-secondary);
+  font-size: 20rpx;
+}
+
+.note-title {
+  display: block;
+  margin-top: 12rpx;
+  font-size: 30rpx;
+  font-weight: 800;
+  line-height: 1.3;
+}
+
 .note-content {
   display: -webkit-box;
-  margin-top: 7rpx;
+  margin-top: 8rpx;
   overflow: hidden;
   color: var(--text-secondary);
   font-size: 23rpx;
@@ -618,45 +835,35 @@ function message (reason: unknown) {
   -webkit-box-orient: vertical;
   -webkit-line-clamp: 3;
 }
-.note-foot { margin-top: 14rpx; color: var(--text-tertiary); }
-.foot-muted { color: var(--text-tertiary); }
+
+.note-foot {
+  margin-top: 16rpx;
+}
+
+.note-author {
+  flex-shrink: 0;
+  color: var(--text-tertiary);
+  font-size: 20rpx;
+}
 
 .remind-chip {
   display: inline-flex;
+  max-width: 68%;
   align-items: center;
   gap: 6rpx;
-  max-width: 70%;
-  padding: 6rpx 12rpx;
+  padding: 6rpx 14rpx;
+  border: 2rpx solid rgba(215, 102, 137, 0.18);
   border-radius: 999rpx;
-  background: rgba(215, 102, 137, .12);
+  background: rgba(255, 255, 255, 0.7);
   color: var(--primary);
   font-size: 20rpx;
   font-weight: 700;
 }
-.remind-chip.overdue {
-  background: rgba(201, 72, 93, .12);
-  color: #c1485d;
-}
 
-.note-add {
-  position: fixed;
-  z-index: 30;
-  left: 50%;
-  bottom: calc(24rpx + env(safe-area-inset-bottom));
-  display: flex;
-  width: 340rpx;
-  height: 82rpx;
-  align-items: center;
-  justify-content: center;
-  gap: 10rpx;
-  transform: translateX(-50%);
-  border: 0;
-  border-radius: 12rpx 28rpx 22rpx 14rpx;
-  background: var(--primary);
-  box-shadow: 0 10rpx 28rpx rgba(155, 65, 95, .24);
-  color: #fff;
-  font-size: 25rpx;
-  font-weight: 700;
+.remind-chip.overdue {
+  border-color: rgba(201, 72, 93, 0.22);
+  background: rgba(201, 72, 93, 0.1);
+  color: #c1485d;
 }
 
 .overlay {
@@ -665,28 +872,94 @@ function message (reason: unknown) {
   inset: 0;
   display: flex;
   align-items: flex-end;
-  background: rgba(57, 35, 44, .36);
+  background: rgba(57, 35, 44, 0.28);
 }
 
 .editor {
-  position: relative;
   width: 100%;
-  max-height: 88vh;
-  padding: 42rpx 28rpx calc(26rpx + env(safe-area-inset-bottom));
+  max-height: 91vh;
   overflow-y: auto;
-  border-radius: 18rpx 18rpx 0 0;
   box-sizing: border-box;
 }
 
+.editor-paper {
+  position: relative;
+  width: 100%;
+  padding: 42rpx 30rpx calc(30rpx + env(safe-area-inset-bottom));
+  overflow: hidden;
+  border-radius: 22rpx 22rpx 0 0;
+  background: var(--paper);
+  box-shadow: 0 -10rpx 30rpx rgba(57, 35, 44, 0.12);
+  box-sizing: border-box;
+}
+
+.editor-deco {
+  position: absolute;
+  right: -18rpx;
+  top: 10rpx;
+  opacity: 0.22;
+  pointer-events: none;
+}
+
 .editor-head {
+  position: relative;
+  z-index: 1;
   display: flex;
-  align-items: center;
+  min-height: 76rpx;
+  align-items: flex-start;
   justify-content: space-between;
+}
+
+.editor-eyebrow {
+  display: block;
+  color: var(--primary);
+  font-size: 18rpx;
+  font-weight: 700;
+  letter-spacing: 0.08em;
+}
+
+.editor-title {
+  display: block;
+  margin-top: 3rpx;
   color: var(--text);
-  font-size: 31rpx;
+  font-size: 32rpx;
   font-weight: 800;
 }
-.editor-head button { width: 60rpx; height: 60rpx; border: 0; background: transparent; }
+
+.editor-close {
+  position: absolute;
+  z-index: 3;
+  right: -12rpx;
+  top: -16rpx;
+  display: flex;
+  width: 82rpx;
+  height: 82rpx;
+  align-items: center;
+  justify-content: center;
+  padding: 0;
+  border: 0;
+  background: transparent;
+  line-height: 1;
+}
+
+.editor-divider {
+  position: relative;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  margin: 6rpx 0 4rpx;
+}
+
+.editor-divider::before,
+.editor-divider::after {
+  content: '';
+  flex: 1;
+  border-top: 2rpx dashed var(--border);
+}
+
+.editor-divider image {
+  margin: 0 10rpx;
+}
 
 .field-label {
   display: block;
@@ -694,25 +967,54 @@ function message (reason: unknown) {
   color: var(--text-secondary);
   font-size: 22rpx;
   font-weight: 700;
+  line-height: 1.4;
 }
-.field-label.tight { margin-top: 0; margin-bottom: 4rpx; }
 
 .field-input,
 .field-textarea {
   width: 100%;
-  padding: 16rpx 18rpx;
   border: 2rpx solid var(--border);
-  border-radius: 8rpx 18rpx 14rpx 10rpx;
+  border-radius: 10rpx 24rpx 18rpx 12rpx;
   background: var(--paper-warm);
   box-sizing: border-box;
   color: var(--text);
-  font-size: 24rpx;
+  font-size: 25rpx;
 }
-.field-input.placeholder { color: var(--text-tertiary); }
-.field-textarea { min-height: 150rpx; }
 
-.visibility-options { display: grid; grid-template-columns: 1fr 1fr; gap: 12rpx; }
-.visibility-options button {
+.field-input {
+  height: 82rpx;
+  padding: 0 20rpx;
+  line-height: 82rpx;
+}
+
+input.field-input {
+  line-height: normal;
+}
+
+.field-input.placeholder {
+  color: var(--text-tertiary);
+}
+
+.field-textarea {
+  height: 150rpx;
+  min-height: 150rpx;
+  padding: 18rpx 20rpx;
+  line-height: 1.5;
+}
+
+.field-grid {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
+  gap: 14rpx;
+}
+
+.choice-grid {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 12rpx;
+}
+
+.choice-card {
   display: flex;
   min-width: 0;
   flex-direction: column;
@@ -720,86 +1022,186 @@ function message (reason: unknown) {
   gap: 4rpx;
   padding: 18rpx;
   border: 2rpx dashed var(--border);
-  border-radius: 8rpx 18rpx 14rpx 10rpx;
-  background: var(--paper);
+  border-radius: 10rpx 24rpx 18rpx 12rpx;
+  background: var(--paper-warm);
   color: var(--text);
-  text-align: left;
 }
-.visibility-options button.selected { border-color: var(--primary); background: var(--primary-bg); }
-.visibility-options small { color: var(--text-tertiary); font-size: 19rpx; }
+
+.choice-card.active {
+  border-style: solid;
+  border-color: var(--primary);
+  background: var(--primary-bg);
+}
+
+.choice-card__title {
+  font-size: 24rpx;
+  font-weight: 700;
+}
+
+.choice-card__desc {
+  color: var(--text-tertiary);
+  font-size: 19rpx;
+}
 
 .pin-row {
   display: flex;
   align-items: center;
-  gap: 10rpx;
-  margin-top: 18rpx;
+  gap: 12rpx;
+  margin-top: 20rpx;
   color: var(--text-secondary);
   font-size: 23rpx;
 }
 
+.pin-check {
+  display: flex;
+  width: 38rpx;
+  height: 38rpx;
+  align-items: center;
+  justify-content: center;
+  border: 2rpx solid var(--border);
+  border-radius: 10rpx;
+  background: var(--paper-warm);
+  box-sizing: border-box;
+}
+
+.pin-check.active {
+  border-color: var(--primary);
+  background: var(--primary-bg);
+}
+
 .remind-block {
-  margin-top: 20rpx;
+  margin-top: 22rpx;
   padding: 18rpx;
   border: 2rpx dashed var(--border);
-  border-radius: 10rpx 20rpx 16rpx 12rpx;
-  background: var(--paper);
+  border-radius: 12rpx 24rpx 18rpx 14rpx;
+  background: rgba(255, 253, 249, 0.9);
 }
+
 .remind-head {
   display: flex;
   align-items: center;
   justify-content: space-between;
   gap: 12rpx;
 }
+
+.remind-title {
+  display: block;
+  color: var(--text);
+  font-size: 24rpx;
+  font-weight: 800;
+}
+
 .remind-hint {
   display: block;
+  margin-top: 4rpx;
   color: var(--text-tertiary);
   font-size: 20rpx;
+  line-height: 1.4;
 }
-.remind-hint.private { margin-top: 12rpx; }
-.remind-fields { margin-top: 8rpx; }
-.time-row { display: flex; gap: 10rpx; align-items: center; }
-.time-row .field-input { flex: 1; }
+
+.remind-hint.private {
+  margin-top: 12rpx;
+}
+
+.remind-fields {
+  margin-top: 4rpx;
+}
+
 .clear-time {
-  flex: 0 0 auto;
-  height: 72rpx;
-  padding: 0 18rpx;
-  border: 0;
-  border-radius: 8rpx 16rpx 12rpx 8rpx;
-  background: var(--gray-bg);
-  color: var(--text-secondary);
-  font-size: 22rpx;
+  margin-top: 12rpx;
+  color: var(--primary);
+  font-size: 21rpx;
+  font-weight: 700;
 }
-.audience-block { margin-top: 4rpx; }
+
+.audience-block {
+  margin-top: 4rpx;
+}
+
 .segmented {
   display: grid;
+  height: 82rpx;
   grid-template-columns: 1fr 1fr;
-  gap: 10rpx;
-}
-.segmented > view {
-  padding: 16rpx 12rpx;
+  overflow: hidden;
   border: 2rpx solid var(--border);
-  border-radius: 8rpx 16rpx 12rpx 8rpx;
+  border-radius: 10rpx 24rpx 18rpx 12rpx;
+  box-sizing: border-box;
+}
+
+.segmented > view {
+  display: flex;
+  min-width: 0;
+  align-items: center;
+  justify-content: center;
+  padding: 0 8rpx;
   background: var(--paper-warm);
   color: var(--text-secondary);
-  text-align: center;
-  font-size: 23rpx;
+  font-size: 22rpx;
+  line-height: 1;
+  box-sizing: border-box;
 }
+
+.segmented > view + view {
+  border-left: 2rpx dashed var(--border);
+}
+
 .segmented > view.active {
-  border-color: var(--primary);
   background: var(--primary-bg);
   color: var(--primary);
   font-weight: 700;
 }
 
-.editor-error { display: block; margin-top: 12rpx; color: #d94761; font-size: 22rpx; }
-.editor-actions { display: flex; gap: 12rpx; margin-top: 22rpx; }
-.editor-actions button {
-  height: 76rpx;
-  border: 0;
-  border-radius: 8rpx 20rpx 16rpx 10rpx;
-  font-size: 23rpx;
+.editor-error {
+  display: block;
+  margin-top: 14rpx;
+  color: #d94761;
+  font-size: 22rpx;
 }
-.editor-actions .delete { flex: 1; background: var(--gray-bg); color: #c1485d; }
-.editor-actions .save { flex: 2; background: var(--primary); color: #fff; font-weight: 700; }
-.editor-actions .save[disabled] { opacity: .65; }
+
+.editor-actions {
+  display: flex;
+  gap: 12rpx;
+  margin-top: 24rpx;
+}
+
+.editor-actions > view {
+  display: flex;
+  height: 78rpx;
+  align-items: center;
+  justify-content: center;
+  border-radius: 10rpx 24rpx 18rpx 12rpx;
+  font-size: 23rpx;
+  line-height: 1;
+  box-sizing: border-box;
+}
+
+.editor-actions .delete {
+  flex: 1;
+  background: var(--gray-bg);
+  color: #c1485d;
+}
+
+.editor-actions .save {
+  flex: 2;
+  background: var(--primary);
+  box-shadow: 3rpx 5rpx 0 var(--sakura-shadow);
+  color: #fff;
+  font-weight: 700;
+}
+
+.editor-actions .save.disabled {
+  opacity: 0.65;
+}
+
+@media (max-width: 360px) {
+  .notes-page {
+    padding-right: 24rpx;
+    padding-left: 24rpx;
+  }
+
+  .editor-paper {
+    padding-right: 24rpx;
+    padding-left: 24rpx;
+  }
+}
 </style>
