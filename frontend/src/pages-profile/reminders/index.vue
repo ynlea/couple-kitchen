@@ -3,7 +3,7 @@
     <view class="reminder-page">
       <view class="reminder-heading">
         <view class="reminder-heading__icon">
-          <line-icon name="calendar-date" size="86rpx" />
+          <line-icon name="wechat-reminder-bell" size="86rpx" />
         </view>
         <view class="reminder-heading__copy">
           <text class="reminder-heading__eyebrow">REMINDERS</text>
@@ -15,7 +15,7 @@
 
       <view v-if="isLoading && !preference" class="reminder-state journal-card">
         <view class="washi-strip" />
-        <line-icon name="calendar-date" size="82rpx" />
+        <line-icon name="wechat-reminder-bell" size="82rpx" />
         <text>正在整理提醒簿</text>
       </view>
 
@@ -88,7 +88,7 @@
 
           <view class="rule-group">
             <view class="rule-group__head">
-              <line-icon name="medicine-calculator" size="40rpx" />
+              <line-icon name="medicine-restock-reminder" size="40rpx" />
               <text>补药</text>
             </view>
             <view class="rule-chips">
