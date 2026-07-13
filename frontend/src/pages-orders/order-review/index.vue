@@ -167,6 +167,7 @@ import { useOrderStore } from '../../stores/orders'
 import type { DishReview, DishReviewRating } from '../../types/dish-review'
 import type { RuntimeOrder, RuntimeOrderItem } from '../../types/order'
 import { ensureMainPageAccess } from '../../utils/auth-routing'
+import { pickAndCropImages } from '../../utils/image-picker'
 import { getDisplayImageUrl, getImageCacheKey } from '../../utils/image-url'
 
 interface OrderReviewDraft {
@@ -284,21 +285,27 @@ function createDraft (item: RuntimeOrderItem, review: DishReview | null): OrderR
   }
 }
 
-function choosePhoto () {
+async function choosePhoto () {
   if (!draft.value || isBusy.value) return
-  Taro.chooseImage({
-    count: 1,
-    sizeType: ['compressed'],
-    sourceType: ['album', 'camera']
-  }).then(result => {
-    const filePath = result.tempFilePaths[0]
+
+  try {
+    const paths = await pickAndCropImages({
+      count: 1,
+      cropScale: '4:3',
+      sizeType: ['compressed'],
+      sourceType: ['album', 'camera']
+    })
+    const filePath = paths[0]
     if (!filePath || !draft.value) return
+
     draft.value.photoPreviewUrl = filePath
     draft.value.photoObjectKey = null
     draft.value.photoChanged = true
     draft.value.dirty = true
     saveError.value = ''
-  }).catch(() => undefined)
+  } catch {
+    // 用户取消选图时保持当前草稿不变。
+  }
 }
 
 function setRating (rating: DishReviewRating) {

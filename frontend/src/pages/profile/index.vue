@@ -98,7 +98,7 @@
           <view class="credential-sheet__head">
             <view class="credential-sheet__heading">
               <text class="credential-sheet__title">编辑资料</text>
-              <text class="credential-sheet__desc">点下方按钮选择微信头像，昵称可单独保存。</text>
+              <text class="credential-sheet__desc">点下方按钮选择头像，昵称可单独保存。</text>
             </view>
             <button class="credential-sheet__close" :disabled="isSavingProfile" @tap="closeProfileEditor">
               <line-icon name="close" size="34rpx" />
@@ -109,10 +109,9 @@
             <view class="profile-editor__avatar-stage">
               <button
                 class="profile-editor__avatar-picker"
-                open-type="chooseAvatar"
                 hover-class="none"
                 :disabled="isSavingProfile"
-                @chooseavatar="onChooseAvatar"
+                @tap="chooseAvatarImage"
               >
                 <image
                   v-if="profileEditorAvatarPreview"
@@ -123,7 +122,7 @@
                 <view v-else class="profile-editor__avatar">
                   <line-icon name="profile" size="96rpx" />
                 </view>
-                <text class="profile-editor__avatar-btn">选择微信头像</text>
+                <text class="profile-editor__avatar-btn">选择头像</text>
               </button>
             </view>
           </view>
@@ -176,6 +175,7 @@ import { useAuthStore } from '../../stores/auth'
 import { useHouseholdSpaceStore } from '../../stores/household-space'
 import type { HouseholdRole } from '../../types/auth'
 import { ensureMainPageAccess } from '../../utils/auth-routing'
+import { pickAndCropImages } from '../../utils/image-picker'
 import { getDisplayImageUrl } from '../../utils/image-url'
 
 const PROFILE_PROMPT_STORAGE_KEY = 'profile.complete-prompt.dismissed'
@@ -290,40 +290,25 @@ function closeProfileEditor () {
   isProfileEditorOpen.value = false
 }
 
-function onChooseAvatar (event: unknown) {
-  const avatarUrl = extractChooseAvatarUrl(event)
-  if (!avatarUrl) {
-    profileEditorError.value = '未获取到微信头像，请重试'
-    return
+async function chooseAvatarImage () {
+  if (isSavingProfile.value) return
+
+  try {
+    const paths = await pickAndCropImages({
+      count: 1,
+      cropScale: '1:1',
+      sizeType: ['compressed'],
+      sourceType: ['album', 'camera']
+    })
+    const filePath = paths[0]
+    if (!filePath) return
+
+    // 本地临时路径：预览直用，保存时再上传。
+    profileEditorAvatarLocalPath.value = filePath
+    profileEditorError.value = ''
+  } catch {
+    // 用户取消选图时保持当前预览不变。
   }
-
-  // chooseAvatar 返回本地临时路径：预览直用，保存时再上传。
-  profileEditorAvatarLocalPath.value = avatarUrl
-  profileEditorError.value = ''
-}
-
-function extractChooseAvatarUrl (event: unknown) {
-  if (!event || typeof event !== 'object') return ''
-
-  const record = event as {
-    detail?: { avatarUrl?: unknown, avatar_url?: unknown }
-    mpEvent?: { detail?: { avatarUrl?: unknown, avatar_url?: unknown } }
-  }
-
-  const candidates = [
-    record.detail?.avatarUrl,
-    record.detail?.avatar_url,
-    record.mpEvent?.detail?.avatarUrl,
-    record.mpEvent?.detail?.avatar_url
-  ]
-
-  for (const candidate of candidates) {
-    if (typeof candidate === 'string' && candidate.trim()) {
-      return candidate.trim()
-    }
-  }
-
-  return ''
 }
 
 function onNicknameInput (event: { detail?: { value?: string } }) {

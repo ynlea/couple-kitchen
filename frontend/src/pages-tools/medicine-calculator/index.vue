@@ -152,6 +152,7 @@ import { formatQuantity, useMedicineStore } from '../../stores/medicines'
 import type { MedicineView } from '../../stores/medicines'
 import { uploadMedicineImage } from '../../services/uploads'
 import { getDisplayImageUrl } from '../../utils/image-url'
+import { pickAndCropImages } from '../../utils/image-picker'
 import { useAuthStore } from '../../stores/auth'
 import { ensureMainPageAccess } from '../../utils/auth-routing'
 
@@ -276,8 +277,13 @@ function closeForm () {
 
 async function chooseMedicineImage () {
   try {
-    const result = await Taro.chooseImage({ count: 1, sizeType: ['compressed'], sourceType: ['album', 'camera'] })
-    const filePath = result.tempFilePaths?.[0]
+    const paths = await pickAndCropImages({
+      count: 1,
+      cropScale: '1:1',
+      sizeType: ['compressed'],
+      sourceType: ['album', 'camera']
+    })
+    const filePath = paths[0]
     if (filePath) medicineForm.imageLocalPath = filePath
   } catch {
     // User cancellation should leave the current form unchanged.

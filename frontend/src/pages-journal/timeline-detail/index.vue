@@ -140,6 +140,7 @@ import { useAuthStore } from '../../stores/auth'
 import { useJournalEventsStore } from '../../stores/journal-events'
 import type { JournalEvent, JournalReactionType } from '../../types/journal-event'
 import { ensureMainPageAccess } from '../../utils/auth-routing'
+import { pickAndCropImages } from '../../utils/image-picker'
 
 interface DraftPhoto {
   url: string
@@ -222,8 +223,23 @@ function closeEditor () {
 
 async function choosePhotos () {
   const remaining = 6 - draftPhotos.value.length
-  const result = await Taro.chooseMedia({ count: remaining, mediaType: ['image'], sourceType: ['album', 'camera'] })
-  draftPhotos.value.push(...result.tempFiles.map(file => ({ url: file.tempFilePath, localPath: file.tempFilePath, objectKey: null })))
+  if (remaining <= 0) return
+
+  try {
+    const paths = await pickAndCropImages({
+      count: remaining,
+      cropScale: '4:3',
+      sizeType: ['compressed'],
+      sourceType: ['album', 'camera']
+    })
+    draftPhotos.value.push(...paths.map(path => ({
+      url: path,
+      localPath: path,
+      objectKey: null
+    })))
+  } catch {
+    // 用户取消选图时保留已有草稿照片。
+  }
 }
 
 function removePhoto (index: number) {
