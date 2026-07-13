@@ -86,7 +86,8 @@ export class NotificationsService {
     const payloads: Record<NotificationKind, Prisma.InputJsonObject> = {
       anniversary_reminder: { title: '纪念日测试', occurrenceDate: today, offsetDays: 0 },
       health_cycle_reminder: { expectedDate: today, daysUntil: 0, tip: '这是一条经期提醒测试', lastMonthDate: dateKey(previousMonth) },
-      medicine_restock_reminder: { medicineName: '测试药品', remainingQuantity: 1, purchaseQuantity: 1, tip: '这是一条补药提醒测试' }
+      medicine_restock_reminder: { medicineName: '测试药品', remainingQuantity: 1, purchaseQuantity: 1, tip: '这是一条补药提醒测试' },
+      couple_note_reminder: { title: '备忘提醒测试', remindAt: `${today} 09:00`, tip: '这是一条小事备忘提醒测试' }
     }
     if (!this.templates.isKind(kind)) throw new BadRequestException('Unsupported notification kind.')
     const delivery = await this.enqueueWechat({

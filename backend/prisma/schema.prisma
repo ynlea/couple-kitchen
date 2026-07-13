@@ -64,6 +64,11 @@ enum CoupleNoteVisibility {
   private
 }
 
+enum CoupleNoteRemindAudience {
+  self
+  both
+}
+
 enum AnniversaryRecurrence {
   once
   yearly
@@ -556,22 +561,27 @@ model DateWish {
 }
 
 model CoupleNote {
-  id           String               @id @default(cuid())
-  householdId  String               @map("household_id")
-  authorUserId String               @map("author_user_id")
-  title        String
-  content      String
-  category     String
-  visibility   CoupleNoteVisibility @default(shared)
-  pinned       Boolean              @default(false)
-  deletedAt    DateTime?            @map("deleted_at")
-  household    Household            @relation(fields: [householdId], references: [id], onDelete: Cascade)
-  author       User                 @relation(fields: [authorUserId], references: [id], onDelete: Cascade)
-  createdAt    DateTime             @default(now()) @map("created_at")
-  updatedAt    DateTime             @updatedAt @map("updated_at")
+  id                 String                     @id @default(cuid())
+  householdId        String                     @map("household_id")
+  authorUserId       String                     @map("author_user_id")
+  title              String
+  content            String
+  category           String
+  visibility         CoupleNoteVisibility       @default(shared)
+  pinned             Boolean                    @default(false)
+  remindDate         DateTime?                  @map("remind_date") @db.Date
+  remindTime         String?                    @map("remind_time")
+  remindAudience     CoupleNoteRemindAudience?  @map("remind_audience")
+  reminderNotifiedAt DateTime?                  @map("reminder_notified_at")
+  deletedAt          DateTime?                  @map("deleted_at")
+  household          Household                  @relation(fields: [householdId], references: [id], onDelete: Cascade)
+  author             User                       @relation(fields: [authorUserId], references: [id], onDelete: Cascade)
+  createdAt          DateTime                   @default(now()) @map("created_at")
+  updatedAt          DateTime                   @updatedAt @map("updated_at")
 
   @@index([householdId, visibility, pinned, updatedAt])
   @@index([authorUserId, visibility, updatedAt])
+  @@index([householdId, remindDate])
   @@map("couple_notes")
 }
 

@@ -8,7 +8,7 @@
         <view class="reminder-heading__copy">
           <text class="reminder-heading__eyebrow">REMINDERS</text>
           <text class="reminder-heading__title">微信提醒</text>
-          <text class="reminder-heading__desc">纪念日、经期和补药提醒统一保管</text>
+          <text class="reminder-heading__desc">纪念日、经期、补药和小事备忘提醒统一保管</text>
         </view>
         <line-icon class="reminder-heading__petal" name="sakura-petal" size="46rpx" />
       </view>
@@ -164,7 +164,7 @@ type PresetField = 'anniversaryOffsets' | 'periodStartOffsets' | 'medicineRemain
 const anniversaryOptions = [30, 14, 7, 3, 1, 0]
 const periodOptions = [7, 5, 3, 1, 0]
 const medicineOptions = [14, 7, 5, 3, 1]
-const subscriptionKinds: NotificationKind[] = ['anniversary_reminder', 'health_cycle_reminder', 'medicine_restock_reminder']
+const subscriptionKinds: NotificationKind[] = ['anniversary_reminder', 'health_cycle_reminder', 'medicine_restock_reminder', 'couple_note_reminder']
 
 const authStore = useAuthStore()
 const preference = ref<NotificationPreferencesResponse | null>(null)
@@ -238,15 +238,29 @@ async function changeMasterSwitch (event: { detail?: { value?: boolean } }) {
 
 async function requestSubscriptionGrants (token: string) {
   const configs = await Promise.all(subscriptionKinds.map(kind => getNotificationTemplateConfig(token, kind)))
-  if (configs.some(config => !config.templateId)) {
+  // Missing templates stay skippable so a later-configured kind (e.g. couple notes)
+  // does not block the rest of WeChat reminder onboarding.
+  const configured = configs
+    .map((config, index) => ({ kind: subscriptionKinds[index], templateId: config.templateId }))
+    .filter((item): item is { kind: NotificationKind; templateId: string } => Boolean(item.templateId))
+  if (!configured.length) {
     throw new Error('微信提醒暂时不可用，请稍后再试')
   }
-  const templateIds = configs.map(config => config.templateId as string)
-  const result = await Taro.requestSubscribeMessage({ tmplIds: templateIds })
-  const statuses = subscriptionKinds.map((kind, index) => {
-    const status = mapSubscribeStatus(result[templateIds[index]] as string | undefined)
-    return { kind, status }
-  })
+
+  const statusByKind = new Map<NotificationKind, NotificationSyncStatus>()
+  for (let offset = 0; offset < configured.length; offset += 3) {
+    const batch = configured.slice(offset, offset + 3)
+    const templateIds = batch.map(item => item.templateId)
+    const result = await Taro.requestSubscribeMessage({ tmplIds: templateIds })
+    batch.forEach((item, index) => {
+      statusByKind.set(item.kind, mapSubscribeStatus(result[templateIds[index]] as string | undefined))
+    })
+  }
+
+  const statuses = configured.map(item => ({
+    kind: item.kind,
+    status: statusByKind.get(item.kind) ?? 'rejected' as NotificationSyncStatus
+  }))
   await Promise.all(statuses.map(item => saveNotificationSubscriptionGrant(token, item.kind, item.status === 'accepted' ? 'accepted' : 'rejected')))
   return statuses
 }

@@ -1,6 +1,6 @@
 import { apiRequest } from './http'
 
-export type NotificationKind = 'anniversary_reminder' | 'health_cycle_reminder' | 'medicine_restock_reminder'
+export type NotificationKind = 'anniversary_reminder' | 'health_cycle_reminder' | 'medicine_restock_reminder' | 'couple_note_reminder'
 export type NotificationSyncStatus = 'accepted' | 'rejected' | 'ban' | 'filter'
 export type NotificationWechatStatus = 'ready' | 'partial' | 'depleted' | 'blocked' | 'missing' | 'unknown'
 

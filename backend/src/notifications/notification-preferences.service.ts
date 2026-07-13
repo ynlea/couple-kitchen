@@ -252,8 +252,12 @@ export class NotificationPreferencesService {
   ): Promise<WechatSummary> {
     const snapshot = this.readSyncSnapshot(preference.wechatSyncSnapshot)
     const configs = NOTIFICATION_KINDS.map(kind => this.templates.get(kind))
-    const configuredTemplateIds = configs.map(config => config.templateId).filter((templateId): templateId is string => Boolean(templateId))
-    if (configuredTemplateIds.length !== NOTIFICATION_KINDS.length) {
+    // Only evaluate kinds that currently have a template ID. A later-added kind
+    // without env config must not force the whole WeChat switch into "missing".
+    const configuredTemplateIds = configs
+      .map(config => config.templateId)
+      .filter((templateId): templateId is string => Boolean(templateId))
+    if (configuredTemplateIds.length === 0) {
       return { status: 'missing', hint: '微信提醒暂时不可用，请稍后再试。', keepChoice: snapshot.keepChoice ?? false }
     }
 
@@ -261,7 +265,11 @@ export class NotificationPreferencesService {
       where: { userId, templateId: { in: configuredTemplateIds } }
     })
     const grantsByTemplate = new Map(grants.map(grant => [grant.templateId, grant]))
-    const hasBlockedSync = Object.values(snapshot.templateStatuses ?? {}).some(status => status !== 'accepted')
+    const configuredKinds = configs.filter(config => Boolean(config.templateId)).map(config => config.kind)
+    const relevantSyncStatuses = configuredKinds
+      .map(kind => snapshot.templateStatuses?.[kind])
+      .filter((status): status is NotificationSyncStatus => Boolean(status))
+    const hasBlockedSync = relevantSyncStatuses.some(status => status !== 'accepted')
     const hasRejectedGrant = grants.some(grant => grant.status === SubscriptionGrantStatus.rejected)
     if (hasBlockedSync || hasRejectedGrant) {
       return { status: 'blocked', hint: '微信订阅能力已关闭，请在微信设置中恢复后重新开启。', keepChoice: snapshot.keepChoice ?? false }
@@ -282,7 +290,7 @@ export class NotificationPreferencesService {
     if (acceptedCount > 0) {
       return { status: 'depleted', hint: '微信提醒需要在下次操作时重新确认。', keepChoice: snapshot.keepChoice ?? false }
     }
-    return { status: 'unknown', hint: '开启后会一次请求三类微信提醒授权。', keepChoice: snapshot.keepChoice ?? false }
+    return { status: 'unknown', hint: '开启后会请求可用的微信提醒授权。', keepChoice: snapshot.keepChoice ?? false }
   }
 
   private toRuntimeSettings (preference: NotificationPreference): NotificationPreferenceRuntimeSettings {

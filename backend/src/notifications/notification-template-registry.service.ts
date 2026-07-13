@@ -3,7 +3,8 @@ import { BadRequestException, Injectable } from '@nestjs/common'
 export const NOTIFICATION_KINDS = [
   'anniversary_reminder',
   'health_cycle_reminder',
-  'medicine_restock_reminder'
+  'medicine_restock_reminder',
+  'couple_note_reminder'
 ] as const
 
 export type NotificationKind = typeof NOTIFICATION_KINDS[number]
@@ -51,6 +52,20 @@ const DEFINITIONS: Record<NotificationKind, TemplateDefinition> = {
       number4: value(String(requiredNumber(payload, 'purchaseQuantity'))),
       thing5: value(requiredString(payload, 'tip'), 20)
     })
+  },
+  couple_note_reminder: {
+    envKey: 'WECHAT_COUPLE_NOTE_TEMPLATE_ID',
+    page: '/pages-journal/notes/index',
+    buildData: payload => {
+      const title = requiredString(payload, 'title')
+      const remindAt = requiredString(payload, 'remindAt')
+      const tip = requiredString(payload, 'tip')
+      return {
+        thing1: value(title, 20),
+        time2: value(remindAt),
+        thing3: value(tip, 20)
+      }
+    }
   }
 }
 

@@ -1,13 +1,15 @@
 import { Injectable, OnModuleDestroy, OnModuleInit } from '@nestjs/common'
-import { AnniversaryRecurrence, Prisma } from '@prisma/client'
+import { AnniversaryRecurrence, CoupleNoteRemindAudience, CoupleNoteVisibility, Prisma } from '@prisma/client'
 import { clearInterval, setInterval } from 'node:timers'
-import { addCalendarDays, calendarDayDiff, getDateKeyYear, getLocalDateKey, yearlyOccurrenceKey, zonedDateStartToUtc } from '../common/utils/timezone-date'
+import { addCalendarDays, calendarDayDiff, getDateKeyYear, getLocalDateKey, yearlyOccurrenceKey, zonedDateStartToUtc, zonedDateTimeToUtc } from '../common/utils/timezone-date'
 import { HealthCycleService } from '../health-cycle/health-cycle.service'
 import { JournalEventProjectionService } from '../journal-events/journal-event-projection.service'
 import { NotificationPreferencesService, NotificationPreferenceRuntimeSettings } from '../notifications/notification-preferences.service'
 import { NotificationsService } from '../notifications/notifications.service'
 import { PrismaService } from '../prisma/prisma.service'
 import { ToolboxMedicinesService } from '../toolbox/toolbox-medicines.service'
+
+const DEFAULT_NOTE_REMIND_TIME = '09:00'
 
 type ReminderHousehold = Prisma.HouseholdGetPayload<{
   include: {
@@ -38,6 +40,7 @@ export class AnniversarySchedulerService implements OnModuleInit, OnModuleDestro
       await this.scanAnniversaryReminders(household, today, now, activePreferences)
       await this.scanPeriodReminders(household, today, now, activePreferences)
       await this.scanMedicineReminders(household, now, activePreferences)
+      await this.scanCoupleNoteReminders(household, now, activePreferences)
     }
   }
 
@@ -148,6 +151,88 @@ export class AnniversarySchedulerService implements OnModuleInit, OnModuleDestro
         }
       }
     }
+  }
+
+  private async scanCoupleNoteReminders (
+    household: ReminderHousehold,
+    now: Date,
+    activePreferences: Map<string, NotificationPreferenceRuntimeSettings>
+  ) {
+    if (activePreferences.size === 0) return
+
+    const notes = await this.prisma.coupleNote.findMany({
+      where: {
+        householdId: household.id,
+        deletedAt: null,
+        remindDate: { not: null },
+        reminderNotifiedAt: null
+      },
+      select: {
+        id: true,
+        title: true,
+        authorUserId: true,
+        visibility: true,
+        remindDate: true,
+        remindTime: true,
+        remindAudience: true
+      }
+    })
+
+    for (const note of notes) {
+      if (!note.remindDate) continue
+      const remindDate = note.remindDate.toISOString().slice(0, 10)
+      const remindTime = note.remindTime ?? DEFAULT_NOTE_REMIND_TIME
+      const effectiveAt = zonedDateTimeToUtc(remindDate, remindTime, household.timezone)
+      if (now.getTime() < effectiveAt.getTime()) continue
+
+      const audience = this.resolveNoteAudience(note, household)
+      const eligible = audience.filter(userId => activePreferences.has(userId))
+      // Quiet hours / disabled switch: wait for the next scan. Already-sent users stay safe via dedupe.
+      if (eligible.length === 0) continue
+
+      for (const userId of eligible) {
+        await this.notifications.publish({
+          householdId: household.id,
+          userId,
+          kind: 'couple_note_reminder',
+          sourceType: 'couple_note',
+          sourceId: note.id,
+          dedupeKey: `couple-note:${note.id}:${remindDate}:${remindTime}:${userId}`,
+          payload: {
+            title: note.title,
+            remindAt: `${remindDate} ${remindTime}`,
+            tip: '小事提醒'
+          },
+          scheduledAt: now
+        })
+      }
+
+      // Only freeze the instance once every intended recipient was eligible this hour.
+      if (eligible.length === audience.length) {
+        await this.markNoteNotified(note.id, now)
+      }
+    }
+  }
+
+  private resolveNoteAudience (
+    note: {
+      authorUserId: string
+      visibility: CoupleNoteVisibility
+      remindAudience: CoupleNoteRemindAudience | null
+    },
+    household: ReminderHousehold
+  ) {
+    if (note.visibility === CoupleNoteVisibility.private || note.remindAudience !== CoupleNoteRemindAudience.both) {
+      return [note.authorUserId]
+    }
+    return household.members.map(member => member.userId)
+  }
+
+  private async markNoteNotified (noteId: string, now: Date) {
+    await this.prisma.coupleNote.updateMany({
+      where: { id: noteId, reminderNotifiedAt: null, deletedAt: null },
+      data: { reminderNotifiedAt: now }
+    })
   }
 
   private nextOccurrence (eventKey: string, recurrence: AnniversaryRecurrence, today: string) {

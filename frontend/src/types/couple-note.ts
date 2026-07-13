@@ -1,5 +1,6 @@
 export type CoupleNoteVisibility = 'shared' | 'private'
 export type CoupleNoteCategory = 'food' | 'gift' | 'size' | 'habit' | 'important' | 'other'
+export type CoupleNoteRemindAudience = 'self' | 'both'
 
 export interface CoupleNote {
   id: string
@@ -9,6 +10,11 @@ export interface CoupleNote {
   category: CoupleNoteCategory
   visibility: CoupleNoteVisibility
   pinned: boolean
+  remindDate: string | null
+  remindTime: string | null
+  remindAudience: CoupleNoteRemindAudience | null
+  hasReminder?: boolean
+  reminderOverdue?: boolean
   createdAt: string
   updatedAt: string
 }
@@ -19,6 +25,9 @@ export interface CoupleNoteInput {
   category: CoupleNoteCategory
   visibility: CoupleNoteVisibility
   pinned: boolean
+  remindDate: string | null
+  remindTime: string | null
+  remindAudience: CoupleNoteRemindAudience | null
 }
 
 export const COUPLE_NOTE_CATEGORIES: Array<{ key: CoupleNoteCategory; label: string }> = [

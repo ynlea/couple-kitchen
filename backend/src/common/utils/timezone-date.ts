@@ -20,8 +20,16 @@ export function addCalendarDays (dateKey: string, days: number) {
 }
 
 export function zonedDateStartToUtc (dateKey: string, timezone: string) {
+  return zonedDateTimeToUtc(dateKey, '00:00', timezone)
+}
+
+export function zonedDateTimeToUtc (dateKey: string, time: string, timezone: string) {
   const target = parseKey(dateKey)
-  const targetAsUtc = Date.UTC(target.year, target.month - 1, target.day)
+  const match = /^(\d{2}):(\d{2})$/.exec(time)
+  if (!match) throw new Error(`Invalid time: ${time}`)
+  const hour = Number(match[1])
+  const minute = Number(match[2])
+  const targetAsUtc = Date.UTC(target.year, target.month - 1, target.day, hour, minute, 0)
   let result = new Date(targetAsUtc)
   for (let iteration = 0; iteration < 2; iteration++) {
     const actual = getPartsWithTime(result, timezone)
