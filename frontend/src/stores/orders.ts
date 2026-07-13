@@ -19,6 +19,10 @@ import type {
 } from '../types/order'
 import type { OrderResponse } from '../services/orders'
 import { getMealLabelForDate } from '../utils/order-view'
+import { CACHE_STALE_TIME } from '../constants/cache'
+import { createCachedResource, createKeyedResourceCache } from '../utils/resource-cache'
+import type { EnsureResourceOptions } from '../utils/resource-cache'
+import { registerSessionResource } from '../utils/session-resource-registry'
 
 const TERMINAL_STATUSES: RuntimeOrderStatus[] = ['done', 'cancelled']
 
@@ -53,10 +57,18 @@ function toRuntimeOrder (order: OrderResponse): RuntimeOrder {
 }
 
 export const useOrderStore = defineStore('orders', () => {
+  const ordersResource = createCachedResource<RuntimeOrder[]>({
+    staleTimeMs: CACHE_STALE_TIME.orders,
+    debugKey: 'orders'
+  })
+  const orderDetails = createKeyedResourceCache<string, RuntimeOrder>({
+    staleTimeMs: CACHE_STALE_TIME.detail,
+    debugKey: 'order-detail'
+  }, orderId => orderId)
   const orders = ref<RuntimeOrder[]>([])
-  const isLoading = ref(false)
   const isSubmitting = ref(false)
   const lastError = ref<string | null>(null)
+  const isLoading = computed(() => ordersResource.isLoading.value || ordersResource.isRefreshing.value)
 
   const runtimeOrders = computed(() => orders.value)
   const activeOrders = computed(() => {
@@ -79,28 +91,34 @@ export const useOrderStore = defineStore('orders', () => {
     done: kitchenOrders.value.done.length
   }))
 
-  async function loadOrders () {
-    isLoading.value = true
+  async function loadOrders (options: EnsureResourceOptions = {}) {
     lastError.value = null
     try {
-      const token = await requireAccessToken()
-      const response = await listOrders(token, { scope: 'all' })
-      orders.value = response.map(toRuntimeOrder)
+      await ordersResource.ensure(async () => {
+        const token = await requireAccessToken()
+        const response = await listOrders(token, { scope: 'all' })
+        return response.map(toRuntimeOrder)
+      }, options)
+      orders.value = ordersResource.data.value ?? orders.value
       syncDishReviews()
+      return orders.value
     } catch (error) {
       lastError.value = getErrorMessage(error)
       throw error
-    } finally {
-      isLoading.value = false
     }
   }
 
-  async function loadOrder (orderId: string) {
+  async function loadOrder (orderId: string, options: EnsureResourceOptions = {}) {
     lastError.value = null
     try {
-      const token = await requireAccessToken()
-      const order = toRuntimeOrder(await getOrderRequest(token, orderId))
-      replaceOrder(order)
+      const resource = orderDetails.get(orderId)
+      await resource.ensure(async () => {
+        const token = await requireAccessToken()
+        return toRuntimeOrder(await getOrderRequest(token, orderId))
+      }, options)
+      const order = resource.data.value
+      if (!order) throw new Error('Order is unavailable.')
+      replaceOrder(order, { markListFresh: false })
       return order
     } catch (error) {
       lastError.value = getErrorMessage(error)
@@ -121,7 +139,7 @@ export const useOrderStore = defineStore('orders', () => {
         items: toCreateOrderItems(cartItems)
       })
       const order = toRuntimeOrder(response)
-      replaceOrder(order)
+      replaceOrder(order, { markListFresh: true })
       return order
     } catch (error) {
       lastError.value = getErrorMessage(error)
@@ -136,7 +154,7 @@ export const useOrderStore = defineStore('orders', () => {
     try {
       const token = await requireAccessToken()
       const order = toRuntimeOrder(await updateOrderStatus(token, orderId, status))
-      replaceOrder(order)
+      replaceOrder(order, { markListFresh: true })
       return order
     } catch (error) {
       lastError.value = getErrorMessage(error)
@@ -149,7 +167,7 @@ export const useOrderStore = defineStore('orders', () => {
     try {
       const token = await requireAccessToken()
       const order = toRuntimeOrder(await advanceOrderRequest(token, orderId))
-      replaceOrder(order)
+      replaceOrder(order, { markListFresh: true })
       return order
     } catch (error) {
       lastError.value = getErrorMessage(error)
@@ -162,7 +180,7 @@ export const useOrderStore = defineStore('orders', () => {
     try {
       const token = await requireAccessToken()
       const order = toRuntimeOrder(await cancelOrderRequest(token, orderId))
-      replaceOrder(order)
+      replaceOrder(order, { markListFresh: true })
       return order
     } catch (error) {
       lastError.value = getErrorMessage(error)
@@ -170,7 +188,7 @@ export const useOrderStore = defineStore('orders', () => {
     }
   }
 
-  function replaceOrder (nextOrder: RuntimeOrder) {
+  function replaceOrder (nextOrder: RuntimeOrder, options: { markListFresh: boolean }) {
     const existingIndex = orders.value.findIndex(order => order.id === nextOrder.id)
 
     if (existingIndex >= 0) {
@@ -179,6 +197,8 @@ export const useOrderStore = defineStore('orders', () => {
       orders.value = [nextOrder, ...orders.value]
     }
 
+    ordersResource.set(orders.value, { markFresh: options.markListFresh })
+    orderDetails.set(nextOrder.id, nextOrder)
     syncDishReviews()
   }
 
@@ -199,8 +219,23 @@ export const useOrderStore = defineStore('orders', () => {
       }
     })
 
+    ordersResource.set(orders.value)
+    const detail = orderDetails.get(review.orderId)
+    if (detail.hasData.value) {
+      detail.update(order => ({
+        ...order,
+        items: order.items.map(item => item.id === review.orderItemId ? { ...item, review } : item)
+      }))
+    }
     syncDishReviews()
   }
+
+  registerSessionResource(() => {
+    ordersResource.clear()
+    orderDetails.clear()
+    orders.value = []
+    lastError.value = null
+  })
 
   function syncDishReviews () {
     useDishReviewStore().syncReviewsFromOrders(orders.value)

@@ -12,12 +12,24 @@ import type {
   HouseholdSpaceSummary
 } from '../services/profile'
 import { useAuthStore } from './auth'
+import { CACHE_STALE_TIME } from '../constants/cache'
+import { createCachedResource } from '../utils/resource-cache'
+import type { EnsureResourceOptions } from '../utils/resource-cache'
+import { registerSessionResource } from '../utils/session-resource-registry'
 
 export const useHouseholdSpaceStore = defineStore('householdSpace', () => {
+  const spaceResource = createCachedResource<HouseholdSpaceSummary>({
+    staleTimeMs: CACHE_STALE_TIME.household,
+    debugKey: 'household-space'
+  })
+  const activityResource = createCachedResource<HouseholdActivity>({
+    staleTimeMs: CACHE_STALE_TIME.household,
+    debugKey: 'household-activity'
+  })
   const space = ref<HouseholdSpaceSummary | null>(null)
   const activity = ref<HouseholdActivity | null>(null)
-  const isSpaceLoading = ref(false)
-  const isActivityLoading = ref(false)
+  const isSpaceLoading = computed(() => spaceResource.isLoading.value || spaceResource.isRefreshing.value)
+  const isActivityLoading = computed(() => activityResource.isLoading.value || activityResource.isRefreshing.value)
   const isRefreshingInviteCode = ref(false)
   const isSettingAdminCredential = ref(false)
   const isLeavingHousehold = ref(false)
@@ -31,33 +43,27 @@ export const useHouseholdSpaceStore = defineStore('householdSpace', () => {
     )
   })
 
-  async function loadSpace () {
-    isSpaceLoading.value = true
+  async function loadSpace (options: EnsureResourceOptions = {}) {
     spaceError.value = null
     try {
-      const token = await requireAccessToken()
-      space.value = await getHouseholdSpace(token)
+      await spaceResource.ensure(async () => getHouseholdSpace(await requireAccessToken()), options)
+      space.value = spaceResource.data.value ?? space.value
       return space.value
     } catch (error) {
       spaceError.value = getErrorMessage(error)
       throw error
-    } finally {
-      isSpaceLoading.value = false
     }
   }
 
-  async function loadActivity () {
-    isActivityLoading.value = true
+  async function loadActivity (options: EnsureResourceOptions = {}) {
     activityError.value = null
     try {
-      const token = await requireAccessToken()
-      activity.value = await getHouseholdActivity(token)
+      await activityResource.ensure(async () => getHouseholdActivity(await requireAccessToken()), options)
+      activity.value = activityResource.data.value ?? activity.value
       return activity.value
     } catch (error) {
       activityError.value = getErrorMessage(error)
       throw error
-    } finally {
-      isActivityLoading.value = false
     }
   }
 
@@ -80,6 +86,7 @@ export const useHouseholdSpaceStore = defineStore('householdSpace', () => {
             role: household.role
           }
         }
+        spaceResource.set(space.value)
       }
 
       return household
@@ -107,6 +114,7 @@ export const useHouseholdSpaceStore = defineStore('householdSpace', () => {
             hasAdminCredential: true
           }
         }
+        spaceResource.set(space.value)
       }
 
       return response
@@ -136,6 +144,15 @@ export const useHouseholdSpaceStore = defineStore('householdSpace', () => {
       isLeavingHousehold.value = false
     }
   }
+
+  registerSessionResource(() => {
+    spaceResource.clear()
+    activityResource.clear()
+    space.value = null
+    activity.value = null
+    spaceError.value = null
+    activityError.value = null
+  })
 
   async function requireAccessToken () {
     const authStore = useAuthStore()

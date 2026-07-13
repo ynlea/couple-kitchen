@@ -9,12 +9,21 @@ import { useAuthStore } from './auth'
 import type { DishReview, DishReviewInput } from '../types/dish-review'
 import { hasDishReviewContent, isDishReview } from '../types/dish-review'
 import type { RuntimeOrder } from '../types/order'
+import { CACHE_STALE_TIME } from '../constants/cache'
+import { createKeyedResourceCache } from '../utils/resource-cache'
+import type { EnsureResourceOptions } from '../utils/resource-cache'
+import { registerSessionResource } from '../utils/session-resource-registry'
+import { useDishContentStore } from './dish-content'
 
 function compareUpdatedDesc (left: DishReview, right: DishReview) {
   return new Date(right.updatedAt).getTime() - new Date(left.updatedAt).getTime()
 }
 
 export const useDishReviewStore = defineStore('dishReviews', () => {
+  const dishReviewLists = createKeyedResourceCache<string, DishReview[]>({
+    staleTimeMs: CACHE_STALE_TIME.detail,
+    debugKey: 'dish-reviews'
+  }, dishId => dishId)
   const reviews = ref<DishReview[]>([])
   const isLoading = ref(false)
   const isSaving = ref(false)
@@ -55,12 +64,13 @@ export const useDishReviewStore = defineStore('dishReviews', () => {
     mergeReviews(orderReviews)
   }
 
-  async function loadReviewsForDish (dishId: string) {
+  async function loadReviewsForDish (dishId: string, options: EnsureResourceOptions = {}) {
     isLoading.value = true
     lastError.value = null
     try {
-      const token = await requireAccessToken()
-      const response = await listDishReviewsForDish(token, dishId)
+      const resource = dishReviewLists.get(dishId)
+      await resource.ensure(async () => listDishReviewsForDish(await requireAccessToken(), dishId), options)
+      const response = resource.data.value ?? []
       mergeReviews(response)
       return response
     } catch (error) {
@@ -104,6 +114,8 @@ export const useDishReviewStore = defineStore('dishReviews', () => {
       const token = await requireAccessToken()
       const review = await upsertDishReview(token, payload)
       mergeReview(review)
+      dishReviewLists.invalidate(review.dishId)
+      useDishContentStore().invalidateReviews(review.dishId)
       return review
     } catch (error) {
       lastError.value = getErrorMessage(error)
@@ -126,6 +138,12 @@ export const useDishReviewStore = defineStore('dishReviews', () => {
       reviews.value = [nextReview, ...reviews.value]
     }
   }
+
+  registerSessionResource(() => {
+    dishReviewLists.clear()
+    reviews.value = []
+    lastError.value = null
+  })
 
   async function requireAccessToken () {
     const authStore = useAuthStore()

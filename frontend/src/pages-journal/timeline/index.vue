@@ -25,12 +25,13 @@
               :class="['memory-chip', card.coverUrl ? 'memory-chip--polaroid' : 'memory-chip--note']"
               @tap="openEvent(card.id)"
             >
-              <view v-if="card.coverUrl" class="memory-chip__stage">
+              <view v-if="getCardImageSrc(card)" class="memory-chip__stage">
                 <image
                   class="memory-chip__photo"
-                  :src="card.coverUrl"
+                  :src="getCardImageSrc(card)"
                   mode="aspectFill"
                   :lazy-load="true"
+                  @error="markCardImageFailed(card)"
                 />
               </view>
               <view v-else class="memory-chip__icon">
@@ -66,7 +67,7 @@
         <view class="washi-strip" />
         <line-icon name="info" size="76rpx" />
         <text>{{ journalStore.error }}</text>
-        <button class="timeline-state__action" @tap="journalStore.reload()">重新加载</button>
+        <button class="timeline-state__action" @tap="retryPage">重新加载</button>
       </view>
 
       <view v-else-if="!journalStore.items.length" class="timeline-state journal-card">
@@ -101,13 +102,14 @@
               size="34rpx"
             />
 
-            <view v-if="card.coverUrl" class="polaroid">
+            <view v-if="getCardImageSrc(card)" class="polaroid">
               <view class="polaroid__stage">
                 <image
                   class="polaroid__photo"
-                  :src="card.coverUrl"
+                  :src="getCardImageSrc(card)"
                   mode="aspectFill"
                   :lazy-load="true"
+                  @error="markCardImageFailed(card)"
                 />
                 <text v-if="card.extraCount > 0" class="polaroid__badge">+{{ card.extraCount }}</text>
               </view>
@@ -173,6 +175,7 @@ import type { IconName } from '../../constants/icons'
 import type { JournalEvent, JournalEventFilter, JournalEventKind } from '../../types/journal-event'
 import { JOURNAL_EVENT_FILTERS } from '../../types/journal-event'
 import { ensureMainPageAccess } from '../../utils/auth-routing'
+import { useVariantImage } from '../../hooks/use-variant-image'
 
 interface TimelineCardView {
   id: string
@@ -198,6 +201,7 @@ interface MonthSectionView {
 
 const journalStore = useJournalEventsStore()
 const onThisDay = ref<JournalEvent[]>([])
+const { getSrc: getVariantImageSrc, markFailed: markImageFailed } = useVariantImage('thumbnail')
 
 const monthSections = computed<MonthSectionView[]>(() => {
   const sections: MonthSectionView[] = []
@@ -241,6 +245,13 @@ async function loadPage () {
   }
 }
 
+function retryPage () {
+  void journalStore.reload(journalStore.activeFilter, { force: true })
+  void journalStore.loadOnThisDay({ force: true }).then(result => {
+    onThisDay.value = result
+  }).catch(() => undefined)
+}
+
 function selectFilter (filter: JournalEventFilter) {
   if (journalStore.activeFilter === filter) return
   void journalStore.reload(filter)
@@ -248,6 +259,14 @@ function selectFilter (filter: JournalEventFilter) {
 
 function openEvent (eventId: string) {
   Taro.navigateTo({ url: buildJournalTimelineDetailRoute(eventId) })
+}
+
+function getCardImageSrc (card: TimelineCardView) {
+  return getVariantImageSrc(card.coverUrl, card.id)
+}
+
+function markCardImageFailed (card: TimelineCardView) {
+  markImageFailed(card.coverUrl, card.id)
 }
 
 function toCardView (event: JournalEvent, index: number): TimelineCardView {

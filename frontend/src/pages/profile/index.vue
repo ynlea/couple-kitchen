@@ -10,17 +10,18 @@
       <line-icon class="profile-state__icon" name="info" size="100rpx" />
       <text class="profile-state__title">家庭空间加载失败</text>
       <text class="profile-state__desc">{{ householdSpaceStore.spaceError }}</text>
-      <button class="profile-state__action" @tap="loadSpace">重新加载</button>
+      <button class="profile-state__action" @tap="refreshSpace">重新加载</button>
     </view>
 
     <view v-else-if="space" class="profile-page">
       <view class="profile-hero" @tap="openProfileEditor">
         <view class="profile-hero__avatar-wrap">
           <image
-            v-if="displayUserAvatarUrl"
+            v-if="displayUserAvatarImageSrc"
             class="profile-hero__avatar profile-hero__avatar--image"
-            :src="displayUserAvatarUrl"
+            :src="displayUserAvatarImageSrc"
             mode="aspectFill"
+            @error="markAvatarImageFailed(authStore.user?.avatarUrl, authStore.user?.avatarUrl)"
           />
           <view v-else class="profile-hero__avatar">
             <line-icon name="profile" size="156rpx" />
@@ -88,7 +89,7 @@
       <line-icon class="profile-state__icon" name="info" size="100rpx" />
       <text class="profile-state__title">家庭空间暂不可用</text>
       <text class="profile-state__desc">当前没有拿到家庭空间数据，请重新加载。</text>
-      <button class="profile-state__action" @tap="loadSpace">重新加载</button>
+      <button class="profile-state__action" @tap="refreshSpace">重新加载</button>
     </view>
 
     <template #floating>
@@ -173,15 +174,18 @@ import {
 import { uploadAvatar } from '../../services/uploads'
 import { useAuthStore } from '../../stores/auth'
 import { useHouseholdSpaceStore } from '../../stores/household-space'
+import { useVariantImage } from '../../hooks/use-variant-image'
 import type { HouseholdRole } from '../../types/auth'
 import { ensureMainPageAccess } from '../../utils/auth-routing'
 import { pickAndCropImages } from '../../utils/image-picker'
 import { getDisplayImageUrl } from '../../utils/image-url'
+import { replaceAppRoute, syncCustomTabBar } from '../../utils/navigation'
 
 const PROFILE_PROMPT_STORAGE_KEY = 'profile.complete-prompt.dismissed'
 
 const authStore = useAuthStore()
 const householdSpaceStore = useHouseholdSpaceStore()
+const { getSrc: getVariantAvatarSrc, markFailed: markAvatarImageFailed } = useVariantImage('display')
 const isProfileEditorOpen = ref(false)
 const isSavingProfile = ref(false)
 const profileEditorNickname = ref('')
@@ -200,6 +204,10 @@ const displayUserAvatarUrl = computed(() => {
   const avatarUrl = authStore.user?.avatarUrl
   return getDisplayImageUrl(avatarUrl, avatarUrl)
 })
+const displayUserAvatarImageSrc = computed(() => {
+  const avatarUrl = authStore.user?.avatarUrl
+  return getVariantAvatarSrc(avatarUrl, avatarUrl)
+})
 const profileEditorAvatarPreview = computed(() => {
   if (profileEditorAvatarLocalPath.value) {
     return profileEditorAvatarLocalPath.value
@@ -215,9 +223,8 @@ const canSaveProfile = computed(() => {
 })
 
 useDidShow(() => {
-  if (!space.value) {
-    void loadSpace()
-  }
+  syncCustomTabBar('profile')
+  void loadSpace()
 })
 
 function getRoleLabel (role: HouseholdRole) {
@@ -266,16 +273,20 @@ async function maybePromptProfileCompletion () {
   markProfilePromptDismissed()
 }
 
-async function loadSpace () {
+async function loadSpace (force = false) {
   const allowed = await ensureMainPageAccess()
   if (!allowed) return
 
   try {
-    await householdSpaceStore.loadSpace()
+    await householdSpaceStore.loadSpace({ force })
     void maybePromptProfileCompletion()
   } catch {
     return
   }
+}
+
+function refreshSpace () {
+  void loadSpace(true)
 }
 
 function openProfileEditor () {
@@ -439,7 +450,7 @@ function goToKitchen () {
 
 function handleLogout () {
   authStore.logout()
-  Taro.redirectTo({ url: LOGIN_ROUTE })
+  void replaceAppRoute(LOGIN_ROUTE)
 }
 </script>
 

@@ -48,7 +48,7 @@ export class UploadsController {
     @Req() request: PublicObjectRequest,
     @Res({ passthrough: true }) response: PublicObjectResponse
   ): Promise<StreamableFile> {
-    const object = await this.uploadsService.getPublicObject(
+    const object = await this.uploadsService.getPublicObjectStream(
       this.getPublicObjectKeyFromRequest(request)
     )
 
@@ -61,7 +61,7 @@ export class UploadsController {
       response.set('Content-Length', String(object.size))
     }
 
-    return new StreamableFile(object.buffer)
+    return new StreamableFile(object.stream)
   }
 
   @Post('dish-review-photo')

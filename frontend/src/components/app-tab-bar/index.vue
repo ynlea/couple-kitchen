@@ -17,8 +17,8 @@
 </template>
 
 <script setup lang="ts">
-import Taro from '@tarojs/taro'
 import { PRIMARY_TABS, type PrimaryTabKey } from '../../constants/navigation'
+import { switchPrimaryTab, type PrimaryTabRoute } from '../../utils/navigation'
 import LineIcon from '../line-icon/index.vue'
 
 const props = defineProps<{
@@ -29,7 +29,7 @@ const tabs = PRIMARY_TABS
 
 function navigate (route: string, key: PrimaryTabKey) {
   if (key === props.current) return
-  Taro.redirectTo({ url: route })
+  void switchPrimaryTab(route as PrimaryTabRoute)
 }
 </script>
 

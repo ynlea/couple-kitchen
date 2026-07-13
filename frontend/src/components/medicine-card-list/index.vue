@@ -30,7 +30,7 @@
                 class="mc-card__image-photo"
                 :src="getImageSrc(medicine)"
                 mode="aspectFill"
-                @error="markImageFailed(medicine.id)"
+                @error="markImageFailed(medicine.imageUrl, medicine.updatedAt)"
                 @tap="previewImage(medicine)"
               />
               <line-icon v-else name="medicine-calculator" size="86rpx" deco />
@@ -83,7 +83,7 @@ import Taro from '@tarojs/taro'
 import LineIcon from '../line-icon/index.vue'
 import { formatQuantity } from '../../stores/medicines'
 import type { MedicineView } from '../../stores/medicines'
-import { getDisplayImageUrl } from '../../utils/image-url'
+import { useVariantImage } from '../../hooks/use-variant-image'
 
 const CARD_TONE_COUNT = 4
 
@@ -100,7 +100,7 @@ const emit = defineEmits<{
 }>()
 
 const openMenuId = ref<string | null>(null)
-const failedImageIds = ref(new Set<string>())
+const { getSrc: getVariantImageSrc, markFailed: markImageFailed } = useVariantImage('thumbnail')
 
 function toggleCardMenu (medicineId: string) {
   openMenuId.value = openMenuId.value === medicineId ? null : medicineId
@@ -111,12 +111,8 @@ function closeMenu () {
 }
 
 function getImageSrc (medicine: MedicineView) {
-  if (failedImageIds.value.has(medicine.id) || !medicine.imageUrl) return ''
-  return getDisplayImageUrl(medicine.imageUrl, medicine.updatedAt)
-}
-
-function markImageFailed (medicineId: string) {
-  failedImageIds.value = new Set([...failedImageIds.value, medicineId])
+  if (!medicine.imageUrl) return ''
+  return getVariantImageSrc(medicine.imageUrl, medicine.updatedAt)
 }
 
 function previewImage (medicine: MedicineView) {

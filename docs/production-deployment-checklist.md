@@ -46,6 +46,9 @@ Production checks:
 - `WECHAT_APP_ID` and `WECHAT_APP_SECRET` are real values, not placeholders.
 - `WECHAT_ANNIVERSARY_TEMPLATE_ID` matches the approved mini-program template.
 - `PUBLIC_ASSETS_BASE_URL` can serve uploaded review photos over HTTPS.
+- `PUBLIC_ASSETS_BASE_URL` points to the immutable object-key root; the client
+  uses the same root through `TARO_APP_ASSET_BASE_URL` when assets are served
+  directly instead of through the API fallback.
 - `S3_EXPORT_BUCKET` is a separate private bucket without anonymous read policy.
 
 ## 3. Database And Migrations
@@ -121,6 +124,7 @@ Production builds must provide an HTTPS API URL explicitly:
 
 ```powershell
 $env:TARO_APP_API_BASE_URL='https://api.<your-domain>/api/v1'
+$env:TARO_APP_ASSET_BASE_URL='https://assets.<your-domain>'
 Remove-Item Env:TARO_APP_ALLOW_LOCAL_API_BASE_URL -ErrorAction SilentlyContinue
 Remove-Item Env:TARO_APP_ENABLE_MOCK_LOGIN -ErrorAction SilentlyContinue
 pnpm --dir frontend build:weapp
@@ -129,6 +133,15 @@ powershell -NoProfile -ExecutionPolicy Bypass -File scripts/check-miniapp-releas
 
 The build fails if the API URL is missing, uses `api.example.com`, uses
 localhost, uses a LAN IP, is not HTTPS, or enables local mock login.
+
+The repository build helper accepts the same asset root explicitly:
+
+```powershell
+powershell -NoProfile -ExecutionPolicy Bypass -File scripts/build-miniapp-weapp.ps1 `
+  -ApiBaseUrl 'https://api.<your-domain>/api/v1' `
+  -AssetBaseUrl 'https://assets.<your-domain>' `
+  -TypeCheck -Lint
+```
 
 Local real-device builds are separate and must use:
 
@@ -140,6 +153,31 @@ pnpm --dir frontend build:weapp
 
 Use `TARO_APP_ENABLE_MOCK_LOGIN=true` only for local backend debugging with a
 local API URL and `TARO_APP_ALLOW_LOCAL_API_BASE_URL=true`.
+
+## 7.1 Image Variant Rollout
+
+Deploy the backend before publishing a client that requests image variants.
+New uploads create the original plus deterministic `.thumbnail.webp` and
+`.display.webp` objects. Existing clients continue using the original URL.
+
+Inspect historical work without writing objects:
+
+```bash
+pnpm --dir backend uploads:backfill-variants -- --limit 20 --concurrency 2
+```
+
+After verifying the selected bucket, credentials, prefix, and dry-run counts,
+run a small canary only with explicit production approval:
+
+```bash
+pnpm --dir backend uploads:backfill-variants -- \
+  --execute --prefix households/<household-id>/ --limit 20 --concurrency 2
+```
+
+Rerun the same canary in dry-run mode. Existing variants must be reported as
+skipped. Do not delete originals: old clients, native preview, PDF export, and
+rollback depend on them. A frontend rollback only requires rebuilding without
+`TARO_APP_ASSET_BASE_URL`; the API `/uploads/public/` route remains compatible.
 
 ## 8. Business Regression
 

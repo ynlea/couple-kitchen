@@ -23,7 +23,7 @@
         <view class="washi-strip" />
         <line-icon name="info" size="82rpx" />
         <text>{{ loadError }}</text>
-        <button class="reminder-state__action" @tap="loadPreferences">重新加载</button>
+        <button class="reminder-state__action" @tap="refreshPreferences">重新加载</button>
       </view>
 
       <view v-else-if="preference" class="reminder-content">
@@ -145,6 +145,8 @@ import { computed, ref } from 'vue'
 import Taro from '@tarojs/taro'
 import LineIcon from '../../components/line-icon/index.vue'
 import PageShell from '../../components/page-shell/index.vue'
+import { CACHE_STALE_TIME } from '../../constants/cache'
+import { queryKeys } from '../../constants/query-keys'
 import {
   getNotificationPreferences,
   getNotificationTemplateConfig,
@@ -157,6 +159,7 @@ import {
   type UpdateNotificationPreferencesPayload
 } from '../../services/notifications'
 import { useAuthStore } from '../../stores/auth'
+import { useSessionQueryStore } from '../../stores/session-queries'
 import { ensureMainPageAccess } from '../../utils/auth-routing'
 
 type PresetField = 'anniversaryOffsets' | 'periodStartOffsets' | 'medicineRemainingDays'
@@ -167,7 +170,8 @@ const medicineOptions = [14, 7, 5, 3, 1]
 const subscriptionKinds: NotificationKind[] = ['anniversary_reminder', 'health_cycle_reminder', 'medicine_restock_reminder', 'couple_note_reminder']
 
 const authStore = useAuthStore()
-const preference = ref<NotificationPreferencesResponse | null>(null)
+const queryStore = useSessionQueryStore()
+const preference = ref<NotificationPreferencesResponse | null>(queryStore.peek<NotificationPreferencesResponse>(queryKeys.notificationPreferences()) ?? null)
 const isLoading = ref(false)
 const isSaving = ref(false)
 const loadError = ref('')
@@ -185,18 +189,24 @@ async function getAccessToken () {
   return authStore.accessToken
 }
 
-async function loadPreferences () {
-  isLoading.value = true
+async function loadPreferences (force = false) {
+  const key = queryKeys.notificationPreferences()
+  const cached = queryStore.peek<NotificationPreferencesResponse>(key)
+  if (cached) preference.value = cached
+  isLoading.value = !cached
   loadError.value = ''
   try {
     await ensureMainPageAccess()
-    const token = await getAccessToken()
-    preference.value = await getNotificationPreferences(token)
+    preference.value = await queryStore.ensure(key, CACHE_STALE_TIME.preferences, async () => getNotificationPreferences(await getAccessToken()), { force })
   } catch (error) {
     loadError.value = error instanceof Error ? error.message : '提醒设置加载失败'
   } finally {
     isLoading.value = false
   }
+}
+
+function refreshPreferences () {
+  void loadPreferences(true)
 }
 
 async function savePreference (payload: UpdateNotificationPreferencesPayload) {
@@ -205,6 +215,7 @@ async function savePreference (payload: UpdateNotificationPreferencesPayload) {
   try {
     const token = await getAccessToken()
     preference.value = await updateNotificationPreferences(token, payload)
+    queryStore.set(queryKeys.notificationPreferences(), CACHE_STALE_TIME.preferences, preference.value)
   } catch (error) {
     Taro.showToast({ title: error instanceof Error ? error.message : '保存失败', icon: 'none' })
   } finally {
@@ -226,6 +237,7 @@ async function changeMasterSwitch (event: { detail?: { value?: boolean } }) {
     const { statuses, keepChoice, acceptedCount, skippedPopup } = await ensureSubscriptionsForEnable(token)
     await syncNotificationPreferences(token, { templateStatuses: statuses, keepChoice })
     preference.value = await updateNotificationPreferences(token, { enabled: true })
+    queryStore.set(queryKeys.notificationPreferences(), CACHE_STALE_TIME.preferences, preference.value)
     Taro.showToast({
       title: acceptedCount
         ? (skippedPopup ? '已开启微信提醒' : `已开启 ${acceptedCount} 类提醒`)
@@ -236,7 +248,7 @@ async function changeMasterSwitch (event: { detail?: { value?: boolean } }) {
     Taro.showToast({ title: error instanceof Error ? error.message : '开启失败', icon: 'none' })
   } finally {
     isSaving.value = false
-    await loadPreferences()
+    await loadPreferences(true)
   }
 }
 

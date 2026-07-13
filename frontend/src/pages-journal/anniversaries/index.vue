@@ -17,7 +17,7 @@
       </view>
 
       <view v-if="loading" class="state journal-card"><view class="washi-strip" /><line-icon name="calendar-date" size="72rpx" /><text>正在翻纪念日</text></view>
-      <view v-else-if="error" class="state journal-card"><view class="washi-strip" /><line-icon name="info" size="72rpx" /><text>{{ error }}</text><button @tap="load">重试</button></view>
+      <view v-else-if="error" class="state journal-card"><view class="washi-strip" /><line-icon name="info" size="72rpx" /><text>{{ error }}</text><button @tap="refresh">重试</button></view>
       <view v-else-if="!items.length" class="state journal-card"><view class="washi-strip" /><line-icon name="heart" size="76rpx" /><text class="state-title">还没有纪念日</text><text class="state-desc">从第一次见面、在一起或下一次旅行开始</text></view>
       <view v-else class="ann-list">
         <button
@@ -82,12 +82,16 @@ import Taro, { useDidShow } from '@tarojs/taro'
 import { computed, reactive, ref } from 'vue'
 import LineIcon from '../../components/line-icon/index.vue'
 import PageShell from '../../components/page-shell/index.vue'
+import { CACHE_STALE_TIME } from '../../constants/cache'
+import { queryKeys } from '../../constants/query-keys'
 import { createAnniversary, deleteAnniversary, listAnniversaries, updateAnniversary } from '../../services/anniversaries'
 import { useAuthStore } from '../../stores/auth'
+import { useSessionQueryStore } from '../../stores/session-queries'
 import type { Anniversary, AnniversaryInput } from '../../types/anniversary'
 import { ensureMainPageAccess } from '../../utils/auth-routing'
 
-const items = ref<Anniversary[]>([])
+const queryStore = useSessionQueryStore()
+const items = ref<Anniversary[]>(queryStore.peek<Anniversary[]>(queryKeys.anniversaries()) ?? [])
 const loading = ref(false)
 const error = ref('')
 const editorOpen = ref(false)
@@ -116,18 +120,25 @@ async function token () {
   return auth.accessToken
 }
 
-async function load () {
-  loading.value = true
+async function load (force = false) {
+  const key = queryKeys.anniversaries()
+  const cached = queryStore.peek<Anniversary[]>(key)
+  if (cached) items.value = sortAnniversaries(cached)
+  loading.value = !cached
   error.value = ''
   try {
     if (!await ensureMainPageAccess()) return
-    const anniversaries = await listAnniversaries(await token())
-    items.value = anniversaries.sort((left, right) => countdownRank(left) - countdownRank(right))
+    const anniversaries = await queryStore.ensure(key, CACHE_STALE_TIME.journal, async () => listAnniversaries(await token()), { force })
+    items.value = sortAnniversaries(anniversaries)
   } catch (reason) {
     error.value = message(reason)
   } finally {
     loading.value = false
   }
+}
+
+function refresh () {
+  void load(true)
 }
 
 function openEditor (item: Anniversary | null) {
@@ -162,8 +173,9 @@ async function save () {
     editing.value
       ? await updateAnniversary(await token(), editing.value, form)
       : await createAnniversary(await token(), form)
+    queryStore.invalidate(queryKeys.anniversaries())
     editorOpen.value = false
-    await load()
+    await load(true)
   } catch (reason) {
     editorError.value = message(reason)
   }
@@ -174,8 +186,9 @@ async function remove () {
   const { confirm } = await Taro.showModal({ title: '删除纪念日？', content: '删除后会停止未来提醒。' })
   if (!confirm) return
   await deleteAnniversary(await token(), editing.value)
+  queryStore.invalidate(queryKeys.anniversaries())
   editorOpen.value = false
-  await load()
+  await load(true)
 }
 
 function formatCompactDate (value: string) {
@@ -226,6 +239,10 @@ function rowStateClass (item: Anniversary) {
 
 function countdownRank (item: Anniversary) {
   return isPastOnce(item) ? 1_000_000 + Math.abs(item.daysUntil) : item.daysUntil
+}
+
+function sortAnniversaries (values: Anniversary[]) {
+  return values.slice().sort((left, right) => countdownRank(left) - countdownRank(right))
 }
 
 function message (reason: unknown) {

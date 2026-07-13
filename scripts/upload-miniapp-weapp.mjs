@@ -261,6 +261,7 @@ function listReleaseFiles (distPath) {
 
 function checkReleaseDist (projectPath) {
   const distPath = getDistPath(projectPath)
+  const appConfig = readJson(join(distPath, 'app.json'))
   const forbiddenApi = [
     /api\.example\.com/i,
     /localhost/i,
@@ -298,6 +299,35 @@ function checkReleaseDist (projectPath) {
       'Forbidden mock login fragments found in mini-program dist:\n' +
       mockHits.slice(0, 20).map((file) => `  ${file}`).join('\n')
     )
+  }
+
+  if (appConfig.tabBar?.custom === true) {
+    const customTabBarFiles = [
+      'index.json',
+      'index.js',
+      'index.wxml',
+      'index.wxss'
+    ]
+    const missingFiles = customTabBarFiles.filter((name) => (
+      !existsSync(join(distPath, 'custom-tab-bar', name))
+    ))
+
+    if (missingFiles.length > 0) {
+      throw new Error(
+        'Custom tab bar artifacts are missing from mini-program dist:\n' +
+        missingFiles.map((name) => `  custom-tab-bar/${name}`).join('\n')
+      )
+    }
+
+    const componentConfigPath = join(distPath, 'custom-tab-bar/index.json')
+    const componentConfig = readJson(componentConfigPath)
+    if (componentConfig.component !== true) {
+      throw new Error(
+        'custom-tab-bar/index.json must declare { "component": true }.'
+      )
+    }
+
+    console.log('[ok] Custom tab bar artifacts and component declaration are complete.')
   }
 
   console.log('[ok] Mini-program dist has no placeholder/localhost/LAN API URLs.')

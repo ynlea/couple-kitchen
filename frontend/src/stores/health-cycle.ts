@@ -21,6 +21,7 @@ import type {
   UpsertHealthCycleDailyLogRequest
 } from '../services/health-cycle'
 import { useAuthStore } from './auth'
+import { registerSessionResource } from '../utils/session-resource-registry'
 
 interface LoadCalendarOptions {
   activate?: boolean
@@ -280,6 +281,20 @@ export const useHealthCycleStore = defineStore('health-cycle', () => {
     calendarCache.value = activeKey && activeValue ? { [activeKey]: activeValue } : {}
     calendarCacheOrder = activeKey && activeValue ? [activeKey] : []
   }
+
+  registerSessionResource(() => {
+    calendarCacheVersion += 1
+    calendarRequests.clear()
+    calendarCacheOrder = []
+    calendar.value = null
+    calendarCache.value = {}
+    options.value = null
+    trendSummary.value = null
+    settings.value = null
+    lastCalendarQuery.value = null
+    activeCalendarKey.value = ''
+    lastError.value = null
+  })
 
   function getErrorMessage (error: unknown) {
     return error instanceof Error ? error.message : 'Request failed.'

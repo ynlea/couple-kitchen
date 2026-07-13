@@ -47,7 +47,7 @@
                 <text class="orders-refresh-error__title">刷新失败</text>
                 <text class="orders-refresh-error__desc">当前显示上次加载的订单</text>
               </view>
-              <button class="orders-refresh-error__action" :disabled="isRefreshing" @tap="loadOrders">
+              <button class="orders-refresh-error__action" :disabled="isRefreshing" @tap="refreshOrders">
                 {{ isRefreshing ? '加载中' : '重试' }}
               </button>
             </view>
@@ -62,7 +62,7 @@
               <line-icon name="info" size="74rpx" />
               <text class="orders-state__title">订单加载失败</text>
               <text class="orders-state__desc">网络可能开了小差，请重新加载</text>
-              <button class="orders-state__action" :disabled="isRefreshing" @tap="loadOrders">
+              <button class="orders-state__action" :disabled="isRefreshing" @tap="refreshOrders">
                 {{ isRefreshing ? '加载中' : '重新加载' }}
               </button>
             </view>
@@ -91,17 +91,19 @@
 
 <script setup lang="ts">
 import Taro, { useDidShow } from '@tarojs/taro'
-import { computed, ref } from 'vue'
+import { computed, ref, watch } from 'vue'
 import LineIcon from '../../components/line-icon/index.vue'
 import OrderSummaryItem from '../../components/order-summary-item/index.vue'
 import PageShell from '../../components/page-shell/index.vue'
-import { buildOrderDetailRoute } from '../../constants/navigation'
+import { buildOrderDetailRoute, ORDERS_ROUTE } from '../../constants/navigation'
 import {
   ORDER_LIST_TABS,
   type OrderListTabKey
 } from '../../constants/orders'
 import { useOrderStore } from '../../stores/orders'
+import { usePageSessionStore } from '../../stores/page-session'
 import { ensureMainPageAccess } from '../../utils/auth-routing'
+import { syncCustomTabBar } from '../../utils/navigation'
 import {
   getOrderSearchText,
   getPendingReviewItemCount,
@@ -114,8 +116,10 @@ interface EmptyStateContent {
 }
 
 const orderStore = useOrderStore()
-const searchKeyword = ref('')
-const activeView = ref<OrderListTabKey>('all')
+const pageSessionStore = usePageSessionStore()
+const restoredPageState = pageSessionStore.get(ORDERS_ROUTE)
+const searchKeyword = ref(restoredPageState.search ?? '')
+const activeView = ref<OrderListTabKey>(restoredPageState.filter === 'pending-review' ? 'pending-review' : 'all')
 const requestError = ref(false)
 const isRefreshing = ref(false)
 
@@ -162,10 +166,15 @@ const emptyState = computed<EmptyStateContent | null>(() => {
 })
 
 useDidShow(() => {
+  syncCustomTabBar('orders')
   void loadOrders()
 })
 
-async function loadOrders () {
+watch([searchKeyword, activeView], ([search, filter]) => {
+  pageSessionStore.patch(ORDERS_ROUTE, { search, filter })
+})
+
+async function loadOrders (force = false) {
   if (isRefreshing.value) return
 
   isRefreshing.value = true
@@ -174,12 +183,16 @@ async function loadOrders () {
   try {
     const allowed = await ensureMainPageAccess()
     if (!allowed) return
-    await orderStore.loadOrders()
+    await orderStore.loadOrders({ force })
   } catch {
     requestError.value = true
   } finally {
     isRefreshing.value = false
   }
+}
+
+function refreshOrders () {
+  void loadOrders(true)
 }
 
 function getTabCount (tab: OrderListTabKey) {

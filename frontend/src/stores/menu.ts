@@ -3,6 +3,10 @@ import { computed, ref } from 'vue'
 import { getMenuCategories } from '../services/menu'
 import { useAuthStore } from './auth'
 import type { DishCategory } from '../types/dish'
+import { CACHE_STALE_TIME } from '../constants/cache'
+import { createCachedResource } from '../utils/resource-cache'
+import type { EnsureResourceOptions } from '../utils/resource-cache'
+import { registerSessionResource } from '../utils/session-resource-registry'
 
 function getTodayMenuDate () {
   const today = new Date()
@@ -13,31 +17,43 @@ function getTodayMenuDate () {
 }
 
 export const useMenuStore = defineStore('menu', () => {
+  const menuResource = createCachedResource<DishCategory[]>({
+    staleTimeMs: CACHE_STALE_TIME.menu,
+    debugKey: 'menu'
+  })
   const categories = ref<DishCategory[]>([])
   const date = ref(getTodayMenuDate())
-  const isLoading = ref(false)
   const lastError = ref<string | null>(null)
 
   const hasCategories = computed(() => categories.value.length > 0)
+  const isLoading = computed(() => menuResource.isLoading.value || menuResource.isRefreshing.value)
 
-  async function loadMenu () {
-    isLoading.value = true
+  async function loadMenu (options: EnsureResourceOptions = {}) {
     lastError.value = null
     try {
-      const token = await requireAccessToken()
-      const response = await getMenuCategories(token)
-      categories.value = response
+      await menuResource.ensure(async () => {
+        const token = await requireAccessToken()
+        return getMenuCategories(token)
+      }, options)
+      categories.value = menuResource.data.value ?? categories.value
       date.value = getTodayMenuDate()
       return categories.value
     } catch (error) {
       lastError.value = getErrorMessage(error)
-      categories.value = []
       date.value = getTodayMenuDate()
       throw error
-    } finally {
-      isLoading.value = false
     }
   }
+
+  function invalidateMenu () {
+    menuResource.invalidate()
+  }
+
+  registerSessionResource(() => {
+    menuResource.clear()
+    categories.value = []
+    lastError.value = null
+  })
 
   async function requireAccessToken () {
     const authStore = useAuthStore()
@@ -63,6 +79,7 @@ export const useMenuStore = defineStore('menu', () => {
     isLoading,
     lastError,
     hasCategories,
-    loadMenu
+    loadMenu,
+    invalidateMenu
   }
 })

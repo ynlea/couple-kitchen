@@ -1,6 +1,7 @@
 [CmdletBinding()]
 param(
   [string]$ApiBaseUrl,
+  [string]$AssetBaseUrl,
   [string]$IpAddress,
   [int]$Port = 3000,
   [switch]$Local,
@@ -128,16 +129,23 @@ if ($Local -and -not $IpAddress) {
 }
 
 $previousApiBaseUrl = $env:TARO_APP_API_BASE_URL
+$previousAssetBaseUrl = $env:TARO_APP_ASSET_BASE_URL
 $previousAllowLocalApiBaseUrl = $env:TARO_APP_ALLOW_LOCAL_API_BASE_URL
 $previousEnableMockLogin = $env:TARO_APP_ENABLE_MOCK_LOGIN
 
 try {
   $env:TARO_APP_API_BASE_URL = $ApiBaseUrl
+  if ($AssetBaseUrl) {
+    $env:TARO_APP_ASSET_BASE_URL = $AssetBaseUrl.TrimEnd('/')
+  } else {
+    Remove-Item Env:TARO_APP_ASSET_BASE_URL -ErrorAction SilentlyContinue
+  }
   $env:TARO_APP_ALLOW_LOCAL_API_BASE_URL = if ($NoAllowLocalApiBaseUrl -or -not $isLocalApiBaseUrl) { 'false' } else { 'true' }
   $env:TARO_APP_ENABLE_MOCK_LOGIN = if ($NoMockLogin -or -not $isLocalApiBaseUrl) { 'false' } else { 'true' }
 
   Write-Host 'Mini-program WeApp build'
   Write-Host "  API base URL:              $env:TARO_APP_API_BASE_URL"
+  Write-Host "  Asset base URL:            $env:TARO_APP_ASSET_BASE_URL"
   Write-Host "  Local debug API:           $isLocalApiBaseUrl"
   Write-Host "  Allow local API base URL:  $env:TARO_APP_ALLOW_LOCAL_API_BASE_URL"
   Write-Host "  Enable mock login:         $env:TARO_APP_ENABLE_MOCK_LOGIN"
@@ -167,6 +175,12 @@ try {
     Remove-Item Env:TARO_APP_API_BASE_URL -ErrorAction SilentlyContinue
   } else {
     $env:TARO_APP_API_BASE_URL = $previousApiBaseUrl
+  }
+
+  if ($null -eq $previousAssetBaseUrl) {
+    Remove-Item Env:TARO_APP_ASSET_BASE_URL -ErrorAction SilentlyContinue
+  } else {
+    $env:TARO_APP_ASSET_BASE_URL = $previousAssetBaseUrl
   }
 
   if ($null -eq $previousAllowLocalApiBaseUrl) {

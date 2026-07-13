@@ -12,6 +12,7 @@ import {
 import type { UpdateProfileRequest } from '../services/auth'
 import type { AuthSessionResponse, AuthUserSummary, HouseholdSummary, SessionSummary } from '../types/auth'
 import { isSessionSummary } from '../types/auth'
+import { resetSessionResources } from '../utils/session-resource-registry'
 
 function getStoredToken (): string | null {
   try {
@@ -109,6 +110,7 @@ export const useAuthStore = defineStore('auth', () => {
     isLoading.value = true
     try {
       const currentHousehold = await createHousehold(token, { name: name?.trim() || undefined })
+      resetSessionResources()
       household.value = currentHousehold
       persistSessionSummary()
       return currentHousehold
@@ -124,6 +126,7 @@ export const useAuthStore = defineStore('auth', () => {
       const currentHousehold = await joinHousehold(token, {
         inviteCode: inviteCode.trim().toUpperCase()
       })
+      resetSessionResources()
       household.value = currentHousehold
       persistSessionSummary()
       return currentHousehold
@@ -150,23 +153,31 @@ export const useAuthStore = defineStore('auth', () => {
   }
 
   function setAuthSession (session: AuthSessionResponse) {
+    resetSessionResources()
     accessToken.value = session.accessToken
     Taro.setStorageSync(AUTH_TOKEN_STORAGE_KEY, session.accessToken)
     setSessionSummary(session)
   }
 
   function setSessionSummary (session: SessionSummary) {
+    if (hasSessionIdentityChanged(session)) {
+      resetSessionResources()
+    }
     user.value = session.user
     household.value = session.household
     persistSessionSummary()
   }
 
   function setCurrentHousehold (currentHousehold: HouseholdSummary | null) {
+    if (household.value?.id !== currentHousehold?.id) {
+      resetSessionResources()
+    }
     household.value = currentHousehold
     persistSessionSummary()
   }
 
   function clearSession () {
+    resetSessionResources()
     accessToken.value = null
     user.value = null
     household.value = null
@@ -184,6 +195,10 @@ export const useAuthStore = defineStore('auth', () => {
       user: user.value,
       household: household.value
     })
+  }
+
+  function hasSessionIdentityChanged (session: SessionSummary) {
+    return user.value?.id !== session.user.id || household.value?.id !== session.household?.id
   }
 
   function requireToken () {

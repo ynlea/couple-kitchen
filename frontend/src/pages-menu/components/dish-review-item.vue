@@ -2,14 +2,14 @@
   <view class="review-item" :class="{ 'review-item--photo': Boolean(review.photoUrl) }">
     <line-icon class="review-item__petal" name="sakura-petal" size="34rpx" />
     <image
-      v-if="review.photoUrl && !hasImageFailed(photoKey)"
+      v-if="review.photoUrl && !hasImageFailed(review.photoUrl, photoKey)"
       class="review-item__photo"
       :src="photoSrc"
       mode="aspectFill"
       aria-label="预览评价照片"
       role="button"
       @tap.stop="emit('preview', review)"
-      @error="markImageFailed(photoKey)"
+      @error="markImageFailed(review.photoUrl, photoKey)"
     />
     <view v-else-if="review.photoUrl" class="review-item__photo review-item__photo--empty">
       <line-icon name="note" size="46rpx" />
@@ -38,9 +38,9 @@ import { computed } from 'vue'
 import LineIcon from '../../components/line-icon/index.vue'
 import { DISH_REVIEW_RATING_LABELS } from '../../constants/dish-reviews'
 import type { IconName } from '../../constants/icons'
-import { useImageLoadFailures } from '../../hooks/use-image-load-failures'
+import { useVariantImage } from '../../hooks/use-variant-image'
 import type { DishReview } from '../../types/dish-review'
-import { getDisplayImageUrl, getImageCacheKey } from '../../utils/image-url'
+import { getImageCacheKey } from '../../utils/image-url'
 
 const props = defineProps<{
   review: DishReview
@@ -51,9 +51,9 @@ const emit = defineEmits<{
 }>()
 
 const ratingLabels = DISH_REVIEW_RATING_LABELS
-const { hasImageFailed, markImageFailed } = useImageLoadFailures()
+const { getSrc: getVariantImageSrc, hasFailed: hasImageFailed, markFailed: markImageFailed } = useVariantImage('thumbnail')
 const photoKey = computed(() => getImageCacheKey('dish-review', props.review.id, props.review.photoUrl, props.review.updatedAt))
-const photoSrc = computed(() => getDisplayImageUrl(props.review.photoUrl, props.review.updatedAt || props.review.id))
+const photoSrc = computed(() => getVariantImageSrc(props.review.photoUrl, photoKey.value))
 const formattedDate = computed(() => formatReviewDate(props.review.updatedAt))
 const ratingIcon = computed<IconName>(() => {
   if (props.review.rating === 'like') return 'heart'

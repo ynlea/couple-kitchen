@@ -60,7 +60,7 @@
                 class="purchase-item__photo"
                 :src="getItemImageSrc(item)"
                 mode="aspectFill"
-                @error="markImageFailed(item.id)"
+                @error="markImageFailed(item.imageUrl, item.updatedAt)"
               />
               <line-icon v-else name="medicine-calculator" size="72rpx" deco />
             </view>
@@ -99,7 +99,7 @@ import { MEDICINE_CALCULATOR_ROUTE } from '../../constants/navigation'
 import { formatQuantity, useMedicineStore } from '../../stores/medicines'
 import type { MedicinePurchasePlanItem } from '../../stores/medicines'
 import { ensureMainPageAccess } from '../../utils/auth-routing'
-import { getDisplayImageUrl } from '../../utils/image-url'
+import { useVariantImage } from '../../hooks/use-variant-image'
 
 const canvasWidth = 750
 const CANVAS_PADDING = 36
@@ -110,7 +110,7 @@ const CANVAS_FOOTER = 72
 
 const medicineStore = useMedicineStore()
 const isSavingImage = ref(false)
-const failedImageIds = ref(new Set<string>())
+const { getSrc: getVariantImageSrc, markFailed: markImageFailed } = useVariantImage('thumbnail')
 
 const exportItems = computed(() => {
   const needed = medicineStore.purchasePlanItems.filter(item => item.boxesToBuy > 0)
@@ -141,12 +141,8 @@ function handleTargetDaysInput (event: { detail: { value: string } }) {
 }
 
 function getItemImageSrc (item: MedicinePurchasePlanItem) {
-  if (failedImageIds.value.has(item.id) || !item.imageUrl) return ''
-  return getDisplayImageUrl(item.imageUrl, item.updatedAt)
-}
-
-function markImageFailed (medicineId: string) {
-  failedImageIds.value = new Set([...failedImageIds.value, medicineId])
+  if (!item.imageUrl) return ''
+  return getVariantImageSrc(item.imageUrl, item.updatedAt)
 }
 
 async function savePurchaseListImage () {

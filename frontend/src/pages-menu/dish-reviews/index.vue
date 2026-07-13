@@ -55,7 +55,7 @@
         <line-icon name="info" size="72rpx" />
         <text class="reviews-state__title">评价加载失败</text>
         <text class="reviews-state__desc">{{ initialError }}</text>
-        <button class="reviews-state__action" @tap="reloadCurrentFilter">重试</button>
+        <button class="reviews-state__action" @tap="retryCurrentFilter">重试</button>
       </view>
 
       <view v-else-if="reviews.length === 0" class="reviews-state">
@@ -91,9 +91,7 @@ import PageShell from '../../components/page-shell/index.vue'
 import { DISH_REVIEW_RATING_LABELS } from '../../constants/dish-reviews'
 import type { IconName } from '../../constants/icons'
 import { buildDishDetailRoute, MENU_ROUTE } from '../../constants/navigation'
-import { getDishReviewSummary, listDishReviewPage } from '../../services/dish-reviews'
-import { getMenuDishDetail } from '../../services/menu'
-import { useAuthStore } from '../../stores/auth'
+import { useDishContentStore } from '../../stores/dish-content'
 import type { DishReview, DishReviewRating, DishReviewSummaryCounts } from '../../types/dish-review'
 import { isDishReviewRating } from '../../types/dish-review'
 import { ensureMainPageAccess } from '../../utils/auth-routing'
@@ -109,17 +107,20 @@ const filters: Array<{ value: ReviewFilter, label: string, icon: IconName }> = [
   { value: 'adjust', label: DISH_REVIEW_RATING_LABELS.adjust, icon: 'edit' }
 ]
 
-const authStore = useAuthStore()
+const dishContentStore = useDishContentStore()
 const routeParams = Taro.getCurrentInstance().router?.params
 const dishId = typeof routeParams?.dishId === 'string' ? routeParams.dishId.trim() : ''
 const initialRatingValue = typeof routeParams?.rating === 'string' ? routeParams.rating.trim() : ''
 const activeRating = ref<ReviewFilter>(isDishReviewRating(initialRatingValue) ? initialRatingValue : null)
-const dishName = ref('')
-const summary = ref<DishReviewSummaryCounts | null>(null)
-const reviews = ref<DishReview[]>([])
-const nextCursor = ref<string | null>(null)
-const hasMore = ref(false)
-const isInitialLoading = ref(Boolean(dishId))
+const cachedDish = dishId ? dishContentStore.getCachedDish(dishId) : null
+const cachedSummary = dishId ? dishContentStore.getCachedSummary(dishId, 1) : null
+const cachedPage = dishId ? dishContentStore.getCachedReviewPage(dishId, activeRating.value) : null
+const dishName = ref(cachedDish?.name ?? '')
+const summary = ref<DishReviewSummaryCounts | null>(cachedSummary?.summary ?? null)
+const reviews = ref<DishReview[]>(cachedPage?.items ?? [])
+const nextCursor = ref<string | null>(cachedPage?.nextCursor ?? null)
+const hasMore = ref(cachedPage?.hasMore ?? false)
+const isInitialLoading = ref(Boolean(dishId) && !cachedPage)
 const isLoadingMore = ref(false)
 const initialError = ref('')
 const loadMoreError = ref('')
@@ -159,17 +160,17 @@ async function initializePage () {
 
 async function loadDishIdentity () {
   try {
-    dishName.value = (await getMenuDishDetail(await requireAccessToken(), dishId)).name
+    dishName.value = (await dishContentStore.loadDish(dishId)).name
   } catch {
-    dishName.value = ''
+    if (!dishName.value) dishName.value = ''
   }
 }
 
 async function loadSummary () {
   try {
-    summary.value = (await getDishReviewSummary(await requireAccessToken(), dishId, 1)).summary
+    summary.value = (await dishContentStore.loadSummary(dishId, 1)).summary
   } catch {
-    summary.value = null
+    if (!summary.value) summary.value = null
   }
 }
 
@@ -179,25 +180,25 @@ function selectFilter (rating: ReviewFilter) {
   void reloadCurrentFilter()
 }
 
-async function reloadCurrentFilter () {
+async function reloadCurrentFilter (force = false) {
   const version = ++requestVersion
-  reviews.value = []
-  nextCursor.value = null
-  hasMore.value = false
+  const cached = dishContentStore.getCachedReviewPage(dishId, activeRating.value)
+  if (cached) {
+    applyPage(cached)
+  } else {
+    reviews.value = []
+    nextCursor.value = null
+    hasMore.value = false
+  }
   initialError.value = ''
   loadMoreError.value = ''
   isLoadingMore.value = false
-  isInitialLoading.value = true
+  isInitialLoading.value = !cached
 
   try {
-    const page = await listDishReviewPage(await requireAccessToken(), dishId, {
-      limit: 20,
-      rating: activeRating.value
-    })
+    const page = await dishContentStore.loadReviewPage(dishId, activeRating.value, { force })
     if (version !== requestVersion) return
-    reviews.value = uniqueReviews(page.items)
-    nextCursor.value = page.nextCursor
-    hasMore.value = page.hasMore
+    applyPage(page)
   } catch (error) {
     if (version !== requestVersion) return
     initialError.value = error instanceof Error ? error.message : '评价加载失败'
@@ -214,15 +215,9 @@ async function loadNextPage () {
   loadMoreError.value = ''
 
   try {
-    const page = await listDishReviewPage(await requireAccessToken(), dishId, {
-      limit: 20,
-      cursor,
-      rating: activeRating.value
-    })
+    const page = await dishContentStore.loadNextReviewPage(dishId, activeRating.value, cursor)
     if (version !== requestVersion) return
-    reviews.value = uniqueReviews([...reviews.value, ...page.items])
-    nextCursor.value = page.nextCursor
-    hasMore.value = page.hasMore
+    applyPage(page)
   } catch (error) {
     if (version !== requestVersion) return
     loadMoreError.value = error instanceof Error ? error.message : '继续加载失败'
@@ -240,15 +235,19 @@ function uniqueReviews (items: DishReview[]) {
   })
 }
 
+function applyPage (page: { items: DishReview[]; nextCursor: string | null; hasMore: boolean }) {
+  reviews.value = uniqueReviews(page.items)
+  nextCursor.value = page.nextCursor
+  hasMore.value = page.hasMore
+}
+
+function retryCurrentFilter () {
+  void reloadCurrentFilter(true)
+}
+
 function getFilterCount (rating: ReviewFilter) {
   if (!summary.value) return 0
   return rating ? summary.value[rating] : summary.value.total
-}
-
-async function requireAccessToken () {
-  if (!authStore.accessToken) await authStore.bootstrap()
-  if (!authStore.accessToken) throw new Error('请重新登录后再试')
-  return authStore.accessToken
 }
 
 function previewReviewPhoto (review: DishReview) {

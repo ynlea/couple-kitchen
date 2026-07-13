@@ -6,6 +6,7 @@ import {
 } from '@nestjs/common'
 import {
   CreateBucketCommand,
+  DeleteObjectCommand,
   GetObjectCommand,
   HeadBucketCommand,
   PutBucketPolicyCommand,
@@ -15,9 +16,11 @@ import {
 } from '@aws-sdk/client-s3'
 import { Buffer } from 'buffer'
 import { randomUUID } from 'crypto'
+import { Readable } from 'node:stream'
 import { CurrentSessionService } from '../auth/current-session.service'
 import { PrismaService } from '../prisma/prisma.service'
 import { UploadedObjectResponseDto } from './dto/uploaded-object-response.dto'
+import { generateImageVariants, getVariantObjectKey } from './image-variants'
 
 export interface UploadedReviewPhoto {
   buffer: Buffer
@@ -32,9 +35,16 @@ export interface PublicUploadedObject {
   size: number | undefined
 }
 
+export interface PublicUploadedObjectStream {
+  stream: Readable
+  contentType: string
+  size: number | undefined
+}
+
 const DEFAULT_BUCKET = 'couple-meal'
 const DEFAULT_REGION = 'us-east-1'
 const MAX_UPLOAD_SIZE_BYTES = 5 * 1024 * 1024
+const IMMUTABLE_IMAGE_CACHE_CONTROL = 'public, max-age=31536000, immutable'
 const SUPPORTED_IMAGE_TYPES = new Set([
   'image/jpeg',
   'image/png',
@@ -99,29 +109,12 @@ export class UploadsService {
     const membership = await this.getCurrentMembershipOrThrow(userId)
     this.validateFile(file)
 
-    const objectKey = this.createObjectKey(membership.householdId, file, folder)
-    await this.putObject(objectKey, file)
-
-    const uploadedObject = await this.prisma.uploadedObject.create({
-      data: {
-        householdId: membership.householdId,
-        ownerUserId: userId,
-        bucket: this.bucket,
-        objectKey,
-        contentType: file.mimetype,
-        size: file.size
-      }
+    return this.storeUploadedImage({
+      householdId: membership.householdId,
+      ownerUserId: userId,
+      file,
+      objectKey: this.createObjectKey(membership.householdId, file, folder)
     })
-
-    return {
-      id: uploadedObject.id,
-      bucket: uploadedObject.bucket,
-      objectKey: uploadedObject.objectKey,
-      url: this.getPublicUrl(uploadedObject.objectKey),
-      contentType: uploadedObject.contentType,
-      size: uploadedObject.size,
-      createdAt: uploadedObject.createdAt.toISOString()
-    }
   }
 
   async uploadDishImageForAdmin (
@@ -130,29 +123,12 @@ export class UploadsService {
   ): Promise<UploadedObjectResponseDto> {
     this.validateFile(file)
 
-    const objectKey = this.createObjectKey(householdId, file, 'dish-images')
-    await this.putObject(objectKey, file)
-
-    const uploadedObject = await this.prisma.uploadedObject.create({
-      data: {
-        householdId,
-        ownerUserId: null,
-        bucket: this.bucket,
-        objectKey,
-        contentType: file.mimetype,
-        size: file.size
-      }
+    return this.storeUploadedImage({
+      householdId,
+      ownerUserId: null,
+      file,
+      objectKey: this.createObjectKey(householdId, file, 'dish-images')
     })
-
-    return {
-      id: uploadedObject.id,
-      bucket: uploadedObject.bucket,
-      objectKey: uploadedObject.objectKey,
-      url: this.getPublicUrl(uploadedObject.objectKey),
-      contentType: uploadedObject.contentType,
-      size: uploadedObject.size,
-      createdAt: uploadedObject.createdAt.toISOString()
-    }
   }
 
   getBucketName () {
@@ -193,6 +169,34 @@ export class UploadsService {
     }
   }
 
+  async getPublicObjectStream (objectKey: string): Promise<PublicUploadedObjectStream> {
+    const normalizedKey = this.normalizePublicObjectKey(objectKey)
+
+    try {
+      const object = await this.s3Client.send(new GetObjectCommand({
+        Bucket: this.bucket,
+        Key: normalizedKey
+      }))
+      const body = object.Body as AsyncIterable<Uint8Array> | undefined
+
+      if (!body || typeof body[Symbol.asyncIterator] !== 'function') {
+        throw new InternalServerErrorException('Uploaded object stream is unavailable.')
+      }
+
+      return {
+        stream: Readable.from(body),
+        contentType: object.ContentType ?? 'application/octet-stream',
+        size: object.ContentLength
+      }
+    } catch (error) {
+      if (this.isMissingObjectError(error)) {
+        throw new NotFoundException('Uploaded object not found.')
+      }
+
+      throw error
+    }
+  }
+
   async findScopedObject (householdId: string, objectKey: string) {
     return this.prisma.uploadedObject.findFirst({
       where: {
@@ -211,6 +215,73 @@ export class UploadsService {
     }
 
     return membership
+  }
+
+  private async storeUploadedImage (input: {
+    householdId: string
+    ownerUserId: string | null
+    file: UploadedReviewPhoto
+    objectKey: string
+  }): Promise<UploadedObjectResponseDto> {
+    let variantObjects
+    try {
+      variantObjects = await generateImageVariants(input.file.buffer)
+    } catch {
+      throw new BadRequestException('Uploaded image could not be decoded.')
+    }
+    const objectKeys = [
+      input.objectKey,
+      ...variantObjects.map(item => getVariantObjectKey(input.objectKey, item.variant))
+    ]
+
+    try {
+      await this.putObject(input.objectKey, input.file)
+      for (const variant of variantObjects) {
+        await this.putObject(getVariantObjectKey(input.objectKey, variant.variant), {
+          buffer: variant.buffer,
+          mimetype: variant.contentType,
+          originalname: `${input.file.originalname}.${variant.variant}.webp`,
+          size: variant.buffer.length
+        })
+      }
+
+      const uploadedObject = await this.prisma.uploadedObject.create({
+        data: {
+          householdId: input.householdId,
+          ownerUserId: input.ownerUserId,
+          bucket: this.bucket,
+          objectKey: input.objectKey,
+          contentType: input.file.mimetype,
+          size: input.file.size
+        }
+      })
+
+      return {
+        id: uploadedObject.id,
+        bucket: uploadedObject.bucket,
+        objectKey: uploadedObject.objectKey,
+        url: this.getPublicUrl(uploadedObject.objectKey),
+        contentType: uploadedObject.contentType,
+        size: uploadedObject.size,
+        createdAt: uploadedObject.createdAt.toISOString()
+      }
+    } catch (error) {
+      await this.deleteObjectsBestEffort(objectKeys)
+      throw error
+    }
+  }
+
+  private async deleteObjectsBestEffort (objectKeys: string[]) {
+    await Promise.all(objectKeys.map(async objectKey => {
+      try {
+        await this.s3Client.send(new DeleteObjectCommand({
+          Bucket: this.bucket,
+          Key: objectKey
+        }))
+      } catch {
+        return
+      }
+    }))
   }
 
   private validateFile (file: UploadedReviewPhoto | undefined): asserts file is UploadedReviewPhoto {
@@ -272,6 +343,7 @@ export class UploadsService {
       Key: objectKey,
       Body: file.buffer,
       ContentType: file.mimetype,
+      CacheControl: IMMUTABLE_IMAGE_CACHE_CONTROL,
       ACL: 'public-read' as const
     }
 
@@ -283,7 +355,8 @@ export class UploadsService {
           Bucket: input.Bucket,
           Key: input.Key,
           Body: input.Body,
-          ContentType: input.ContentType
+          ContentType: input.ContentType,
+          CacheControl: IMMUTABLE_IMAGE_CACHE_CONTROL
         }))
         return
       }

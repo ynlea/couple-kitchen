@@ -64,6 +64,19 @@
       ]
     }
   ],
+  tabBar: {
+    custom: true,
+    color: '#8b6b73',
+    selectedColor: '#df6f91',
+    backgroundColor: '#fefaf7',
+    borderStyle: 'white',
+    list: [
+      { pagePath: 'pages/menu/index', text: '菜单' },
+      { pagePath: 'pages/orders/index', text: '订单' },
+      { pagePath: 'pages/discover/index', text: '发现' },
+      { pagePath: 'pages/profile/index', text: '我们' }
+    ]
+  },
   window: {
     navigationStyle: 'custom',
     backgroundTextStyle: 'light',

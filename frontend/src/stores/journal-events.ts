@@ -2,10 +2,26 @@ import { defineStore } from 'pinia'
 import { ref } from 'vue'
 import { deleteJournalSupplement, getJournalEvent, getJournalEventsOnThisDay, listJournalEvents, saveJournalSupplement, toggleJournalReaction } from '../services/journal-events'
 import { uploadJournalSupplementPhoto } from '../services/uploads'
-import type { JournalEvent, JournalEventFilter, JournalReactionType } from '../types/journal-event'
+import type { JournalEvent, JournalEventFilter, JournalEventPage, JournalReactionType } from '../types/journal-event'
 import { useAuthStore } from './auth'
+import { CACHE_STALE_TIME } from '../constants/cache'
+import { createCachedResource, createKeyedResourceCache } from '../utils/resource-cache'
+import type { EnsureResourceOptions } from '../utils/resource-cache'
+import { registerSessionResource } from '../utils/session-resource-registry'
 
 export const useJournalEventsStore = defineStore('journalEvents', () => {
+  const pageCache = createKeyedResourceCache<string, JournalEventPage>({
+    staleTimeMs: CACHE_STALE_TIME.journal,
+    debugKey: 'journal-page'
+  }, key => key)
+  const detailCache = createKeyedResourceCache<string, JournalEvent>({
+    staleTimeMs: CACHE_STALE_TIME.detail,
+    debugKey: 'journal-detail'
+  }, eventId => eventId)
+  const onThisDayResource = createCachedResource<JournalEvent[]>({
+    staleTimeMs: CACHE_STALE_TIME.journal,
+    debugKey: 'journal-on-this-day'
+  })
   const items = ref<JournalEvent[]>([])
   const activeFilter = ref<JournalEventFilter>(null)
   const nextCursor = ref<string | null>(null)
@@ -16,21 +32,24 @@ export const useJournalEventsStore = defineStore('journalEvents', () => {
   const error = ref('')
   let requestVersion = 0
 
-  async function reload (filter: JournalEventFilter = activeFilter.value) {
+  async function reload (filter: JournalEventFilter = activeFilter.value, options: EnsureResourceOptions = {}) {
     const version = ++requestVersion
+    const key = getFilterKey(filter)
+    const resource = pageCache.get(key)
     activeFilter.value = filter
-    items.value = []
-    nextCursor.value = null
-    hasMore.value = false
+    if (resource.hasData.value) {
+      applyPage(resource.data.value as JournalEventPage)
+    } else {
+      items.value = []
+      nextCursor.value = null
+      hasMore.value = false
+    }
     error.value = ''
-    isLoading.value = true
+    isLoading.value = !resource.hasData.value
     try {
-      const token = await requireToken()
-      const page = await listJournalEvents(token, { kind: filter, limit: 20 })
+      await resource.ensure(async () => listJournalEvents(await requireToken(), { kind: filter, limit: 20 }), options)
       if (version !== requestVersion) return
-      items.value = unique(page.items)
-      nextCursor.value = page.nextCursor
-      hasMore.value = page.hasMore
+      if (resource.data.value) applyPage(resource.data.value)
     } catch (reason) {
       if (version === requestVersion) error.value = getMessage(reason)
     } finally {
@@ -51,9 +70,13 @@ export const useJournalEventsStore = defineStore('journalEvents', () => {
         limit: 20
       })
       if (version !== requestVersion) return
-      items.value = unique([...items.value, ...page.items])
-      nextCursor.value = page.nextCursor
-      hasMore.value = page.hasMore
+      const nextPage = {
+        items: unique([...items.value, ...page.items]),
+        nextCursor: page.nextCursor,
+        hasMore: page.hasMore
+      }
+      pageCache.set(getFilterKey(activeFilter.value), nextPage)
+      applyPage(nextPage)
     } catch (reason) {
       if (version === requestVersion) error.value = getMessage(reason)
     } finally {
@@ -61,15 +84,18 @@ export const useJournalEventsStore = defineStore('journalEvents', () => {
     }
   }
 
-  async function loadEvent (eventId: string) {
-    const token = await requireToken()
-    const event = await getJournalEvent(token, eventId)
+  async function loadEvent (eventId: string, options: EnsureResourceOptions = {}) {
+    const resource = detailCache.get(eventId)
+    await resource.ensure(async () => getJournalEvent(await requireToken(), eventId), options)
+    const event = resource.data.value
+    if (!event) throw new Error('Journal event is unavailable.')
     merge(event)
     return event
   }
 
-  async function loadOnThisDay () {
-    return getJournalEventsOnThisDay(await requireToken())
+  async function loadOnThisDay (options: EnsureResourceOptions = {}) {
+    await onThisDayResource.ensure(async () => getJournalEventsOnThisDay(await requireToken()), options)
+    return onThisDayResource.data.value ?? []
   }
 
   async function uploadPhoto (filePath: string) {
@@ -113,10 +139,40 @@ export const useJournalEventsStore = defineStore('journalEvents', () => {
   }
 
   function merge (event: JournalEvent) {
-    const index = items.value.findIndex(item => item.id === event.id)
-    if (index < 0) return
+    detailCache.set(event.id, event)
+    pageCache.entries().forEach(([key, resource]) => {
+      if (!resource.hasData.value || !resource.data.value) return
+      const page = resource.data.value
+      if (!page.items.some(item => item.id === event.id)) return
+      pageCache.set(key, {
+        ...page,
+        items: page.items.map(item => item.id === event.id ? event : item)
+      })
+    })
     items.value = items.value.map(item => item.id === event.id ? event : item)
   }
+
+  function applyPage (page: JournalEventPage) {
+    items.value = unique(page.items)
+    nextCursor.value = page.nextCursor
+    hasMore.value = page.hasMore
+  }
+
+  function getFilterKey (filter: JournalEventFilter) {
+    return filter ?? 'all'
+  }
+
+  registerSessionResource(() => {
+    requestVersion += 1
+    pageCache.clear()
+    detailCache.clear()
+    onThisDayResource.clear()
+    items.value = []
+    activeFilter.value = null
+    nextCursor.value = null
+    hasMore.value = false
+    error.value = ''
+  })
 
   async function requireToken () {
     const auth = useAuthStore()

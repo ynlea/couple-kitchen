@@ -23,7 +23,6 @@
     </view>
 
     <slot name="floating" />
-    <app-tab-bar v-if="props.currentTab" :current="props.currentTab" />
   </view>
 </template>
 
@@ -32,8 +31,8 @@ import Taro from '@tarojs/taro'
 import { computed, ref } from 'vue'
 import type { PrimaryTabKey } from '../../constants/navigation'
 import { useThemeStore } from '../../stores/theme'
-import AppTabBar from '../app-tab-bar/index.vue'
 import LineIcon from '../line-icon/index.vue'
+import { replaceAppRoute } from '../../utils/navigation'
 
 const props = withDefaults(defineProps<{
   currentTab?: PrimaryTabKey
@@ -110,7 +109,7 @@ function handleBack () {
   }
 
   if (props.backFallbackUrl) {
-    Taro.redirectTo({ url: props.backFallbackUrl })
+    void replaceAppRoute(props.backFallbackUrl)
   }
 }
 
@@ -164,6 +163,11 @@ function handleScroll (event: ShellScrollEvent) {
 .app-shell--without-tab .page-scroll,
 .app-shell--without-tab .page-scroll--fixed {
   padding-bottom: env(safe-area-inset-bottom);
+}
+
+.app-shell:not(.app-shell--without-tab) .page-scroll,
+.app-shell:not(.app-shell--without-tab) .page-scroll--fixed {
+  padding-bottom: calc(var(--tab-height) + env(safe-area-inset-bottom));
 }
 
 .page-scroll,

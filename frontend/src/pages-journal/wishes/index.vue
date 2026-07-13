@@ -15,7 +15,7 @@
         <view class="washi-strip" />
         <view class="wish-search">
           <line-icon name="search" size="36rpx" />
-          <input v-model="search" placeholder="找一个愿望" confirm-type="search" @confirm="load" />
+          <input v-model="search" placeholder="找一个愿望" confirm-type="search" @confirm="refresh" />
         </view>
         <scroll-view :scroll-x="true" class="wish-filters">
           <view class="wish-filters__row">
@@ -25,7 +25,7 @@
       </view>
 
       <view v-if="isLoading" class="wish-state journal-card"><view class="washi-strip" /><line-icon name="date-wish-list" size="76rpx" /><text>正在翻愿望清单</text></view>
-      <view v-else-if="error" class="wish-state journal-card"><view class="washi-strip" /><line-icon name="info" size="72rpx" /><text>{{ error }}</text><button @tap="load">重试</button></view>
+      <view v-else-if="error" class="wish-state journal-card"><view class="washi-strip" /><line-icon name="info" size="72rpx" /><text>{{ error }}</text><button @tap="refresh">重试</button></view>
       <view v-else-if="!wishes.length" class="wish-state journal-card"><view class="washi-strip" /><line-icon name="note" size="76rpx" /><text>这里还没有愿望</text><text class="wish-state__desc">从一顿想吃的饭、一个想去的地方开始</text></view>
 
       <view v-else class="wish-list">
@@ -73,15 +73,19 @@ import Taro, { useDidShow } from '@tarojs/taro'
 import { reactive, ref } from 'vue'
 import LineIcon from '../../components/line-icon/index.vue'
 import PageShell from '../../components/page-shell/index.vue'
+import { CACHE_STALE_TIME } from '../../constants/cache'
+import { QUERY_PREFIX, queryKeys } from '../../constants/query-keys'
 import { completeDateWish, createDateWish, deleteDateWish, listDateWishes, reorderDateWishes, reopenDateWish, updateDateWish } from '../../services/date-wishes'
 import { useAuthStore } from '../../stores/auth'
+import { useSessionQueryStore } from '../../stores/session-queries'
 import type { DateWish, DateWishInput, DateWishStatus } from '../../types/date-wish'
 import { ensureMainPageAccess } from '../../utils/auth-routing'
 
 const filters: Array<{ key: DateWishStatus | null; label: string }> = [{ key: null, label: '全部' }, { key: 'idea', label: '想去' }, { key: 'planned', label: '计划中' }, { key: 'completed', label: '已完成' }]
-const wishes = ref<DateWish[]>([])
 const activeStatus = ref<DateWishStatus | null>(null)
 const search = ref('')
+const queryStore = useSessionQueryStore()
+const wishes = ref<DateWish[]>(queryStore.peek<DateWish[]>(queryKeys.wishes(activeStatus.value, search.value)) ?? [])
 const isLoading = ref(false)
 const error = ref('')
 const editorOpen = ref(false)
@@ -91,15 +95,16 @@ const form = reactive<DateWishInput>({ title: '', description: '', category: '�
 
 useDidShow(() => { void load() })
 async function token () { const auth = useAuthStore(); if (!auth.accessToken) await auth.bootstrap(); if (!auth.accessToken) throw new Error('请先登录'); return auth.accessToken }
-async function load () { isLoading.value = true; error.value = ''; try { if (!await ensureMainPageAccess()) return; wishes.value = await listDateWishes(await token(), { status: activeStatus.value, search: search.value }) } catch (reason) { error.value = message(reason) } finally { isLoading.value = false } }
+async function load (force = false) { const key = queryKeys.wishes(activeStatus.value, search.value); const cached = queryStore.peek<DateWish[]>(key); if (cached) wishes.value = cached; isLoading.value = !cached; error.value = ''; try { if (!await ensureMainPageAccess()) return; wishes.value = await queryStore.ensure(key, CACHE_STALE_TIME.journal, async () => listDateWishes(await token(), { status: activeStatus.value, search: search.value }), { force }) } catch (reason) { error.value = message(reason) } finally { isLoading.value = false } }
+function refresh () { void load(true) }
 function selectStatus (value: DateWishStatus | null) { activeStatus.value = value; void load() }
 function openEditor (wish: DateWish | null) { editing.value = wish; Object.assign(form, { title: wish?.title ?? '', description: wish?.description ?? '', category: wish?.category ?? '约会', budgetLevel: wish?.budgetLevel ?? '', timeFrame: wish?.timeFrame ?? '' }); editorError.value = ''; editorOpen.value = true }
 function closeEditor () { editorOpen.value = false }
-async function save () { if (!form.title.trim() || !form.category.trim()) { editorError.value = '请填写愿望和分类'; return } try { editing.value ? await updateDateWish(await token(), editing.value, form) : await createDateWish(await token(), form); editorOpen.value = false; await load() } catch (reason) { editorError.value = message(reason) } }
-async function complete (wish: DateWish) { try { await completeDateWish(await token(), wish); await load(); Taro.showToast({ title: '愿望完成啦', icon: 'success' }) } catch (reason) { Taro.showToast({ title: message(reason), icon: 'none' }) } }
-async function reopen (wish: DateWish) { try { await reopenDateWish(await token(), wish); await load() } catch (reason) { Taro.showToast({ title: message(reason), icon: 'none' }) } }
-async function removeEditing () { if (!editing.value) return; const { confirm } = await Taro.showModal({ title: '删除这个愿望？', content: '删除后不会再出现在共同清单中。' }); if (!confirm) return; await deleteDateWish(await token(), editing.value); editorOpen.value = false; await load() }
-async function move (index: number, delta: number) { const target = index + delta; if (target < 0 || target >= wishes.value.length) return; const next = wishes.value.slice(); [next[index], next[target]] = [next[target], next[index]]; try { wishes.value = await reorderDateWishes(await token(), next) } catch (reason) { Taro.showToast({ title: message(reason), icon: 'none' }); await load() } }
+async function save () { if (!form.title.trim() || !form.category.trim()) { editorError.value = '请填写愿望和分类'; return } try { editing.value ? await updateDateWish(await token(), editing.value, form) : await createDateWish(await token(), form); queryStore.invalidatePrefix(QUERY_PREFIX.wishes); editorOpen.value = false; await load(true) } catch (reason) { editorError.value = message(reason) } }
+async function complete (wish: DateWish) { try { await completeDateWish(await token(), wish); queryStore.invalidatePrefix(QUERY_PREFIX.wishes); await load(true); Taro.showToast({ title: '愿望完成啦', icon: 'success' }) } catch (reason) { Taro.showToast({ title: message(reason), icon: 'none' }) } }
+async function reopen (wish: DateWish) { try { await reopenDateWish(await token(), wish); queryStore.invalidatePrefix(QUERY_PREFIX.wishes); await load(true) } catch (reason) { Taro.showToast({ title: message(reason), icon: 'none' }) } }
+async function removeEditing () { if (!editing.value) return; const { confirm } = await Taro.showModal({ title: '删除这个愿望？', content: '删除后不会再出现在共同清单中。' }); if (!confirm) return; await deleteDateWish(await token(), editing.value); queryStore.invalidatePrefix(QUERY_PREFIX.wishes); editorOpen.value = false; await load(true) }
+async function move (index: number, delta: number) { const target = index + delta; if (target < 0 || target >= wishes.value.length) return; const next = wishes.value.slice(); [next[index], next[target]] = [next[target], next[index]]; try { wishes.value = await reorderDateWishes(await token(), next); queryStore.invalidatePrefix(QUERY_PREFIX.wishes); queryStore.set(queryKeys.wishes(activeStatus.value, search.value), CACHE_STALE_TIME.journal, wishes.value) } catch (reason) { Taro.showToast({ title: message(reason), icon: 'none' }); await load(true) } }
 function statusLabel (status: DateWishStatus) { return status === 'idea' ? '想去' : status === 'planned' ? '计划中' : status === 'completed' ? '已完成' : '已归档' }
 function message (reason: unknown) { return reason instanceof Error ? reason.message : '操作失败，请重试' }
 </script>

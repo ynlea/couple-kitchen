@@ -1,0 +1,9 @@
+<view class="custom-tab-shell">
+  <view class="tab-bar">
+    <view class="tab-bar__tape"></view>
+    <button wx:for="{{tabs}}" wx:key="key" class="tab-item {{item.key === current ? 'tab-item--active' : ''}}" data-key="{{item.key}}" data-route="{{item.route}}" bindtap="navigate" aria-label="{{item.label}}">
+      <image class="tab-item__icon" src="{{item.icon}}" mode="aspectFit"></image>
+      <text class="tab-item__label">{{item.label}}</text>
+    </button>
+  </view>
+</view>

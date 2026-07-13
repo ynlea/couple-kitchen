@@ -90,10 +90,11 @@
             <view v-for="member in space.members" :key="member.id" class="member-row">
               <view class="member-row__photo-frame">
                 <image
-                  v-if="getMemberAvatarUrl(member.avatarUrl)"
+                  v-if="getMemberAvatarUrl(member.avatarUrl, member.id)"
                   class="member-row__avatar"
-                  :src="getMemberAvatarUrl(member.avatarUrl)"
+                  :src="getMemberAvatarUrl(member.avatarUrl, member.id)"
                   mode="aspectFill"
+                  @error="markMemberAvatarFailed(member.avatarUrl, member.id)"
                 />
                 <view v-else class="member-row__avatar member-row__avatar--empty">
                   <line-icon name="profile" size="50rpx" />
@@ -126,10 +127,11 @@ import LineIcon from '../../components/line-icon/index.vue'
 import PageShell from '../../components/page-shell/index.vue'
 import { HOUSEHOLD_ROUTE } from '../../constants/navigation'
 import { useHouseholdSpaceStore } from '../../stores/household-space'
-import { getDisplayImageUrl } from '../../utils/image-url'
+import { useVariantImage } from '../../hooks/use-variant-image'
 import { ensureMainPageAccess } from '../../utils/auth-routing'
 
 const householdSpaceStore = useHouseholdSpaceStore()
+const { getSrc: getVariantAvatarSrc, markFailed: markMemberAvatarFailed } = useVariantImage('thumbnail')
 const isLoading = ref(false)
 
 const space = computed(() => householdSpaceStore.space)
@@ -140,8 +142,8 @@ function getRoleLabel (role: string) {
   return role === 'owner' ? '家主' : '成员'
 }
 
-function getMemberAvatarUrl (avatarUrl: string | null | undefined) {
-  return getDisplayImageUrl(avatarUrl)
+function getMemberAvatarUrl (avatarUrl: string | null | undefined, memberId: string) {
+  return getVariantAvatarSrc(avatarUrl, memberId)
 }
 
 function formatJoinedAt (dateStr: string) {

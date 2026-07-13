@@ -8,6 +8,7 @@ import prodConfig from './prod'
 const LOCAL_API_BASE_URL = 'http://127.0.0.1:3000/api/v1'
 const LOCAL_API_ALLOW_FLAG = 'TARO_APP_ALLOW_LOCAL_API_BASE_URL'
 const MOCK_LOGIN_FLAG = 'TARO_APP_ENABLE_MOCK_LOGIN'
+const ASSET_BASE_URL_FLAG = 'TARO_APP_ASSET_BASE_URL'
 const SAKURA_MAIN_ICON_FILES = [
   'add.png',
   'back.png',
@@ -44,18 +45,28 @@ const SAKURA_MAIN_ICON_FILES = [
   'sakura-petal.png',
   'settings.png',
   'star-recommendation.png',
-  'theme-sun.png',
   'time-clock.png',
-  'toolbox.png',
   'user-family.png',
-  'journal-timeline.png',
-  'date-wish-list.png',
   'weekly-journal.png',
-  'memory-book-pdf.png',
-  'wish-completed.png',
-  'memory-book-download.png',
+  'orders.png'
+] as const
+
+const SAKURA_PROFILE_ICON_FILES = [
+  'theme-sun.png',
   'wechat-reminder-bell.png',
   'medicine-restock-reminder.png'
+] as const
+
+const SAKURA_TOOLS_ICON_FILES = [
+  'toolbox.png'
+] as const
+
+const SAKURA_JOURNAL_ICON_FILES = [
+  'journal-timeline.png',
+  'date-wish-list.png',
+  'memory-book-pdf.png',
+  'wish-completed.png',
+  'memory-book-download.png'
 ] as const
 
 // 健康周期专用图标只输出到健康分包，避免继续占用主包体积。
@@ -118,6 +129,24 @@ function resolveEnableMockLogin () {
   }
 
   return enabled
+}
+
+function resolveAssetBaseUrl () {
+  const configured = process.env[ASSET_BASE_URL_FLAG]?.trim()
+  if (!configured) return ''
+
+  let parsed: URL
+  try {
+    parsed = new URL(configured)
+  } catch {
+    throw new Error(`${ASSET_BASE_URL_FLAG} must be a valid absolute URL.`)
+  }
+
+  if (process.env.NODE_ENV === 'production' && parsed.protocol !== 'https:') {
+    throw new Error(`${ASSET_BASE_URL_FLAG} must use HTTPS for production mini-program builds.`)
+  }
+
+  return configured.replace(/\/$/, '')
 }
 
 function isLocalDebugApiConfigured (isProduction: boolean) {
@@ -262,6 +291,7 @@ export default defineConfig<'vite'>(async (merge) => {
     ],
     defineConstants: {
       __API_BASE_URL__: JSON.stringify(resolveApiBaseUrl()),
+      __ASSET_BASE_URL__: JSON.stringify(resolveAssetBaseUrl()),
       __ENABLE_MOCK_LOGIN__: JSON.stringify(resolveEnableMockLogin())
     },
     copy: {
@@ -269,6 +299,22 @@ export default defineConfig<'vite'>(async (merge) => {
         ...SAKURA_MAIN_ICON_FILES.map((fileName) => ({
           from: `src/assets/theme/sakura/icons/${fileName}`,
           to: `assets/theme/sakura/icons/${fileName}`
+        })),
+        { from: 'src/custom-tab-bar/index.json', to: 'custom-tab-bar/index.json' },
+        { from: 'src/custom-tab-bar/index.wxml', to: 'custom-tab-bar/index.wxml' },
+        { from: 'src/custom-tab-bar/index.js', to: 'custom-tab-bar/index.js' },
+        { from: 'src/custom-tab-bar/index.wxss', to: 'custom-tab-bar/index.wxss' },
+        ...SAKURA_PROFILE_ICON_FILES.map((fileName) => ({
+          from: `src/assets/theme/sakura/icons/${fileName}`,
+          to: `pages-profile/assets/icons/${fileName}`
+        })),
+        ...SAKURA_JOURNAL_ICON_FILES.map((fileName) => ({
+          from: `src/assets/theme/sakura/icons/${fileName}`,
+          to: `pages-journal/assets/icons/${fileName}`
+        })),
+        ...SAKURA_TOOLS_ICON_FILES.map((fileName) => ({
+          from: `src/assets/theme/sakura/icons/${fileName}`,
+          to: `pages-tools/assets/icons/${fileName}`
         })),
         ...SAKURA_HEALTH_ICON_FILES.map((fileName) => ({
           from: `src/assets/theme/sakura/icons/${fileName}`,

@@ -32,10 +32,12 @@ import PageShell from '../../components/page-shell/index.vue'
 import { TOOLBOX_TOOLS } from '../../constants/toolbox'
 import type { ToolboxTool } from '../../constants/toolbox'
 import { ensureMainPageAccess } from '../../utils/auth-routing'
+import { syncCustomTabBar } from '../../utils/navigation'
 
 const tools = TOOLBOX_TOOLS
 
 useDidShow(() => {
+  syncCustomTabBar('discover')
   void ensureMainPageAccess()
 })
 

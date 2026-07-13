@@ -4,7 +4,7 @@
       <view class="export-heading"><line-icon name="memory-book-pdf" size="92rpx" /><view><text class="eyebrow">OUR MEMORY BOOK</text><text class="title">把时光装订成册</text><text class="desc">从共同事件中生成一份限时 PDF</text></view><line-icon class="petal" name="sakura-petal" size="42rpx" /></view>
       <view class="setup journal-card"><view class="washi-strip" /><text class="section-title">选择要装订的日子</text><view class="segments"><button v-for="item in modes" :key="item.key" :class="{ active: mode === item.key }" @tap="setMode(item.key)">{{ item.label }}</button></view><view v-if="mode === 'custom'" class="dates"><picker mode="date" :value="start" @change="start = String($event.detail.value)"><view><text>开始</text><strong>{{ start }}</strong></view></picker><picker mode="date" :value="end" @change="end = String($event.detail.value)"><view><text>结束</text><strong>{{ end }}</strong></view></picker></view><text class="field-label">收录内容</text><view class="kinds"><button v-for="item in kindOptions" :key="item.key" :class="{ active: selectedKinds.includes(item.key) }" @tap="toggleKind(item.key)"><line-icon :name="item.icon" size="34rpx" />{{ item.label }}</button></view><button class="preview-btn" :disabled="loading" @tap="loadPreview">{{ loading ? '正在翻阅...' : '预览这本纪念册' }}</button><text v-if="error" class="error">{{ error }}</text></view>
       <view v-if="preview" class="preview journal-card"><view class="washi-strip" /><image v-if="preview.coverImageUrl" :src="preview.coverImageUrl" mode="aspectFill" /><view v-else class="cover-placeholder"><line-icon name="heart" size="92rpx" /></view><view class="preview-copy"><text class="preview-count">{{ preview.count }} 个共同片段</text><text>{{ preview.rangeStart }} 至 {{ preview.rangeEnd }}</text><text v-for="title in preview.sampleTitles" :key="title" class="sample">· {{ title }}</text></view><button :disabled="creating || preview.count === 0" @tap="createExport">{{ creating ? '正在装订...' : '开始生成 PDF' }}</button></view>
-      <view class="history-head"><text>已经装订的纪念册</text><button @tap="loadHistory"><line-icon name="refresh" size="32rpx" /></button></view>
+      <view class="history-head"><text>已经装订的纪念册</text><button @tap="refreshHistory"><line-icon name="refresh" size="32rpx" /></button></view>
       <view v-if="!exports.length" class="empty journal-card"><line-icon name="memory-book-pdf" size="70rpx" /><text>还没有生成过纪念册</text></view>
       <view v-else class="export-list"><view v-for="item in exports" :key="item.id" class="export-item journal-card"><view class="washi-strip" /><view class="item-icon"><line-icon name="memory-book-pdf" size="50rpx" /></view><view class="item-copy"><text>{{ item.rangeStart }} - {{ item.rangeEnd }}</text><text>{{ item.eventIdsSnapshot.length }} 个片段 · {{ statusLabel(item.status) }}</text><text v-if="item.expiresAt && item.downloadReady">有效至 {{ formatTime(item.expiresAt) }}</text></view><button v-if="item.downloadReady" @tap="open(item)"><line-icon name="memory-book-download" size="34rpx" /></button><button v-else-if="item.status === 'failed' || item.status === 'expired'" @tap="retry(item)"><line-icon name="refresh" size="34rpx" /></button><line-icon v-else name="clock" size="34rpx" /></view></view>
     </view>
@@ -17,8 +17,11 @@ import { ref } from 'vue'
 import LineIcon from '../../components/line-icon/index.vue'
 import PageShell from '../../components/page-shell/index.vue'
 import type { IconName } from '../../constants/icons'
+import { CACHE_STALE_TIME } from '../../constants/cache'
+import { queryKeys } from '../../constants/query-keys'
 import { createMemoryExport, listMemoryExports, openMemoryExport, previewMemoryExport, retryMemoryExport } from '../../services/memory-exports'
 import { useAuthStore } from '../../stores/auth'
+import { useSessionQueryStore } from '../../stores/session-queries'
 import type { JournalEventKind, MemoryExport, MemoryExportPreview } from '../../types/memory-export'
 import { ensureMainPageAccess } from '../../utils/auth-routing'
 
@@ -26,7 +29,7 @@ type RangeMode = 'month' | 'year' | 'custom'
 const modes: Array<{ key: RangeMode; label: string }> = [{ key: 'month', label: '本月' }, { key: 'year', label: '今年' }, { key: 'custom', label: '自定义' }]
 const kindOptions: Array<{ key: JournalEventKind; label: string; icon: IconName }> = [{ key: 'order_completed', label: '一起吃饭', icon: 'orders' }, { key: 'review_saved', label: '菜品评价', icon: 'star' }, { key: 'wish_completed', label: '约会愿望', icon: 'date-wish-list' }, { key: 'anniversary', label: '纪念日', icon: 'calendar-date' }]
 const today = new Date(); const yyyy = today.getFullYear(); const mm = String(today.getMonth() + 1).padStart(2, '0'); const dd = String(today.getDate()).padStart(2, '0')
-const auth = useAuthStore(); const mode = ref<RangeMode>('month'); const start = ref(`${yyyy}-${mm}-01`); const end = ref(`${yyyy}-${mm}-${dd}`); const selectedKinds = ref<JournalEventKind[]>(kindOptions.map(item => item.key)); const preview = ref<MemoryExportPreview | null>(null); const exports = ref<MemoryExport[]>([]); const loading = ref(false); const creating = ref(false); const error = ref('')
+const auth = useAuthStore(); const queryStore = useSessionQueryStore(); const mode = ref<RangeMode>('month'); const start = ref(`${yyyy}-${mm}-01`); const end = ref(`${yyyy}-${mm}-${dd}`); const selectedKinds = ref<JournalEventKind[]>(kindOptions.map(item => item.key)); const preview = ref<MemoryExportPreview | null>(null); const exports = ref<MemoryExport[]>(queryStore.peek<MemoryExport[]>(queryKeys.memoryExports()) ?? []); const loading = ref(false); const creating = ref(false); const error = ref('')
 let pollTimer: ReturnType<typeof setTimeout> | null = null
 useDidShow(() => { void initialize() })
 useDidHide(stopPolling)
@@ -37,14 +40,15 @@ function setMode (value: RangeMode) { mode.value = value; if (value === 'month')
 function toggleKind (kind: JournalEventKind) { selectedKinds.value = selectedKinds.value.includes(kind) ? selectedKinds.value.filter(item => item !== kind) : [...selectedKinds.value, kind]; preview.value = null }
 function selection () { if (!selectedKinds.value.length) throw new Error('至少选择一种收录内容'); return { rangeStart: start.value, rangeEnd: end.value, kinds: selectedKinds.value } }
 async function loadPreview () { loading.value = true; error.value = ''; try { preview.value = await previewMemoryExport(await token(), selection()) } catch (reason) { error.value = message(reason) } finally { loading.value = false } }
-async function createExport () { creating.value = true; error.value = ''; try { await createMemoryExport(await token(), selection()); Taro.showToast({ title: '已经开始装订', icon: 'success' }); await loadHistory() } catch (reason) { error.value = message(reason) } finally { creating.value = false } }
-async function loadHistory () { try { exports.value = await listMemoryExports(await token()); schedulePolling() } catch (reason) { error.value = message(reason) } }
-async function retry (item: MemoryExport) { try { await retryMemoryExport(await token(), item.id); await loadHistory() } catch (reason) { error.value = message(reason) } }
+async function createExport () { creating.value = true; error.value = ''; try { await createMemoryExport(await token(), selection()); queryStore.invalidate(queryKeys.memoryExports()); Taro.showToast({ title: '已经开始装订', icon: 'success' }); await loadHistory(true) } catch (reason) { error.value = message(reason) } finally { creating.value = false } }
+async function loadHistory (force = false) { try { exports.value = await queryStore.ensure(queryKeys.memoryExports(), CACHE_STALE_TIME.journal, async () => listMemoryExports(await token()), { force }); schedulePolling() } catch (reason) { error.value = message(reason) } }
+async function retry (item: MemoryExport) { try { await retryMemoryExport(await token(), item.id); queryStore.invalidate(queryKeys.memoryExports()); await loadHistory(true) } catch (reason) { error.value = message(reason) } }
+function refreshHistory () { void loadHistory(true) }
 async function open (item: MemoryExport) { try { await openMemoryExport(await token(), item.id) } catch (reason) { Taro.showToast({ title: message(reason), icon: 'none' }) } }
 function statusLabel (status: MemoryExport['status']) { return ({ queued: '排队中', processing: '装订中', succeeded: '已完成', failed: '生成失败', expired: '已过期' })[status] }
 function formatTime (value: string) { return value.slice(0, 10) }
 function message (reason: unknown) { return reason instanceof Error ? reason.message : '操作失败，请重试' }
-function schedulePolling () { stopPolling(); if (!exports.value.some(item => item.status === 'queued' || item.status === 'processing')) return; pollTimer = setTimeout(() => { pollTimer = null; void loadHistory() }, 3000) }
+function schedulePolling () { stopPolling(); if (!exports.value.some(item => item.status === 'queued' || item.status === 'processing')) return; pollTimer = setTimeout(() => { pollTimer = null; void loadHistory(true) }, 3000) }
 function stopPolling () { if (pollTimer) clearTimeout(pollTimer); pollTimer = null }
 </script>
 

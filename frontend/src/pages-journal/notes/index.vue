@@ -59,7 +59,7 @@
         <view class="washi-strip" />
         <line-icon name="info" size="72rpx" />
         <text>{{ error }}</text>
-        <view class="state-action" role="button" @tap="load">重试</view>
+        <view class="state-action" role="button" @tap="refresh">重试</view>
       </view>
       <view v-else-if="!notes.length" class="state journal-card">
         <view class="washi-strip" />
@@ -329,6 +329,8 @@ import Taro, { useDidShow } from '@tarojs/taro'
 import { computed, reactive, ref } from 'vue'
 import LineIcon from '../../components/line-icon/index.vue'
 import PageShell from '../../components/page-shell/index.vue'
+import { CACHE_STALE_TIME } from '../../constants/cache'
+import { QUERY_PREFIX, queryKeys } from '../../constants/query-keys'
 import { createCoupleNote, deleteCoupleNote, listCoupleNotes, updateCoupleNote } from '../../services/couple-notes'
 import {
   getNotificationTemplateConfig,
@@ -336,13 +338,15 @@ import {
   type NotificationKind
 } from '../../services/notifications'
 import { useAuthStore } from '../../stores/auth'
+import { useSessionQueryStore } from '../../stores/session-queries'
 import type { CoupleNote, CoupleNoteCategory, CoupleNoteInput, CoupleNoteRemindAudience } from '../../types/couple-note'
 import { COUPLE_NOTE_CATEGORIES } from '../../types/couple-note'
 import { ensureMainPageAccess } from '../../utils/auth-routing'
 
-const notes = ref<CoupleNote[]>([])
 const category = ref<CoupleNoteCategory | null>(null)
 const search = ref('')
+const queryStore = useSessionQueryStore()
+const notes = ref<CoupleNote[]>(queryStore.peek<CoupleNote[]>(queryKeys.notes(category.value, search.value)) ?? [])
 const loading = ref(false)
 const error = ref('')
 const editorOpen = ref(false)
@@ -381,17 +385,24 @@ async function token () {
   return auth.accessToken
 }
 
-async function load () {
-  loading.value = true
+async function load (force = false) {
+  const key = queryKeys.notes(category.value, search.value)
+  const cached = queryStore.peek<CoupleNote[]>(key)
+  if (cached) notes.value = cached
+  loading.value = !cached
   error.value = ''
   try {
     if (!await ensureMainPageAccess()) return
-    notes.value = await listCoupleNotes(await token(), { category: category.value, search: search.value })
+    notes.value = await queryStore.ensure(key, CACHE_STALE_TIME.journal, async () => listCoupleNotes(await token(), { category: category.value, search: search.value }), { force })
   } catch (reason) {
     error.value = message(reason)
   } finally {
     loading.value = false
   }
+}
+
+function refresh () {
+  void load(true)
 }
 
 function selectCategory (value: CoupleNoteCategory | null) {
@@ -503,8 +514,9 @@ async function save () {
     if (editing.value) await updateCoupleNote(await token(), editing.value.id, payload)
     else await createCoupleNote(await token(), payload)
     if (payload.remindDate) await maybeRequestNoteSubscription()
+    queryStore.invalidatePrefix(QUERY_PREFIX.notes)
     editorOpen.value = false
-    await load()
+    await load(true)
   } catch (reason) {
     editorError.value = message(reason)
   }
@@ -515,8 +527,9 @@ async function remove () {
   const { confirm } = await Taro.showModal({ title: '删除这张备忘？', content: '删除后无法恢复。' })
   if (!confirm) return
   await deleteCoupleNote(await token(), editing.value.id)
+  queryStore.invalidatePrefix(QUERY_PREFIX.notes)
   editorOpen.value = false
-  await load()
+  await load(true)
 }
 
 function categoryLabel (value: CoupleNoteCategory) {

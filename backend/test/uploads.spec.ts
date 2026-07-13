@@ -1,11 +1,14 @@
 import { BadRequestException } from '@nestjs/common'
 import { Buffer } from 'buffer'
+import sharp from 'sharp'
 import { CurrentSessionService } from '../src/auth/current-session.service'
 import { PrismaService } from '../src/prisma/prisma.service'
 import { UploadsService, type UploadedReviewPhoto } from '../src/uploads/uploads.service'
+import { generateImageVariants, getVariantObjectKey } from '../src/uploads/image-variants'
 
 interface UploadsServiceTestOverrides {
   putObject: (objectKey: string, file: UploadedReviewPhoto) => Promise<void>
+  deleteObjectsBestEffort: (objectKeys: string[]) => Promise<void>
   getPublicUrl: (objectKey: string) => string
 }
 
@@ -28,6 +31,17 @@ describe('UploadsService', () => {
     })).rejects.toBeInstanceOf(BadRequestException)
   })
 
+  it('rejects corrupt image bytes before writing objects', async () => {
+    const service = new UploadsService({} as PrismaService, createSessionService())
+
+    await expect(service.uploadDishReviewPhoto('user-1', {
+      buffer: Buffer.from('not-decodable'),
+      mimetype: 'image/png',
+      originalname: 'broken.png',
+      size: 13
+    })).rejects.toBeInstanceOf(BadRequestException)
+  })
+
   it('rejects missing avatar files', async () => {
     const service = new UploadsService({} as PrismaService, createSessionService())
 
@@ -36,7 +50,14 @@ describe('UploadsService', () => {
   })
 
   it('stores medicine images under the household medicine-images folder', async () => {
-    const pngHeader = Buffer.from([0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a, 0x00, 0x00, 0x00, 0x00])
+    const pngBuffer = await sharp({
+      create: {
+        width: 8,
+        height: 6,
+        channels: 4,
+        background: { r: 245, g: 190, b: 210, alpha: 1 }
+      }
+    }).png().toBuffer()
     const putObject = jest.fn().mockResolvedValue(undefined)
     const create = jest.fn().mockImplementation((input: {
       data: {
@@ -62,16 +83,17 @@ describe('UploadsService', () => {
     serviceOverrides.getPublicUrl = (objectKey: string) => `https://assets.example/${objectKey}`
 
     const result = await service.uploadMedicineImage('user-1', {
-      buffer: pngHeader,
+      buffer: pngBuffer,
       mimetype: 'image/png',
       originalname: 'medicine.png',
-      size: pngHeader.length
+      size: pngBuffer.length
     })
 
     expect(putObject).toHaveBeenCalledWith(
       expect.stringContaining('/medicine-images/'),
       expect.objectContaining({ mimetype: 'image/png' })
     )
+    expect(putObject).toHaveBeenCalledTimes(3)
     expect(create).toHaveBeenCalledWith(expect.objectContaining({
       data: expect.objectContaining({
         householdId: 'household-1',
@@ -84,14 +106,21 @@ describe('UploadsService', () => {
   })
 
   it('accepts WeChat avatar uploads with octet-stream mime by sniffing jpeg magic bytes', async () => {
-    const jpegHeader = Buffer.from([0xff, 0xd8, 0xff, 0xe0, 0x00, 0x10, 0x4a, 0x46, 0x49, 0x46, 0x00, 0x01])
+    const jpegBuffer = await sharp({
+      create: {
+        width: 4,
+        height: 4,
+        channels: 3,
+        background: { r: 255, g: 255, b: 255 }
+      }
+    }).jpeg().toBuffer()
     const putObject = jest.fn().mockResolvedValue(undefined)
     const create = jest.fn().mockResolvedValue({
       id: 'upload-1',
       bucket: 'couple-meal',
       objectKey: 'households/household-1/avatars/2026-07/file.jpg',
       contentType: 'image/jpeg',
-      size: jpegHeader.length,
+      size: jpegBuffer.length,
       createdAt: new Date('2026-07-11T00:00:00.000Z')
     })
 
@@ -106,10 +135,10 @@ describe('UploadsService', () => {
     serviceOverrides.getPublicUrl = (objectKey: string) => `https://assets.example/${objectKey}`
 
     const result = await service.uploadAvatar('user-1', {
-      buffer: jpegHeader,
+      buffer: jpegBuffer,
       mimetype: 'application/octet-stream',
       originalname: 'wxfile://tmp_avatar',
-      size: jpegHeader.length
+      size: jpegBuffer.length
     })
 
     expect(putObject).toHaveBeenCalled()
@@ -121,7 +150,89 @@ describe('UploadsService', () => {
     expect(result.contentType).toBe('image/jpeg')
     expect(result.url).toContain('/avatars/')
   })
+
+  it('generates deterministic webp variants without enlarging small inputs', async () => {
+    const source = await sharp({
+      create: {
+        width: 12,
+        height: 8,
+        channels: 4,
+        background: { r: 20, g: 40, b: 80, alpha: 1 }
+      }
+    }).png().toBuffer()
+
+    const variants = await generateImageVariants(source)
+
+    expect(variants).toHaveLength(2)
+    expect(variants.map(item => item.variant)).toEqual(['thumbnail', 'display'])
+    expect(variants.every(item => item.contentType === 'image/webp')).toBe(true)
+    expect(getVariantObjectKey('households/h1/avatars/photo.png', 'thumbnail'))
+      .toBe('households/h1/avatars/photo.png.thumbnail.webp')
+    expect(variants.every(item => item.buffer.subarray(0, 4).toString('ascii') === 'RIFF')).toBe(true)
+  })
+
+  it('cleans original and variant keys when a variant upload fails', async () => {
+    const source = await createPngBuffer()
+    const putObject = jest.fn()
+      .mockResolvedValueOnce(undefined)
+      .mockRejectedValueOnce(new Error('variant upload failed'))
+    const cleanup = jest.fn().mockResolvedValue(undefined)
+    const create = jest.fn()
+    const service = new UploadsService(
+      { uploadedObject: { create } } as unknown as PrismaService,
+      createSessionService()
+    )
+    const overrides = service as unknown as UploadsServiceTestOverrides
+    overrides.putObject = putObject
+    overrides.deleteObjectsBestEffort = cleanup
+
+    await expect(service.uploadDishReviewPhoto('user-1', {
+      buffer: source,
+      mimetype: 'image/png',
+      originalname: 'review.png',
+      size: source.length
+    })).rejects.toThrow('variant upload failed')
+
+    expect(create).not.toHaveBeenCalled()
+    expect(cleanup).toHaveBeenCalledWith([
+      expect.stringMatching(/\.png$/),
+      expect.stringMatching(/\.png\.thumbnail\.webp$/),
+      expect.stringMatching(/\.png\.display\.webp$/)
+    ])
+  })
+
+  it('cleans uploaded keys when the database record cannot be created', async () => {
+    const source = await createPngBuffer()
+    const cleanup = jest.fn().mockResolvedValue(undefined)
+    const service = new UploadsService(
+      { uploadedObject: { create: jest.fn().mockRejectedValue(new Error('database failed')) } } as unknown as PrismaService,
+      createSessionService()
+    )
+    const overrides = service as unknown as UploadsServiceTestOverrides
+    overrides.putObject = jest.fn().mockResolvedValue(undefined)
+    overrides.deleteObjectsBestEffort = cleanup
+
+    await expect(service.uploadDishReviewPhoto('user-1', {
+      buffer: source,
+      mimetype: 'image/png',
+      originalname: 'review.png',
+      size: source.length
+    })).rejects.toThrow('database failed')
+
+    expect(cleanup).toHaveBeenCalledTimes(1)
+  })
 })
+
+async function createPngBuffer () {
+  return sharp({
+    create: {
+      width: 8,
+      height: 6,
+      channels: 4,
+      background: { r: 245, g: 190, b: 210, alpha: 1 }
+    }
+  }).png().toBuffer()
+}
 
 function createSessionService () {
   return {

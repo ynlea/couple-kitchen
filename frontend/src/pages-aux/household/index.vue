@@ -82,6 +82,7 @@ import PageShell from '../../components/page-shell/index.vue'
 import { LOGIN_ROUTE, MENU_ROUTE } from '../../constants/navigation'
 import { useAuthStore } from '../../stores/auth'
 import { ensureHouseholdPageAccess } from '../../utils/auth-routing'
+import { replaceAppRoute, switchPrimaryTab } from '../../utils/navigation'
 
 type OnboardingMode = 'create' | 'join'
 
@@ -111,7 +112,7 @@ function handleInviteCodeInput (event: InputEvent) {
 async function handleCreateHousehold () {
   try {
     await authStore.createCurrentHousehold(householdName.value)
-    Taro.redirectTo({ url: MENU_ROUTE })
+    await switchPrimaryTab(MENU_ROUTE)
   } catch {
     Taro.showToast({
       title: '创建失败',
@@ -125,7 +126,7 @@ async function handleJoinHousehold () {
 
   try {
     await authStore.joinCurrentHousehold(inviteCode.value)
-    Taro.redirectTo({ url: MENU_ROUTE })
+    await switchPrimaryTab(MENU_ROUTE)
   } catch {
     Taro.showToast({
       title: '邀请码不可用',
@@ -136,7 +137,7 @@ async function handleJoinHousehold () {
 
 function handleLogout () {
   authStore.logout()
-  Taro.redirectTo({ url: LOGIN_ROUTE })
+  void replaceAppRoute(LOGIN_ROUTE)
 }
 </script>
 

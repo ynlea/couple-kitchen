@@ -6,7 +6,14 @@
     <view class="petal-corner" />
 
     <view class="dish-card__image-wrap">
-      <image v-if="dish.imageUrl" class="dish-card__image" :src="dish.imageUrl" mode="aspectFill" />
+      <image
+        v-if="getImageSrc(dish)"
+        class="dish-card__image"
+        :src="getImageSrc(dish)"
+        mode="aspectFill"
+        :lazy-load="true"
+        @error="markImageFailed(dish.imageUrl, dish.id)"
+      />
       <view v-else class="dish-card__image-empty">
         <line-icon name="note" size="48rpx" />
       </view>
@@ -33,6 +40,7 @@
 
 <script setup lang="ts">
 import type { Dish } from '../../types/dish'
+import { useVariantImage } from '../../hooks/use-variant-image'
 import LineIcon from '../line-icon/index.vue'
 
 const props = defineProps<{
@@ -40,12 +48,18 @@ const props = defineProps<{
   count: number
 }>()
 
+const { getSrc: getVariantImageSrc, markFailed: markImageFailed } = useVariantImage('thumbnail')
+
 const emit = defineEmits<{
   open: [dishId: string]
   add: [dishId: string]
   increase: [dishId: string]
   decrease: [dishId: string]
 }>()
+
+function getImageSrc (dish: Dish) {
+  return getVariantImageSrc(dish.imageUrl, dish.id)
+}
 
 function handleAddTap () {
   if (props.count > 0) {

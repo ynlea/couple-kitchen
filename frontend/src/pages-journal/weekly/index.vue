@@ -3,7 +3,7 @@
     <view class="weekly-page">
       <view class="weekly-heading"><line-icon name="weekly-journal" size="96rpx" /><view><text class="eyebrow">WEEK TOGETHER</text><text class="title">这一周，我们一起</text><text class="desc">周一会把上一周轻轻装订成册</text></view><line-icon class="heading-flower" name="sakura-cluster" size="52rpx" /></view>
       <view v-if="loading" class="state journal-card"><view class="washi-strip" /><line-icon name="weekly-journal" size="72rpx" /><text>正在整理本周</text></view>
-      <view v-else-if="error" class="state journal-card"><view class="washi-strip" /><line-icon name="info" size="72rpx" /><text>{{ error }}</text><button @tap="load">重试</button></view>
+      <view v-else-if="error" class="state journal-card"><view class="washi-strip" /><line-icon name="info" size="72rpx" /><text>{{ error }}</text><button @tap="refresh">重试</button></view>
       <template v-else>
         <view v-if="preview" class="current-card journal-card"><view class="washi-strip" /><line-icon class="card-corner" name="sakura-corner" size="110rpx" /><view class="week-label"><text>本周进行中</text><text>{{ displayRange(preview.weekStart, preview.weekEnd) }}</text></view><view class="stats"><view><strong>{{ preview.stats.orders }}</strong><text>一起吃饭</text></view><view><strong>{{ preview.stats.reviews }}</strong><text>菜品评价</text></view><view><strong>{{ preview.stats.photos }}</strong><text>补充照片</text></view><view><strong>{{ preview.stats.wishes }}</strong><text>完成愿望</text></view></view><text class="current-note">这一页还会继续变化，下周一才会装订保存。</text></view>
         <view class="history-head"><text>以前的每一周</text><text>{{ journals.length }} 页</text></view>
@@ -20,20 +20,27 @@ import { useDidShow } from '@tarojs/taro'
 import { computed, ref } from 'vue'
 import LineIcon from '../../components/line-icon/index.vue'
 import PageShell from '../../components/page-shell/index.vue'
+import { CACHE_STALE_TIME } from '../../constants/cache'
 import type { IconName } from '../../constants/icons'
+import { queryKeys } from '../../constants/query-keys'
 import { getCurrentWeeklyPreview, listWeeklyJournals, saveWeeklyReflection as saveReflectionApi } from '../../services/weekly-journals'
 import { useAuthStore } from '../../stores/auth'
+import { useSessionQueryStore } from '../../stores/session-queries'
 import type { WeeklyJournal, WeeklySnapshot } from '../../types/weekly-journal'
 import { ensureMainPageAccess } from '../../utils/auth-routing'
 
 const moods: Array<{ key: string; label: string; icon: IconName }> = [{ key: 'happy', label: '开心', icon: 'heart' }, { key: 'warm', label: '温暖', icon: 'sakura-cluster' }, { key: 'calm', label: '平静', icon: 'coffee' }, { key: 'tired', label: '有点累', icon: 'note' }, { key: 'mixed', label: '五味杂陈', icon: 'star' }]
-const preview = ref<WeeklySnapshot | null>(null); const journals = ref<WeeklyJournal[]>([]); const nextCursor = ref<string | null>(null); const loading = ref(false); const loadingMore = ref(false); const error = ref(''); const selected = ref<WeeklyJournal | null>(null); const draftMood = ref<string | null>(null); const draftNote = ref(''); const saveError = ref(''); const auth = useAuthStore(); const currentUserId = computed(() => auth.user?.id ?? '')
+interface WeeklyOverview { preview: WeeklySnapshot; journals: WeeklyJournal[]; nextCursor: string | null }
+const queryStore = useSessionQueryStore(); const cachedOverview = queryStore.peek<WeeklyOverview>(queryKeys.weekly())
+const preview = ref<WeeklySnapshot | null>(cachedOverview?.preview ?? null); const journals = ref<WeeklyJournal[]>(cachedOverview?.journals ?? []); const nextCursor = ref<string | null>(cachedOverview?.nextCursor ?? null); const loading = ref(false); const loadingMore = ref(false); const error = ref(''); const selected = ref<WeeklyJournal | null>(null); const draftMood = ref<string | null>(null); const draftNote = ref(''); const saveError = ref(''); const auth = useAuthStore(); const currentUserId = computed(() => auth.user?.id ?? '')
 useDidShow(() => { void load() })
 async function token () { if (!auth.accessToken) await auth.bootstrap(); if (!auth.accessToken) throw new Error('请先登录'); return auth.accessToken }
-async function load () { loading.value = true; error.value = ''; try { if (!await ensureMainPageAccess()) return; const accessToken = await token(); const [current, page] = await Promise.all([getCurrentWeeklyPreview(accessToken), listWeeklyJournals(accessToken)]); preview.value = current; journals.value = page.items; nextCursor.value = page.nextCursor } catch (reason) { error.value = message(reason) } finally { loading.value = false } }
-async function loadMore () { if (!nextCursor.value || loadingMore.value) return; loadingMore.value = true; try { const page = await listWeeklyJournals(await token(), nextCursor.value); journals.value.push(...page.items); nextCursor.value = page.nextCursor } catch (reason) { error.value = message(reason) } finally { loadingMore.value = false } }
+async function load (force = false) { const key = queryKeys.weekly(); const cached = queryStore.peek<WeeklyOverview>(key); if (cached) applyOverview(cached); loading.value = !cached; error.value = ''; try { if (!await ensureMainPageAccess()) return; const overview = await queryStore.ensure<WeeklyOverview>(key, CACHE_STALE_TIME.journal, async () => { const accessToken = await token(); const [current, page] = await Promise.all([getCurrentWeeklyPreview(accessToken), listWeeklyJournals(accessToken)]); return { preview: current, journals: page.items, nextCursor: page.nextCursor } }, { force }); applyOverview(overview) } catch (reason) { error.value = message(reason) } finally { loading.value = false } }
+async function loadMore () { if (!nextCursor.value || loadingMore.value) return; loadingMore.value = true; try { const page = await listWeeklyJournals(await token(), nextCursor.value); const overview = { preview: preview.value as WeeklySnapshot, journals: [...journals.value, ...page.items], nextCursor: page.nextCursor }; queryStore.set(queryKeys.weekly(), CACHE_STALE_TIME.journal, overview); applyOverview(overview) } catch (reason) { error.value = message(reason) } finally { loadingMore.value = false } }
 function select (journal: WeeklyJournal) { selected.value = journal; const mine = journal.reflections.find(item => item.userId === currentUserId.value); draftMood.value = mine?.mood ?? null; draftNote.value = mine?.note ?? ''; saveError.value = '' }
-async function saveReflection () { if (!selected.value) return; try { await saveReflectionApi(await token(), selected.value.id, { mood: draftMood.value, note: draftNote.value.trim() || null }); const id = selected.value.id; await load(); const refreshed = journals.value.find(item => item.id === id) ?? null; selected.value = refreshed } catch (reason) { saveError.value = message(reason) } }
+async function saveReflection () { if (!selected.value) return; try { await saveReflectionApi(await token(), selected.value.id, { mood: draftMood.value, note: draftNote.value.trim() || null }); const id = selected.value.id; queryStore.invalidate(queryKeys.weekly()); await load(true); const refreshed = journals.value.find(item => item.id === id) ?? null; selected.value = refreshed } catch (reason) { saveError.value = message(reason) } }
+function applyOverview (overview: WeeklyOverview) { preview.value = overview.preview; journals.value = overview.journals; nextCursor.value = overview.nextCursor }
+function refresh () { void load(true) }
 function displayRange (start: string, end: string) { const exclusiveEnd = new Date(`${end}T00:00:00.000Z`); exclusiveEnd.setUTCDate(exclusiveEnd.getUTCDate() - 1); const displayEnd = exclusiveEnd.toISOString().slice(0, 10); return `${start.slice(5).replace('-', '.')} - ${displayEnd.slice(5).replace('-', '.')}` }
 function moodLabel (mood: string | null) { return moods.find(item => item.key === mood)?.label ?? '未选择心情' }
 function message (reason: unknown) { return reason instanceof Error ? reason.message : '加载失败，请重试' }

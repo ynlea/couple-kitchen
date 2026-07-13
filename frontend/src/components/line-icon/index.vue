@@ -12,7 +12,7 @@
 <script setup lang="ts">
 import { computed } from 'vue'
 import type { IconName } from '../../constants/icons'
-import { SAKURA_LINE_ICONS } from '../../constants/sakura-line-icons'
+import { resolveSakuraLineIcon } from '../../constants/sakura-line-icons'
 
 const props = withDefaults(defineProps<{
   name: IconName
@@ -25,7 +25,7 @@ const props = withDefaults(defineProps<{
   strokeWidth: 2
 })
 
-const iconSrc = computed(() => SAKURA_LINE_ICONS[props.name])
+const iconSrc = computed(() => resolveSakuraLineIcon(props.name))
 
 const iconStyle = computed(() => ({
   width: props.size,

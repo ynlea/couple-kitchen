@@ -1,6 +1,19 @@
 import type { IconName } from './icons'
+import Taro from '@tarojs/taro'
 
 const SAKURA_ICON_BASE_PATH = '/assets/theme/sakura/icons'
+
+const SUBPACKAGE_ICON_ROOTS: Partial<Record<IconName, string>> = {
+  'journal-timeline': 'pages-journal',
+  'date-wish-list': 'pages-journal',
+  'memory-book-pdf': 'pages-journal',
+  'wish-completed': 'pages-journal',
+  'memory-book-download': 'pages-journal',
+  'wechat-reminder-bell': 'pages-profile',
+  'medicine-restock-reminder': 'pages-profile',
+  'theme-sun': 'pages-profile',
+  toolbox: 'pages-tools'
+}
 
 function buildIconPath (fileName: string) {
   return `${SAKURA_ICON_BASE_PATH}/${fileName}`
@@ -75,4 +88,22 @@ export const SAKURA_LINE_ICONS: Record<IconName, string> = {
   'memory-book-download': buildIconPath('memory-book-download.png'),
   'wechat-reminder-bell': buildIconPath('wechat-reminder-bell.png'),
   'medicine-restock-reminder': buildIconPath('medicine-restock-reminder.png')
+}
+
+export function resolveSakuraLineIcon (name: IconName) {
+  const root = SUBPACKAGE_ICON_ROOTS[name]
+  if (!root) return SAKURA_LINE_ICONS[name]
+
+  try {
+    const pages = Taro.getCurrentPages()
+    const route = pages[pages.length - 1]?.route ?? ''
+    if (route.startsWith(`${root}/`)) {
+      const fileName = SAKURA_LINE_ICONS[name].split('/').pop()
+      if (fileName) return `/${root}/assets/icons/${fileName}`
+    }
+  } catch {
+    return SAKURA_LINE_ICONS[name]
+  }
+
+  return SAKURA_LINE_ICONS[name]
 }

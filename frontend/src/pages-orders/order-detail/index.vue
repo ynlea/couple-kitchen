@@ -277,9 +277,9 @@ function getOrderIdFromRoute () {
   return /^[a-z0-9][a-z0-9_-]{7,127}$/i.test(normalized) ? normalized : ''
 }
 
-function loadOrderDetail () {
+function loadOrderDetail (force = false) {
   if (activeRequest) return activeRequest
-  const request = performOrderLoad()
+  const request = performOrderLoad(force)
   activeRequest = request
   void request.finally(() => {
     if (activeRequest === request) activeRequest = null
@@ -287,7 +287,7 @@ function loadOrderDetail () {
   return request
 }
 
-async function performOrderLoad () {
+async function performOrderLoad (force: boolean) {
   if (!orderId) {
     order.value = null
     pageState.value = 'unavailable'
@@ -304,7 +304,7 @@ async function performOrderLoad () {
     const allowed = await ensureMainPageAccess()
     if (version !== requestVersion || !allowed) return
 
-    const loadedOrder = await orderStore.loadOrder(orderId)
+    const loadedOrder = await orderStore.loadOrder(orderId, { force })
     if (version !== requestVersion) return
 
     order.value = loadedOrder
@@ -340,7 +340,7 @@ async function performOrderLoad () {
 }
 
 function retryLoad () {
-  void loadOrderDetail()
+  void loadOrderDetail(true)
 }
 
 function isUnavailableError (error: unknown) {

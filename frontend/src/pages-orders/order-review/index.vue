@@ -169,6 +169,7 @@ import type { RuntimeOrder, RuntimeOrderItem } from '../../types/order'
 import { ensureMainPageAccess } from '../../utils/auth-routing'
 import { pickAndCropImages } from '../../utils/image-picker'
 import { getDisplayImageUrl, getImageCacheKey } from '../../utils/image-url'
+import { replaceAppRoute } from '../../utils/navigation'
 
 interface OrderReviewDraft {
   orderItemId: string
@@ -437,7 +438,7 @@ function leavePage () {
     Taro.navigateBack()
     return
   }
-  Taro.redirectTo({ url: orderId ? buildOrderDetailRoute(orderId) : ORDERS_ROUTE })
+  void replaceAppRoute(orderId ? buildOrderDetailRoute(orderId) : ORDERS_ROUTE)
 }
 
 function getItemImageKey (item: RuntimeOrderItem) {

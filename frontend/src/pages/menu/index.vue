@@ -27,7 +27,7 @@
         <button
           class="menu-state__action"
           :disabled="menuStore.isLoading"
-          @tap="loadMenu"
+          @tap="refreshMenu"
         >
           重新加载
         </button>
@@ -40,7 +40,7 @@
         <button
           class="menu-state__action"
           :disabled="menuStore.isLoading"
-          @tap="loadMenu"
+          @tap="refreshMenu"
         >
           刷新看看
         </button>
@@ -135,10 +135,12 @@
             <view class="cart-list">
               <view v-for="item in cartStore.cartItems" :key="item.id" class="cart-item">
                 <image
-                  v-if="item.imageUrl"
+                  v-if="getCartImageSrc(item.imageUrl, item.id)"
                   class="cart-item__thumb"
-                  :src="item.imageUrl"
+                  :src="getCartImageSrc(item.imageUrl, item.id)"
                   mode="aspectFill"
+                  :lazy-load="true"
+                  @error="markCartImageFailed(item.imageUrl, item.id)"
                 />
                 <view v-else class="cart-item__thumb cart-item__thumb--empty">
                   <line-icon name="note" size="42rpx" />
@@ -177,25 +179,31 @@
 import Taro, { useDidShow } from '@tarojs/taro'
 import { computed, nextTick, ref, watch } from 'vue'
 import DishCard from '../../components/dish-card/index.vue'
+import { useVariantImage } from '../../hooks/use-variant-image'
 import LineIcon from '../../components/line-icon/index.vue'
 import PageShell from '../../components/page-shell/index.vue'
 import type { IconName } from '../../constants/icons'
-import { buildDishDetailRoute, ORDERS_ROUTE } from '../../constants/navigation'
+import { buildDishDetailRoute, MENU_ROUTE, ORDERS_ROUTE } from '../../constants/navigation'
 import { useCartStore } from '../../stores/cart'
 import { useMenuStore } from '../../stores/menu'
 import { useOrderStore } from '../../stores/orders'
+import { usePageSessionStore } from '../../stores/page-session'
 import type { Dish, DishCategory } from '../../types/dish'
 import { ensureMainPageAccess } from '../../utils/auth-routing'
+import { switchPrimaryTab, syncCustomTabBar } from '../../utils/navigation'
 
 const cartStore = useCartStore()
 const menuStore = useMenuStore()
 const orderStore = useOrderStore()
+const { getSrc: getCartImageSrc, markFailed: markCartImageFailed } = useVariantImage('thumbnail')
+const pageSessionStore = usePageSessionStore()
+const restoredPageState = pageSessionStore.get(MENU_ROUTE)
 const categories = computed(() => menuStore.categories)
-const activeCategoryId = ref(categories.value[0]?.id ?? '')
+const activeCategoryId = ref(restoredPageState.activeSection ?? categories.value[0]?.id ?? '')
 const contentScrollTargetId = ref('')
 const rpxRatio = ref(0.5)
 const isCartOpen = ref(false)
-const searchKeyword = ref('')
+const searchKeyword = ref(restoredPageState.search ?? '')
 
 const activeSidebarItemId = computed(() => {
   return activeCategoryId.value ? `sidebar-category-${activeCategoryId.value}` : ''
@@ -238,6 +246,7 @@ const isMenuEmpty = computed(() => !menuStore.isLoading && !menuStore.lastError 
 const menuErrorMessage = computed(() => menuStore.lastError ?? '请稍后再试')
 
 useDidShow(() => {
+  syncCustomTabBar('menu')
   updateRpxRatio()
   void loadMenu()
 })
@@ -248,16 +257,24 @@ watch(visibleCategories, nextCategories => {
   contentScrollTargetId.value = ''
 })
 
-async function loadMenu () {
+watch([searchKeyword, activeCategoryId], ([search, activeSection]) => {
+  pageSessionStore.patch(MENU_ROUTE, { search, activeSection })
+})
+
+async function loadMenu (force = false) {
   const allowed = await ensureMainPageAccess()
   if (!allowed) return
 
   try {
-    const loadedCategories = await menuStore.loadMenu()
+    const loadedCategories = await menuStore.loadMenu({ force })
     cartStore.removeUnavailableDishes(getAvailableDishIds(loadedCategories))
   } catch {
     return
   }
+}
+
+function refreshMenu () {
+  void loadMenu(true)
 }
 
 function addDish (dishId: string) {
@@ -425,7 +442,7 @@ async function submitOrder () {
       title: '订单已提交',
       icon: 'success'
     })
-    Taro.redirectTo({ url: ORDERS_ROUTE })
+    await switchPrimaryTab(ORDERS_ROUTE)
   } catch {
     Taro.showToast({
       title: '提交失败',
@@ -583,13 +600,17 @@ async function submitOrder () {
 
 .menu-content {
   flex: 1;
-  min-width: 0;
+  width: calc(100% - 166rpx);
   height: 100%;
+  min-width: 0;
+  min-height: 0;
+  box-sizing: border-box;
   padding: 16rpx 24rpx 32rpx;
-  overflow: hidden;
 }
 
 .category-section {
+  display: block;
+  width: 100%;
   margin-bottom: 8rpx;
 }
 

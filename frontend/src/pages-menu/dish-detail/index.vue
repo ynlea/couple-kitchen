@@ -15,7 +15,7 @@
       <line-icon name="info" size="96rpx" />
       <text class="detail-state__title">这道菜暂时无法查看</text>
       <text class="detail-state__desc">{{ dishError || '菜品可能已下架或不存在' }}</text>
-      <button class="detail-state__action" @tap="loadDish">重新加载</button>
+      <button class="detail-state__action" @tap="retryDish">重新加载</button>
     </view>
 
     <view v-else class="dish-detail-page">
@@ -121,7 +121,7 @@
         <view v-else-if="reviewError" class="review-state">
           <line-icon name="info" size="56rpx" />
           <text>{{ reviewError }}</text>
-          <button class="review-state__action" @tap="loadReviewSummary">重试</button>
+          <button class="review-state__action" @tap="retryReviewSummary">重试</button>
         </view>
         <view v-else-if="reviewSummary && reviewSummary.recent.length > 0" class="review-list">
           <dish-review-item
@@ -173,25 +173,23 @@ import { DISH_REVIEW_RATING_LABELS } from '../../constants/dish-reviews'
 import type { IconName } from '../../constants/icons'
 import { buildDishReviewsRoute, MENU_ROUTE } from '../../constants/navigation'
 import { useImageLoadFailures } from '../../hooks/use-image-load-failures'
-import { getDishReviewSummary } from '../../services/dish-reviews'
 import { ApiError } from '../../services/http'
-import { getMenuDishDetail } from '../../services/menu'
-import { useAuthStore } from '../../stores/auth'
 import { useCartStore } from '../../stores/cart'
+import { useDishContentStore } from '../../stores/dish-content'
 import type { DishReview, DishReviewRating, DishReviewSummary } from '../../types/dish-review'
 import type { DishDetail, DishImage } from '../../types/dish'
 import { ensureMainPageAccess } from '../../utils/auth-routing'
 import { getDisplayImageUrl, getImageCacheKey } from '../../utils/image-url'
 import DishReviewItem from '../components/dish-review-item.vue'
 
-const authStore = useAuthStore()
 const cartStore = useCartStore()
+const dishContentStore = useDishContentStore()
 const { hasImageFailed, markImageFailed } = useImageLoadFailures()
 const dishId = getDishIdFromRoute()
-const dish = ref<DishDetail | null>(null)
-const reviewSummary = ref<DishReviewSummary | null>(null)
-const isDishLoading = ref(Boolean(dishId))
-const isReviewLoading = ref(Boolean(dishId))
+const dish = ref<DishDetail | null>(dishId ? dishContentStore.getCachedDish(dishId) : null)
+const reviewSummary = ref<DishReviewSummary | null>(dishId ? dishContentStore.getCachedSummary(dishId, 3) : null)
+const isDishLoading = ref(Boolean(dishId) && !dish.value)
+const isReviewLoading = ref(Boolean(dishId) && !reviewSummary.value)
 const dishError = ref('')
 const reviewError = ref('')
 const activeImageIndex = ref(0)
@@ -244,33 +242,40 @@ async function initializePage () {
   }
 }
 
-async function loadDish () {
+async function loadDish (force = false) {
   if (!dishId) return
-  isDishLoading.value = true
+  isDishLoading.value = !dish.value
   dishError.value = ''
   try {
-    dish.value = await getMenuDishDetail(await requireAccessToken(), dishId)
+    dish.value = await dishContentStore.loadDish(dishId, { force })
     activeImageIndex.value = 0
   } catch (error) {
-    dish.value = null
+    if (error instanceof ApiError && error.statusCode === 404) dish.value = null
     dishError.value = getDishErrorMessage(error)
   } finally {
     isDishLoading.value = false
   }
 }
 
-async function loadReviewSummary () {
+async function loadReviewSummary (force = false) {
   if (!dishId) return
-  isReviewLoading.value = true
+  isReviewLoading.value = !reviewSummary.value
   reviewError.value = ''
   try {
-    reviewSummary.value = await getDishReviewSummary(await requireAccessToken(), dishId, 3)
+    reviewSummary.value = await dishContentStore.loadSummary(dishId, 3, { force })
   } catch (error) {
-    reviewSummary.value = null
     reviewError.value = error instanceof Error ? error.message : '评价加载失败'
   } finally {
     isReviewLoading.value = false
   }
+}
+
+function retryDish () {
+  void loadDish(true)
+}
+
+function retryReviewSummary () {
+  void loadReviewSummary(true)
 }
 
 function getDishIdFromRoute () {
@@ -284,12 +289,6 @@ function getHeroCompactThreshold () {
   } catch {
     return 280
   }
-}
-
-async function requireAccessToken () {
-  if (!authStore.accessToken) await authStore.bootstrap()
-  if (!authStore.accessToken) throw new Error('请重新登录后再试')
-  return authStore.accessToken
 }
 
 function getDishErrorMessage (error: unknown) {

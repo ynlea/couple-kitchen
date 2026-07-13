@@ -2,6 +2,7 @@ import Taro from '@tarojs/taro'
 import { HOUSEHOLD_ROUTE, LOGIN_ROUTE, MENU_ROUTE } from '../constants/navigation'
 import { ApiError } from '../services/http'
 import { useAuthStore } from '../stores/auth'
+import { replaceAppRoute } from './navigation'
 
 export async function ensureMainPageAccess () {
   const authStore = useAuthStore()
@@ -83,7 +84,7 @@ async function bootstrapWithFallback (authStore: ReturnType<typeof useAuthStore>
 
 function redirectTo (url: string) {
   if (getCurrentRoute() === url) return
-  Taro.redirectTo({ url })
+  void replaceAppRoute(url)
 }
 
 function getCurrentRoute () {

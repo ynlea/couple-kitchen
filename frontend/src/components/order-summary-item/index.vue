@@ -15,7 +15,7 @@
         :src="getImageSrc(coverItem)"
         mode="aspectFill"
         :lazy-load="true"
-        @error="markImageFailed(getImageKey(coverItem))"
+        @error="markImageFailed(coverItem?.imageUrl, getImageKey(coverItem))"
       />
       <view v-else class="order-summary__image order-summary__image--empty">
         <line-icon name="hot-dish" size="72rpx" />
@@ -58,9 +58,9 @@
 <script setup lang="ts">
 import { computed } from 'vue'
 import { ORDER_STATUS_LABELS } from '../../constants/orders'
-import { useImageLoadFailures } from '../../hooks/use-image-load-failures'
+import { useVariantImage } from '../../hooks/use-variant-image'
 import type { RuntimeOrder, RuntimeOrderItem } from '../../types/order'
-import { getDisplayImageUrl, getImageCacheKey } from '../../utils/image-url'
+import { getImageCacheKey } from '../../utils/image-url'
 import {
   formatOrderDateTime,
   getOrderMealLabel,
@@ -78,7 +78,7 @@ const emit = defineEmits<{
   open: [orderId: string]
 }>()
 
-const { hasImageFailed, markImageFailed } = useImageLoadFailures()
+const { getSrc: getVariantImageSrc, hasFailed: hasImageFailed, markFailed: markImageFailed } = useVariantImage('thumbnail')
 const imageItems = computed(() => props.order.items.filter(item => Boolean(item.imageUrl)))
 const coverItem = computed(() => imageItems.value[0] ?? null)
 const overflowImageCount = computed(() => Math.max(imageItems.value.length - 1, 0))
@@ -100,11 +100,11 @@ function getImageKey (item: RuntimeOrderItem) {
 }
 
 function getImageSrc (item: RuntimeOrderItem) {
-  return getDisplayImageUrl(item.imageUrl ?? '', getImageKey(item))
+  return getVariantImageSrc(item.imageUrl ?? '', getImageKey(item))
 }
 
 function shouldShowImage (item: RuntimeOrderItem) {
-  return Boolean(item.imageUrl) && !hasImageFailed(getImageKey(item))
+  return Boolean(item.imageUrl) && !hasImageFailed(item.imageUrl, getImageKey(item))
 }
 
 function formatAmount (value: number) {

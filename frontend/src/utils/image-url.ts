@@ -1,11 +1,13 @@
 const PUBLIC_UPLOAD_PATH = '/uploads/public/'
 const HOUSEHOLD_OBJECT_PREFIX = 'households/'
 
+export type ImageVariant = 'thumbnail' | 'display' | 'original'
+
 export function getDisplayImageUrl (
   imageUrl: string | null | undefined,
   cacheKey?: string | number | null
 ) {
-  const normalizedUrl = imageUrl?.trim()
+  const normalizedUrl = typeof imageUrl === 'string' ? imageUrl.trim() : ''
   if (!normalizedUrl) return ''
 
   // WeChat/local temp files must stay as-is for immediate preview.
@@ -15,12 +17,29 @@ export function getDisplayImageUrl (
 
   const objectKey = extractUploadedObjectKey(normalizedUrl)
   if (objectKey) {
-    const publicUrl = buildPublicUploadUrl(objectKey)
+    const publicUrl = buildAssetUrl(objectKey, normalizedUrl)
     const version = normalizeCacheKey(cacheKey) || objectKey
     return appendQueryParam(publicUrl, 'v', version)
   }
 
   return normalizedUrl
+}
+
+export function getImageVariantUrl (
+  imageUrl: string | null | undefined,
+  variant: Exclude<ImageVariant, 'original'>,
+  cacheKey?: string | number | null
+) {
+  const normalizedUrl = typeof imageUrl === 'string' ? imageUrl.trim() : ''
+  if (!normalizedUrl || isLocalTempPath(normalizedUrl)) return normalizedUrl ?? ''
+
+  const objectKey = extractUploadedObjectKey(normalizedUrl)
+  if (!objectKey) return normalizedUrl
+
+  const variantKey = `${objectKey}.${variant}.webp`
+  const url = buildAssetUrl(variantKey, normalizedUrl)
+  const version = normalizeCacheKey(cacheKey) || objectKey
+  return appendQueryParam(url, 'v', version)
 }
 
 export function getImageCacheKey (...parts: Array<string | number | null | undefined>) {
@@ -61,16 +80,36 @@ function extractUploadedObjectKey (imageUrl: string) {
   return ''
 }
 
-function buildPublicUploadUrl (objectKey: string) {
+function buildAssetUrl (objectKey: string, sourceUrl?: string) {
+  const configuredAssetBase = (__ASSET_BASE_URL__ || '').replace(/\/$/, '')
+  if (configuredAssetBase) {
+    return `${configuredAssetBase}/${encodeObjectKey(objectKey)}`
+  }
+
   const baseUrl = (__API_BASE_URL__ || 'http://127.0.0.1:3000/api/v1').replace(/\/$/, '')
-  const encodedKey = objectKey
+  if (sourceUrl) {
+    try {
+      const source = new URL(sourceUrl)
+      if ((source.protocol === 'http:' || source.protocol === 'https:') && !source.pathname.includes(PUBLIC_UPLOAD_PATH)) {
+        const directory = source.pathname.slice(0, source.pathname.lastIndexOf('/') + 1)
+        const fileName = objectKey.split('/').pop() ?? objectKey
+        return `${source.origin}${directory}${encodeURIComponent(fileName)}`
+      }
+    } catch {
+      // Fall back to the API public route for malformed legacy URLs.
+    }
+  }
+
+  return `${baseUrl}${PUBLIC_UPLOAD_PATH}${encodeObjectKey(objectKey)}`
+}
+
+function encodeObjectKey (objectKey: string) {
+  return objectKey
     .split('/')
     .map(part => part.trim())
     .filter(Boolean)
     .map(part => encodeURIComponent(part))
     .join('/')
-
-  return `${baseUrl}${PUBLIC_UPLOAD_PATH}${encodedKey}`
 }
 
 function decodeObjectKey (rawKey: string) {

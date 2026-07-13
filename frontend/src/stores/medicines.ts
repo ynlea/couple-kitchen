@@ -14,9 +14,14 @@ import type {
   MedicineCalculatorContext,
   MedicineCalculatorItem,
   MedicineCalculatorSummary,
+  MedicineCalculatorResponse,
   UpdateMedicineRequest
 } from '../services/medicines'
 import { useAuthStore } from './auth'
+import { CACHE_STALE_TIME } from '../constants/cache'
+import { createKeyedResourceCache } from '../utils/resource-cache'
+import type { EnsureResourceOptions } from '../utils/resource-cache'
+import { registerSessionResource } from '../utils/session-resource-registry'
 
 const DEFAULT_TARGET_DAYS = 30
 
@@ -36,6 +41,10 @@ export interface MedicinePurchasePlanItem {
 }
 
 export const useMedicineStore = defineStore('medicines', () => {
+  const calculatorCache = createKeyedResourceCache<number, MedicineCalculatorResponse>({
+    staleTimeMs: CACHE_STALE_TIME.medicines,
+    debugKey: 'medicine-calculator'
+  }, days => String(days))
   const medicines = ref<MedicineCalculatorItem[]>([])
   const calculationContext = ref<MedicineCalculatorContext | null>(null)
   const calculatorSummary = ref<MedicineCalculatorSummary | null>(null)
@@ -85,12 +94,15 @@ export const useMedicineStore = defineStore('medicines', () => {
     purchaseNeeded: calculatorSummary.value?.purchaseNeeded ?? 0
   }))
 
-  async function loadMedicines () {
+  async function loadMedicines (options: EnsureResourceOptions = {}) {
     isLoading.value = true
     lastError.value = null
     try {
-      const token = await requireAccessToken()
-      const calculator = await getMedicineCalculator(token, targetDays.value)
+      const days = targetDays.value
+      const resource = calculatorCache.get(days)
+      await resource.ensure(async () => getMedicineCalculator(await requireAccessToken(), days), options)
+      const calculator = resource.data.value
+      if (!calculator) return medicineViews.value
       calculationContext.value = calculator.calculationContext
       calculatorSummary.value = calculator.summary
       medicines.value = calculator.list
@@ -109,7 +121,8 @@ export const useMedicineStore = defineStore('medicines', () => {
     try {
       const token = await requireAccessToken()
       const medicine = await createMedicineRequest(token, data)
-      await loadMedicines()
+      calculatorCache.invalidateAll()
+      await loadMedicines({ force: true })
       return medicine
     } catch (error) {
       lastError.value = getErrorMessage(error)
@@ -125,7 +138,8 @@ export const useMedicineStore = defineStore('medicines', () => {
     try {
       const token = await requireAccessToken()
       const medicine = await updateMedicineRequest(token, medicineId, data)
-      await loadMedicines()
+      calculatorCache.invalidateAll()
+      await loadMedicines({ force: true })
       return medicine
     } catch (error) {
       lastError.value = getErrorMessage(error)
@@ -141,7 +155,8 @@ export const useMedicineStore = defineStore('medicines', () => {
     try {
       const token = await requireAccessToken()
       const medicine = await adjustMedicineStockRequest(token, medicineId, data)
-      await loadMedicines()
+      calculatorCache.invalidateAll()
+      await loadMedicines({ force: true })
       return medicine
     } catch (error) {
       lastError.value = getErrorMessage(error)
@@ -157,7 +172,8 @@ export const useMedicineStore = defineStore('medicines', () => {
     try {
       const token = await requireAccessToken()
       await archiveMedicineRequest(token, medicineId)
-      await loadMedicines()
+      calculatorCache.invalidateAll()
+      await loadMedicines({ force: true })
     } catch (error) {
       lastError.value = getErrorMessage(error)
       throw error
@@ -165,6 +181,14 @@ export const useMedicineStore = defineStore('medicines', () => {
       isSaving.value = false
     }
   }
+
+  registerSessionResource(() => {
+    calculatorCache.clear()
+    medicines.value = []
+    calculationContext.value = null
+    calculatorSummary.value = null
+    lastError.value = null
+  })
 
   function setTargetDays (value: number) {
     const nextTargetDays = Number.isFinite(value) && value > 0
