@@ -29,9 +29,10 @@ export interface MedicinePurchasePlanItem {
   dailyConsumptionQuantity: number
   estimatedRemainingQuantity: number
   unitsPerBox: number
-  unitsNeededForTarget: number
   boxesToBuy: number
   isLowStock: boolean
+  imageUrl: string | null
+  updatedAt: string
 }
 
 export const useMedicineStore = defineStore('medicines', () => {
@@ -62,9 +63,10 @@ export const useMedicineStore = defineStore('medicines', () => {
       dailyConsumptionQuantity: medicine.dailyConsumptionQuantity,
       estimatedRemainingQuantity: medicine.estimatedRemainingQuantity,
       unitsPerBox: medicine.unitsPerBox,
-      unitsNeededForTarget: medicine.unitsNeededForTarget,
       boxesToBuy: medicine.boxesToBuy,
-      isLowStock: medicine.isLowStock
+      isLowStock: medicine.isLowStock,
+      imageUrl: medicine.imageUrl,
+      updatedAt: medicine.updatedAt
     })).sort((current, next) => {
       if (current.boxesToBuy > 0 && next.boxesToBuy === 0) return -1
       if (current.boxesToBuy === 0 && next.boxesToBuy > 0) return 1

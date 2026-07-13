@@ -6,9 +6,9 @@
         <view class="purchase-header__top">
           <view class="purchase-header__copy">
             <text class="purchase-header__title">采购清单</text>
-            <text class="purchase-header__desc">按现有库存补足未来指定天数。</text>
+            <text class="purchase-header__desc">按现有库存补足未来指定天数，保存图片可对照货架核对。</text>
           </view>
-          <button class="purchase-header__save" :disabled="isSavingImage" @tap="savePurchaseListImage">
+          <button class="purchase-header__save" :disabled="isSavingImage || exportItems.length === 0" @tap="savePurchaseListImage">
             {{ isSavingImage ? '生成中…' : '保存图片' }}
           </button>
         </view>
@@ -54,6 +54,16 @@
         >
           <view class="washi-strip" />
           <view class="purchase-item__row">
+            <view class="purchase-item__image">
+              <image
+                v-if="getItemImageSrc(item)"
+                class="purchase-item__photo"
+                :src="getItemImageSrc(item)"
+                mode="aspectFill"
+                @error="markImageFailed(item.id)"
+              />
+              <line-icon v-else name="medicine-calculator" size="72rpx" deco />
+            </view>
             <view class="purchase-item__body">
               <text class="purchase-item__name">{{ item.name }}</text>
               <text class="purchase-item__meta">
@@ -89,18 +99,27 @@ import { MEDICINE_CALCULATOR_ROUTE } from '../../constants/navigation'
 import { formatQuantity, useMedicineStore } from '../../stores/medicines'
 import type { MedicinePurchasePlanItem } from '../../stores/medicines'
 import { ensureMainPageAccess } from '../../utils/auth-routing'
+import { getDisplayImageUrl } from '../../utils/image-url'
 
 const canvasWidth = 750
-const CANVAS_PADDING = 48
-const CANVAS_ROW_HEIGHT = 112
-const CANVAS_BASE_HEIGHT = 430
+const CANVAS_PADDING = 36
+const CANVAS_ROW_HEIGHT = 360
+const CANVAS_IMAGE_SIZE = 300
+const CANVAS_BASE_HEIGHT = 340
+const CANVAS_FOOTER = 72
 
 const medicineStore = useMedicineStore()
 const isSavingImage = ref(false)
+const failedImageIds = ref(new Set<string>())
+
+const exportItems = computed(() => {
+  const needed = medicineStore.purchasePlanItems.filter(item => item.boxesToBuy > 0)
+  return needed.length > 0 ? needed : medicineStore.purchasePlanItems
+})
 
 const canvasHeight = computed(() => Math.max(
   620,
-  CANVAS_BASE_HEIGHT + (medicineStore.purchasePlanItems.length * CANVAS_ROW_HEIGHT)
+  CANVAS_BASE_HEIGHT + (exportItems.value.length * CANVAS_ROW_HEIGHT) + CANVAS_FOOTER
 ))
 
 useDidShow(() => {
@@ -121,8 +140,17 @@ function handleTargetDaysInput (event: { detail: { value: string } }) {
   medicineStore.setTargetDays(Number(event.detail.value))
 }
 
+function getItemImageSrc (item: MedicinePurchasePlanItem) {
+  if (failedImageIds.value.has(item.id) || !item.imageUrl) return ''
+  return getDisplayImageUrl(item.imageUrl, item.updatedAt)
+}
+
+function markImageFailed (medicineId: string) {
+  failedImageIds.value = new Set([...failedImageIds.value, medicineId])
+}
+
 async function savePurchaseListImage () {
-  if (medicineStore.purchasePlanItems.length === 0 || isSavingImage.value) return
+  if (exportItems.value.length === 0 || isSavingImage.value) return
 
   isSavingImage.value = true
 
@@ -132,8 +160,8 @@ async function savePurchaseListImage () {
       canvasId: 'purchaseListCanvas',
       width: canvasWidth,
       height: canvasHeight.value,
-      destWidth: canvasWidth * 2,
-      destHeight: canvasHeight.value * 2,
+      destWidth: canvasWidth * 3,
+      destHeight: canvasHeight.value * 3,
       fileType: 'png'
     })
     await Taro.saveImageToPhotosAlbum({ filePath: tempFilePath })
@@ -150,68 +178,213 @@ async function savePurchaseListImage () {
 
 async function drawPurchaseListImage () {
   const ctx = Taro.createCanvasContext('purchaseListCanvas')
+  const items = exportItems.value
   const now = new Date()
   const generatedAt = `${now.getMonth() + 1}月${now.getDate()}日`
+  const totalBoxes = items.reduce((sum, item) => sum + item.boxesToBuy, 0)
+  const localImages = await Promise.all(items.map(item => resolveLocalImagePath(item)))
 
   ctx.setFillStyle('#fefaf7')
   ctx.fillRect(0, 0, canvasWidth, canvasHeight.value)
   ctx.setFillStyle('#fff0f4')
-  ctx.fillRect(24, 24, canvasWidth - 48, canvasHeight.value - 48)
+  ctx.fillRect(18, 18, canvasWidth - 36, canvasHeight.value - 36)
   ctx.setFillStyle('#fefaf7')
-  ctx.fillRect(34, 34, canvasWidth - 68, canvasHeight.value - 68)
+  ctx.fillRect(28, 28, canvasWidth - 56, canvasHeight.value - 56)
 
   ctx.setFillStyle('#df6f91')
-  ctx.setFontSize(42)
-  ctx.fillText('本次采购清单', CANVAS_PADDING, 94)
+  ctx.setFontSize(40)
+  ctx.fillText('本次采购清单', CANVAS_PADDING, 86)
 
   ctx.setFillStyle('#8b6b73')
   ctx.setFontSize(24)
-  ctx.fillText(`按现有库存补足未来 ${medicineStore.targetDays} 天 · ${generatedAt}`, CANVAS_PADDING, 136)
+  ctx.fillText(`按现有库存补足未来 ${medicineStore.targetDays} 天 · ${generatedAt}`, CANVAS_PADDING, 126)
 
   ctx.setFillStyle('#fff0f4')
-  ctx.fillRect(CANVAS_PADDING, 170, canvasWidth - (CANVAS_PADDING * 2), 82)
+  ctx.fillRect(CANVAS_PADDING, 152, canvasWidth - (CANVAS_PADDING * 2), 72)
   ctx.setFillStyle('#4c2d38')
   ctx.setFontSize(26)
-  ctx.fillText(`需采购 ${medicineStore.purchasePlanSummary.purchaseNeeded} 种`, CANVAS_PADDING + 24, 222)
-  ctx.fillText(`合计 ${medicineStore.purchasePlanSummary.totalBoxes} 盒`, 420, 222)
+  ctx.fillText(`需采购 ${items.length} 种`, CANVAS_PADDING + 20, 198)
+  ctx.fillText(`合计 ${totalBoxes} 盒`, 430, 198)
 
-  let currentY = 300
-  for (const item of medicineStore.purchasePlanItems) {
-    drawRow(ctx, item, currentY)
+  let currentY = 250
+  for (let index = 0; index < items.length; index += 1) {
+    drawRow(ctx, items[index], localImages[index], currentY)
     currentY += CANVAS_ROW_HEIGHT
   }
 
   ctx.setFillStyle('#bca4aa')
   ctx.setFontSize(22)
-  ctx.fillText('用药计算器生成，仅用于家庭库存和采购记录。', CANVAS_PADDING, canvasHeight.value - 54)
+  ctx.fillText('用药计算器生成 · 大图方便货架对照，避免买错包装。', CANVAS_PADDING, canvasHeight.value - 40)
 
   await new Promise<void>(resolve => {
     ctx.draw(false, () => resolve())
   })
 }
 
-function drawRow (ctx: Taro.CanvasContext, item: MedicinePurchasePlanItem, y: number) {
-  ctx.setFillStyle(item.boxesToBuy > 0 ? '#fdf5ee' : '#faf5f2')
-  ctx.fillRect(CANVAS_PADDING, y, canvasWidth - (CANVAS_PADDING * 2), 88)
+function drawRow (
+  ctx: Taro.CanvasContext,
+  item: MedicinePurchasePlanItem,
+  localImagePath: string | null,
+  y: number
+) {
+  const rowWidth = canvasWidth - (CANVAS_PADDING * 2)
+  const rowHeight = CANVAS_ROW_HEIGHT - 20
+  const imageX = CANVAS_PADDING + 14
+  const imageY = y + 14
+  const textX = imageX + CANVAS_IMAGE_SIZE + 22
+  const textMaxWidth = canvasWidth - textX - CANVAS_PADDING - 14
 
+  ctx.setFillStyle(item.boxesToBuy > 0 ? '#fdf5ee' : '#faf5f2')
+  ctx.fillRect(CANVAS_PADDING, y, rowWidth, rowHeight)
+
+  ctx.setFillStyle('#f9efed')
+  ctx.fillRect(imageX, imageY, CANVAS_IMAGE_SIZE, CANVAS_IMAGE_SIZE)
+
+  if (localImagePath) {
+    ctx.drawImage(localImagePath, imageX, imageY, CANVAS_IMAGE_SIZE, CANVAS_IMAGE_SIZE)
+  } else {
+    ctx.setFillStyle('#df6f91')
+    ctx.setFontSize(42)
+    ctx.setTextAlign('center')
+    ctx.fillText('药', imageX + CANVAS_IMAGE_SIZE / 2, imageY + CANVAS_IMAGE_SIZE / 2 + 14)
+    ctx.setTextAlign('left')
+  }
+
+  // 右侧文案：药名按宽度换行完整显示，再画买几盒与库存信息
+  const nameFontSize = 30
+  const nameLineHeight = 38
   ctx.setFillStyle('#4c2d38')
-  ctx.setFontSize(30)
-  ctx.fillText(truncateText(item.name, 12), CANVAS_PADDING + 22, y + 36)
+  ctx.setFontSize(nameFontSize)
+  ctx.setTextAlign('left')
+  const nameLines = wrapText(ctx, item.name.trim() || '未命名药品', textMaxWidth, 3, nameFontSize)
+  nameLines.forEach((line, index) => {
+    ctx.fillText(line, textX, y + 54 + index * nameLineHeight)
+  })
+
+  const buyY = Math.min(
+    y + 54 + nameLines.length * nameLineHeight + 30,
+    y + rowHeight - 120
+  )
+  ctx.setFillStyle(item.boxesToBuy > 0 ? '#df6f91' : '#bca4aa')
+  ctx.setFontSize(48)
+  ctx.fillText(item.boxesToBuy > 0 ? `买 ${item.boxesToBuy} 盒` : '不用补', textX, buyY)
 
   ctx.setFillStyle('#8b6b73')
-  ctx.setFontSize(22)
-  const meta = `剩 ${formatQuantity(item.estimatedRemainingQuantity)} ${item.unitLabel} / 每天 ${formatQuantity(item.dailyConsumptionQuantity)} ${item.unitLabel} / 一盒 ${formatQuantity(item.unitsPerBox)} ${item.unitLabel}`
-  ctx.fillText(truncateText(meta, 28), CANVAS_PADDING + 22, y + 68)
-
-  ctx.setFillStyle(item.boxesToBuy > 0 ? '#df6f91' : '#bca4aa')
-  ctx.setFontSize(34)
-  ctx.setTextAlign('right')
-  ctx.fillText(item.boxesToBuy > 0 ? `${item.boxesToBuy} 盒` : '不用补', canvasWidth - CANVAS_PADDING - 22, y + 52)
-  ctx.setTextAlign('left')
+  ctx.setFontSize(24)
+  const metaLines = [
+    `剩 ${formatQuantity(item.estimatedRemainingQuantity)}${item.unitLabel}`,
+    `每天 ${formatQuantity(item.dailyConsumptionQuantity)}${item.unitLabel}`,
+    `一盒 ${formatQuantity(item.unitsPerBox)}${item.unitLabel}`
+  ]
+  metaLines.forEach((line, index) => {
+    ctx.fillText(line, textX, buyY + 44 + index * 30)
+  })
 }
 
-function truncateText (value: string, maxLength: number) {
-  return value.length > maxLength ? `${value.slice(0, maxLength - 1)}...` : value
+async function resolveLocalImagePath (item: MedicinePurchasePlanItem) {
+  const src = getItemImageSrc(item)
+  if (!src) return null
+
+  try {
+    if (isLocalPath(src)) return src
+    const downloaded = await Taro.downloadFile({ url: src })
+    if (downloaded.statusCode >= 200 && downloaded.statusCode < 300 && downloaded.tempFilePath) {
+      return downloaded.tempFilePath
+    }
+  } catch {
+    // 单张失败时画占位，不阻断整张清单。
+  }
+
+  return null
+}
+
+function isLocalPath (value: string) {
+  const lower = value.toLowerCase()
+  return lower.startsWith('wxfile://')
+    || lower.startsWith('http://tmp/')
+    || lower.startsWith('https://tmp/')
+    || lower.startsWith('file://')
+    || lower.startsWith('/')
+}
+
+function wrapText (
+  ctx: Taro.CanvasContext,
+  value: string,
+  maxWidth: number,
+  maxLines: number,
+  fontSize: number
+) {
+  const text = value.trim()
+  if (!text) return ['']
+
+  const chars = Array.from(text)
+  const lines: string[] = []
+  let current = ''
+
+  for (let index = 0; index < chars.length; index += 1) {
+    const char = chars[index]
+    const next = current + char
+    if (measureTextWidth(ctx, next, fontSize) <= maxWidth || !current) {
+      current = next
+      continue
+    }
+
+    // 当前行已满
+    if (lines.length >= maxLines - 1) {
+      // 最后一行：塞入剩余并尽量完整，放不下再省略
+      const rest = chars.slice(index).join('')
+      lines.push(fitWithEllipsis(ctx, current + rest, maxWidth, fontSize))
+      current = ''
+      break
+    }
+
+    lines.push(current)
+    current = char
+  }
+
+  if (current) {
+    if (lines.length >= maxLines) {
+      lines[maxLines - 1] = fitWithEllipsis(ctx, lines[maxLines - 1] + current, maxWidth, fontSize)
+    } else {
+      lines.push(current)
+    }
+  }
+
+  return lines.length ? lines.slice(0, maxLines) : [text]
+}
+
+function fitWithEllipsis (
+  ctx: Taro.CanvasContext,
+  value: string,
+  maxWidth: number,
+  fontSize: number
+) {
+  if (measureTextWidth(ctx, value, fontSize) <= maxWidth) return value
+
+  let text = value
+  while (text.length > 1 && measureTextWidth(ctx, `${text}…`, fontSize) > maxWidth) {
+    text = text.slice(0, -1)
+  }
+  return `${text}…`
+}
+
+function measureTextWidth (ctx: Taro.CanvasContext, value: string, fontSize: number) {
+  try {
+    const measured = ctx.measureText?.(value)
+    if (measured && typeof measured.width === 'number' && measured.width > 0) {
+      return measured.width
+    }
+  } catch {
+    // 部分基础库 measureText 不可用时走估算
+  }
+
+  // 中文约等于字号宽，英文/数字略窄
+  let width = 0
+  for (const char of Array.from(value)) {
+    const code = char.codePointAt(0) ?? 0
+    width += code <= 0xff ? 0.55 : 1
+  }
+  return width * fontSize
 }
 </script>
 
@@ -358,7 +531,7 @@ function truncateText (value: string, maxLength: number) {
   position: relative;
   overflow: hidden;
   margin-bottom: 18rpx;
-  padding: 24rpx 28rpx;
+  padding: 22rpx 24rpx;
 }
 
 .purchase-item--empty {
@@ -370,8 +543,25 @@ function truncateText (value: string, maxLength: number) {
   z-index: 2;
   display: flex;
   align-items: center;
-  justify-content: space-between;
   gap: 18rpx;
+}
+
+.purchase-item__image {
+  display: flex;
+  width: 132rpx;
+  height: 132rpx;
+  flex-shrink: 0;
+  align-items: center;
+  justify-content: center;
+  overflow: hidden;
+  border: 2rpx solid rgba(215, 102, 137, 0.16);
+  border-radius: 14rpx 22rpx 18rpx 12rpx;
+  background: var(--primary-bg);
+}
+
+.purchase-item__photo {
+  width: 100%;
+  height: 100%;
 }
 
 .purchase-item__body {
@@ -388,10 +578,10 @@ function truncateText (value: string, maxLength: number) {
 
 .purchase-item__meta {
   display: block;
-  margin-top: 6rpx;
+  margin-top: 8rpx;
   color: var(--text-secondary);
   font-size: 21rpx;
-  line-height: 1.4;
+  line-height: 1.45;
 }
 
 .purchase-item__result {

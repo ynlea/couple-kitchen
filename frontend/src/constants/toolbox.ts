@@ -43,7 +43,7 @@ export const TOOLBOX_TOOLS: ToolboxTool[] = [
     key: 'weekly-journal',
     title: '本周手帐',
     description: '看看这一周一起留下了多少生活痕迹。',
-    icon: 'note',
+    icon: 'weekly-journal',
     route: WEEKLY_JOURNAL_ROUTE
   },
   {
