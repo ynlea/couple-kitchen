@@ -1,6 +1,6 @@
 import { apiRequest } from './http'
 
-export type NotificationKind = 'anniversary_reminder' | 'health_cycle_reminder' | 'medicine_restock_reminder' | 'couple_note_reminder'
+export type NotificationKind = 'anniversary_reminder' | 'health_cycle_reminder' | 'medicine_restock_reminder' | 'couple_note_reminder' | 'work_task_completion'
 export type NotificationSyncStatus = 'accepted' | 'rejected' | 'ban' | 'filter'
 export type NotificationWechatStatus = 'ready' | 'partial' | 'depleted' | 'blocked' | 'missing' | 'unknown'
 
@@ -18,6 +18,7 @@ export interface NotificationPreferenceWechat {
 export interface NotificationPreferencesResponse {
   enabled: boolean
   effectiveEnabled: boolean
+  workTaskEnabled: boolean
   anniversaryOffsets: number[]
   periodStartOffsets: number[]
   medicineRemainingDays: number[]
@@ -30,6 +31,7 @@ export interface NotificationPreferencesResponse {
 
 export interface UpdateNotificationPreferencesPayload {
   enabled?: boolean
+  workTaskEnabled?: boolean
   anniversaryOffsets?: number[]
   periodStartOffsets?: number[]
   medicineRemainingDays?: number[]

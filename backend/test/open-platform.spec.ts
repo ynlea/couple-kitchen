@@ -15,6 +15,7 @@ describe('OpenPlatformKeyService', () => {
     process.env.OPEN_API_KEY_PEPPER = 'test-pepper'
     const createdAt = new Date('2026-07-10T08:00:00.000Z')
     const prisma = {
+      householdMember: { findUnique: jest.fn().mockResolvedValue({ user: { nickname: 'Member' } }) },
       openApiKey: {
         create: jest.fn().mockImplementation(({ data }) => Promise.resolve({
           id: 'key-1',
@@ -31,6 +32,7 @@ describe('OpenPlatformKeyService', () => {
 
     const result = await service.createKey('household-1', {
       name: 'Daily Agent',
+      ownerUserId: 'user-1',
       scopes: ['health-cycle:read']
     })
 
@@ -39,22 +41,24 @@ describe('OpenPlatformKeyService', () => {
       id: 'key-1',
       name: 'Daily Agent',
       scopes: ['health-cycle:read'],
-      isActive: true,
       lastUsedAt: null
     }))
     expect(result.keyPrefix).toBe(result.openApiKey.split('_').slice(0, 3).join('_'))
     expect(prisma.openApiKey.create).toHaveBeenCalledWith({
       data: expect.objectContaining({
         householdId: 'household-1',
+        ownerUserId: 'user-1',
         name: 'Daily Agent',
         keyPrefix: result.keyPrefix,
         scopes: ['health-cycle:read']
-      })
+      }),
+      include: { owner: { select: { nickname: true } } }
     })
     expect(prisma.openApiKey.create).toHaveBeenCalledWith({
       data: expect.objectContaining({
         secretHash: expect.not.stringContaining(result.openApiKey)
-      })
+      }),
+      include: { owner: { select: { nickname: true } } }
     })
   })
 
@@ -62,6 +66,7 @@ describe('OpenPlatformKeyService', () => {
     process.env.OPEN_API_KEY_PEPPER = 'test-pepper'
     const records = new Map<string, Record<string, unknown>>()
     const prisma = {
+      householdMember: { findUnique: jest.fn().mockResolvedValue({ userId: 'user-1', user: { nickname: 'Member' } }) },
       openApiKey: {
         create: jest.fn().mockImplementation(({ data }) => {
           const record = {
@@ -84,7 +89,8 @@ describe('OpenPlatformKeyService', () => {
     } as unknown as PrismaService
     const service = new OpenPlatformKeyService(prisma)
     const created = await service.createKey('household-1', {
-      name: 'Daily Agent'
+      name: 'Daily Agent',
+      ownerUserId: 'user-1'
     })
 
     const result = await service.authenticate(created.openApiKey)
@@ -92,6 +98,8 @@ describe('OpenPlatformKeyService', () => {
     expect(result).toEqual({
       keyId: 'key-1',
       householdId: 'household-1',
+      ownerUserId: 'user-1',
+      keyPrefix: created.keyPrefix,
       scopes: ['health-cycle:read']
     })
     expect(prisma.openApiKey.update).toHaveBeenCalledWith({
@@ -124,10 +132,11 @@ describe('OpenPlatformKeyService', () => {
   })
 
   it('rejects invalid scopes during key creation', async () => {
-    const service = new OpenPlatformKeyService({} as PrismaService)
+    const service = new OpenPlatformKeyService({ householdMember: { findUnique: jest.fn() } } as unknown as PrismaService)
 
     await expect(service.createKey('household-1', {
       name: 'Daily Agent',
+      ownerUserId: 'user-1',
       scopes: ['admin:write']
     })).rejects.toBeInstanceOf(BadRequestException)
   })
@@ -177,4 +186,3 @@ function createExecutionContext (request: unknown) {
     })
   } as never
 }
-

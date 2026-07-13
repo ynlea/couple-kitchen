@@ -43,6 +43,11 @@ export class UpdateNotificationPreferencesDto {
   @IsBoolean()
   enabled?: boolean
 
+  @ApiPropertyOptional()
+  @IsOptional()
+  @IsBoolean()
+  workTaskEnabled?: boolean
+
   @ApiPropertyOptional({ type: [Number], enum: ANNIVERSARY_REMINDER_OFFSETS })
   @IsOptional()
   @IsArray()
@@ -123,6 +128,9 @@ export class NotificationPreferencesResponseDto {
 
   @ApiProperty()
   effectiveEnabled!: boolean
+
+  @ApiProperty()
+  workTaskEnabled!: boolean
 
   @ApiProperty({ type: [Number] })
   anniversaryOffsets!: number[]

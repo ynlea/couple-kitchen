@@ -1,6 +1,7 @@
 import { Module } from '@nestjs/common'
 import { AuthModule } from '../auth/auth.module'
 import { HealthCycleModule } from '../health-cycle/health-cycle.module'
+import { NotificationsModule } from '../notifications/notifications.module'
 import { OpenApiKeyGuard } from './guards/open-api-key.guard'
 import { OpenPlatformAdminController } from './open-platform-admin.controller'
 import { OpenPlatformAgentController } from './open-platform-agent.controller'
@@ -10,7 +11,8 @@ import { OpenPlatformQueryService } from './open-platform-query.service'
 @Module({
   imports: [
     AuthModule,
-    HealthCycleModule
+    HealthCycleModule,
+    NotificationsModule
   ],
   controllers: [
     OpenPlatformAdminController,
@@ -26,4 +28,3 @@ import { OpenPlatformQueryService } from './open-platform-query.service'
   ]
 })
 export class OpenPlatformModule {}
-

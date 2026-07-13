@@ -160,6 +160,7 @@ model User {
   updatedHealthCycleSettings  HealthCycleSettings[]     @relation("HealthCycleSettingsLastUpdatedBy")
   updatedHealthCyclePeriods   HealthCyclePeriod[]       @relation("HealthCyclePeriodLastUpdatedBy")
   updatedHealthCycleDailyLogs HealthCycleDailyLog[]     @relation("HealthCycleDailyLogLastUpdatedBy")
+  ownedOpenApiKeys            OpenApiKey[]
   createdAt                   DateTime                  @default(now()) @map("created_at")
   updatedAt                   DateTime                  @updatedAt @map("updated_at")
 
@@ -667,6 +668,7 @@ model NotificationPreference {
   id                    String    @id @default(cuid())
   userId                String    @unique @map("user_id")
   enabled               Boolean   @default(true)
+  workTaskEnabled       Boolean   @default(false) @map("work_task_enabled")
   anniversaryOffsets    Int[]     @default([30, 7, 1, 0]) @map("anniversary_offsets")
   periodStartOffsets    Int[]     @default([5, 1, 0]) @map("period_start_offsets")
   medicineRemainingDays Int[]     @default([7, 5, 1]) @map("medicine_remaining_days")
@@ -710,34 +712,38 @@ model NotificationDelivery {
 }
 
 model OpenApiKey {
-  id          String           @id @default(cuid())
-  householdId String           @map("household_id")
-  name        String
-  keyPrefix   String           @unique @map("key_prefix")
-  secretHash  String           @unique @map("secret_hash")
-  scopes      String[]         @default([])
-  isActive    Boolean          @default(true) @map("is_active")
-  lastUsedAt  DateTime?        @map("last_used_at")
-  revokedAt   DateTime?        @map("revoked_at")
-  household   Household        @relation(fields: [householdId], references: [id], onDelete: Cascade)
-  callLogs    OpenApiCallLog[]
-  createdAt   DateTime         @default(now()) @map("created_at")
-  updatedAt   DateTime         @updatedAt @map("updated_at")
+  id               String           @id @default(cuid())
+  householdId      String           @map("household_id")
+  ownerUserId      String           @map("owner_user_id")
+  name             String
+  keyPrefix        String           @unique @map("key_prefix")
+  secretHash       String           @unique @map("secret_hash")
+  secretCiphertext String?          @map("secret_ciphertext")
+  scopes           String[]         @default([])
+  lastUsedAt       DateTime?        @map("last_used_at")
+  household        Household        @relation(fields: [householdId], references: [id], onDelete: Cascade)
+  owner            User             @relation(fields: [ownerUserId], references: [id], onDelete: Restrict)
+  callLogs         OpenApiCallLog[]
+  createdAt        DateTime         @default(now()) @map("created_at")
+  updatedAt        DateTime         @updatedAt @map("updated_at")
 
   @@index([householdId])
+  @@index([householdId, ownerUserId])
   @@map("open_api_keys")
 }
 
 model OpenApiCallLog {
-  id          String     @id @default(cuid())
-  keyId       String     @map("key_id")
-  householdId String     @map("household_id")
+  id          String      @id @default(cuid())
+  keyId       String?     @map("key_id")
+  keyPrefix   String      @map("key_prefix")
+  ownerUserId String      @map("owner_user_id")
+  householdId String      @map("household_id")
   method      String
   path        String
   statusCode  Int        @map("status_code")
   durationMs  Int        @map("duration_ms")
   requestId   String?    @map("request_id")
-  key         OpenApiKey @relation(fields: [keyId], references: [id], onDelete: Cascade)
+  key         OpenApiKey? @relation(fields: [keyId], references: [id], onDelete: SetNull)
   household   Household  @relation(fields: [householdId], references: [id], onDelete: Cascade)
   calledAt    DateTime   @default(now()) @map("called_at")
 

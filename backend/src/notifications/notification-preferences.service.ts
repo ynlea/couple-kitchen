@@ -18,6 +18,7 @@ import { NOTIFICATION_KINDS, NotificationKind, NotificationTemplateRegistryServi
 export interface NotificationPreferenceRuntimeSettings {
   userId: string
   enabled: boolean
+  workTaskEnabled: boolean
   anniversaryOffsets: number[]
   periodStartOffsets: number[]
   medicineRemainingDays: number[]
@@ -64,6 +65,9 @@ export class NotificationPreferencesService {
 
     if (dto.enabled !== undefined) {
       data.enabled = dto.enabled
+    }
+    if (dto.workTaskEnabled !== undefined) {
+      data.workTaskEnabled = dto.workTaskEnabled
     }
     if (dto.anniversaryOffsets !== undefined) {
       data.anniversaryOffsets = this.normalizePresetOffsets(dto.anniversaryOffsets, ANNIVERSARY_REMINDER_OFFSETS, 'anniversaryOffsets')
@@ -297,6 +301,7 @@ export class NotificationPreferencesService {
     return {
       userId: preference.userId,
       enabled: preference.enabled,
+      workTaskEnabled: preference.workTaskEnabled,
       anniversaryOffsets: preference.anniversaryOffsets,
       periodStartOffsets: preference.periodStartOffsets,
       medicineRemainingDays: preference.medicineRemainingDays,
@@ -315,6 +320,7 @@ export class NotificationPreferencesService {
     return {
       enabled: preference.enabled,
       effectiveEnabled: preference.enabled && wechat.status !== 'blocked',
+      workTaskEnabled: preference.workTaskEnabled,
       anniversaryOffsets: preference.anniversaryOffsets,
       periodStartOffsets: preference.periodStartOffsets,
       medicineRemainingDays: preference.medicineRemainingDays,

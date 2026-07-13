@@ -7,6 +7,10 @@ export class CreateOpenApiKeyDto {
   @MaxLength(80)
   name: string
 
+  @ApiProperty({ description: 'Current household member who owns this key.' })
+  @IsString()
+  ownerUserId: string
+
   @ApiPropertyOptional({
     example: ['health-cycle:read'],
     type: [String]
@@ -26,19 +30,22 @@ export class OpenApiKeyResponseDto {
   name: string
 
   @ApiProperty()
+  ownerUserId: string
+
+  @ApiPropertyOptional({ nullable: true })
+  ownerNickname: string | null
+
+  @ApiProperty()
   keyPrefix: string
 
   @ApiProperty({ type: [String] })
   scopes: string[]
 
-  @ApiProperty()
-  isActive: boolean
-
   @ApiPropertyOptional({ nullable: true })
   lastUsedAt: string | null
 
-  @ApiPropertyOptional({ nullable: true })
-  revokedAt: string | null
+  @ApiPropertyOptional({ nullable: true, description: 'Null for legacy hash-only keys that must be recreated.' })
+  openApiKey: string | null
 
   @ApiProperty()
   createdAt: string
@@ -48,9 +55,6 @@ export class OpenApiKeyResponseDto {
 }
 
 export class OpenApiKeyCreatedResponseDto extends OpenApiKeyResponseDto {
-  @ApiProperty({
-    description: 'Plaintext API key. Returned only once after create or rotate.'
-  })
-  openApiKey: string
+  @ApiProperty({ description: 'Plaintext API key, stored encrypted for authenticated admin retrieval.' })
+  declare openApiKey: string
 }
-

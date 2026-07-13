@@ -44,6 +44,17 @@
           </view>
         </view>
 
+        <view class="reminder-master journal-card">
+          <view class="washi-strip" />
+          <view class="reminder-master__row">
+            <view class="reminder-master__copy">
+              <text class="reminder-master__title">工作任务通知</text>
+              <text class="reminder-master__hint">Agent 完成工作后即时通知，不受上方日常提醒开关影响</text>
+            </view>
+            <switch color="#d76b8a" :checked="preference.workTaskEnabled" :disabled="isSaving" @change="changeWorkTaskSwitch" />
+          </view>
+        </view>
+
         <view class="reminder-rules journal-card">
           <view class="washi-strip" />
           <view class="rule-group">
@@ -252,13 +263,36 @@ async function changeMasterSwitch (event: { detail?: { value?: boolean } }) {
   }
 }
 
+async function changeWorkTaskSwitch (event: { detail?: { value?: boolean } }) {
+  const checked = event.detail?.value === true
+  if (!checked) {
+    await savePreference({ workTaskEnabled: false })
+    return
+  }
+  if (isSaving.value) return
+  isSaving.value = true
+  try {
+    const token = await getAccessToken()
+    const { statuses } = await ensureSubscriptionsForEnable(token, ['work_task_completion'])
+    await syncNotificationPreferences(token, { templateStatuses: statuses })
+    preference.value = await updateNotificationPreferences(token, { workTaskEnabled: true })
+    queryStore.set(queryKeys.notificationPreferences(), CACHE_STALE_TIME.preferences, preference.value)
+    Taro.showToast({ title: '已开启工作任务通知', icon: 'none' })
+  } catch (error) {
+    Taro.showToast({ title: error instanceof Error ? error.message : '开启失败', icon: 'none' })
+  } finally {
+    isSaving.value = false
+    await loadPreferences(true)
+  }
+}
+
 type ConfiguredTemplate = { kind: NotificationKind; templateId: string }
 
-async function ensureSubscriptionsForEnable (token: string) {
-  const configs = await Promise.all(subscriptionKinds.map(kind => getNotificationTemplateConfig(token, kind)))
+async function ensureSubscriptionsForEnable (token: string, kinds: NotificationKind[] = subscriptionKinds) {
+  const configs = await Promise.all(kinds.map(kind => getNotificationTemplateConfig(token, kind)))
   // Missing templates stay skippable so a later-configured kind does not block onboarding.
   const configured = configs
-    .map((config, index) => ({ kind: subscriptionKinds[index], templateId: config.templateId }))
+    .map((config, index) => ({ kind: kinds[index], templateId: config.templateId }))
     .filter((item): item is ConfiguredTemplate => Boolean(item.templateId))
   if (!configured.length) {
     throw new Error('微信提醒暂时不可用，请稍后再试')

@@ -87,7 +87,8 @@ export class NotificationsService {
       anniversary_reminder: { title: '纪念日测试', occurrenceDate: today, offsetDays: 0 },
       health_cycle_reminder: { expectedDate: today, daysUntil: 0, tip: '这是一条经期提醒测试', lastMonthDate: dateKey(previousMonth) },
       medicine_restock_reminder: { medicineName: '测试药品', remainingQuantity: 1, purchaseQuantity: 1, tip: '这是一条补药提醒测试' },
-      couple_note_reminder: { title: '备忘提醒测试', remindAt: `${today} 09:00`, relatedPerson: '自己', tip: '该看一下这件小事了' }
+      couple_note_reminder: { title: '备忘提醒测试', remindAt: `${today} 09:00`, relatedPerson: '自己', tip: '该看一下这件小事了' },
+      work_task_completion: { taskName: '工作任务测试', startedAt: `${today} 09:00`, finishedAt: `${today} 09:01`, tip: '任务已完成' }
     }
     if (!this.templates.isKind(kind)) throw new BadRequestException('Unsupported notification kind.')
     const delivery = await this.enqueueWechat({
@@ -102,6 +103,39 @@ export class NotificationsService {
     }, true)
     if (!delivery) throw new BadRequestException('Authorize this template before sending a test message.')
     return { deliveryId: delivery.id, status: delivery.status }
+  }
+
+  async publishWorkTaskCompletion (input: {
+    householdId: string
+    userId: string
+    taskId: string
+    taskName: string
+    startedAt: string
+    finishedAt: string
+    tip: string
+    enabled: boolean
+  }): Promise<'queued' | 'duplicate' | 'skipped_preference' | 'skipped_template_missing' | 'skipped_no_grant'> {
+    if (!input.enabled) return 'skipped_preference'
+    const template = this.templates.get('work_task_completion')
+    if (!template.templateId) return 'skipped_template_missing'
+    const grant = await this.prisma.subscriptionGrant.findUnique({ where: { userId_templateId: { userId: input.userId, templateId: template.templateId } } })
+    if (!grant || grant.status !== SubscriptionGrantStatus.accepted || grant.availableCount < 1) return 'skipped_no_grant'
+    const dedupeKey = `work-task-completion:${input.taskId}`
+    const existing = await this.prisma.notificationDelivery.findUnique({
+      where: { householdId_userId_channel_dedupeKey: { householdId: input.householdId, userId: input.userId, channel: NotificationChannel.wechat, dedupeKey } }
+    })
+    if (existing) return 'duplicate'
+    await this.publish({
+      householdId: input.householdId,
+      userId: input.userId,
+      kind: 'work_task_completion',
+      sourceType: 'open_platform_work_task',
+      sourceId: input.taskId,
+      dedupeKey,
+      payload: { taskName: input.taskName, startedAt: input.startedAt, finishedAt: input.finishedAt, tip: input.tip },
+      scheduledAt: new Date()
+    })
+    return 'queued'
   }
 
   private async enqueueWechat (common: {

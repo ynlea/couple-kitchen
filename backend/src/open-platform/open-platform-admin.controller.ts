@@ -1,5 +1,5 @@
-import { Body, Controller, Get, Param, Post, UseGuards } from '@nestjs/common'
-import { ApiBearerAuth, ApiCreatedResponse, ApiOkResponse, ApiTags } from '@nestjs/swagger'
+import { Body, Controller, Delete, Get, Param, Post, UseGuards } from '@nestjs/common'
+import { ApiBearerAuth, ApiCreatedResponse, ApiNoContentResponse, ApiOkResponse, ApiTags } from '@nestjs/swagger'
 import { CurrentAdmin } from '../auth/decorators/current-admin.decorator'
 import { WebAdminAuthGuard } from '../auth/guards/web-admin-auth.guard'
 import { AuthenticatedAdmin } from '../auth/types/authenticated-admin'
@@ -26,6 +26,12 @@ export class OpenPlatformAdminController {
     return this.openPlatformKeyService.listKeys(admin.householdId)
   }
 
+  @Get('members')
+  @ApiOkResponse({ description: 'Current household members available as Open Platform key owners.' })
+  listMembers (@CurrentAdmin() admin: AuthenticatedAdmin) {
+    return this.openPlatformKeyService.listMembers(admin.householdId)
+  }
+
   @Post('keys')
   @ApiCreatedResponse({
     description: 'Created an Open Platform API key. Plaintext key is returned once.',
@@ -38,28 +44,12 @@ export class OpenPlatformAdminController {
     return this.openPlatformKeyService.createKey(admin.householdId, dto)
   }
 
-  @Post('keys/:keyId/rotate')
-  @ApiOkResponse({
-    description: 'Rotated an Open Platform API key. Plaintext key is returned once.',
-    type: OpenApiKeyCreatedResponseDto
-  })
-  rotateKey (
+  @Delete('keys/:keyId')
+  @ApiNoContentResponse({ description: 'Deleted an Open Platform API key while retaining audit logs.' })
+  async deleteKey (
     @CurrentAdmin() admin: AuthenticatedAdmin,
     @Param('keyId') keyId: string
-  ): Promise<OpenApiKeyCreatedResponseDto> {
-    return this.openPlatformKeyService.rotateKey(admin.householdId, keyId)
-  }
-
-  @Post('keys/:keyId/revoke')
-  @ApiOkResponse({
-    description: 'Revoked an Open Platform API key.',
-    type: OpenApiKeyResponseDto
-  })
-  revokeKey (
-    @CurrentAdmin() admin: AuthenticatedAdmin,
-    @Param('keyId') keyId: string
-  ): Promise<OpenApiKeyResponseDto> {
-    return this.openPlatformKeyService.revokeKey(admin.householdId, keyId)
+  ): Promise<void> {
+    await this.openPlatformKeyService.deleteKey(admin.householdId, keyId)
   }
 }
-

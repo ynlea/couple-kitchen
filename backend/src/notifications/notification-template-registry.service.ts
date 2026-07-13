@@ -4,7 +4,8 @@ export const NOTIFICATION_KINDS = [
   'anniversary_reminder',
   'health_cycle_reminder',
   'medicine_restock_reminder',
-  'couple_note_reminder'
+  'couple_note_reminder',
+  'work_task_completion'
 ] as const
 
 export type NotificationKind = typeof NOTIFICATION_KINDS[number]
@@ -68,6 +69,17 @@ const DEFINITIONS: Record<NotificationKind, TemplateDefinition> = {
         thing5: value(tip, 20)
       }
     }
+  },
+  work_task_completion: {
+    envKey: 'WECHAT_WORK_TASK_TEMPLATE_ID',
+    page: '/pages/profile/index',
+    buildData: payload => ({
+      thing7: value(requiredString(payload, 'taskName'), 20),
+      phrase5: value('已完成', 5),
+      time11: value(requiredWechatDateTime(payload, 'startedAt')),
+      time12: value(requiredWechatDateTime(payload, 'finishedAt')),
+      thing6: value(requiredString(payload, 'tip'), 20)
+    })
   }
 }
 
@@ -106,6 +118,29 @@ function requiredDate (payload: Record<string, unknown>, key: string) {
   const result = requiredString(payload, key)
   if (!/^\d{4}-\d{2}-\d{2}$/.test(result)) throw new Error(`Invalid notification payload: ${key}`)
   return result
+}
+
+function requiredWechatDateTime (payload: Record<string, unknown>, key: string) {
+  const input = requiredString(payload, key)
+  const date = new Date(input)
+  if (Number.isNaN(date.getTime())) throw new Error(`Invalid notification payload: ${key}`)
+  const parts = new Intl.DateTimeFormat('en-CA', {
+    timeZone: 'Asia/Shanghai',
+    year: 'numeric',
+    month: '2-digit',
+    day: '2-digit',
+    hour: '2-digit',
+    minute: '2-digit',
+    hourCycle: 'h23'
+  }).formatToParts(date)
+  const part = (type: Intl.DateTimeFormatPartTypes) => parts.find(item => item.type === type)?.value
+  const year = part('year')
+  const month = part('month')
+  const day = part('day')
+  const hour = part('hour')
+  const minute = part('minute')
+  if (!year || !month || !day || !hour || !minute) throw new Error(`Invalid notification payload: ${key}`)
+  return `${year}-${month}-${day} ${hour}:${minute}`
 }
 
 function value (input: string, maxLength?: number) {

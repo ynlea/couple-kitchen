@@ -25,6 +25,8 @@ AUTH_MOCK_LOGIN_ENABLED=false
 WECHAT_APP_ID=<wechat-mini-program-app-id>
 WECHAT_APP_SECRET=<wechat-mini-program-app-secret>
 WECHAT_ANNIVERSARY_TEMPLATE_ID=<anniversary-subscription-template-id>
+WECHAT_WORK_TASK_TEMPLATE_ID=replace-with-work-task-template-id
+OPEN_API_KEY_ENCRYPTION_KEY=<32-byte-base64url-key>
 WECHAT_MINIPROGRAM_STATE=formal
 
 S3_ENDPOINT=<s3-compatible-endpoint>
@@ -45,6 +47,8 @@ Production checks:
 - `AUTH_MOCK_LOGIN_ENABLED` is not `true`.
 - `WECHAT_APP_ID` and `WECHAT_APP_SECRET` are real values, not placeholders.
 - `WECHAT_ANNIVERSARY_TEMPLATE_ID` matches the approved mini-program template.
+- `WECHAT_WORK_TASK_TEMPLATE_ID` matches the approved work-task template.
+- `OPEN_API_KEY_ENCRYPTION_KEY` is a 32-byte base64url value and differs from `JWT_SECRET` / `OPEN_API_KEY_PEPPER`.
 - `PUBLIC_ASSETS_BASE_URL` can serve uploaded review photos over HTTPS.
 - `PUBLIC_ASSETS_BASE_URL` points to the immutable object-key root; the client
   uses the same root through `TARO_APP_ASSET_BASE_URL` when assets are served
