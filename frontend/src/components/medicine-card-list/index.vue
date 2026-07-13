@@ -31,6 +31,7 @@
                 :src="getImageSrc(medicine)"
                 mode="aspectFill"
                 @error="markImageFailed(medicine.id)"
+                @tap="previewImage(medicine)"
               />
               <line-icon v-else name="medicine-calculator" size="86rpx" deco />
             </view>
@@ -65,6 +66,7 @@
             <view v-if="openMenuId === medicine.id" class="mc-more__drop" @tap.stop>
               <view class="washi-strip" />
               <view class="mc-more__item" @tap.stop="handleAdjust(medicine)">补药 / 校准</view>
+              <view class="mc-more__item" @tap.stop="handleMissedDose(medicine)">漏药登记</view>
               <view class="mc-more__item" @tap.stop="handleEdit(medicine)">编辑信息</view>
               <view class="mc-more__item mc-more__item--muted" @tap.stop="handleArchive(medicine)">停用药品</view>
             </view>
@@ -77,6 +79,7 @@
 
 <script setup lang="ts">
 import { ref } from 'vue'
+import Taro from '@tarojs/taro'
 import LineIcon from '../line-icon/index.vue'
 import { formatQuantity } from '../../stores/medicines'
 import type { MedicineView } from '../../stores/medicines'
@@ -84,13 +87,14 @@ import { getDisplayImageUrl } from '../../utils/image-url'
 
 const CARD_TONE_COUNT = 4
 
-defineProps<{
+const props = defineProps<{
   medicines: MedicineView[]
   height: number
 }>()
 
 const emit = defineEmits<{
   adjust: [medicine: MedicineView]
+  missedDose: [medicine: MedicineView]
   edit: [medicine: MedicineView]
   archive: [medicine: MedicineView]
 }>()
@@ -115,9 +119,23 @@ function markImageFailed (medicineId: string) {
   failedImageIds.value = new Set([...failedImageIds.value, medicineId])
 }
 
+function previewImage (medicine: MedicineView) {
+  const current = getImageSrc(medicine)
+  if (!current) return
+  const urls = props.medicines
+    .map(getImageSrc)
+    .filter(Boolean)
+  Taro.previewImage({ current, urls })
+}
+
 function handleAdjust (medicine: MedicineView) {
   closeMenu()
   emit('adjust', medicine)
+}
+
+function handleMissedDose (medicine: MedicineView) {
+  closeMenu()
+  emit('missedDose', medicine)
 }
 
 function handleEdit (medicine: MedicineView) {

@@ -42,6 +42,7 @@
           :medicines="medicineStore.medicineViews"
           :height="listHeight"
           @adjust="openAdjustForm"
+          @missed-dose="openMissedDoseForm"
           @edit="openEditForm"
           @archive="confirmArchive"
         />
@@ -74,6 +75,14 @@
                 <text class="mc-field__label">新增零散{{ selectedMedicine?.unitLabel || '片' }}</text>
                 <input v-model="adjustForm.addedUnits" class="mc-field__input" type="digit" placeholder="0" />
               </view>
+            </view>
+          </template>
+
+          <template v-else-if="formMode === 'missed-dose'">
+            <text class="mc-sheet__hint">当前估算剩余 {{ selectedMedicine ? formatQuantity(selectedMedicine.estimatedRemainingQuantity) : '0' }} {{ selectedMedicine?.unitLabel }}</text>
+            <view class="mc-field">
+              <text class="mc-field__label">漏服了 {{ selectedMedicine?.unitLabel || '片' }} 数</text>
+              <input v-model="missedDoseForm.missedUnits" class="mc-field__input" type="digit" :placeholder="`漏服${selectedMedicine?.unitLabel || '片'}数`" />
             </view>
           </template>
 
@@ -158,7 +167,7 @@ import { ensureMainPageAccess } from '../../utils/auth-routing'
 
 const medicineStore = useMedicineStore()
 const authStore = useAuthStore()
-const formMode = ref<'create' | 'edit' | 'adjust' | null>(null)
+const formMode = ref<'create' | 'edit' | 'adjust' | 'missed-dose' | null>(null)
 const selectedMedicine = ref<MedicineView | null>(null)
 const formError = ref('')
 const listHeight = ref(360)
@@ -178,9 +187,13 @@ const adjustForm = reactive({
   addedBoxes: '',
   addedUnits: ''
 })
+const missedDoseForm = reactive({
+  missedUnits: ''
+})
 
 const formTitle = computed(() => {
   if (formMode.value === 'adjust') return '补药 / 校准库存'
+  if (formMode.value === 'missed-dose') return '漏药登记'
   return formMode.value === 'edit' ? '编辑药品' : '添加药品'
 })
 
@@ -268,6 +281,13 @@ function openAdjustForm (medicine: MedicineView) {
   })
 }
 
+function openMissedDoseForm (medicine: MedicineView) {
+  selectedMedicine.value = medicine
+  formMode.value = 'missed-dose'
+  formError.value = ''
+  missedDoseForm.missedUnits = ''
+}
+
 function closeForm () {
   if (medicineStore.isSaving) return
   formMode.value = null
@@ -301,6 +321,8 @@ async function submitForm () {
   try {
     if (formMode.value === 'adjust') {
       await submitAdjustForm()
+    } else if (formMode.value === 'missed-dose') {
+      await submitMissedDoseForm()
     } else if (formMode.value === 'edit') {
       await submitEditForm()
     } else if (formMode.value === 'create') {
@@ -311,6 +333,17 @@ async function submitForm () {
   } catch (error) {
     formError.value = error instanceof Error ? error.message : '保存失败'
   }
+}
+
+async function submitMissedDoseForm () {
+  if (!selectedMedicine.value) return
+  const missedUnits = parseOptionalQuantity(missedDoseForm.missedUnits)
+  if (missedUnits === undefined || missedUnits <= 0) {
+    throw new Error('请填写有效的漏服数量')
+  }
+  await medicineStore.adjustMedicineStock(selectedMedicine.value.id, {
+    addedUnits: missedUnits
+  })
 }
 
 async function submitCreateForm () {
