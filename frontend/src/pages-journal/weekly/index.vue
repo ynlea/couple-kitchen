@@ -1,8 +1,8 @@
 <template>
   <page-shell show-back back-title="本周手帐">
     <view class="weekly-page">
-      <view class="weekly-heading"><line-icon name="note" size="96rpx" /><view><text class="eyebrow">WEEK TOGETHER</text><text class="title">这一周，我们一起</text><text class="desc">周一会把上一周轻轻装订成册</text></view><line-icon class="heading-flower" name="sakura-cluster" size="52rpx" /></view>
-      <view v-if="loading" class="state journal-card"><view class="washi-strip" /><line-icon name="note" size="72rpx" /><text>正在整理本周</text></view>
+      <view class="weekly-heading"><line-icon name="weekly-journal" size="96rpx" /><view><text class="eyebrow">WEEK TOGETHER</text><text class="title">这一周，我们一起</text><text class="desc">周一会把上一周轻轻装订成册</text></view><line-icon class="heading-flower" name="sakura-cluster" size="52rpx" /></view>
+      <view v-if="loading" class="state journal-card"><view class="washi-strip" /><line-icon name="weekly-journal" size="72rpx" /><text>正在整理本周</text></view>
       <view v-else-if="error" class="state journal-card"><view class="washi-strip" /><line-icon name="info" size="72rpx" /><text>{{ error }}</text><button @tap="load">重试</button></view>
       <template v-else>
         <view v-if="preview" class="current-card journal-card"><view class="washi-strip" /><line-icon class="card-corner" name="sakura-corner" size="110rpx" /><view class="week-label"><text>本周进行中</text><text>{{ displayRange(preview.weekStart, preview.weekEnd) }}</text></view><view class="stats"><view><strong>{{ preview.stats.orders }}</strong><text>一起吃饭</text></view><view><strong>{{ preview.stats.reviews }}</strong><text>菜品评价</text></view><view><strong>{{ preview.stats.photos }}</strong><text>补充照片</text></view><view><strong>{{ preview.stats.wishes }}</strong><text>完成愿望</text></view></view><text class="current-note">这一页还会继续变化，下周一才会装订保存。</text></view>

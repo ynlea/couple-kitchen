@@ -3,7 +3,7 @@
     <view class="detail-page">
       <view v-if="isLoading" class="detail-state journal-card">
         <view class="washi-strip" />
-        <line-icon name="note" size="82rpx" />
+        <line-icon name="journal-timeline" size="82rpx" />
         <text>正在翻开这一页</text>
       </view>
 
@@ -163,7 +163,7 @@ const mySupplement = computed(() => event.value?.supplements.find(item => item.a
 const eventIcon = computed<IconName>(() => {
   if (event.value?.kind === 'order_completed') return 'hot-dish'
   if (event.value?.kind === 'review_saved') return 'rating-flower'
-  if (event.value?.kind === 'wish_completed') return 'star'
+  if (event.value?.kind === 'wish_completed') return 'wish-completed'
   return 'calendar-date'
 })
 const kindLabel = computed(() => {

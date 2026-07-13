@@ -2,7 +2,7 @@
   <page-shell show-back back-title="我们的时光线" @scrolltolower="journalStore.loadMore">
     <view class="timeline-page">
       <view class="timeline-heading">
-        <line-icon name="heart" size="96rpx" />
+        <line-icon name="journal-timeline" size="96rpx" />
         <view class="timeline-heading__copy">
           <text class="timeline-heading__eyebrow">OUR DAYS</text>
           <text class="timeline-heading__title">一起生活的痕迹</text>
@@ -47,7 +47,7 @@
 
       <view v-if="journalStore.isLoading" class="timeline-state journal-card">
         <view class="washi-strip" />
-        <line-icon name="note" size="80rpx" />
+        <line-icon name="journal-timeline" size="80rpx" />
         <text>正在整理时光线</text>
       </view>
 
@@ -152,7 +152,7 @@ function openEvent (eventId: string) {
 function getEventIcon (kind: JournalEventKind): IconName {
   if (kind === 'order_completed') return 'hot-dish'
   if (kind === 'review_saved') return 'rating-flower'
-  if (kind === 'wish_completed') return 'star'
+  if (kind === 'wish_completed') return 'wish-completed'
   return 'calendar-date'
 }
 

@@ -2,7 +2,7 @@
   <page-shell show-back back-title="约会愿望">
     <view class="wishes-page">
       <view class="wishes-heading">
-        <line-icon name="star" size="96rpx" />
+        <line-icon name="date-wish-list" size="96rpx" />
         <view class="wishes-heading__copy">
           <text class="wishes-heading__eyebrow">DATE WISHES</text>
           <text class="wishes-heading__title">下一次，一起去</text>
@@ -24,14 +24,14 @@
         </scroll-view>
       </view>
 
-      <view v-if="isLoading" class="wish-state journal-card"><view class="washi-strip" /><line-icon name="star" size="76rpx" /><text>正在翻愿望清单</text></view>
+      <view v-if="isLoading" class="wish-state journal-card"><view class="washi-strip" /><line-icon name="date-wish-list" size="76rpx" /><text>正在翻愿望清单</text></view>
       <view v-else-if="error" class="wish-state journal-card"><view class="washi-strip" /><line-icon name="info" size="72rpx" /><text>{{ error }}</text><button @tap="load">重试</button></view>
       <view v-else-if="!wishes.length" class="wish-state journal-card"><view class="washi-strip" /><line-icon name="note" size="76rpx" /><text>这里还没有愿望</text><text class="wish-state__desc">从一顿想吃的饭、一个想去的地方开始</text></view>
 
       <view v-else class="wish-list">
         <view v-for="(wish, index) in wishes" :key="wish.id" class="wish-card journal-card">
           <view class="washi-strip" />
-          <line-icon class="wish-card__deco" :name="wish.status === 'completed' ? 'check' : 'star'" size="58rpx" />
+          <line-icon class="wish-card__deco" :name="wish.status === 'completed' ? 'wish-completed' : 'date-wish-list'" size="58rpx" />
           <view class="wish-card__meta"><text>{{ wish.category }}</text><text>{{ statusLabel(wish.status) }}</text></view>
           <text class="wish-card__title">{{ wish.title }}</text>
           <text v-if="wish.description" class="wish-card__desc">{{ wish.description }}</text>
