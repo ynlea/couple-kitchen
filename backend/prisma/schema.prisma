@@ -132,41 +132,42 @@ enum HealthCyclePeriodSource {
 }
 
 model User {
-  id                          String                @id @default(cuid())
-  wechatOpenid                String                @unique @map("wechat_openid")
+  id                          String                    @id @default(cuid())
+  wechatOpenid                String                    @unique @map("wechat_openid")
   nickname                    String?
-  avatarUrl                   String?               @map("avatar_url")
+  avatarUrl                   String?                   @map("avatar_url")
   memberships                 HouseholdMember[]
-  createdOrders               Order[]               @relation("OrderCreatedBy")
+  createdOrders               Order[]                   @relation("OrderCreatedBy")
   uploadedObjects             UploadedObject[]
   journalSupplements          JournalEventSupplement[]
   journalReactions            JournalEventReaction[]
-  createdDateWishes           DateWish[]             @relation("DateWishCreatedBy")
-  updatedDateWishes           DateWish[]             @relation("DateWishLastUpdatedBy")
+  createdDateWishes           DateWish[]                @relation("DateWishCreatedBy")
+  updatedDateWishes           DateWish[]                @relation("DateWishLastUpdatedBy")
   coupleNotes                 CoupleNote[]
   weeklyJournalReflections    WeeklyJournalReflection[]
-  createdAnniversaries        Anniversary[]            @relation("AnniversaryCreatedBy")
-  updatedAnniversaries        Anniversary[]            @relation("AnniversaryLastUpdatedBy")
+  createdAnniversaries        Anniversary[]             @relation("AnniversaryCreatedBy")
+  updatedAnniversaries        Anniversary[]             @relation("AnniversaryLastUpdatedBy")
   subscriptionGrants          SubscriptionGrant[]
+  notificationPreference      NotificationPreference?
   notificationDeliveries      NotificationDelivery[]
   requestedMemoryExports      MemoryExport[]
-  updatedMedicines            Medicine[]            @relation("MedicineLastUpdatedBy")
-  updatedHealthCycleSettings  HealthCycleSettings[] @relation("HealthCycleSettingsLastUpdatedBy")
-  updatedHealthCyclePeriods   HealthCyclePeriod[]   @relation("HealthCyclePeriodLastUpdatedBy")
-  updatedHealthCycleDailyLogs HealthCycleDailyLog[] @relation("HealthCycleDailyLogLastUpdatedBy")
-  createdAt                   DateTime              @default(now()) @map("created_at")
-  updatedAt                   DateTime              @updatedAt @map("updated_at")
+  updatedMedicines            Medicine[]                @relation("MedicineLastUpdatedBy")
+  updatedHealthCycleSettings  HealthCycleSettings[]     @relation("HealthCycleSettingsLastUpdatedBy")
+  updatedHealthCyclePeriods   HealthCyclePeriod[]       @relation("HealthCyclePeriodLastUpdatedBy")
+  updatedHealthCycleDailyLogs HealthCycleDailyLog[]     @relation("HealthCycleDailyLogLastUpdatedBy")
+  createdAt                   DateTime                  @default(now()) @map("created_at")
+  updatedAt                   DateTime                  @updatedAt @map("updated_at")
 
   @@map("users")
 }
 
 model Household {
-  id                       String                @id @default(cuid())
+  id                       String                 @id @default(cuid())
   name                     String?
-  inviteCode               String                @unique @map("invite_code")
-  adminCredentialHash      String?               @map("admin_credential_hash")
-  adminCredentialUpdatedAt DateTime?             @map("admin_credential_updated_at")
-  timezone                 String                @default("Asia/Shanghai")
+  inviteCode               String                 @unique @map("invite_code")
+  adminCredentialHash      String?                @map("admin_credential_hash")
+  adminCredentialUpdatedAt DateTime?              @map("admin_credential_updated_at")
+  timezone                 String                 @default("Asia/Shanghai")
   members                  HouseholdMember[]
   categories               DishCategory[]
   orders                   Order[]
@@ -186,8 +187,8 @@ model Household {
   healthCycleDailyLogs     HealthCycleDailyLog[]
   openApiKeys              OpenApiKey[]
   openApiCallLogs          OpenApiCallLog[]
-  createdAt                DateTime              @default(now()) @map("created_at")
-  updatedAt                DateTime              @updatedAt @map("updated_at")
+  createdAt                DateTime               @default(now()) @map("created_at")
+  updatedAt                DateTime               @updatedAt @map("updated_at")
 
   @@map("households")
 }
@@ -393,39 +394,39 @@ model HealthCycleDailyLog {
 }
 
 model UploadedObject {
-  id          String    @id @default(cuid())
-  householdId String    @map("household_id")
-  ownerUserId String?   @map("owner_user_id")
-  bucket      String
-  objectKey   String    @map("object_key")
-  contentType String    @map("content_type")
-  size        Int
-  household   Household @relation(fields: [householdId], references: [id], onDelete: Cascade)
-  ownerUser   User?     @relation(fields: [ownerUserId], references: [id], onDelete: Restrict)
+  id                      String                        @id @default(cuid())
+  householdId             String                        @map("household_id")
+  ownerUserId             String?                       @map("owner_user_id")
+  bucket                  String
+  objectKey               String                        @map("object_key")
+  contentType             String                        @map("content_type")
+  size                    Int
+  household               Household                     @relation(fields: [householdId], references: [id], onDelete: Cascade)
+  ownerUser               User?                         @relation(fields: [ownerUserId], references: [id], onDelete: Restrict)
   journalSupplementImages JournalEventSupplementImage[]
-  createdAt   DateTime  @default(now()) @map("created_at")
-  updatedAt   DateTime  @updatedAt @map("updated_at")
+  createdAt               DateTime                      @default(now()) @map("created_at")
+  updatedAt               DateTime                      @updatedAt @map("updated_at")
 
   @@unique([bucket, objectKey])
   @@map("uploaded_objects")
 }
 
 model JournalEvent {
-  id              String                 @id @default(cuid())
-  householdId     String                 @map("household_id")
+  id              String                   @id @default(cuid())
+  householdId     String                   @map("household_id")
   kind            JournalEventKind
-  sourceType      JournalEventSourceType @map("source_type")
-  sourceId        String                 @map("source_id")
-  occurredAt      DateTime               @map("occurred_at")
-  titleSnapshot   String                 @map("title_snapshot")
-  summarySnapshot String?                @map("summary_snapshot")
-  payloadSnapshot Json                   @default("{}") @map("payload_snapshot")
-  hiddenAt        DateTime?              @map("hidden_at")
-  household       Household              @relation(fields: [householdId], references: [id], onDelete: Cascade)
+  sourceType      JournalEventSourceType   @map("source_type")
+  sourceId        String                   @map("source_id")
+  occurredAt      DateTime                 @map("occurred_at")
+  titleSnapshot   String                   @map("title_snapshot")
+  summarySnapshot String?                  @map("summary_snapshot")
+  payloadSnapshot Json                     @default("{}") @map("payload_snapshot")
+  hiddenAt        DateTime?                @map("hidden_at")
+  household       Household                @relation(fields: [householdId], references: [id], onDelete: Cascade)
   supplements     JournalEventSupplement[]
   reactions       JournalEventReaction[]
-  createdAt       DateTime               @default(now()) @map("created_at")
-  updatedAt       DateTime               @updatedAt @map("updated_at")
+  createdAt       DateTime                 @default(now()) @map("created_at")
+  updatedAt       DateTime                 @updatedAt @map("updated_at")
 
   @@unique([householdId, sourceType, sourceId])
   @@index([householdId, occurredAt, id])
@@ -648,6 +649,25 @@ model SubscriptionGrant {
 
   @@unique([userId, templateId])
   @@map("subscription_grants")
+}
+
+model NotificationPreference {
+  id                    String    @id @default(cuid())
+  userId                String    @unique @map("user_id")
+  enabled               Boolean   @default(true)
+  anniversaryOffsets    Int[]     @default([30, 7, 1, 0]) @map("anniversary_offsets")
+  periodStartOffsets    Int[]     @default([5, 1, 0]) @map("period_start_offsets")
+  medicineRemainingDays Int[]     @default([7, 5, 1]) @map("medicine_remaining_days")
+  quietHoursEnabled     Boolean   @default(true) @map("quiet_hours_enabled")
+  quietHoursStart       String    @default("22:00") @map("quiet_hours_start")
+  quietHoursEnd         String    @default("08:00") @map("quiet_hours_end")
+  wechatSyncSnapshot    Json      @default("{}") @map("wechat_sync_snapshot")
+  wechatSyncedAt        DateTime? @map("wechat_synced_at")
+  user                  User      @relation(fields: [userId], references: [id], onDelete: Cascade)
+  createdAt             DateTime  @default(now()) @map("created_at")
+  updatedAt             DateTime  @updatedAt @map("updated_at")
+
+  @@map("notification_preferences")
 }
 
 model NotificationDelivery {

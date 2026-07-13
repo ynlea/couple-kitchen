@@ -6,6 +6,7 @@ import { ToolboxMedicinesService } from './toolbox-medicines.service'
 @Module({
   imports: [AuthModule],
   controllers: [ToolboxMedicinesController],
-  providers: [ToolboxMedicinesService]
+  providers: [ToolboxMedicinesService],
+  exports: [ToolboxMedicinesService]
 })
 export class ToolboxModule {}

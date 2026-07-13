@@ -1,9 +1,11 @@
-import { Body, Controller, Get, Param, Post, UseGuards } from '@nestjs/common'
+import { Body, Controller, Get, Param, Patch, Post, UseGuards } from '@nestjs/common'
 import { ApiBearerAuth, ApiTags } from '@nestjs/swagger'
 import { CurrentUser } from '../auth/decorators/current-user.decorator'
 import { JwtAuthGuard } from '../auth/guards/jwt-auth.guard'
 import { AuthenticatedUser } from '../auth/types/authenticated-user'
+import { SyncNotificationPreferencesDto, UpdateNotificationPreferencesDto } from './dto/notification-preference.dto'
 import { SaveNotificationSubscriptionGrantDto } from './dto/notification-subscription.dto'
+import { NotificationPreferencesService } from './notification-preferences.service'
 import { NotificationsService } from './notifications.service'
 
 @ApiTags('notifications')
@@ -11,7 +13,25 @@ import { NotificationsService } from './notifications.service'
 @UseGuards(JwtAuthGuard)
 @Controller('notifications')
 export class NotificationsController {
-  constructor (private readonly notifications: NotificationsService) {}
+  constructor (
+    private readonly notifications: NotificationsService,
+    private readonly preferences: NotificationPreferencesService
+  ) {}
+
+  @Get('preferences')
+  getPreferences (@CurrentUser() user: AuthenticatedUser) {
+    return this.preferences.getPreferences(user.id)
+  }
+
+  @Patch('preferences')
+  updatePreferences (@CurrentUser() user: AuthenticatedUser, @Body() dto: UpdateNotificationPreferencesDto) {
+    return this.preferences.updatePreferences(user.id, dto)
+  }
+
+  @Post('preferences/sync')
+  syncPreferences (@CurrentUser() user: AuthenticatedUser, @Body() dto: SyncNotificationPreferencesDto) {
+    return this.preferences.syncPreferences(user.id, dto)
+  }
 
   @Get('subscriptions/:kind/config')
   config (@Param('kind') kind: string) {

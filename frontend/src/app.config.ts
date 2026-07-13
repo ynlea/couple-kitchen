@@ -33,7 +33,10 @@
       pages: [
         'our-records/index',
         'household-management/index',
-        'preferences/index'
+        'preferences/index',
+        'theme/index',
+        'reminders/index',
+        'admin-credential/index'
       ]
     },
     {

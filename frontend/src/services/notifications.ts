@@ -1,6 +1,61 @@
 import { apiRequest } from './http'
 
 export type NotificationKind = 'anniversary_reminder' | 'health_cycle_reminder' | 'medicine_restock_reminder'
+export type NotificationSyncStatus = 'accepted' | 'rejected' | 'ban' | 'filter'
+export type NotificationWechatStatus = 'ready' | 'partial' | 'depleted' | 'blocked' | 'missing' | 'unknown'
+
+export interface NotificationPreferenceQuietHours {
+  start: string
+  end: string
+}
+
+export interface NotificationPreferenceWechat {
+  status: NotificationWechatStatus
+  hint: string
+  keepChoice: boolean
+}
+
+export interface NotificationPreferencesResponse {
+  enabled: boolean
+  effectiveEnabled: boolean
+  anniversaryOffsets: number[]
+  periodStartOffsets: number[]
+  medicineRemainingDays: number[]
+  quietHoursEnabled: boolean
+  quietHours: NotificationPreferenceQuietHours
+  wechat: NotificationPreferenceWechat
+  wechatSyncedAt: string | null
+  updatedAt: string
+}
+
+export interface UpdateNotificationPreferencesPayload {
+  enabled?: boolean
+  anniversaryOffsets?: number[]
+  periodStartOffsets?: number[]
+  medicineRemainingDays?: number[]
+  quietHoursEnabled?: boolean
+  quietHours?: NotificationPreferenceQuietHours
+}
+
+export interface SyncNotificationPreferencesPayload {
+  templateStatuses?: Array<{
+    kind: NotificationKind
+    status: NotificationSyncStatus
+  }>
+  keepChoice?: boolean
+}
+
+export function getNotificationPreferences (token: string) {
+  return apiRequest<NotificationPreferencesResponse>({ path: '/notifications/preferences', token })
+}
+
+export function updateNotificationPreferences (token: string, data: UpdateNotificationPreferencesPayload) {
+  return apiRequest<NotificationPreferencesResponse>({ path: '/notifications/preferences', method: 'PATCH', token, data: { ...data } })
+}
+
+export function syncNotificationPreferences (token: string, data: SyncNotificationPreferencesPayload) {
+  return apiRequest<NotificationPreferencesResponse>({ path: '/notifications/preferences/sync', method: 'POST', token, data: { ...data } })
+}
 
 export function getNotificationTemplateConfig (token: string, kind: NotificationKind) {
   return apiRequest<{ kind: NotificationKind; templateId: string | null }>({ path: `/notifications/subscriptions/${kind}/config`, token })

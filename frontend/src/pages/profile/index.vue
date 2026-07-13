@@ -61,7 +61,7 @@
           </view>
           <view class="nav-card__body">
             <text class="nav-card__title">偏好设置</text>
-            <text class="nav-card__desc">主题与密码</text>
+            <text class="nav-card__desc">主题 / 提醒 / 密码</text>
           </view>
           <line-icon class="nav-card__arrow" name="arrow-right" size="38rpx" />
         </button>
