@@ -11,7 +11,7 @@
         <line-icon class="timeline-heading__flower" name="sakura-cluster" size="54rpx" />
       </view>
 
-      <view v-if="onThisDay.length" class="memory-strip journal-card">
+      <view v-if="onThisDayCards.length" class="memory-strip journal-card">
         <view class="washi-strip" />
         <view class="memory-strip__head">
           <line-icon name="calendar-date" size="42rpx" />
@@ -20,13 +20,24 @@
         <scroll-view class="memory-strip__scroll" :scroll-x="true">
           <view class="memory-strip__row">
             <button
-              v-for="item in onThisDay"
-              :key="item.id"
-              class="memory-chip"
-              @tap="openEvent(item.id)"
+              v-for="card in onThisDayCards"
+              :key="card.id"
+              :class="['memory-chip', card.coverUrl ? 'memory-chip--polaroid' : 'memory-chip--note']"
+              @tap="openEvent(card.id)"
             >
-              <text class="memory-chip__year">{{ getYear(item.occurredAt) }}</text>
-              <text class="memory-chip__title">{{ item.title }}</text>
+              <view v-if="card.coverUrl" class="memory-chip__stage">
+                <image
+                  class="memory-chip__photo"
+                  :src="card.coverUrl"
+                  mode="aspectFill"
+                  :lazy-load="true"
+                />
+              </view>
+              <view v-else class="memory-chip__icon">
+                <line-icon :name="card.icon" size="36rpx" />
+              </view>
+              <text class="memory-chip__year">{{ card.yearLabel }}</text>
+              <text class="memory-chip__title">{{ card.title }}</text>
             </button>
           </view>
         </scroll-view>
@@ -66,36 +77,77 @@
       </view>
 
       <view v-else class="timeline-list">
-        <view v-for="item in journalStore.items" :key="item.id" class="timeline-entry">
-          <view class="timeline-entry__rail">
-            <view class="timeline-entry__dot" />
+        <view v-for="section in monthSections" :key="section.key" class="timeline-month">
+          <view class="timeline-month__label">
+            <line-icon name="journal-tape" size="42rpx" />
+            <text>{{ section.label }}</text>
           </view>
-          <button class="timeline-card journal-card" @tap="openEvent(item.id)">
+
+          <button
+            v-for="card in section.cards"
+            :key="card.id"
+            :class="[
+              'timeline-card',
+              'journal-card',
+              card.coverUrl ? 'timeline-card--polaroid' : 'timeline-card--note',
+              card.tilt ? 'timeline-card--tilt' : ''
+            ]"
+            @tap="openEvent(card.id)"
+          >
             <view class="washi-strip" />
-            <line-icon class="timeline-card__petal" name="sakura-petal" size="34rpx" />
-            <view class="timeline-card__meta">
-              <view class="timeline-card__kind">
-                <line-icon :name="getEventIcon(item.kind)" size="38rpx" />
-                <text>{{ getKindLabel(item.kind) }}</text>
+            <line-icon
+              class="timeline-card__deco"
+              :name="card.decoIcon"
+              size="34rpx"
+            />
+
+            <view v-if="card.coverUrl" class="polaroid">
+              <view class="polaroid__stage">
+                <image
+                  class="polaroid__photo"
+                  :src="card.coverUrl"
+                  mode="aspectFill"
+                  :lazy-load="true"
+                />
+                <text v-if="card.extraCount > 0" class="polaroid__badge">+{{ card.extraCount }}</text>
               </view>
-              <text>{{ formatDate(item.occurredAt) }}</text>
+              <view class="polaroid__body">
+                <view class="timeline-card__meta">
+                  <view class="timeline-card__kind">
+                    <line-icon :name="card.icon" size="34rpx" />
+                    <text>{{ card.kindLabel }}</text>
+                  </view>
+                  <text>{{ card.dateLabel }}</text>
+                </view>
+                <text class="timeline-card__title">{{ card.title }}</text>
+                <text v-if="card.summary" class="timeline-card__summary timeline-card__summary--one">{{ card.summary }}</text>
+                <view class="timeline-card__foot">
+                  <text v-if="card.supplementCount">{{ card.supplementCount }} 份补充</text>
+                  <text v-if="card.reactionCount">{{ card.reactionCount }} 个回应</text>
+                  <line-icon name="arrow-right" size="32rpx" />
+                </view>
+              </view>
             </view>
-            <text class="timeline-card__title">{{ item.title }}</text>
-            <text v-if="item.summary" class="timeline-card__summary">{{ item.summary }}</text>
-            <view v-if="getPreviewImages(item).length" class="timeline-card__photos">
-              <image
-                v-for="photo in getPreviewImages(item)"
-                :key="photo"
-                class="timeline-card__photo"
-                :src="photo"
-                mode="aspectFill"
-                :lazy-load="true"
-              />
-            </view>
-            <view class="timeline-card__foot">
-              <text v-if="item.supplements.length">{{ item.supplements.length }} 份补充</text>
-              <text v-if="getReactionCount(item)">{{ getReactionCount(item) }} 个回应</text>
-              <line-icon name="arrow-right" size="32rpx" />
+
+            <view v-else class="note-card">
+              <view class="note-card__icon">
+                <line-icon :name="card.icon" size="44rpx" />
+              </view>
+              <view class="note-card__body">
+                <view class="timeline-card__meta">
+                  <view class="timeline-card__kind">
+                    <text>{{ card.kindLabel }}</text>
+                  </view>
+                  <text>{{ card.dateLabel }}</text>
+                </view>
+                <text class="timeline-card__title">{{ card.title }}</text>
+                <text v-if="card.summary" class="timeline-card__summary">{{ card.summary }}</text>
+                <view class="timeline-card__foot">
+                  <text v-if="card.supplementCount">{{ card.supplementCount }} 份补充</text>
+                  <text v-if="card.reactionCount">{{ card.reactionCount }} 个回应</text>
+                  <line-icon name="arrow-right" size="32rpx" />
+                </view>
+              </view>
             </view>
           </button>
         </view>
@@ -112,7 +164,7 @@
 
 <script setup lang="ts">
 import Taro, { useDidShow } from '@tarojs/taro'
-import { ref } from 'vue'
+import { computed, ref } from 'vue'
 import LineIcon from '../../components/line-icon/index.vue'
 import PageShell from '../../components/page-shell/index.vue'
 import { buildJournalTimelineDetailRoute } from '../../constants/navigation'
@@ -122,8 +174,57 @@ import type { JournalEvent, JournalEventFilter, JournalEventKind } from '../../t
 import { JOURNAL_EVENT_FILTERS } from '../../types/journal-event'
 import { ensureMainPageAccess } from '../../utils/auth-routing'
 
+interface TimelineCardView {
+  id: string
+  title: string
+  summary: string | null
+  kindLabel: string
+  icon: IconName
+  decoIcon: IconName
+  dateLabel: string
+  yearLabel: string
+  coverUrl: string
+  extraCount: number
+  supplementCount: number
+  reactionCount: number
+  tilt: boolean
+}
+
+interface MonthSectionView {
+  key: string
+  label: string
+  cards: TimelineCardView[]
+}
+
 const journalStore = useJournalEventsStore()
 const onThisDay = ref<JournalEvent[]>([])
+
+const monthSections = computed<MonthSectionView[]>(() => {
+  const sections: MonthSectionView[] = []
+  const indexByKey = new Map<string, number>()
+
+  for (const item of journalStore.items) {
+    const month = getMonthMeta(item.occurredAt)
+    const existing = indexByKey.get(month.key)
+    const card = toCardView(item, existing === undefined ? 0 : sections[existing].cards.length)
+
+    if (existing === undefined) {
+      indexByKey.set(month.key, sections.length)
+      sections.push({
+        key: month.key,
+        label: month.label,
+        cards: [card]
+      })
+      continue
+    }
+
+    sections[existing].cards.push(card)
+  }
+
+  return sections
+})
+
+const onThisDayCards = computed(() => onThisDay.value.map((item, index) => toCardView(item, index)))
 
 useDidShow(() => {
   void loadPage()
@@ -149,6 +250,25 @@ function openEvent (eventId: string) {
   Taro.navigateTo({ url: buildJournalTimelineDetailRoute(eventId) })
 }
 
+function toCardView (event: JournalEvent, index: number): TimelineCardView {
+  const previewUrls = getPreviewImages(event)
+  return {
+    id: event.id,
+    title: event.title,
+    summary: event.summary,
+    kindLabel: getKindLabel(event.kind),
+    icon: getEventIcon(event.kind),
+    decoIcon: index % 2 === 0 ? 'sakura-petal' : 'heart',
+    dateLabel: formatDate(event.occurredAt),
+    yearLabel: getYear(event.occurredAt),
+    coverUrl: previewUrls[0] ?? '',
+    extraCount: Math.max(0, previewUrls.length - 1),
+    supplementCount: event.supplements.length,
+    reactionCount: getReactionCount(event),
+    tilt: index % 2 === 1
+  }
+}
+
 function getEventIcon (kind: JournalEventKind): IconName {
   if (kind === 'order_completed') return 'hot-dish'
   if (kind === 'review_saved') return 'rating-flower'
@@ -163,64 +283,445 @@ function getKindLabel (kind: JournalEventKind) {
   return '纪念日'
 }
 
+function pushUnique (urls: string[], seen: Set<string>, value: unknown) {
+  if (typeof value !== 'string') return
+  const url = value.trim()
+  if (!url || seen.has(url)) return
+  seen.add(url)
+  urls.push(url)
+}
+
 function getPreviewImages (event: JournalEvent) {
-  return event.supplements.flatMap(item => item.images.map(image => image.url)).slice(0, 3)
+  const urls: string[] = []
+  const seen = new Set<string>()
+
+  for (const supplement of event.supplements) {
+    for (const image of supplement.images) {
+      pushUnique(urls, seen, image.url)
+    }
+  }
+
+  const payload = event.payload ?? {}
+  pushUnique(urls, seen, payload.photoUrl)
+  pushUnique(urls, seen, payload.dishImageUrl)
+
+  if (Array.isArray(payload.items)) {
+    for (const item of payload.items) {
+      if (!item || typeof item !== 'object') continue
+      pushUnique(urls, seen, (item as { imageUrl?: unknown }).imageUrl)
+    }
+  }
+
+  return urls
 }
 
 function getReactionCount (event: JournalEvent) {
   return event.reactions.reduce((total, item) => total + item.count, 0)
 }
 
+function getMonthMeta (value: string) {
+  const date = new Date(value)
+  if (Number.isNaN(date.getTime())) {
+    return {
+      key: 'unknown',
+      label: '日期待定'
+    }
+  }
+
+  const year = date.getFullYear()
+  const month = date.getMonth() + 1
+  return {
+    key: `${year}-${String(month).padStart(2, '0')}`,
+    label: `${year}年${month}月`
+  }
+}
+
 function formatDate (value: string) {
   const date = new Date(value)
+  if (Number.isNaN(date.getTime())) return '日期待定'
   return `${date.getFullYear()}.${String(date.getMonth() + 1).padStart(2, '0')}.${String(date.getDate()).padStart(2, '0')}`
 }
 
 function getYear (value: string) {
-  return new Date(value).getFullYear()
+  const date = new Date(value)
+  if (Number.isNaN(date.getTime())) return '—'
+  return String(date.getFullYear())
 }
 </script>
 
 <style lang="scss">
-.timeline-page { min-height: 100%; padding: 12rpx 28rpx calc(52rpx + env(safe-area-inset-bottom)); box-sizing: border-box; }
-.timeline-heading { position: relative; display: flex; align-items: center; gap: 18rpx; padding: 4rpx 8rpx 20rpx; }
-.timeline-heading__copy { min-width: 0; flex: 1; }
-.timeline-heading__eyebrow { display: block; color: var(--primary); font-size: 19rpx; font-weight: 700; }
-.timeline-heading__title { display: block; color: var(--text); font-size: 38rpx; font-weight: 800; }
-.timeline-heading__desc { display: block; margin-top: 4rpx; color: var(--text-secondary); font-size: 22rpx; }
-.timeline-heading__flower { position: absolute; right: 0; top: -8rpx; pointer-events: none; }
-.memory-strip { position: relative; margin-bottom: 22rpx; padding: 30rpx 0 18rpx; overflow: hidden; }
-.memory-strip__head { display: flex; align-items: center; gap: 10rpx; padding: 0 24rpx 12rpx; color: var(--text); font-size: 25rpx; font-weight: 700; }
-.memory-strip__scroll { width: 100%; white-space: nowrap; }
-.memory-strip__row { display: inline-flex; gap: 14rpx; padding: 0 24rpx 8rpx; }
-.memory-chip { width: 230rpx; padding: 16rpx; border: 2rpx dashed var(--border); border-radius: 8rpx 20rpx 16rpx 10rpx; background: var(--paper-warm); text-align: left; }
-.memory-chip__year, .memory-chip__title { display: block; }
-.memory-chip__year { color: var(--primary); font-size: 20rpx; font-weight: 700; }
-.memory-chip__title { margin-top: 4rpx; overflow: hidden; color: var(--text); font-size: 23rpx; text-overflow: ellipsis; white-space: nowrap; }
-.timeline-filters { width: 100%; margin-bottom: 22rpx; white-space: nowrap; }
-.timeline-filters__row { display: inline-flex; gap: 14rpx; padding: 0 4rpx 6rpx; }
-.timeline-filter { padding: 13rpx 24rpx; border: 0; border-bottom: 4rpx solid transparent; background: transparent; color: var(--text-secondary); font-size: 24rpx; }
-.timeline-filter--active { border-bottom-color: var(--primary); color: var(--primary); font-weight: 700; }
-.timeline-state { position: relative; display: flex; flex-direction: column; align-items: center; gap: 12rpx; padding: 72rpx 32rpx 44rpx; color: var(--text-secondary); text-align: center; }
-.timeline-state__title { color: var(--text); font-size: 29rpx; font-weight: 700; }
-.timeline-state__desc { max-width: 500rpx; font-size: 23rpx; line-height: 1.6; }
-.timeline-state__action { margin-top: 10rpx; padding: 14rpx 36rpx; border: 0; border-radius: 8rpx 20rpx 18rpx 10rpx; background: var(--primary); color: #fff; font-size: 24rpx; }
-.timeline-list { position: relative; }
-.timeline-entry { display: grid; grid-template-columns: 34rpx minmax(0, 1fr); }
-.timeline-entry__rail { position: relative; }
-.timeline-entry__rail::after { content: ''; position: absolute; left: 14rpx; top: 22rpx; bottom: -26rpx; border-left: 2rpx dashed rgba(215, 102, 137, 0.4); }
-.timeline-entry:last-child .timeline-entry__rail::after { display: none; }
-.timeline-entry__dot { position: absolute; z-index: 1; left: 7rpx; top: 20rpx; width: 16rpx; height: 16rpx; border: 4rpx solid var(--paper); border-radius: 50%; background: var(--primary); box-shadow: 0 0 0 2rpx var(--primary); }
-.timeline-card { position: relative; width: 100%; min-width: 0; margin-bottom: 24rpx; padding: 34rpx 24rpx 22rpx; overflow: hidden; color: var(--text); text-align: left; }
-.timeline-entry:nth-child(even) .timeline-card { transform: rotate(0.25deg); }
-.timeline-card__petal { position: absolute; right: 18rpx; top: 18rpx; pointer-events: none; }
-.timeline-card__meta { display: flex; align-items: center; justify-content: space-between; gap: 12rpx; color: var(--text-tertiary); font-size: 21rpx; }
-.timeline-card__kind { display: flex; align-items: center; gap: 8rpx; color: var(--primary); font-weight: 700; }
-.timeline-card__title { display: block; margin-top: 14rpx; font-size: 29rpx; font-weight: 800; }
-.timeline-card__summary { display: -webkit-box; margin-top: 8rpx; overflow: hidden; color: var(--text-secondary); font-size: 23rpx; line-height: 1.5; -webkit-box-orient: vertical; -webkit-line-clamp: 2; }
-.timeline-card__photos { display: grid; grid-template-columns: repeat(3, 1fr); gap: 8rpx; margin-top: 16rpx; }
-.timeline-card__photo { width: 100%; aspect-ratio: 1; border-radius: 6rpx; background: var(--gray-bg); }
-.timeline-card__foot { display: flex; align-items: center; justify-content: flex-end; gap: 14rpx; margin-top: 16rpx; color: var(--text-tertiary); font-size: 20rpx; }
-.timeline-more { min-height: 64rpx; color: var(--text-tertiary); font-size: 22rpx; text-align: center; }
-.timeline-more button { border: 0; background: transparent; color: var(--primary); font-size: 22rpx; }
+.timeline-page {
+  min-height: 100%;
+  padding: 12rpx 28rpx calc(52rpx + env(safe-area-inset-bottom));
+  box-sizing: border-box;
+}
+
+.timeline-heading {
+  position: relative;
+  display: flex;
+  align-items: center;
+  gap: 18rpx;
+  padding: 4rpx 8rpx 20rpx;
+}
+
+.timeline-heading__copy {
+  min-width: 0;
+  flex: 1;
+}
+
+.timeline-heading__eyebrow {
+  display: block;
+  color: var(--primary);
+  font-size: 19rpx;
+  font-weight: 700;
+}
+
+.timeline-heading__title {
+  display: block;
+  color: var(--text);
+  font-size: 38rpx;
+  font-weight: 800;
+}
+
+.timeline-heading__desc {
+  display: block;
+  margin-top: 4rpx;
+  color: var(--text-secondary);
+  font-size: 22rpx;
+}
+
+.timeline-heading__flower {
+  position: absolute;
+  right: 0;
+  top: -8rpx;
+  pointer-events: none;
+}
+
+.memory-strip {
+  position: relative;
+  margin-bottom: 22rpx;
+  padding: 30rpx 0 18rpx;
+  overflow: hidden;
+}
+
+.memory-strip__head {
+  display: flex;
+  align-items: center;
+  gap: 10rpx;
+  padding: 0 24rpx 12rpx;
+  color: var(--text);
+  font-size: 25rpx;
+  font-weight: 700;
+}
+
+.memory-strip__scroll {
+  width: 100%;
+  white-space: nowrap;
+}
+
+.memory-strip__row {
+  display: inline-flex;
+  gap: 14rpx;
+  padding: 0 24rpx 8rpx;
+}
+
+.memory-chip {
+  width: 196rpx;
+  padding: 12rpx 12rpx 14rpx;
+  border: 2rpx solid rgba(215, 102, 137, 0.18);
+  border-radius: 8rpx 20rpx 16rpx 10rpx;
+  background: var(--paper);
+  box-shadow: 2rpx 3rpx 0 var(--sakura-shadow);
+  text-align: left;
+}
+
+.memory-chip--polaroid {
+  background: #fffdf9;
+}
+
+.memory-chip--note {
+  background: var(--paper-warm);
+}
+
+.memory-chip__stage {
+  position: relative;
+  width: 100%;
+  height: 132rpx;
+  overflow: hidden;
+  border-radius: 6rpx;
+  background: var(--gray-bg);
+}
+
+.memory-chip__photo {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+}
+
+.memory-chip__icon {
+  display: flex;
+  height: 72rpx;
+  align-items: center;
+  justify-content: center;
+  border-radius: 6rpx;
+  background: var(--primary-bg);
+}
+
+.memory-chip__year,
+.memory-chip__title {
+  display: block;
+}
+
+.memory-chip__year {
+  margin-top: 10rpx;
+  color: var(--primary);
+  font-size: 20rpx;
+  font-weight: 700;
+}
+
+.memory-chip__title {
+  margin-top: 4rpx;
+  overflow: hidden;
+  color: var(--text);
+  font-size: 22rpx;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.timeline-filters {
+  width: 100%;
+  margin-bottom: 22rpx;
+  white-space: nowrap;
+}
+
+.timeline-filters__row {
+  display: inline-flex;
+  gap: 12rpx;
+  padding: 0 4rpx 6rpx;
+}
+
+.timeline-filter {
+  padding: 12rpx 24rpx;
+  border: 2rpx solid rgba(215, 102, 137, 0.16);
+  border-radius: 999rpx;
+  background: var(--paper);
+  color: var(--text-secondary);
+  font-size: 24rpx;
+  box-shadow: 1rpx 2rpx 0 rgba(215, 102, 137, 0.08);
+}
+
+.timeline-filter--active {
+  border-color: var(--primary);
+  background: var(--primary-bg);
+  color: var(--primary);
+  font-weight: 700;
+}
+
+.timeline-state {
+  position: relative;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 12rpx;
+  padding: 72rpx 32rpx 44rpx;
+  color: var(--text-secondary);
+  text-align: center;
+}
+
+.timeline-state__title {
+  color: var(--text);
+  font-size: 29rpx;
+  font-weight: 700;
+}
+
+.timeline-state__desc {
+  max-width: 500rpx;
+  font-size: 23rpx;
+  line-height: 1.6;
+}
+
+.timeline-state__action {
+  margin-top: 10rpx;
+  padding: 14rpx 36rpx;
+  border: 0;
+  border-radius: 8rpx 20rpx 18rpx 10rpx;
+  background: var(--primary);
+  color: #fff;
+  font-size: 24rpx;
+}
+
+.timeline-list {
+  position: relative;
+  display: flex;
+  flex-direction: column;
+  gap: 8rpx;
+}
+
+.timeline-month {
+  display: flex;
+  flex-direction: column;
+  gap: 18rpx;
+  margin-bottom: 10rpx;
+}
+
+.timeline-month__label {
+  display: flex;
+  align-items: center;
+  gap: 8rpx;
+  padding: 4rpx 8rpx;
+  color: var(--text);
+  font-size: 26rpx;
+  font-weight: 800;
+}
+
+.timeline-card {
+  position: relative;
+  width: 100%;
+  min-width: 0;
+  overflow: hidden;
+  color: var(--text);
+  text-align: left;
+}
+
+.timeline-card--polaroid {
+  padding: 28rpx 18rpx 16rpx;
+  background: #fffdf9;
+}
+
+.timeline-card--note {
+  padding: 28rpx 20rpx 16rpx;
+}
+
+.timeline-card--tilt {
+  transform: rotate(0.2deg);
+}
+
+.timeline-card__deco {
+  position: absolute;
+  right: 16rpx;
+  top: 14rpx;
+  pointer-events: none;
+}
+
+.polaroid__stage {
+  position: relative;
+  width: 100%;
+  height: 360rpx;
+  overflow: hidden;
+  border: 2rpx solid rgba(215, 102, 137, 0.12);
+  border-radius: 8rpx 18rpx 12rpx 10rpx;
+  background: var(--gray-bg);
+  box-shadow: inset 0 0 0 10rpx rgba(255, 255, 255, 0.55);
+}
+
+.polaroid__photo {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+}
+
+.polaroid__badge {
+  position: absolute;
+  right: 14rpx;
+  bottom: 14rpx;
+  z-index: 1;
+  padding: 6rpx 14rpx;
+  border-radius: 999rpx;
+  background: rgba(57, 35, 44, 0.62);
+  color: #fff;
+  font-size: 20rpx;
+  font-weight: 700;
+}
+
+.polaroid__body {
+  padding: 14rpx 6rpx 2rpx;
+}
+
+.note-card {
+  display: flex;
+  align-items: flex-start;
+  gap: 16rpx;
+}
+
+.note-card__icon {
+  display: flex;
+  width: 72rpx;
+  height: 72rpx;
+  flex-shrink: 0;
+  align-items: center;
+  justify-content: center;
+  border-radius: 12rpx 22rpx 16rpx 10rpx;
+  background: var(--primary-bg);
+}
+
+.note-card__body {
+  min-width: 0;
+  flex: 1;
+}
+
+.timeline-card__meta {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12rpx;
+  color: var(--text-tertiary);
+  font-size: 21rpx;
+}
+
+.timeline-card__kind {
+  display: flex;
+  align-items: center;
+  gap: 8rpx;
+  color: var(--primary);
+  font-weight: 700;
+}
+
+.timeline-card__title {
+  display: block;
+  margin-top: 10rpx;
+  font-size: 29rpx;
+  font-weight: 800;
+}
+
+.timeline-card__summary {
+  display: -webkit-box;
+  margin-top: 8rpx;
+  overflow: hidden;
+  color: var(--text-secondary);
+  font-size: 23rpx;
+  line-height: 1.5;
+  -webkit-box-orient: vertical;
+  -webkit-line-clamp: 2;
+}
+
+.timeline-card__summary--one {
+  -webkit-line-clamp: 1;
+}
+
+.timeline-card__foot {
+  display: flex;
+  align-items: center;
+  justify-content: flex-end;
+  gap: 14rpx;
+  margin-top: 12rpx;
+  color: var(--text-tertiary);
+  font-size: 20rpx;
+}
+
+.timeline-more {
+  min-height: 64rpx;
+  margin-top: 8rpx;
+  color: var(--text-tertiary);
+  font-size: 22rpx;
+  text-align: center;
+}
+
+.timeline-more button {
+  border: 0;
+  background: transparent;
+  color: var(--primary);
+  font-size: 22rpx;
+}
 </style>

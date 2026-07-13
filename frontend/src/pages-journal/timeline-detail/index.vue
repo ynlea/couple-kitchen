@@ -29,15 +29,21 @@
         <view class="source-note journal-card">
           <view class="washi-strip" />
           <view class="source-note__label">自动收录 · {{ kindLabel }}</view>
-          <view v-if="sourceImages.length" class="source-note__photos">
-            <image
-              v-for="photo in sourceImages"
-              :key="photo"
-              class="source-note__photo"
-              :src="photo"
-              mode="aspectFill"
-              @tap="previewSource(photo)"
-            />
+          <view
+            v-if="sourcePhotoLayout.cells.length"
+            :class="['photo-wall', `photo-wall--${sourcePhotoLayout.mode}`]"
+          >
+            <view class="photo-wall__inner">
+              <view
+                v-for="cell in sourcePhotoLayout.cells"
+                :key="`source-${cell.index}`"
+                :class="['photo-wall__cell', { 'photo-wall__cell--hero': cell.hero }]"
+                @tap="previewSource(cell.url)"
+              >
+                <image class="photo-wall__image" :src="cell.url" mode="aspectFill" />
+                <view v-if="cell.overlay" class="photo-wall__overlay">{{ cell.overlay }}</view>
+              </view>
+            </view>
           </view>
           <text v-if="sourceText" class="source-note__text">{{ sourceText }}</text>
         </view>
@@ -73,22 +79,28 @@
             <text>还没有人补充这一刻</text>
           </view>
 
-          <view v-for="supplement in event.supplements" :key="supplement.id" class="supplement-card journal-card">
+          <view v-for="card in supplementCards" :key="card.id" class="supplement-card journal-card">
             <view class="washi-strip" />
             <view class="supplement-card__head">
-              <text>{{ supplement.authorUserId === currentUserId ? '我留下的' : 'TA 留下的' }}</text>
-              <text>{{ formatTime(supplement.updatedAt) }}</text>
+              <text>{{ card.isMine ? '我留下的' : 'TA 留下的' }}</text>
+              <text>{{ card.timeLabel }}</text>
             </view>
-            <text v-if="supplement.note" class="supplement-card__note">{{ supplement.note }}</text>
-            <view v-if="supplement.images.length" class="supplement-card__photos">
-              <image
-                v-for="image in supplement.images"
-                :key="image.objectKey"
-                class="supplement-card__photo"
-                :src="image.url"
-                mode="aspectFill"
-                @tap="previewSupplement(supplement.images.map(item => item.url), image.url)"
-              />
+            <text v-if="card.note" class="supplement-card__note">{{ card.note }}</text>
+            <view
+              v-if="card.layout.cells.length"
+              :class="['photo-wall', `photo-wall--${card.layout.mode}`]"
+            >
+              <view class="photo-wall__inner">
+                <view
+                  v-for="cell in card.layout.cells"
+                  :key="`${card.id}-${cell.index}`"
+                  :class="['photo-wall__cell', { 'photo-wall__cell--hero': cell.hero }]"
+                  @tap="previewSupplement(card.urls, cell.url)"
+                >
+                  <image class="photo-wall__image" :src="cell.url" mode="aspectFill" />
+                  <view v-if="cell.overlay" class="photo-wall__overlay">{{ cell.overlay }}</view>
+                </view>
+              </view>
             </view>
           </view>
         </view>
@@ -109,12 +121,14 @@
           <textarea v-model="draftNote" class="editor-note" maxlength="200" placeholder="写下一句当时的心情..." />
           <view class="editor-photos">
             <view v-for="(photo, index) in draftPhotos" :key="photo.url" class="editor-photo">
-              <image :src="photo.url" mode="aspectFill" />
+              <image class="editor-photo__image" :src="photo.url" mode="aspectFill" />
               <button @tap="removePhoto(index)"><line-icon name="close" size="24rpx" /></button>
             </view>
             <button v-if="draftPhotos.length < 6" class="editor-photo editor-photo--add" @tap="choosePhotos">
-              <line-icon name="plus" size="40rpx" />
-              <text>照片</text>
+              <view class="editor-photo__add-inner">
+                <line-icon name="plus" size="40rpx" />
+                <text>照片</text>
+              </view>
             </button>
           </view>
           <text v-if="saveError" class="editor-error">{{ saveError }}</text>
@@ -138,7 +152,7 @@ import PageShell from '../../components/page-shell/index.vue'
 import type { IconName } from '../../constants/icons'
 import { useAuthStore } from '../../stores/auth'
 import { useJournalEventsStore } from '../../stores/journal-events'
-import type { JournalEvent, JournalReactionType } from '../../types/journal-event'
+import type { JournalEvent, JournalReactionType, JournalSupplement } from '../../types/journal-event'
 import { ensureMainPageAccess } from '../../utils/auth-routing'
 import { pickAndCropImages } from '../../utils/image-picker'
 
@@ -146,6 +160,27 @@ interface DraftPhoto {
   url: string
   objectKey: string | null
   localPath: string | null
+}
+
+interface PhotoCell {
+  index: number
+  url: string
+  hero: boolean
+  overlay: string
+}
+
+interface PhotoLayout {
+  mode: 'single' | 'pair' | 'tri' | 'grid'
+  cells: PhotoCell[]
+}
+
+interface SupplementCardView {
+  id: string
+  isMine: boolean
+  timeLabel: string
+  note: string | null
+  urls: string[]
+  layout: PhotoLayout
 }
 
 const journalStore = useJournalEventsStore()
@@ -175,17 +210,47 @@ const kindLabel = computed(() => {
 })
 const sourceImages = computed(() => {
   const payload = event.value?.payload ?? {}
-  if (typeof payload.photoUrl === 'string' && payload.photoUrl) return [payload.photoUrl]
-  if (!Array.isArray(payload.items)) return []
-  return payload.items.flatMap(item => {
-    if (!item || typeof item !== 'object') return []
-    const imageUrl = (item as { imageUrl?: unknown }).imageUrl
-    return typeof imageUrl === 'string' && imageUrl ? [imageUrl] : []
-  }).slice(0, 6)
+  const urls: string[] = []
+  const seen = new Set<string>()
+
+  const push = (value: unknown) => {
+    if (typeof value !== 'string') return
+    const url = value.trim()
+    if (!url || seen.has(url)) return
+    seen.add(url)
+    urls.push(url)
+  }
+
+  push(payload.photoUrl)
+  push(payload.dishImageUrl)
+
+  if (Array.isArray(payload.items)) {
+    for (const item of payload.items) {
+      if (!item || typeof item !== 'object') continue
+      push((item as { imageUrl?: unknown }).imageUrl)
+    }
+  }
+
+  return urls
 })
+const sourcePhotoLayout = computed(() => buildPhotoLayout(sourceImages.value))
 const sourceText = computed(() => {
   const payload = event.value?.payload ?? {}
   return typeof payload.note === 'string' ? payload.note : ''
+})
+const supplementCards = computed<SupplementCardView[]>(() => {
+  if (!event.value) return []
+  return event.value.supplements.map(supplement => {
+    const urls = getSupplementUrls(supplement)
+    return {
+      id: supplement.id,
+      isMine: supplement.authorUserId === currentUserId.value,
+      timeLabel: formatTime(supplement.updatedAt),
+      note: supplement.note,
+      urls,
+      layout: buildPhotoLayout(urls)
+    }
+  })
 })
 
 void loadEvent()
@@ -291,59 +356,535 @@ function getReactionIcon (type: JournalReactionType): IconName {
   return 'sakura-cluster'
 }
 
-function previewSource (current: string) { Taro.previewImage({ current, urls: sourceImages.value }) }
-function previewSupplement (urls: string[], current: string) { Taro.previewImage({ current, urls }) }
-function formatDate (value: string) { return new Date(value).toLocaleDateString('zh-CN', { year: 'numeric', month: 'long', day: 'numeric' }) }
-function formatTime (value: string) { return new Date(value).toLocaleString('zh-CN', { month: 'numeric', day: 'numeric', hour: '2-digit', minute: '2-digit' }) }
+function getSupplementUrls (supplement: JournalSupplement) {
+  return supplement.images
+    .map(image => (typeof image.url === 'string' ? image.url.trim() : ''))
+    .filter(Boolean)
+}
+
+function buildPhotoLayout (urls: string[]): PhotoLayout {
+  const safeUrls = urls.filter(url => typeof url === 'string' && url.trim().length > 0)
+  if (!safeUrls.length) return { mode: 'single', cells: [] }
+  if (safeUrls.length === 1) {
+    return {
+      mode: 'single',
+      cells: [{ index: 0, url: safeUrls[0], hero: false, overlay: '' }]
+    }
+  }
+  if (safeUrls.length === 2) {
+    return {
+      mode: 'pair',
+      cells: safeUrls.map((url, index) => ({
+        index,
+        url,
+        hero: false,
+        overlay: ''
+      }))
+    }
+  }
+  if (safeUrls.length === 3) {
+    return {
+      mode: 'tri',
+      cells: safeUrls.map((url, index) => ({
+        index,
+        url,
+        // 左上 2x2 大图 + 右侧两张小图
+        hero: index === 0,
+        overlay: ''
+      }))
+    }
+  }
+
+  // 3x3 + 左上 hero 2x2 实际只有 6 个可见格；超出时最后一格显示 +N，预览仍可看全部。
+  const maxVisible = 6
+  const visible = safeUrls.slice(0, maxVisible)
+  const overflow = Math.max(0, safeUrls.length - maxVisible)
+  return {
+    mode: 'grid',
+    cells: visible.map((url, index) => ({
+      index,
+      url,
+      hero: index === 0,
+      overlay: index === visible.length - 1 && overflow > 0 ? `+${overflow}` : ''
+    }))
+  }
+}
+
+function previewSource (current: string) {
+  Taro.previewImage({ current, urls: sourceImages.value })
+}
+
+function previewSupplement (urls: string[], current: string) {
+  Taro.previewImage({ current, urls })
+}
+
+function formatDate (value: string) {
+  return new Date(value).toLocaleDateString('zh-CN', { year: 'numeric', month: 'long', day: 'numeric' })
+}
+
+function formatTime (value: string) {
+  return new Date(value).toLocaleString('zh-CN', { month: 'numeric', day: 'numeric', hour: '2-digit', minute: '2-digit' })
+}
 </script>
 
 <style lang="scss">
-.detail-page { min-height: 100%; padding: 12rpx 28rpx calc(64rpx + env(safe-area-inset-bottom)); box-sizing: border-box; }
-.detail-state { position: relative; display: flex; flex-direction: column; align-items: center; gap: 12rpx; margin-top: 44rpx; padding: 72rpx 28rpx 42rpx; color: var(--text-secondary); text-align: center; }
-.detail-state__title { color: var(--text); font-size: 29rpx; font-weight: 700; }
-.detail-state__desc { font-size: 23rpx; }
-.detail-state__action { margin-top: 10rpx; padding: 14rpx 34rpx; border: 0; border-radius: 8rpx 20rpx 16rpx 10rpx; background: var(--primary); color: #fff; font-size: 24rpx; }
-.detail-content { display: flex; flex-direction: column; gap: 26rpx; }
-.detail-heading { position: relative; display: flex; align-items: center; gap: 18rpx; padding: 2rpx 10rpx 10rpx; }
-.detail-heading__copy { min-width: 0; flex: 1; }
-.detail-heading__date { color: var(--primary); font-size: 21rpx; font-weight: 700; }
-.detail-heading__title { display: block; margin-top: 2rpx; color: var(--text); font-size: 36rpx; font-weight: 800; }
-.detail-heading__summary { display: block; margin-top: 5rpx; color: var(--text-secondary); font-size: 23rpx; }
-.detail-heading__petal { position: absolute; right: 0; top: -6rpx; pointer-events: none; }
-.source-note { position: relative; padding: 36rpx 24rpx 24rpx; overflow: hidden; }
-.source-note__label { color: var(--primary); font-size: 21rpx; font-weight: 700; }
-.source-note__photos, .supplement-card__photos { display: grid; grid-template-columns: repeat(3, 1fr); gap: 10rpx; margin-top: 16rpx; }
-.source-note__photo, .supplement-card__photo { width: 100%; aspect-ratio: 1; border-radius: 6rpx; background: var(--gray-bg); }
-.source-note__text { display: block; margin-top: 16rpx; color: var(--text-secondary); font-size: 24rpx; line-height: 1.6; }
-.reaction-note { padding: 0 6rpx; }
-.section-title { display: block; color: var(--text); font-size: 29rpx; font-weight: 800; }
-.section-desc { display: block; margin-top: 4rpx; color: var(--text-tertiary); font-size: 21rpx; }
-.reaction-row { display: flex; gap: 14rpx; margin-top: 14rpx; }
-.reaction-button { display: flex; width: 118rpx; height: 72rpx; align-items: center; justify-content: center; gap: 8rpx; border: 2rpx dashed var(--border); border-radius: 10rpx 22rpx 16rpx 12rpx; background: var(--paper); color: var(--text-secondary); font-size: 22rpx; }
-.reaction-button--selected { border-color: var(--primary); background: var(--primary-bg); color: var(--primary); box-shadow: 2rpx 3rpx 0 var(--sakura-shadow); }
-.supplement-section { display: flex; flex-direction: column; gap: 18rpx; }
-.section-head { display: flex; align-items: flex-end; justify-content: space-between; gap: 18rpx; padding: 0 6rpx; }
-.section-edit { flex-shrink: 0; padding: 12rpx 20rpx; border: 0; border-radius: 8rpx 18rpx 16rpx 10rpx; background: var(--primary); color: #fff; font-size: 22rpx; }
-.supplement-empty { position: relative; display: flex; align-items: center; gap: 16rpx; padding: 38rpx 24rpx 24rpx; color: var(--text-secondary); font-size: 23rpx; }
-.supplement-card { position: relative; padding: 36rpx 24rpx 24rpx; overflow: hidden; }
-.supplement-card:nth-child(even) { transform: rotate(0.2deg); }
-.supplement-card__head { display: flex; justify-content: space-between; color: var(--text-tertiary); font-size: 20rpx; }
-.supplement-card__note { display: block; margin-top: 14rpx; color: var(--text); font-size: 25rpx; line-height: 1.65; white-space: pre-wrap; }
-.editor-overlay { position: fixed; z-index: 80; inset: 0; display: flex; align-items: flex-end; background: rgba(57, 35, 44, 0.36); }
-.editor-sheet { position: relative; width: 100%; max-height: 82vh; padding: 42rpx 28rpx calc(28rpx + env(safe-area-inset-bottom)); overflow-y: auto; border-radius: 18rpx 18rpx 0 0; box-sizing: border-box; }
-.editor-sheet__head { display: flex; align-items: flex-start; justify-content: space-between; gap: 20rpx; }
-.editor-sheet__title { display: block; color: var(--text); font-size: 31rpx; font-weight: 800; }
-.editor-sheet__desc { display: block; margin-top: 4rpx; color: var(--text-secondary); font-size: 22rpx; }
-.editor-sheet__close { width: 64rpx; height: 64rpx; border: 0; background: transparent; }
-.editor-note { width: 100%; min-height: 170rpx; margin-top: 22rpx; padding: 20rpx; border: 2rpx dashed var(--border); border-radius: 8rpx 20rpx 16rpx 10rpx; background: var(--paper-warm); box-sizing: border-box; color: var(--text); font-size: 25rpx; }
-.editor-photos { display: grid; grid-template-columns: repeat(3, 1fr); gap: 12rpx; margin-top: 18rpx; }
-.editor-photo { position: relative; width: 100%; aspect-ratio: 1; overflow: hidden; border-radius: 8rpx; background: var(--gray-bg); }
-.editor-photo image { width: 100%; height: 100%; }
-.editor-photo > button { position: absolute; right: 4rpx; top: 4rpx; display: flex; width: 42rpx; height: 42rpx; align-items: center; justify-content: center; border: 0; border-radius: 50%; background: rgba(255,255,255,.88); }
-.editor-photo--add { display: flex; flex-direction: column; align-items: center; justify-content: center; border: 2rpx dashed var(--border); color: var(--primary); font-size: 21rpx; }
-.editor-error { display: block; margin-top: 14rpx; color: #d94761; font-size: 22rpx; }
-.editor-actions { display: flex; gap: 14rpx; margin-top: 22rpx; }
-.editor-delete, .editor-save { min-height: 76rpx; border: 0; border-radius: 8rpx 20rpx 16rpx 10rpx; font-size: 24rpx; }
-.editor-delete { flex: 1; background: var(--gray-bg); color: #c1485d; }
-.editor-save { flex: 2; background: var(--primary); color: #fff; font-weight: 700; }
+.detail-page {
+  min-height: 100%;
+  padding: 12rpx 28rpx calc(64rpx + env(safe-area-inset-bottom));
+  box-sizing: border-box;
+}
+
+.detail-state {
+  position: relative;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 12rpx;
+  margin-top: 44rpx;
+  padding: 72rpx 28rpx 42rpx;
+  color: var(--text-secondary);
+  text-align: center;
+}
+
+.detail-state__title {
+  color: var(--text);
+  font-size: 29rpx;
+  font-weight: 700;
+}
+
+.detail-state__desc {
+  font-size: 23rpx;
+}
+
+.detail-state__action {
+  margin-top: 10rpx;
+  padding: 14rpx 34rpx;
+  border: 0;
+  border-radius: 8rpx 20rpx 16rpx 10rpx;
+  background: var(--primary);
+  color: #fff;
+  font-size: 24rpx;
+}
+
+.detail-content {
+  display: flex;
+  flex-direction: column;
+  gap: 26rpx;
+}
+
+.detail-heading {
+  position: relative;
+  display: flex;
+  align-items: center;
+  gap: 18rpx;
+  padding: 2rpx 10rpx 10rpx;
+}
+
+.detail-heading__copy {
+  min-width: 0;
+  flex: 1;
+}
+
+.detail-heading__date {
+  color: var(--primary);
+  font-size: 21rpx;
+  font-weight: 700;
+}
+
+.detail-heading__title {
+  display: block;
+  margin-top: 2rpx;
+  color: var(--text);
+  font-size: 36rpx;
+  font-weight: 800;
+}
+
+.detail-heading__summary {
+  display: block;
+  margin-top: 5rpx;
+  color: var(--text-secondary);
+  font-size: 23rpx;
+}
+
+.detail-heading__petal {
+  position: absolute;
+  right: 0;
+  top: -6rpx;
+  pointer-events: none;
+}
+
+.source-note {
+  position: relative;
+  padding: 36rpx 24rpx 24rpx;
+  overflow: hidden;
+}
+
+.source-note__label {
+  color: var(--primary);
+  font-size: 21rpx;
+  font-weight: 700;
+}
+
+.source-note__text {
+  display: block;
+  margin-top: 16rpx;
+  color: var(--text-secondary);
+  font-size: 24rpx;
+  line-height: 1.6;
+}
+
+.photo-wall {
+  position: relative;
+  width: 100%;
+  margin-top: 16rpx;
+  height: 0;
+  overflow: hidden;
+  border-radius: 8rpx;
+}
+
+.photo-wall--single {
+  padding-bottom: 75%;
+}
+
+.photo-wall--pair {
+  padding-bottom: 50%;
+}
+
+.photo-wall--tri {
+  padding-bottom: 66.666%;
+}
+
+.photo-wall--grid {
+  padding-bottom: 100%;
+}
+
+.photo-wall__inner {
+  position: absolute;
+  left: 0;
+  top: 0;
+  width: 100%;
+  height: 100%;
+  display: grid;
+  gap: 10rpx;
+}
+
+.photo-wall--single .photo-wall__inner {
+  grid-template-columns: 1fr;
+  grid-template-rows: 1fr;
+}
+
+.photo-wall--pair .photo-wall__inner {
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  grid-template-rows: 1fr;
+}
+
+.photo-wall--tri .photo-wall__inner {
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  grid-template-rows: repeat(2, minmax(0, 1fr));
+  grid-auto-flow: dense;
+}
+
+.photo-wall--grid .photo-wall__inner {
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  grid-template-rows: repeat(3, minmax(0, 1fr));
+  grid-auto-flow: dense;
+}
+
+.photo-wall__cell {
+  position: relative;
+  min-width: 0;
+  min-height: 0;
+  overflow: hidden;
+  border-radius: 8rpx;
+  background: var(--gray-bg);
+}
+
+.photo-wall--tri .photo-wall__cell--hero,
+.photo-wall--grid .photo-wall__cell--hero {
+  grid-column: span 2;
+  grid-row: span 2;
+}
+
+.photo-wall__image {
+  position: absolute;
+  left: 0;
+  top: 0;
+  width: 100%;
+  height: 100%;
+  display: block;
+}
+
+.photo-wall__overlay {
+  position: absolute;
+  left: 0;
+  top: 0;
+  z-index: 1;
+  display: flex;
+  width: 100%;
+  height: 100%;
+  align-items: center;
+  justify-content: center;
+  background: rgba(57, 35, 44, 0.48);
+  color: #fff;
+  font-size: 30rpx;
+  font-weight: 800;
+}
+
+.reaction-note {
+  padding: 0 6rpx;
+}
+
+.section-title {
+  display: block;
+  color: var(--text);
+  font-size: 29rpx;
+  font-weight: 800;
+}
+
+.section-desc {
+  display: block;
+  margin-top: 4rpx;
+  color: var(--text-tertiary);
+  font-size: 21rpx;
+}
+
+.reaction-row {
+  display: flex;
+  gap: 14rpx;
+  margin-top: 14rpx;
+}
+
+.reaction-button {
+  display: flex;
+  width: 118rpx;
+  height: 72rpx;
+  align-items: center;
+  justify-content: center;
+  gap: 8rpx;
+  border: 2rpx dashed var(--border);
+  border-radius: 10rpx 22rpx 16rpx 12rpx;
+  background: var(--paper);
+  color: var(--text-secondary);
+  font-size: 22rpx;
+}
+
+.reaction-button--selected {
+  border-color: var(--primary);
+  background: var(--primary-bg);
+  color: var(--primary);
+  box-shadow: 2rpx 3rpx 0 var(--sakura-shadow);
+}
+
+.supplement-section {
+  display: flex;
+  flex-direction: column;
+  gap: 18rpx;
+}
+
+.section-head {
+  display: flex;
+  align-items: flex-end;
+  justify-content: space-between;
+  gap: 18rpx;
+  padding: 0 6rpx;
+}
+
+.section-edit {
+  flex-shrink: 0;
+  padding: 12rpx 20rpx;
+  border: 0;
+  border-radius: 8rpx 18rpx 16rpx 10rpx;
+  background: var(--primary);
+  color: #fff;
+  font-size: 22rpx;
+}
+
+.supplement-empty {
+  position: relative;
+  display: flex;
+  align-items: center;
+  gap: 16rpx;
+  padding: 38rpx 24rpx 24rpx;
+  color: var(--text-secondary);
+  font-size: 23rpx;
+}
+
+.supplement-card {
+  position: relative;
+  padding: 36rpx 24rpx 24rpx;
+  overflow: hidden;
+}
+
+.supplement-card:nth-child(even) {
+  transform: rotate(0.2deg);
+}
+
+.supplement-card__head {
+  display: flex;
+  justify-content: space-between;
+  color: var(--text-tertiary);
+  font-size: 20rpx;
+}
+
+.supplement-card__note {
+  display: block;
+  margin-top: 14rpx;
+  color: var(--text);
+  font-size: 25rpx;
+  line-height: 1.65;
+  white-space: pre-wrap;
+}
+
+.editor-overlay {
+  position: fixed;
+  z-index: 80;
+  inset: 0;
+  display: flex;
+  align-items: flex-end;
+  background: rgba(57, 35, 44, 0.36);
+}
+
+.editor-sheet {
+  position: relative;
+  width: 100%;
+  max-height: 82vh;
+  padding: 42rpx 28rpx calc(28rpx + env(safe-area-inset-bottom));
+  overflow-y: auto;
+  border-radius: 18rpx 18rpx 0 0;
+  box-sizing: border-box;
+}
+
+.editor-sheet__head {
+  display: flex;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: 20rpx;
+}
+
+.editor-sheet__title {
+  display: block;
+  color: var(--text);
+  font-size: 31rpx;
+  font-weight: 800;
+}
+
+.editor-sheet__desc {
+  display: block;
+  margin-top: 4rpx;
+  color: var(--text-secondary);
+  font-size: 22rpx;
+}
+
+.editor-sheet__close {
+  width: 64rpx;
+  height: 64rpx;
+  border: 0;
+  background: transparent;
+}
+
+.editor-note {
+  width: 100%;
+  min-height: 170rpx;
+  margin-top: 22rpx;
+  padding: 20rpx;
+  border: 2rpx dashed var(--border);
+  border-radius: 8rpx 20rpx 16rpx 10rpx;
+  background: var(--paper-warm);
+  box-sizing: border-box;
+  color: var(--text);
+  font-size: 25rpx;
+}
+
+.editor-photos {
+  display: grid;
+  grid-template-columns: repeat(3, 1fr);
+  gap: 12rpx;
+  margin-top: 18rpx;
+}
+
+.editor-photo {
+  position: relative;
+  width: 100%;
+  height: 0;
+  padding-bottom: 100%;
+  overflow: hidden;
+  border-radius: 8rpx;
+  background: var(--gray-bg);
+}
+
+.editor-photo__image {
+  position: absolute;
+  left: 0;
+  top: 0;
+  width: 100%;
+  height: 100%;
+}
+
+.editor-photo > button {
+  position: absolute;
+  right: 4rpx;
+  top: 4rpx;
+  z-index: 1;
+  display: flex;
+  width: 42rpx;
+  height: 42rpx;
+  align-items: center;
+  justify-content: center;
+  border: 0;
+  border-radius: 50%;
+  background: rgba(255, 255, 255, 0.88);
+}
+
+.editor-photo--add {
+  border: 2rpx dashed var(--border);
+  color: var(--primary);
+  font-size: 21rpx;
+}
+
+.editor-photo__add-inner {
+  position: absolute;
+  left: 0;
+  top: 0;
+  display: flex;
+  width: 100%;
+  height: 100%;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 6rpx;
+}
+
+.editor-error {
+  display: block;
+  margin-top: 14rpx;
+  color: #d94761;
+  font-size: 22rpx;
+}
+
+.editor-actions {
+  display: flex;
+  gap: 14rpx;
+  margin-top: 22rpx;
+}
+
+.editor-delete,
+.editor-save {
+  min-height: 76rpx;
+  border: 0;
+  border-radius: 8rpx 20rpx 16rpx 10rpx;
+  font-size: 24rpx;
+}
+
+.editor-delete {
+  flex: 1;
+  background: var(--gray-bg);
+  color: #c1485d;
+}
+
+.editor-save {
+  flex: 2;
+  background: var(--primary);
+  color: #fff;
+  font-weight: 700;
+}
 </style>
