@@ -2,6 +2,7 @@
 import { Medicine, Prisma } from '@prisma/client'
 import { CurrentSessionService } from '../auth/current-session.service'
 import { PrismaService } from '../prisma/prisma.service'
+import { UploadsService } from '../uploads/uploads.service'
 import {
   AdjustMedicineStockDto,
   CreateMedicineDto,
@@ -37,7 +38,8 @@ type BusinessDate = {
 export class ToolboxMedicinesService {
   constructor (
     private readonly prisma: PrismaService,
-    private readonly currentSessionService: CurrentSessionService
+    private readonly currentSessionService: CurrentSessionService,
+    private readonly uploadsService: UploadsService
   ) {}
 
   async listMedicines (userId: string): Promise<MedicineResponseDto[]> {
@@ -105,12 +107,19 @@ export class ToolboxMedicinesService {
 
   async createMedicine (userId: string, dto: CreateMedicineDto): Promise<MedicineResponseDto> {
     const membership = await this.getCurrentMembershipOrThrow(userId)
+    const image = await this.resolveMedicineImage(
+      membership.householdId,
+      dto.imageUrl,
+      dto.imageObjectKey
+    )
     const now = this.startOfToday()
     const medicine = await this.prisma.medicine.create({
       data: {
         householdId: membership.householdId,
         name: this.normalizeName(dto.name),
         unitLabel: this.normalizeUnitLabel(dto.unitLabel),
+        imageUrl: image.imageUrl,
+        imageObjectKey: image.imageObjectKey,
         baselineRemainingQuantity: this.toDecimal(dto.baselineRemainingQuantity),
         baselineDate: now,
         dailyConsumptionQuantity: this.toDecimal(dto.dailyConsumptionQuantity),
@@ -156,6 +165,16 @@ export class ToolboxMedicinesService {
 
     if (dto.unitsPerBox !== undefined) {
       data.unitsPerBox = this.toDecimal(dto.unitsPerBox)
+    }
+
+    if (dto.imageUrl !== undefined || dto.imageObjectKey !== undefined) {
+      const image = await this.resolveMedicineImage(
+        membership.householdId,
+        dto.imageUrl,
+        dto.imageObjectKey
+      )
+      data.imageUrl = image.imageUrl
+      data.imageObjectKey = image.imageObjectKey
     }
 
     const medicine = await this.prisma.medicine.update({
@@ -238,6 +257,33 @@ export class ToolboxMedicinesService {
     }
 
     return medicine
+  }
+
+  private async resolveMedicineImage (
+    householdId: string,
+    imageUrl: string | null | undefined,
+    imageObjectKey: string | null | undefined
+  ) {
+    const normalizedImageObjectKey = this.normalizeOptionalText(imageObjectKey)
+    const normalizedImageUrl = this.normalizeOptionalText(imageUrl)
+
+    if (!normalizedImageObjectKey) {
+      return {
+        imageUrl: normalizedImageUrl,
+        imageObjectKey: null
+      }
+    }
+
+    const uploadedObject = await this.uploadsService.findScopedObject(householdId, normalizedImageObjectKey)
+
+    if (!uploadedObject) {
+      throw new BadRequestException('Medicine image object does not belong to this household.')
+    }
+
+    return {
+      imageUrl: this.uploadsService.getPublicUrl(normalizedImageObjectKey),
+      imageObjectKey: normalizedImageObjectKey
+    }
   }
 
   private getAdjustedRemainingQuantity (medicine: Medicine, dto: AdjustMedicineStockDto) {
@@ -353,6 +399,15 @@ export class ToolboxMedicinesService {
     return normalizedUnitLabel
   }
 
+  private normalizeOptionalText (value: string | null | undefined) {
+    if (value === undefined || value === null) {
+      return null
+    }
+
+    const normalized = value.trim()
+    return normalized || null
+  }
+
   private toDecimal (value: number) {
     return new Prisma.Decimal(this.roundQuantity(value))
   }
@@ -366,6 +421,8 @@ export class ToolboxMedicinesService {
       id: medicine.id,
       name: medicine.name,
       unitLabel: medicine.unitLabel,
+      imageUrl: medicine.imageUrl,
+      imageObjectKey: medicine.imageObjectKey,
       baselineRemainingQuantity: Number(medicine.baselineRemainingQuantity),
       baselineDate: medicine.baselineDate.toISOString(),
       dailyConsumptionQuantity: Number(medicine.dailyConsumptionQuantity),

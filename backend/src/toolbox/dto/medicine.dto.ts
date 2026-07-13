@@ -28,6 +28,12 @@ export class MedicineResponseDto {
   @ApiProperty()
   unitLabel: string
 
+  @ApiProperty({ nullable: true, maxLength: 1024 })
+  imageUrl: string | null
+
+  @ApiProperty({ nullable: true, maxLength: 512 })
+  imageObjectKey: string | null
+
   @ApiProperty()
   baselineRemainingQuantity: number
 
@@ -159,6 +165,18 @@ export class CreateMedicineDto {
   @Min(0.01)
   @Max(999999)
   unitsPerBox: number
+
+  @ApiPropertyOptional({ maxLength: 1024, nullable: true })
+  @IsOptional()
+  @IsString()
+  @MaxLength(1024)
+  imageUrl?: string | null
+
+  @ApiPropertyOptional({ maxLength: 512, nullable: true })
+  @IsOptional()
+  @IsString()
+  @MaxLength(512)
+  imageObjectKey?: string | null
 }
 
 export class UpdateMedicineDto {
@@ -197,6 +215,18 @@ export class UpdateMedicineDto {
   @Min(0.01)
   @Max(999999)
   unitsPerBox?: number
+
+  @ApiPropertyOptional({ maxLength: 1024, nullable: true })
+  @IsOptional()
+  @IsString()
+  @MaxLength(1024)
+  imageUrl?: string | null
+
+  @ApiPropertyOptional({ maxLength: 512, nullable: true })
+  @IsOptional()
+  @IsString()
+  @MaxLength(512)
+  imageObjectKey?: string | null
 }
 
 export class AdjustMedicineStockDto {

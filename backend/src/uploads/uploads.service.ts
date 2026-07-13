@@ -77,6 +77,13 @@ export class UploadsService {
     return this.uploadScopedImage(userId, file, 'journal-supplements')
   }
 
+  async uploadMedicineImage (
+    userId: string,
+    file: UploadedReviewPhoto | undefined
+  ): Promise<UploadedObjectResponseDto> {
+    return this.uploadScopedImage(userId, file, 'medicine-images')
+  }
+
   async uploadAvatar (
     userId: string,
     file: UploadedReviewPhoto | undefined

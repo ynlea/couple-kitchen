@@ -123,6 +123,38 @@ export class UploadsController {
     return this.uploadsService.uploadJournalSupplementPhoto(user.id, file)
   }
 
+  @Post('medicine-image')
+  @ApiBearerAuth()
+  @UseGuards(JwtAuthGuard)
+  @UseInterceptors(FileInterceptor('file', {
+    limits: {
+      fileSize: 5 * 1024 * 1024
+    }
+  }))
+  @ApiConsumes('multipart/form-data')
+  @ApiBody({
+    schema: {
+      type: 'object',
+      properties: {
+        file: {
+          type: 'string',
+          format: 'binary'
+        }
+      },
+      required: ['file']
+    }
+  })
+  @ApiCreatedResponse({
+    description: 'Uploaded a medicine image for the current household.',
+    type: UploadedObjectResponseDto
+  })
+  uploadMedicineImage (
+    @CurrentUser() user: AuthenticatedUser,
+    @UploadedFile() file: UploadedReviewPhoto | undefined
+  ): Promise<UploadedObjectResponseDto> {
+    return this.uploadsService.uploadMedicineImage(user.id, file)
+  }
+
   @Post('avatar')
   @ApiBearerAuth()
   @UseGuards(JwtAuthGuard)

@@ -322,6 +322,8 @@ model Medicine {
   baselineDate              DateTime  @map("baseline_date")
   dailyConsumptionQuantity  Decimal   @map("daily_consumption_quantity") @db.Decimal(10, 2)
   unitsPerBox               Decimal   @map("units_per_box") @db.Decimal(10, 2)
+  imageUrl                  String?   @map("image_url")
+  imageObjectKey            String?   @map("image_object_key")
   lastUpdatedByUserId       String?   @map("last_updated_by_user_id")
   archivedAt                DateTime? @map("archived_at")
   household                 Household @relation(fields: [householdId], references: [id], onDelete: Cascade)
