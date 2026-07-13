@@ -110,6 +110,25 @@
               <text class="mc-field__label">每天消耗（{{ medicineForm.unitLabel.trim() || '片' }}）</text>
               <input v-model="medicineForm.dailyConsumptionQuantity" class="mc-field__input" type="digit" placeholder="1" />
             </view>
+            <view class="mc-field">
+              <text class="mc-field__label">药品图片（可选）</text>
+              <view class="mc-image-picker">
+                <image
+                  v-if="medicineForm.imageLocalPath || medicineForm.imageUrl"
+                  class="mc-image-picker__preview"
+                  :src="medicineForm.imageLocalPath || getDisplayImageUrl(medicineForm.imageUrl)"
+                  mode="aspectFill"
+                />
+                <view v-else class="mc-image-picker__empty" @tap="chooseMedicineImage">
+                  <line-icon name="upload-image" size="44rpx" />
+                  <text>选择图片</text>
+                </view>
+                <view class="mc-image-picker__actions">
+                  <button class="mc-image-picker__action" @tap="chooseMedicineImage">{{ medicineForm.imageUrl || medicineForm.imageLocalPath ? '替换' : '选择图片' }}</button>
+                  <button v-if="medicineForm.imageUrl || medicineForm.imageLocalPath" class="mc-image-picker__action mc-image-picker__action--muted" @tap="clearMedicineImage">清空</button>
+                </view>
+              </view>
+            </view>
           </template>
 
           <text v-if="formError" class="mc-sheet__error">{{ formError }}</text>
@@ -131,9 +150,13 @@ import PageShell from '../../components/page-shell/index.vue'
 import { DISCOVER_ROUTE, MEDICINE_PURCHASE_LIST_ROUTE } from '../../constants/navigation'
 import { formatQuantity, useMedicineStore } from '../../stores/medicines'
 import type { MedicineView } from '../../stores/medicines'
+import { uploadMedicineImage } from '../../services/uploads'
+import { getDisplayImageUrl } from '../../utils/image-url'
+import { useAuthStore } from '../../stores/auth'
 import { ensureMainPageAccess } from '../../utils/auth-routing'
 
 const medicineStore = useMedicineStore()
+const authStore = useAuthStore()
 const formMode = ref<'create' | 'edit' | 'adjust' | null>(null)
 const selectedMedicine = ref<MedicineView | null>(null)
 const formError = ref('')
@@ -144,7 +167,10 @@ const medicineForm = reactive({
   baselineRemainingBoxes: '',
   baselineRemainingUnits: '',
   dailyConsumptionQuantity: '',
-  unitsPerBox: ''
+  unitsPerBox: '',
+  imageUrl: null as string | null,
+  imageObjectKey: null as string | null,
+  imageLocalPath: null as string | null
 })
 const adjustForm = reactive({
   actualRemainingQuantity: '',
@@ -202,7 +228,10 @@ function openCreateForm () {
     baselineRemainingBoxes: '',
     baselineRemainingUnits: '',
     dailyConsumptionQuantity: '',
-    unitsPerBox: ''
+    unitsPerBox: '',
+    imageUrl: null,
+    imageObjectKey: null,
+    imageLocalPath: null
   })
 }
 
@@ -220,7 +249,10 @@ function openEditForm (medicine: MedicineView) {
     baselineRemainingBoxes: remaining.boxes,
     baselineRemainingUnits: remaining.units,
     dailyConsumptionQuantity: formatQuantity(medicine.dailyConsumptionQuantity),
-    unitsPerBox: formatQuantity(medicine.unitsPerBox)
+    unitsPerBox: formatQuantity(medicine.unitsPerBox),
+    imageUrl: medicine.imageUrl,
+    imageObjectKey: medicine.imageObjectKey,
+    imageLocalPath: null
   })
 }
 
@@ -242,6 +274,22 @@ function closeForm () {
   formError.value = ''
 }
 
+async function chooseMedicineImage () {
+  try {
+    const result = await Taro.chooseImage({ count: 1, sizeType: ['compressed'], sourceType: ['album', 'camera'] })
+    const filePath = result.tempFilePaths?.[0]
+    if (filePath) medicineForm.imageLocalPath = filePath
+  } catch {
+    // User cancellation should leave the current form unchanged.
+  }
+}
+
+function clearMedicineImage () {
+  medicineForm.imageLocalPath = null
+  medicineForm.imageUrl = null
+  medicineForm.imageObjectKey = null
+}
+
 async function submitForm () {
   formError.value = ''
   try {
@@ -260,12 +308,12 @@ async function submitForm () {
 }
 
 async function submitCreateForm () {
-  await medicineStore.createMedicine(getMedicineFormData())
+  await medicineStore.createMedicine(await getMedicineFormData())
 }
 
 async function submitEditForm () {
   if (!selectedMedicine.value) return
-  await medicineStore.updateMedicine(selectedMedicine.value.id, getMedicineFormData())
+  await medicineStore.updateMedicine(selectedMedicine.value.id, await getMedicineFormData())
 }
 
 async function submitAdjustForm () {
@@ -283,7 +331,7 @@ async function submitAdjustForm () {
   })
 }
 
-function getMedicineFormData () {
+async function getMedicineFormData () {
   const name = medicineForm.name.trim()
   const unitLabel = medicineForm.unitLabel.trim() || '片'
   const dailyConsumptionQuantity = parseRequiredQuantity(medicineForm.dailyConsumptionQuantity, '每天消耗')
@@ -294,7 +342,21 @@ function getMedicineFormData () {
   if (!name) throw new Error('请填写药名')
   if (dailyConsumptionQuantity <= 0) throw new Error('每天消耗必须大于 0')
   if (unitsPerBox <= 0) throw new Error('一盒数量必须大于 0')
-  return { name, unitLabel, baselineRemainingQuantity, dailyConsumptionQuantity, unitsPerBox }
+  let imageUrl = medicineForm.imageUrl
+  let imageObjectKey = medicineForm.imageObjectKey
+  if (medicineForm.imageLocalPath) {
+    const token = medicineStoreToken()
+    const uploaded = await uploadMedicineImage(token, medicineForm.imageLocalPath)
+    imageUrl = uploaded.url
+    imageObjectKey = uploaded.objectKey
+  }
+  return { name, unitLabel, baselineRemainingQuantity, dailyConsumptionQuantity, unitsPerBox, imageUrl, imageObjectKey }
+}
+
+function medicineStoreToken () {
+  const token = authStore.accessToken
+  if (!token) throw new Error('请先登录后再上传图片')
+  return token
 }
 
 function parseRequiredQuantity (value: string | number, label: string) {
@@ -598,6 +660,56 @@ function confirmArchive (medicine: MedicineView) {
   font-size: 30rpx;
   font-weight: 800;
   text-align: center;
+}
+
+.mc-image-picker {
+  display: flex;
+  align-items: center;
+  gap: 18rpx;
+}
+
+.mc-image-picker__preview,
+.mc-image-picker__empty {
+  display: flex;
+  width: 136rpx;
+  height: 136rpx;
+  flex-shrink: 0;
+  align-items: center;
+  justify-content: center;
+  border: 2rpx dashed var(--border);
+  border-radius: 14rpx 26rpx 26rpx 14rpx;
+  background: var(--paper-warm);
+  color: var(--primary);
+}
+
+.mc-image-picker__empty {
+  flex-direction: column;
+  gap: 4rpx;
+  font-size: 20rpx;
+}
+
+.mc-image-picker__actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 10rpx;
+}
+
+.mc-image-picker__action {
+  height: 64rpx;
+  margin: 0;
+  padding: 0 22rpx;
+  border: 2rpx solid var(--primary);
+  border-radius: 12rpx 20rpx 20rpx 12rpx;
+  background: var(--primary-bg);
+  color: var(--primary);
+  font-size: 22rpx;
+  line-height: 60rpx;
+}
+
+.mc-image-picker__action--muted {
+  border-color: var(--border);
+  background: var(--gray-bg);
+  color: var(--text-secondary);
 }
 
 .mc-sheet__submit {

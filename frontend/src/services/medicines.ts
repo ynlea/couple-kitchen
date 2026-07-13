@@ -17,6 +17,8 @@ export interface MedicineResponse {
   lastUpdatedBy: MedicineLastUpdatedByResponse | null
   createdAt: string
   updatedAt: string
+  imageUrl: string | null
+  imageObjectKey: string | null
 }
 
 export interface CreateMedicineRequest {
@@ -25,6 +27,8 @@ export interface CreateMedicineRequest {
   baselineRemainingQuantity: number
   dailyConsumptionQuantity: number
   unitsPerBox: number
+  imageUrl?: string | null
+  imageObjectKey?: string | null
 }
 
 export interface UpdateMedicineRequest {
@@ -33,6 +37,8 @@ export interface UpdateMedicineRequest {
   baselineRemainingQuantity?: number
   dailyConsumptionQuantity?: number
   unitsPerBox?: number
+  imageUrl?: string | null
+  imageObjectKey?: string | null
 }
 
 export interface AdjustMedicineStockRequest {

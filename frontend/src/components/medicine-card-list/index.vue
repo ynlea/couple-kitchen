@@ -11,29 +11,52 @@
         <view
           v-for="medicine in medicines"
           :key="medicine.id"
-          :class="['mc-card', 'journal-card', { 'mc-card--low': medicine.isLowStock, 'mc-card--menu-open': openMenuId === medicine.id }]"
+          :class="[
+            'mc-card',
+            'journal-card',
+            getCardToneClass(medicine),
+            {
+              'mc-card--low': medicine.isLowStock,
+              'mc-card--menu-open': openMenuId === medicine.id
+            }
+          ]"
         >
           <view class="washi-strip" />
 
-          <view class="mc-card__top">
-            <view class="mc-card__name-row">
-              <text class="mc-card__name">{{ medicine.name }}</text>
-              <text v-if="medicine.isLowStock" class="mc-card__badge">快没了</text>
+          <view class="mc-card__row">
+            <view class="mc-card__image">
+              <image
+                v-if="getImageSrc(medicine)"
+                class="mc-card__image-photo"
+                :src="getImageSrc(medicine)"
+                mode="aspectFill"
+                @error="markImageFailed(medicine.id)"
+              />
+              <line-icon v-else name="medicine-calculator" size="86rpx" deco />
+            </view>
+
+            <view class="mc-card__body">
+              <view class="mc-card__top">
+                <view class="mc-card__name-row">
+                  <text class="mc-card__name">{{ medicine.name }}</text>
+                  <text v-if="medicine.isLowStock" class="mc-card__badge">快没了</text>
+                </view>
+              </view>
+
+              <view class="mc-card__stats">
+                <text class="mc-card__stat">剩余 <text class="mc-card__stat-num">{{ formatQuantity(medicine.estimatedRemainingQuantity) }}</text> {{ medicine.unitLabel }}</text>
+                <text class="mc-card__stat-divider">|</text>
+                <text class="mc-card__stat">还能用 <text class="mc-card__stat-num">{{ formatQuantity(medicine.estimatedDaysRemaining) }}</text> 天</text>
+              </view>
+
+              <view class="mc-card__info">
+                <text class="mc-card__meta">每天 {{ formatQuantity(medicine.dailyConsumptionQuantity) }}{{ medicine.unitLabel }} · 一盒 {{ formatQuantity(medicine.unitsPerBox) }}{{ medicine.unitLabel }}</text>
+                <text v-if="medicine.boxesToBuy > 0" class="mc-card__suggest">建议补 {{ medicine.boxesToBuy }} 盒</text>
+              </view>
+
+              <text class="mc-card__updated">{{ getUpdatedText(medicine) }}</text>
             </view>
           </view>
-
-          <view class="mc-card__stats">
-            <text class="mc-card__stat">剩余 <text class="mc-card__stat-num">{{ formatQuantity(medicine.estimatedRemainingQuantity) }}</text> {{ medicine.unitLabel }}</text>
-            <text class="mc-card__stat-divider">|</text>
-            <text class="mc-card__stat">还能用 <text class="mc-card__stat-num">{{ formatQuantity(medicine.estimatedDaysRemaining) }}</text> 天</text>
-          </view>
-
-          <view class="mc-card__info">
-            <text>每天 {{ formatQuantity(medicine.dailyConsumptionQuantity) }}{{ medicine.unitLabel }} · 一盒 {{ formatQuantity(medicine.unitsPerBox) }}{{ medicine.unitLabel }}</text>
-            <text v-if="medicine.boxesToBuy > 0" class="mc-card__suggest">建议补 {{ medicine.boxesToBuy }} 盒</text>
-          </view>
-
-          <text class="mc-card__updated">{{ getUpdatedText(medicine) }}</text>
 
           <view class="mc-more">
             <view class="mc-more__trigger" @tap.stop="toggleCardMenu(medicine.id)">
@@ -57,6 +80,9 @@ import { ref } from 'vue'
 import LineIcon from '../line-icon/index.vue'
 import { formatQuantity } from '../../stores/medicines'
 import type { MedicineView } from '../../stores/medicines'
+import { getDisplayImageUrl } from '../../utils/image-url'
+
+const CARD_TONE_COUNT = 4
 
 defineProps<{
   medicines: MedicineView[]
@@ -70,6 +96,7 @@ const emit = defineEmits<{
 }>()
 
 const openMenuId = ref<string | null>(null)
+const failedImageIds = ref(new Set<string>())
 
 function toggleCardMenu (medicineId: string) {
   openMenuId.value = openMenuId.value === medicineId ? null : medicineId
@@ -77,6 +104,15 @@ function toggleCardMenu (medicineId: string) {
 
 function closeMenu () {
   openMenuId.value = null
+}
+
+function getImageSrc (medicine: MedicineView) {
+  if (failedImageIds.value.has(medicine.id) || !medicine.imageUrl) return ''
+  return getDisplayImageUrl(medicine.imageUrl, medicine.updatedAt)
+}
+
+function markImageFailed (medicineId: string) {
+  failedImageIds.value = new Set([...failedImageIds.value, medicineId])
 }
 
 function handleAdjust (medicine: MedicineView) {
@@ -92,6 +128,18 @@ function handleEdit (medicine: MedicineView) {
 function handleArchive (medicine: MedicineView) {
   closeMenu()
   emit('archive', medicine)
+}
+
+function getCardToneClass (medicine: MedicineView) {
+  return `mc-card--tone-${getStableIndex(medicine.id || medicine.name, CARD_TONE_COUNT)}`
+}
+
+function getStableIndex (value: string, modulo: number) {
+  let hash = 0
+  for (let index = 0; index < value.length; index += 1) {
+    hash = ((hash * 31) + value.charCodeAt(index)) % modulo
+  }
+  return hash
 }
 
 function getUpdatedText (medicine: MedicineView) {
@@ -129,7 +177,7 @@ function getUpdatedText (medicine: MedicineView) {
   position: relative;
   overflow: visible;
   margin-bottom: 20rpx;
-  padding: 24rpx 28rpx;
+  padding: 20rpx 22rpx 20rpx 18rpx;
 }
 
 .medicine-card-list .mc-card--menu-open {
@@ -140,26 +188,101 @@ function getUpdatedText (medicine: MedicineView) {
   border-color: rgba(216, 93, 133, 0.42);
 }
 
-.medicine-card-list .mc-card__top,
-.medicine-card-list .mc-card__stats,
-.medicine-card-list .mc-card__info,
-.medicine-card-list .mc-card__updated,
+.medicine-card-list .mc-card__row,
 .medicine-card-list .mc-more {
   position: relative;
   z-index: 2;
 }
 
+.medicine-card-list .mc-card__row {
+  display: flex;
+  min-width: 0;
+  align-items: stretch;
+  gap: 22rpx;
+}
+
+.medicine-card-list .mc-card__image {
+  position: relative;
+  display: flex;
+  width: 152rpx;
+  min-height: 168rpx;
+  flex-shrink: 0;
+  align-items: center;
+  justify-content: center;
+  overflow: hidden;
+  border: 2rpx solid rgba(237, 206, 214, 0.9);
+  border-radius: 14rpx 30rpx 30rpx 14rpx;
+  background:
+    radial-gradient(circle at 24% 20%, rgba(255, 255, 255, 0.72), transparent 34%),
+    linear-gradient(135deg, var(--primary-bg) 0%, var(--paper-warm) 100%);
+  box-shadow: inset 0 0 0 6rpx rgba(255, 255, 255, 0.34), 3rpx 3rpx 0 rgba(223, 111, 145, 0.12);
+}
+
+.medicine-card-list .mc-card__image::after {
+  content: '';
+  position: absolute;
+  right: -24rpx;
+  bottom: -28rpx;
+  width: 86rpx;
+  height: 86rpx;
+  border-radius: 50%;
+  background: rgba(255, 255, 255, 0.42);
+}
+
+.medicine-card-list .mc-card__image :deep(.line-icon) {
+  position: relative;
+  z-index: 2;
+}
+
+.medicine-card-list .mc-card__image-photo {
+  position: relative;
+  z-index: 2;
+  width: 100%;
+  height: 100%;
+  border-radius: 10rpx 26rpx 26rpx 10rpx;
+}
+
+.medicine-card-list .mc-card--tone-1 .mc-card__image {
+  background:
+    radial-gradient(circle at 24% 20%, rgba(255, 255, 255, 0.72), transparent 34%),
+    linear-gradient(135deg, var(--accent-bg) 0%, #fff8ec 100%);
+}
+
+.medicine-card-list .mc-card--tone-2 .mc-card__image {
+  background:
+    radial-gradient(circle at 24% 20%, rgba(255, 255, 255, 0.72), transparent 34%),
+    linear-gradient(135deg, #fff4df 0%, var(--primary-bg) 100%);
+}
+
+.medicine-card-list .mc-card--tone-3 .mc-card__image {
+  background:
+    radial-gradient(circle at 24% 20%, rgba(255, 255, 255, 0.72), transparent 34%),
+    linear-gradient(135deg, #eef4ff 0%, var(--paper-warm) 100%);
+}
+
+.medicine-card-list .mc-card__body {
+  min-width: 0;
+  flex: 1;
+  padding: 2rpx 78rpx 0 0;
+}
+
 .medicine-card-list .mc-card__name-row {
   display: flex;
+  min-width: 0;
   align-items: center;
   gap: 10rpx;
-  padding-right: 92rpx;
 }
 
 .medicine-card-list .mc-card__name {
+  display: block;
+  min-width: 0;
+  flex: 1;
+  overflow: hidden;
   color: var(--text);
   font-size: 30rpx;
   font-weight: 800;
+  text-overflow: ellipsis;
+  white-space: nowrap;
 }
 
 .medicine-card-list .mc-card__badge {
@@ -175,9 +298,11 @@ function getUpdatedText (medicine: MedicineView) {
 .medicine-card-list .mc-card__stats {
   display: flex;
   align-items: center;
+  flex-wrap: wrap;
   gap: 16rpx;
-  margin-top: 16rpx;
-  padding: 16rpx 0;
+  row-gap: 2rpx;
+  margin-top: 12rpx;
+  padding: 10rpx 0 12rpx;
 }
 
 .medicine-card-list .mc-card__stat {
@@ -201,10 +326,16 @@ function getUpdatedText (medicine: MedicineView) {
 .medicine-card-list .mc-card__info {
   display: flex;
   align-items: center;
+  flex-wrap: wrap;
   justify-content: space-between;
   gap: 12rpx;
   color: var(--text-secondary);
   font-size: 21rpx;
+}
+
+.medicine-card-list .mc-card__meta {
+  min-width: 0;
+  flex: 1;
 }
 
 .medicine-card-list .mc-card__suggest {
