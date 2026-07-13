@@ -298,7 +298,7 @@ describe('ReminderSchedulerService helpers', () => {
       'couple_note',
       expect.objectContaining({ noteId: 'note-1', userId: 'user-1', remindDate: '2026-07-20', remindTime: '14:30' }),
       expect.objectContaining({
-        jobId: 'fire:couple_note:note-1:2026-07-20:14:30:user-1',
+        jobId: 'fire__couple_note__note-1__2026-07-20__14-30__user-1',
         delay: expect.any(Number)
       })
     )

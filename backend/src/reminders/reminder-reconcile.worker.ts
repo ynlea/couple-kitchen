@@ -3,7 +3,7 @@ import { Worker } from 'bullmq'
 import { zonedDateTimeToUtc } from '../common/utils/timezone-date'
 import { PrismaService } from '../prisma/prisma.service'
 import { resolveNoteAudience } from './reminder-domain'
-import { normalizeRemindTime } from './reminder-ids'
+import { coupleNoteFireJobId, normalizeRemindTime } from './reminder-ids'
 import {
   RECONCILE_EVERY_MS,
   REMINDER_FIRE_JOB,
@@ -127,7 +127,7 @@ export class ReminderReconcileWorker implements OnModuleInit, OnModuleDestroy {
       for (const userId of audience) {
         await this.scheduler.scheduleFire(
           REMINDER_FIRE_JOB.coupleNote,
-          `fire:couple_note:${note.id}:${remindDate}:${remindTime}:${userId}`,
+          coupleNoteFireJobId(note.id, remindDate, remindTime, userId),
           {
             noteId: note.id,
             userId,

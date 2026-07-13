@@ -5,6 +5,7 @@ import { zonedDateTimeToUtc } from '../common/utils/timezone-date'
 import {
   anniversaryFireJobId,
   coupleNoteFireJobId,
+  coupleNoteFireJobIdPrefix,
   delayFromFireAt,
   healthCycleFireJobId,
   medicineFireJobId,
@@ -72,7 +73,7 @@ export class ReminderSchedulerService {
     }
     const queue = this.queues.getFireQueue()
     const jobs = await queue.getJobs(['delayed', 'waiting', 'prioritized', 'paused', 'wait'])
-    const prefix = `fire:couple_note:${noteId}:`
+    const prefix = coupleNoteFireJobIdPrefix(noteId)
     await Promise.all(
       jobs
         .filter(job => typeof job.id === 'string' && job.id.startsWith(prefix))

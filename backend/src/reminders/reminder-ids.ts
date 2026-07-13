@@ -3,8 +3,16 @@ import {
   REMINDER_FIRE_JOB
 } from './reminder-job.types'
 
+// BullMQ custom job ids cannot contain ":". Use "__" as the field separator and
+// encode HH:mm as HH-mm so times stay unambiguous inside the id.
+const JOB_SEP = '__'
+
 export function delayFromFireAt (fireAt: Date, now = new Date()) {
   return Math.max(0, fireAt.getTime() - now.getTime())
+}
+
+export function encodeRemindTimeForJobId (remindTime: string) {
+  return remindTime.replace(':', '-')
 }
 
 export function coupleNoteFireJobId (
@@ -13,7 +21,11 @@ export function coupleNoteFireJobId (
   remindTime: string,
   userId: string
 ) {
-  return `fire:couple_note:${noteId}:${remindDate}:${remindTime}:${userId}`
+  return ['fire', 'couple_note', noteId, remindDate, encodeRemindTimeForJobId(remindTime), userId].join(JOB_SEP)
+}
+
+export function coupleNoteFireJobIdPrefix (noteId: string) {
+  return ['fire', 'couple_note', noteId, ''].join(JOB_SEP)
 }
 
 export function anniversaryFireJobId (
@@ -22,7 +34,7 @@ export function anniversaryFireJobId (
   offsetDays: number,
   userId: string
 ) {
-  return `fire:anniversary:${anniversaryId}:${occurrenceDate}:${offsetDays}:${userId}`
+  return ['fire', 'anniversary', anniversaryId, occurrenceDate, String(offsetDays), userId].join(JOB_SEP)
 }
 
 export function healthCycleFireJobId (
@@ -31,7 +43,7 @@ export function healthCycleFireJobId (
   offsetDays: number,
   userId: string
 ) {
-  return `fire:health_cycle:${householdId}:${nextPeriodStart}:${offsetDays}:${userId}`
+  return ['fire', 'health_cycle', householdId, nextPeriodStart, String(offsetDays), userId].join(JOB_SEP)
 }
 
 export function medicineFireJobId (
@@ -40,7 +52,7 @@ export function medicineFireJobId (
   threshold: number,
   userId: string
 ) {
-  return `fire:medicine:${medicineId}:${baselineDate}:${threshold}:${userId}`
+  return ['fire', 'medicine', medicineId, baselineDate, String(threshold), userId].join(JOB_SEP)
 }
 
 export function coupleNoteDedupeKey (
