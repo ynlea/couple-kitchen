@@ -136,6 +136,16 @@ SOURCE_TO_KEY = {
     "\u7ecf\u671f\u8bb0\u5f55\u5668": "period-tracker",
     "\u5176\u4ed6": "more-tools",
 
+    # Journal and reminder icons generated through the chroma-board workflow.
+    "journal-timeline": "journal-timeline",
+    "date-wish-list": "date-wish-list",
+    "weekly-journal": "weekly-journal",
+    "memory-book-pdf": "memory-book-pdf",
+    "wish-completed": "wish-completed",
+    "memory-book-download": "memory-book-download",
+    "wechat-reminder-bell": "wechat-reminder-bell",
+    "medicine-restock-reminder": "medicine-restock-reminder",
+
     # \u2500\u2500 health-cycle \u4e13\u7528\u56fe\u6807 \u2500\u2500
     "\u6d41\u91cf\u523b\u5ea6\u6c34\u6ef4": "flow-level-droplet",
     "\u7ecf\u8840\u989c\u8272\u8272\u5361": "flow-color-swatch",

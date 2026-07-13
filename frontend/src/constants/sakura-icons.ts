@@ -15,6 +15,7 @@ import iconClose from '../assets/theme/sakura/icons/close.png'
 import iconCycleCompleteWreath from '../assets/theme/sakura/icons/cycle-complete-wreath.png'
 import iconDashboard from '../assets/theme/sakura/icons/dashboard.png'
 import iconDashedBorder from '../assets/theme/sakura/icons/dashed-border.png'
+import iconDateWishList from '../assets/theme/sakura/icons/date-wish-list.png'
 import iconDischargeDroplet from '../assets/theme/sakura/icons/discharge-droplet.png'
 import iconDiscover from '../assets/theme/sakura/icons/discover.png'
 import iconDishCardFlower from '../assets/theme/sakura/icons/dish-card-flower.png'
@@ -38,11 +39,15 @@ import iconHotDishSoupBowl from '../assets/theme/sakura/icons/hot-dish-soup-bowl
 import iconImagePlaceholder from '../assets/theme/sakura/icons/image-placeholder.png'
 import iconInfo from '../assets/theme/sakura/icons/info.png'
 import iconJournalTape from '../assets/theme/sakura/icons/journal-tape.png'
+import iconJournalTimeline from '../assets/theme/sakura/icons/journal-timeline.png'
 import iconKeyChangePassword from '../assets/theme/sakura/icons/key-change-password.png'
 import iconKitchen from '../assets/theme/sakura/icons/kitchen.png'
 import iconLoggedCheckStamp from '../assets/theme/sakura/icons/logged-check-stamp.png'
 import iconLogout from '../assets/theme/sakura/icons/logout.png'
 import iconMedicineCalculator from '../assets/theme/sakura/icons/medicine-calculator.png'
+import iconMedicineRestockReminder from '../assets/theme/sakura/icons/medicine-restock-reminder.png'
+import iconMemoryBookDownload from '../assets/theme/sakura/icons/memory-book-download.png'
+import iconMemoryBookPdf from '../assets/theme/sakura/icons/memory-book-pdf.png'
 import iconMenu from '../assets/theme/sakura/icons/menu.png'
 import iconMoodSakuraFace from '../assets/theme/sakura/icons/mood-sakura-face.png'
 import iconMoreRecordBox from '../assets/theme/sakura/icons/more-record-box.png'
@@ -97,7 +102,10 @@ import iconUnloggedBlankNote from '../assets/theme/sakura/icons/unlogged-blank-n
 import iconUploadImage from '../assets/theme/sakura/icons/upload-image.png'
 import iconUserFamily from '../assets/theme/sakura/icons/user-family.png'
 import iconWashiTexture from '../assets/theme/sakura/icons/washi-texture.png'
+import iconWechatReminderBell from '../assets/theme/sakura/icons/wechat-reminder-bell.png'
+import iconWeeklyJournal from '../assets/theme/sakura/icons/weekly-journal.png'
 import iconWeightScale from '../assets/theme/sakura/icons/weight-scale.png'
+import iconWishCompleted from '../assets/theme/sakura/icons/wish-completed.png'
 
 export type SakuraIconKey =
   'add'
@@ -114,6 +122,7 @@ export type SakuraIconKey =
   | 'cycle-complete-wreath'
   | 'dashboard'
   | 'dashed-border'
+  | 'date-wish-list'
   | 'discharge-droplet'
   | 'discover'
   | 'dish-card-flower'
@@ -137,11 +146,15 @@ export type SakuraIconKey =
   | 'image-placeholder'
   | 'info'
   | 'journal-tape'
+  | 'journal-timeline'
   | 'key-change-password'
   | 'kitchen'
   | 'logged-check-stamp'
   | 'logout'
   | 'medicine-calculator'
+  | 'medicine-restock-reminder'
+  | 'memory-book-download'
+  | 'memory-book-pdf'
   | 'menu'
   | 'mood-sakura-face'
   | 'more-record-box'
@@ -196,7 +209,10 @@ export type SakuraIconKey =
   | 'upload-image'
   | 'user-family'
   | 'washi-texture'
+  | 'wechat-reminder-bell'
+  | 'weekly-journal'
   | 'weight-scale'
+  | 'wish-completed'
 
 export const SAKURA_ICONS: Record<SakuraIconKey, string> = {
   'add': iconAdd,
@@ -213,6 +229,7 @@ export const SAKURA_ICONS: Record<SakuraIconKey, string> = {
   'cycle-complete-wreath': iconCycleCompleteWreath,
   'dashboard': iconDashboard,
   'dashed-border': iconDashedBorder,
+  'date-wish-list': iconDateWishList,
   'discharge-droplet': iconDischargeDroplet,
   'discover': iconDiscover,
   'dish-card-flower': iconDishCardFlower,
@@ -236,11 +253,15 @@ export const SAKURA_ICONS: Record<SakuraIconKey, string> = {
   'image-placeholder': iconImagePlaceholder,
   'info': iconInfo,
   'journal-tape': iconJournalTape,
+  'journal-timeline': iconJournalTimeline,
   'key-change-password': iconKeyChangePassword,
   'kitchen': iconKitchen,
   'logged-check-stamp': iconLoggedCheckStamp,
   'logout': iconLogout,
   'medicine-calculator': iconMedicineCalculator,
+  'medicine-restock-reminder': iconMedicineRestockReminder,
+  'memory-book-download': iconMemoryBookDownload,
+  'memory-book-pdf': iconMemoryBookPdf,
   'menu': iconMenu,
   'mood-sakura-face': iconMoodSakuraFace,
   'more-record-box': iconMoreRecordBox,
@@ -295,7 +316,10 @@ export const SAKURA_ICONS: Record<SakuraIconKey, string> = {
   'upload-image': iconUploadImage,
   'user-family': iconUserFamily,
   'washi-texture': iconWashiTexture,
+  'wechat-reminder-bell': iconWechatReminderBell,
+  'weekly-journal': iconWeeklyJournal,
   'weight-scale': iconWeightScale,
+  'wish-completed': iconWishCompleted,
 }
 
 export const SAKURA_MINI_ICON_ALIASES = {
@@ -308,9 +332,7 @@ export const SAKURA_MINI_ICON_ALIASES = {
   'compass': 'discover',
   'edit': 'edit',
   'file': 'history-file',
-  'gift': 'gift',
   'heart': 'heart-like',
-  'home': 'home-family',
   'info': 'info',
   'kitchen': 'kitchen',
   'logout': 'logout',
@@ -324,5 +346,4 @@ export const SAKURA_MINI_ICON_ALIASES = {
   'search': 'search',
   'sun': 'theme-sun',
   'toolbox': 'toolbox',
-  'user': 'user-family',
 } as const satisfies Record<string, SakuraIconKey>

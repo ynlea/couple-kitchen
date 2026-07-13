@@ -66,5 +66,13 @@ export const SAKURA_LINE_ICONS: Record<IconName, string> = {
   refresh: buildIconPath('refresh-retry.png'),
   'security-check': buildIconPath('security-check.png'),
   'theme-sun': buildIconPath('theme-sun.png'),
-  'user-family': buildIconPath('user-family.png')
+  'user-family': buildIconPath('user-family.png'),
+  'journal-timeline': buildIconPath('journal-timeline.png'),
+  'date-wish-list': buildIconPath('date-wish-list.png'),
+  'weekly-journal': buildIconPath('weekly-journal.png'),
+  'memory-book-pdf': buildIconPath('memory-book-pdf.png'),
+  'wish-completed': buildIconPath('wish-completed.png'),
+  'memory-book-download': buildIconPath('memory-book-download.png'),
+  'wechat-reminder-bell': buildIconPath('wechat-reminder-bell.png'),
+  'medicine-restock-reminder': buildIconPath('medicine-restock-reminder.png')
 }

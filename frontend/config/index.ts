@@ -47,7 +47,15 @@ const SAKURA_MAIN_ICON_FILES = [
   'theme-sun.png',
   'time-clock.png',
   'toolbox.png',
-  'user-family.png'
+  'user-family.png',
+  'journal-timeline.png',
+  'date-wish-list.png',
+  'weekly-journal.png',
+  'memory-book-pdf.png',
+  'wish-completed.png',
+  'memory-book-download.png',
+  'wechat-reminder-bell.png',
+  'medicine-restock-reminder.png'
 ] as const
 
 // 健康周期专用图标只输出到健康分包，避免继续占用主包体积。
