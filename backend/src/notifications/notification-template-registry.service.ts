@@ -59,11 +59,13 @@ const DEFINITIONS: Record<NotificationKind, TemplateDefinition> = {
     buildData: payload => {
       const title = requiredString(payload, 'title')
       const remindAt = requiredString(payload, 'remindAt')
+      const relatedPerson = requiredString(payload, 'relatedPerson')
       const tip = requiredString(payload, 'tip')
       return {
-        thing1: value(title, 20),
+        thing3: value(title, 20),
         time2: value(remindAt),
-        thing3: value(tip, 20)
+        thing6: value(relatedPerson, 20),
+        thing5: value(tip, 20)
       }
     }
   }

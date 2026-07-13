@@ -14,7 +14,7 @@ describe('NotificationTemplateRegistryService', () => {
     expect(Object.keys(registry.get('anniversary_reminder').buildData({ title: '相识日', occurrenceDate: '2026-07-12', offsetDays: 1 }))).toEqual(['thing1', 'time2', 'thing3', 'time4', 'thing5'])
     expect(Object.keys(registry.get('health_cycle_reminder').buildData({ expectedDate: '2026-07-20', daysUntil: 8, tip: '提前准备', lastMonthDate: '2026-06-22' }))).toEqual(['date1', 'number2', 'thing3', 'time4'])
     expect(Object.keys(registry.get('medicine_restock_reminder').buildData({ medicineName: '维生素', remainingQuantity: 2, purchaseQuantity: 1, tip: '记得补药' }))).toEqual(['thing2', 'number3', 'number4', 'thing5'])
-    expect(Object.keys(registry.get('couple_note_reminder').buildData({ title: '买咖啡豆', remindAt: '2026-07-20 09:00', tip: '小事提醒' }))).toEqual(['thing1', 'time2', 'thing3'])
+    expect(Object.keys(registry.get('couple_note_reminder').buildData({ title: '买咖啡豆', remindAt: '2026-07-20 09:00', relatedPerson: '自己', tip: '该看一下这件小事了' }))).toEqual(['thing3', 'time2', 'thing6', 'thing5'])
   })
 })
 

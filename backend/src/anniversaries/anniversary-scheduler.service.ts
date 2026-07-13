@@ -190,6 +190,9 @@ export class AnniversarySchedulerService implements OnModuleInit, OnModuleDestro
       // Quiet hours / disabled switch: wait for the next scan. Already-sent users stay safe via dedupe.
       if (eligible.length === 0) continue
 
+      const relatedPerson = note.visibility === CoupleNoteVisibility.private || note.remindAudience !== CoupleNoteRemindAudience.both
+        ? '自己'
+        : '我们'
       for (const userId of eligible) {
         await this.notifications.publish({
           householdId: household.id,
@@ -201,7 +204,8 @@ export class AnniversarySchedulerService implements OnModuleInit, OnModuleDestro
           payload: {
             title: note.title,
             remindAt: `${remindDate} ${remindTime}`,
-            tip: '小事提醒'
+            relatedPerson,
+            tip: '该看一下这件小事了'
           },
           scheduledAt: now
         })

@@ -146,7 +146,7 @@ describe('AnniversarySchedulerService', () => {
       sourceType: 'couple_note',
       sourceId: 'note-1',
       dedupeKey: 'couple-note:note-1:2026-07-11:09:00:user-1',
-      payload: { title: '买咖啡豆', remindAt: '2026-07-11 09:00', tip: '小事提醒' }
+      payload: { title: '买咖啡豆', remindAt: '2026-07-11 09:00', relatedPerson: '自己', tip: '该看一下这件小事了' }
     }))
     expect(updateMany).toHaveBeenCalledWith(expect.objectContaining({
       where: { id: 'note-1', reminderNotifiedAt: null, deletedAt: null }
