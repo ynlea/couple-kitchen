@@ -15,6 +15,7 @@ import { MemoryExportsModule } from './memory-exports/memory-exports.module'
 import { OpenPlatformModule } from './open-platform/open-platform.module'
 import { OrdersModule } from './orders/orders.module'
 import { PrismaModule } from './prisma/prisma.module'
+import { RemindersModule } from './reminders/reminders.module'
 import { ToolboxModule } from './toolbox/toolbox.module'
 import { UploadsModule } from './uploads/uploads.module'
 import { WeeklyJournalsModule } from './weekly-journals/weekly-journals.module'
@@ -37,6 +38,7 @@ import { WeeklyJournalsModule } from './weekly-journals/weekly-journals.module'
     OpenPlatformModule,
     OrdersModule,
     PrismaModule,
+    RemindersModule,
     ToolboxModule,
     UploadsModule,
     WeeklyJournalsModule

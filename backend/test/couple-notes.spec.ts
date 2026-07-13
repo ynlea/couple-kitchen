@@ -2,6 +2,7 @@ import { CoupleNoteRemindAudience, CoupleNoteVisibility } from '@prisma/client'
 import { CurrentSessionService } from '../src/auth/current-session.service'
 import { CoupleNotesService } from '../src/couple-notes/couple-notes.service'
 import { PrismaService } from '../src/prisma/prisma.service'
+import { ReminderSchedulerService } from '../src/reminders/reminder-scheduler.service'
 
 describe('CoupleNotesService visibility', () => {
   it('combines household scope with shared or current-author visibility in list and search', async () => {
@@ -57,7 +58,7 @@ describe('CoupleNotesService visibility', () => {
 })
 
 describe('CoupleNotesService reminders', () => {
-  it('stores date-only reminders with default audience self and clears notify marker', async () => {
+  it('stores date-only reminders with default audience self and schedules fire jobs', async () => {
     const create = jest.fn().mockImplementation(async ({ data }) => ({
       id: 'note-1',
       householdId: 'household-1',
@@ -75,10 +76,19 @@ describe('CoupleNotesService reminders', () => {
       createdAt: new Date('2026-07-13T00:00:00.000Z'),
       updatedAt: new Date('2026-07-13T00:00:00.000Z')
     }))
-    const service = createService({
-      coupleNote: { create },
-      household: { findUnique: jest.fn().mockResolvedValue({ timezone: 'Asia/Shanghai' }) }
-    })
+    const scheduleCoupleNoteReminder = jest.fn().mockResolvedValue(undefined)
+    const service = createService(
+      {
+        coupleNote: { create },
+        household: {
+          findUnique: jest.fn().mockResolvedValue({
+            timezone: 'Asia/Shanghai',
+            members: [{ userId: 'user-1' }, { userId: 'user-2' }]
+          })
+        }
+      },
+      { scheduleCoupleNoteReminder, cancelCoupleNoteReminders: jest.fn() }
+    )
 
     const note = await service.create('user-1', {
       title: '买咖啡豆',
@@ -102,12 +112,22 @@ describe('CoupleNotesService reminders', () => {
       remindAudience: CoupleNoteRemindAudience.self,
       hasReminder: true
     }))
+    expect(scheduleCoupleNoteReminder).toHaveBeenCalledWith(
+      expect.objectContaining({ id: 'note-1', remindDate: new Date('2026-07-20T00:00:00.000Z') }),
+      'Asia/Shanghai',
+      ['user-1', 'user-2']
+    )
   })
 
   it('rejects private notes with both audience', async () => {
     const service = createService({
       coupleNote: { create: jest.fn() },
-      household: { findUnique: jest.fn().mockResolvedValue({ timezone: 'Asia/Shanghai' }) }
+      household: {
+        findUnique: jest.fn().mockResolvedValue({
+          timezone: 'Asia/Shanghai',
+          members: [{ userId: 'user-1' }]
+        })
+      }
     })
 
     await expect(service.create('user-1', {
@@ -139,13 +159,23 @@ describe('CoupleNotesService reminders', () => {
       updatedAt: new Date('2026-07-13T00:00:00.000Z')
     }
     const update = jest.fn().mockImplementation(async ({ data }) => ({ ...existing, ...data, reminderNotifiedAt: data.reminderNotifiedAt ?? existing.reminderNotifiedAt }))
-    const service = createService({
-      coupleNote: {
-        findFirst: jest.fn().mockResolvedValue(existing),
-        update
+    const scheduleCoupleNoteReminder = jest.fn().mockResolvedValue(undefined)
+    const cancelCoupleNoteReminders = jest.fn().mockResolvedValue(undefined)
+    const service = createService(
+      {
+        coupleNote: {
+          findFirst: jest.fn().mockResolvedValue(existing),
+          update
+        },
+        household: {
+          findUnique: jest.fn().mockResolvedValue({
+            timezone: 'Asia/Shanghai',
+            members: [{ userId: 'user-1' }, { userId: 'user-2' }]
+          })
+        }
       },
-      household: { findUnique: jest.fn().mockResolvedValue({ timezone: 'Asia/Shanghai' }) }
-    })
+      { scheduleCoupleNoteReminder, cancelCoupleNoteReminders }
+    )
 
     await service.update('user-1', 'note-1', { remindDate: null })
     expect(update).toHaveBeenCalledWith(expect.objectContaining({
@@ -156,6 +186,7 @@ describe('CoupleNotesService reminders', () => {
         reminderNotifiedAt: null
       })
     }))
+    expect(cancelCoupleNoteReminders).toHaveBeenCalledWith('note-1')
 
     await service.update('user-1', 'note-1', { remindDate: '2026-07-21', remindTime: '11:00' })
     expect(update).toHaveBeenLastCalledWith(expect.objectContaining({
@@ -165,6 +196,21 @@ describe('CoupleNotesService reminders', () => {
         reminderNotifiedAt: null
       })
     }))
+    expect(scheduleCoupleNoteReminder).toHaveBeenCalled()
+  })
+
+  it('cancels jobs when a note is removed', async () => {
+    const cancelCoupleNoteReminders = jest.fn().mockResolvedValue(undefined)
+    const service = createService(
+      {
+        coupleNote: { updateMany: jest.fn().mockResolvedValue({ count: 1 }) },
+        household: { findUnique: jest.fn().mockResolvedValue({ timezone: 'Asia/Shanghai', members: [] }) }
+      },
+      { scheduleCoupleNoteReminder: jest.fn(), cancelCoupleNoteReminders }
+    )
+
+    await service.remove('user-1', 'note-1')
+    expect(cancelCoupleNoteReminders).toHaveBeenCalledWith('note-1')
   })
 
   it('coerces audience to self when visibility becomes private without rejecting', async () => {
@@ -186,13 +232,22 @@ describe('CoupleNotesService reminders', () => {
       updatedAt: new Date('2026-07-13T00:00:00.000Z')
     }
     const update = jest.fn().mockImplementation(async ({ data }) => ({ ...existing, ...data }))
-    const service = createService({
-      coupleNote: {
-        findFirst: jest.fn().mockResolvedValue(existing),
-        update
+    const scheduleCoupleNoteReminder = jest.fn().mockResolvedValue(undefined)
+    const service = createService(
+      {
+        coupleNote: {
+          findFirst: jest.fn().mockResolvedValue(existing),
+          update
+        },
+        household: {
+          findUnique: jest.fn().mockResolvedValue({
+            timezone: 'Asia/Shanghai',
+            members: [{ userId: 'user-1' }, { userId: 'user-2' }]
+          })
+        }
       },
-      household: { findUnique: jest.fn().mockResolvedValue({ timezone: 'Asia/Shanghai' }) }
-    })
+      { scheduleCoupleNoteReminder, cancelCoupleNoteReminders: jest.fn() }
+    )
 
     const note = await service.update('user-1', 'note-1', { visibility: CoupleNoteVisibility.private })
     expect(update).toHaveBeenCalledWith(expect.objectContaining({
@@ -207,14 +262,64 @@ describe('CoupleNotesService reminders', () => {
     }))
     expect(note).not.toHaveProperty('reminderNotifiedAt')
     expect(note).not.toHaveProperty('deletedAt')
+    expect(scheduleCoupleNoteReminder).toHaveBeenCalled()
   })
 })
 
-function createService (prisma: object) {
+describe('ReminderSchedulerService helpers', () => {
+  it('builds stable couple-note job ids and non-negative delay', async () => {
+    const add = jest.fn().mockResolvedValue({})
+    const getJob = jest.fn().mockResolvedValue(null)
+    const getJobs = jest.fn().mockResolvedValue([])
+    const service = new ReminderSchedulerService({
+      isEnabled: () => true,
+      getFireQueue: () => ({ add, getJob, getJobs })
+    } as unknown as import('../src/reminders/reminder-queues').ReminderQueues)
+
+    await service.scheduleCoupleNoteReminder(
+      {
+        id: 'note-1',
+        householdId: 'household-1',
+        authorUserId: 'user-1',
+        visibility: CoupleNoteVisibility.shared,
+        remindDate: new Date('2026-07-20T00:00:00.000Z'),
+        remindTime: '14:30',
+        remindAudience: CoupleNoteRemindAudience.both,
+        reminderNotifiedAt: null,
+        deletedAt: null
+      },
+      'Asia/Shanghai',
+      ['user-1', 'user-2'],
+      new Date('2026-07-13T00:00:00.000Z')
+    )
+
+    expect(add).toHaveBeenCalledTimes(2)
+    expect(add).toHaveBeenCalledWith(
+      'couple_note',
+      expect.objectContaining({ noteId: 'note-1', userId: 'user-1', remindDate: '2026-07-20', remindTime: '14:30' }),
+      expect.objectContaining({
+        jobId: 'fire:couple_note:note-1:2026-07-20:14:30:user-1',
+        delay: expect.any(Number)
+      })
+    )
+    const firstDelay = add.mock.calls[0][2].delay as number
+    expect(firstDelay).toBeGreaterThan(0)
+  })
+})
+
+function createService (
+  prisma: object,
+  reminders: Partial<ReminderSchedulerService> = {}
+) {
   return new CoupleNotesService(
     prisma as PrismaService,
     {
       getCurrentMembershipForUserId: jest.fn().mockResolvedValue({ householdId: 'household-1' })
-    } as unknown as CurrentSessionService
+    } as unknown as CurrentSessionService,
+    {
+      scheduleCoupleNoteReminder: jest.fn().mockResolvedValue(undefined),
+      cancelCoupleNoteReminders: jest.fn().mockResolvedValue(undefined),
+      ...reminders
+    } as unknown as ReminderSchedulerService
   )
 }

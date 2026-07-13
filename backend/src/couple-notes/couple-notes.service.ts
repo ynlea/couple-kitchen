@@ -1,17 +1,21 @@
-import { BadRequestException, Injectable, NotFoundException } from '@nestjs/common'
+import { BadRequestException, Injectable, Logger, NotFoundException } from '@nestjs/common'
 import { CoupleNote, CoupleNoteRemindAudience, CoupleNoteVisibility, Prisma } from '@prisma/client'
 import { CurrentSessionService } from '../auth/current-session.service'
 import { zonedDateTimeToUtc } from '../common/utils/timezone-date'
 import { PrismaService } from '../prisma/prisma.service'
+import { ReminderSchedulerService } from '../reminders/reminder-scheduler.service'
 import { CoupleNoteQueryDto, CreateCoupleNoteDto, UpdateCoupleNoteDto } from './dto/couple-note.dto'
 
 const DEFAULT_REMIND_TIME = '09:00'
 
 @Injectable()
 export class CoupleNotesService {
+  private readonly logger = new Logger(CoupleNotesService.name)
+
   constructor (
     private readonly prisma: PrismaService,
-    private readonly currentSessionService: CurrentSessionService
+    private readonly currentSessionService: CurrentSessionService,
+    private readonly reminders: ReminderSchedulerService
   ) {}
 
   async list (userId: string, query: CoupleNoteQueryDto) {
@@ -39,7 +43,7 @@ export class CoupleNotesService {
 
   async create (userId: string, dto: CreateCoupleNoteDto) {
     const membership = await this.membership(userId)
-    const timezone = await this.householdTimezone(membership.householdId)
+    const household = await this.householdWithMembers(membership.householdId)
     const reminder = this.normalizeReminder(dto, dto.visibility)
     const note = await this.prisma.coupleNote.create({
       data: {
@@ -53,7 +57,8 @@ export class CoupleNotesService {
         ...reminder
       }
     })
-    return this.present(note, timezone)
+    await this.syncReminderJobs(note, household)
+    return this.present(note, household.timezone)
   }
 
   async update (userId: string, noteId: string, dto: UpdateCoupleNoteDto) {
@@ -113,8 +118,11 @@ export class CoupleNotesService {
           : {})
       }
     })
-    const timezone = await this.householdTimezone(membership.householdId)
-    return this.present(note, timezone)
+    const household = await this.householdWithMembers(membership.householdId)
+    if (reminderTouched) {
+      await this.syncReminderJobs(note, household)
+    }
+    return this.present(note, household.timezone)
   }
 
   async remove (userId: string, noteId: string) {
@@ -124,6 +132,31 @@ export class CoupleNotesService {
       data: { deletedAt: new Date() }
     })
     if (result.count !== 1) throw new NotFoundException('Couple note not found.')
+    try {
+      await this.reminders.cancelCoupleNoteReminders(noteId)
+    } catch (error) {
+      this.logger.warn(`Failed to cancel reminder jobs for deleted note ${noteId}: ${error instanceof Error ? error.message : String(error)}`)
+    }
+  }
+
+  private async syncReminderJobs (
+    note: CoupleNote,
+    household: { timezone: string, members: Array<{ userId: string }> }
+  ) {
+    try {
+      if (!note.remindDate || note.deletedAt) {
+        await this.reminders.cancelCoupleNoteReminders(note.id)
+        return
+      }
+      await this.reminders.scheduleCoupleNoteReminder(
+        note,
+        household.timezone || 'Asia/Shanghai',
+        household.members.map(member => member.userId)
+      )
+    } catch (error) {
+      // DB write already succeeded; reconcile will re-schedule. Keep the request successful.
+      this.logger.error(`Failed to sync reminder jobs for note ${note.id}: ${error instanceof Error ? error.message : String(error)}`)
+    }
   }
 
   private present (note: CoupleNote, timezone: string) {
@@ -250,5 +283,20 @@ export class CoupleNotesService {
     })
     if (!household) throw new NotFoundException('Household not found.')
     return household.timezone || 'Asia/Shanghai'
+  }
+
+  private async householdWithMembers (householdId: string) {
+    const household = await this.prisma.household.findUnique({
+      where: { id: householdId },
+      select: {
+        timezone: true,
+        members: { select: { userId: true } }
+      }
+    })
+    if (!household) throw new NotFoundException('Household not found.')
+    return {
+      timezone: household.timezone || 'Asia/Shanghai',
+      members: household.members
+    }
   }
 }

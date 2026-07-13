@@ -18,15 +18,27 @@ services:
     depends_on:
       - postgres
       - minio
+      - redis
     env_file:
       - ./backend/.env
     environment:
       DATABASE_URL: postgresql://couple_meal:couple_meal_password@postgres:5432/couple_meal?schema=public
       S3_ENDPOINT: http://minio:9000
+      REDIS_URL: redis://redis:6379
     ports:
       - '3000:3000'
     networks:
       - couple-meal
+
+  redis:
+    image: redis:7-alpine
+    ports:
+      - '6379:6379'
+    volumes:
+      - redis_data:/data
+    networks:
+      - couple-meal
+    restart: unless-stopped
 
   postgres:
     image: postgres:16-alpine
@@ -93,6 +105,7 @@ services:
 volumes:
   postgres_data:
   minio_data:
+  redis_data:
   ck_wiki_db_data:
 
 networks:
