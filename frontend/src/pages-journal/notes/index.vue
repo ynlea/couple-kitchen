@@ -563,16 +563,22 @@ function message (reason: unknown) {
 
 .notes-header-add {
   display: flex;
-  width: 68rpx;
-  height: 68rpx;
+  width: 76rpx;
+  height: 76rpx;
+  flex-shrink: 0;
   align-items: center;
   justify-content: center;
+  margin: 0 20rpx 0 12rpx;
   padding: 0;
   border: 0;
-  border-radius: 18rpx 28rpx 22rpx 16rpx;
+  border-radius: 50%;
   background: var(--primary-bg);
-  box-shadow: 2rpx 3rpx 0 var(--sakura-shadow);
+  color: var(--primary);
   line-height: 1;
+}
+
+.notes-header-add::after {
+  border: 0;
 }
 
 .notes-heading {

@@ -223,11 +223,15 @@ async function changeMasterSwitch (event: { detail?: { value?: boolean } }) {
   isSaving.value = true
   try {
     const token = await getAccessToken()
-    const statuses = await requestSubscriptionGrants(token)
-    await syncNotificationPreferences(token, { templateStatuses: statuses, keepChoice: true })
+    const { statuses, keepChoice, acceptedCount, skippedPopup } = await ensureSubscriptionsForEnable(token)
+    await syncNotificationPreferences(token, { templateStatuses: statuses, keepChoice })
     preference.value = await updateNotificationPreferences(token, { enabled: true })
-    const acceptedCount = statuses.filter(item => item.status === 'accepted').length
-    Taro.showToast({ title: acceptedCount ? `已开启 ${acceptedCount} 类提醒` : '微信提醒未开启', icon: 'none' })
+    Taro.showToast({
+      title: acceptedCount
+        ? (skippedPopup ? '已开启微信提醒' : `已开启 ${acceptedCount} 类提醒`)
+        : '微信提醒未开启',
+      icon: 'none'
+    })
   } catch (error) {
     Taro.showToast({ title: error instanceof Error ? error.message : '开启失败', icon: 'none' })
   } finally {
@@ -236,33 +240,101 @@ async function changeMasterSwitch (event: { detail?: { value?: boolean } }) {
   }
 }
 
-async function requestSubscriptionGrants (token: string) {
+type ConfiguredTemplate = { kind: NotificationKind; templateId: string }
+
+async function ensureSubscriptionsForEnable (token: string) {
   const configs = await Promise.all(subscriptionKinds.map(kind => getNotificationTemplateConfig(token, kind)))
-  // Missing templates stay skippable so a later-configured kind (e.g. couple notes)
-  // does not block the rest of WeChat reminder onboarding.
+  // Missing templates stay skippable so a later-configured kind does not block onboarding.
   const configured = configs
     .map((config, index) => ({ kind: subscriptionKinds[index], templateId: config.templateId }))
-    .filter((item): item is { kind: NotificationKind; templateId: string } => Boolean(item.templateId))
+    .filter((item): item is ConfiguredTemplate => Boolean(item.templateId))
   if (!configured.length) {
     throw new Error('微信提醒暂时不可用，请稍后再试')
   }
 
+  const subscriptions = await getWechatSubscriptionsSetting()
+  if (subscriptions?.mainSwitch === false) {
+    throw new Error('微信订阅消息已关闭，请在小程序设置中打开')
+  }
+
+  const itemSettings = subscriptions?.itemSettings ?? {}
+  const alwaysAccept: ConfiguredTemplate[] = []
+  const alwaysBlocked: ConfiguredTemplate[] = []
+  const needsPrompt: ConfiguredTemplate[] = []
+
+  for (const item of configured) {
+    const setting = itemSettings[item.templateId]
+    if (setting === 'accept') alwaysAccept.push(item)
+    else if (setting === 'reject' || setting === 'ban') alwaysBlocked.push(item)
+    else needsPrompt.push(item)
+  }
+
   const statusByKind = new Map<NotificationKind, NotificationSyncStatus>()
-  for (let offset = 0; offset < configured.length; offset += 3) {
-    const batch = configured.slice(offset, offset + 3)
-    const templateIds = batch.map(item => item.templateId)
+  // Always-kept accept counts as subscribed; do not gate on local available_count.
+  alwaysAccept.forEach(item => statusByKind.set(item.kind, 'accepted'))
+  alwaysBlocked.forEach(item => {
+    statusByKind.set(item.kind, itemSettings[item.templateId] === 'ban' ? 'ban' : 'rejected')
+  })
+
+  // One user gesture can only call requestSubscribeMessage once (max 3 templates).
+  // Prefer templates that still need a prompt; leftover slots top up always-accept silently.
+  const promptBatch = needsPrompt.slice(0, 3)
+  const silentBatch = alwaysAccept.slice(0, Math.max(0, 3 - promptBatch.length))
+  const requestBatch = [...promptBatch, ...silentBatch]
+  const grantedKinds = new Set<NotificationKind>()
+
+  if (requestBatch.length) {
+    const templateIds = requestBatch.map(item => item.templateId)
     const result = await Taro.requestSubscribeMessage({ tmplIds: templateIds })
-    batch.forEach((item, index) => {
-      statusByKind.set(item.kind, mapSubscribeStatus(result[templateIds[index]] as string | undefined))
+    requestBatch.forEach((item, index) => {
+      const status = mapSubscribeStatus(result[templateIds[index]] as string | undefined)
+      statusByKind.set(item.kind, status)
+      grantedKinds.add(item.kind)
     })
+  }
+
+  // Only persist grants for templates actually returned by this subscribe call.
+  // Always-accept without a fresh grant must not fake-increment available_count.
+  await Promise.all(
+    [...grantedKinds].map(kind => {
+      const status = statusByKind.get(kind) ?? 'rejected'
+      return saveNotificationSubscriptionGrant(token, kind, status === 'accepted' ? 'accepted' : 'rejected')
+    })
+  )
+
+  // After this gesture, refresh always-kept flags for snapshot/keepChoice.
+  const afterItems = (await getWechatSubscriptionsSetting())?.itemSettings ?? {}
+  for (const item of configured) {
+    if (afterItems[item.templateId] === 'accept') {
+      statusByKind.set(item.kind, 'accepted')
+    }
   }
 
   const statuses = configured.map(item => ({
     kind: item.kind,
     status: statusByKind.get(item.kind) ?? 'rejected' as NotificationSyncStatus
   }))
-  await Promise.all(statuses.map(item => saveNotificationSubscriptionGrant(token, item.kind, item.status === 'accepted' ? 'accepted' : 'rejected')))
-  return statuses
+  const hasAlwaysAccept = alwaysAccept.length > 0
+    || configured.some(item => afterItems[item.templateId] === 'accept')
+
+  return {
+    statuses,
+    keepChoice: hasAlwaysAccept,
+    acceptedCount: statuses.filter(item => item.status === 'accepted').length,
+    skippedPopup: needsPrompt.length === 0
+  }
+}
+
+async function getWechatSubscriptionsSetting () {
+  try {
+    const setting = await Taro.getSetting({ withSubscriptions: true })
+    return setting.subscriptionsSetting as {
+      mainSwitch?: boolean
+      itemSettings?: Record<string, string>
+    } | undefined
+  } catch {
+    return undefined
+  }
 }
 
 function mapSubscribeStatus (status: string | undefined): NotificationSyncStatus {
