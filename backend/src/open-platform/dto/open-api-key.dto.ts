@@ -7,10 +7,6 @@ export class CreateOpenApiKeyDto {
   @MaxLength(80)
   name: string
 
-  @ApiProperty({ description: 'Current household member who owns this key.' })
-  @IsString()
-  ownerUserId: string
-
   @ApiPropertyOptional({
     example: ['health-cycle:read'],
     type: [String]

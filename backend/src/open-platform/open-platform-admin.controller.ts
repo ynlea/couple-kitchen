@@ -19,29 +19,23 @@ export class OpenPlatformAdminController {
 
   @Get('keys')
   @ApiOkResponse({
-    description: 'Open Platform API keys for the current Web admin household.',
+    description: 'Open Platform API keys owned by the current Web user.',
     type: [OpenApiKeyResponseDto]
   })
   listKeys (@CurrentAdmin() admin: AuthenticatedAdmin): Promise<OpenApiKeyResponseDto[]> {
-    return this.openPlatformKeyService.listKeys(admin.householdId)
-  }
-
-  @Get('members')
-  @ApiOkResponse({ description: 'Current household members available as Open Platform key owners.' })
-  listMembers (@CurrentAdmin() admin: AuthenticatedAdmin) {
-    return this.openPlatformKeyService.listMembers(admin.householdId)
+    return this.openPlatformKeyService.listKeys(admin.householdId, admin.id)
   }
 
   @Post('keys')
   @ApiCreatedResponse({
-    description: 'Created an Open Platform API key. Plaintext key is returned once.',
+    description: 'Created an Open Platform API key owned by the current Web user.',
     type: OpenApiKeyCreatedResponseDto
   })
   createKey (
     @CurrentAdmin() admin: AuthenticatedAdmin,
     @Body() dto: CreateOpenApiKeyDto
   ): Promise<OpenApiKeyCreatedResponseDto> {
-    return this.openPlatformKeyService.createKey(admin.householdId, dto)
+    return this.openPlatformKeyService.createKey(admin.householdId, admin.id, dto)
   }
 
   @Delete('keys/:keyId')
@@ -50,6 +44,6 @@ export class OpenPlatformAdminController {
     @CurrentAdmin() admin: AuthenticatedAdmin,
     @Param('keyId') keyId: string
   ): Promise<void> {
-    await this.openPlatformKeyService.deleteKey(admin.householdId, keyId)
+    await this.openPlatformKeyService.deleteKey(admin.householdId, admin.id, keyId)
   }
 }

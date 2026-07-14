@@ -14,27 +14,22 @@ const ALLOWED_SCOPES = new Set(['health-cycle:read', 'household:summary:read', '
 export class OpenPlatformKeyService {
   constructor (private readonly prisma: PrismaService) {}
 
-  async listKeys (householdId: string): Promise<OpenApiKeyResponseDto[]> {
+  async listKeys (householdId: string, ownerUserId: string): Promise<OpenApiKeyResponseDto[]> {
     const keys = await this.prisma.openApiKey.findMany({
-      where: { householdId },
+      where: { householdId, ownerUserId },
       include: { owner: { select: { nickname: true } } },
       orderBy: [{ createdAt: 'desc' }, { id: 'asc' }]
     })
     return keys.map(key => this.toKeyResponse(key))
   }
 
-  async listMembers (householdId: string) {
-    const members = await this.prisma.householdMember.findMany({
-      where: { householdId },
-      include: { user: { select: { id: true, nickname: true } } },
-      orderBy: { createdAt: 'asc' }
-    })
-    return members.map(member => ({ userId: member.userId, nickname: member.user.nickname ?? '未命名成员' }))
-  }
-
-  async createKey (householdId: string, dto: CreateOpenApiKeyDto): Promise<OpenApiKeyCreatedResponseDto> {
+  async createKey (
+    householdId: string,
+    ownerUserId: string,
+    dto: CreateOpenApiKeyDto
+  ): Promise<OpenApiKeyCreatedResponseDto> {
     const membership = await this.prisma.householdMember.findUnique({
-      where: { householdId_userId: { householdId, userId: dto.ownerUserId } },
+      where: { householdId_userId: { householdId, userId: ownerUserId } },
       include: { user: { select: { nickname: true } } }
     })
     if (!membership) throw new BadRequestException('Open Platform key owner must belong to the current household.')
@@ -42,7 +37,7 @@ export class OpenPlatformKeyService {
     const key = await this.prisma.openApiKey.create({
       data: {
         householdId,
-        ownerUserId: dto.ownerUserId,
+        ownerUserId,
         name: this.normalizeName(dto.name),
         keyPrefix: generated.keyPrefix,
         secretHash: this.hashOpenApiKey(generated.openApiKey),
@@ -54,8 +49,8 @@ export class OpenPlatformKeyService {
     return { ...this.toKeyResponse(key), openApiKey: generated.openApiKey }
   }
 
-  async deleteKey (householdId: string, keyId: string): Promise<void> {
-    await this.getScopedKeyOrThrow(householdId, keyId)
+  async deleteKey (householdId: string, ownerUserId: string, keyId: string): Promise<void> {
+    await this.getOwnedKeyOrThrow(householdId, ownerUserId, keyId)
     await this.prisma.openApiKey.delete({ where: { id: keyId } })
   }
 
@@ -82,8 +77,14 @@ export class OpenPlatformKeyService {
     if (!client.scopes.includes(scope)) throw new UnauthorizedException('Open Platform API key scope is insufficient.')
   }
 
-  private async getScopedKeyOrThrow (householdId: string, keyId: string): Promise<OpenApiKey> {
-    const key = await this.prisma.openApiKey.findFirst({ where: { id: keyId, householdId } })
+  private async getOwnedKeyOrThrow (
+    householdId: string,
+    ownerUserId: string,
+    keyId: string
+  ): Promise<OpenApiKey> {
+    const key = await this.prisma.openApiKey.findFirst({
+      where: { id: keyId, householdId, ownerUserId }
+    })
     if (!key) throw new NotFoundException('Open Platform API key was not found.')
     return key
   }

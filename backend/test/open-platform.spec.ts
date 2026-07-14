@@ -30,9 +30,8 @@ describe('OpenPlatformKeyService', () => {
     } as unknown as PrismaService
     const service = new OpenPlatformKeyService(prisma)
 
-    const result = await service.createKey('household-1', {
+    const result = await service.createKey('household-1', 'user-1', {
       name: 'Daily Agent',
-      ownerUserId: 'user-1',
       scopes: ['health-cycle:read']
     })
 
@@ -88,9 +87,8 @@ describe('OpenPlatformKeyService', () => {
       }
     } as unknown as PrismaService
     const service = new OpenPlatformKeyService(prisma)
-    const created = await service.createKey('household-1', {
-      name: 'Daily Agent',
-      ownerUserId: 'user-1'
+    const created = await service.createKey('household-1', 'user-1', {
+      name: 'Daily Agent'
     })
 
     const result = await service.authenticate(created.openApiKey)
@@ -134,9 +132,8 @@ describe('OpenPlatformKeyService', () => {
   it('rejects invalid scopes during key creation', async () => {
     const service = new OpenPlatformKeyService({ householdMember: { findUnique: jest.fn() } } as unknown as PrismaService)
 
-    await expect(service.createKey('household-1', {
+    await expect(service.createKey('household-1', 'user-1', {
       name: 'Daily Agent',
-      ownerUserId: 'user-1',
       scopes: ['admin:write']
     })).rejects.toBeInstanceOf(BadRequestException)
   })
