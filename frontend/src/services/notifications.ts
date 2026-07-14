@@ -15,6 +15,13 @@ export interface NotificationPreferenceWechat {
   keepChoice: boolean
 }
 
+export interface NotificationGrantSummary {
+  kind: NotificationKind
+  templateId: string
+  status: 'accepted' | 'rejected' | 'none'
+  availableCount: number
+}
+
 export interface NotificationPreferencesResponse {
   enabled: boolean
   effectiveEnabled: boolean
@@ -25,6 +32,7 @@ export interface NotificationPreferencesResponse {
   quietHoursEnabled: boolean
   quietHours: NotificationPreferenceQuietHours
   wechat: NotificationPreferenceWechat
+  grants: NotificationGrantSummary[]
   wechatSyncedAt: string | null
   updatedAt: string
 }
@@ -65,6 +73,18 @@ export function getNotificationTemplateConfig (token: string, kind: Notification
 
 export function saveNotificationSubscriptionGrant (token: string, kind: NotificationKind, status: 'accepted' | 'rejected') {
   return apiRequest({ path: `/notifications/subscriptions/${kind}/grant`, method: 'POST', token, data: { status } })
+}
+
+export function saveNotificationSubscriptionGrants (
+  token: string,
+  items: Array<{ kind: NotificationKind; status: 'accepted' | 'rejected' }>
+) {
+  return apiRequest<{ count: number }>({
+    path: '/notifications/subscriptions/grants',
+    method: 'POST',
+    token,
+    data: { items }
+  })
 }
 
 export function sendTestNotification (token: string, kind: NotificationKind) {

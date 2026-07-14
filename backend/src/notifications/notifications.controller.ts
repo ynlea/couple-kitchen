@@ -4,7 +4,10 @@ import { CurrentUser } from '../auth/decorators/current-user.decorator'
 import { JwtAuthGuard } from '../auth/guards/jwt-auth.guard'
 import { AuthenticatedUser } from '../auth/types/authenticated-user'
 import { SyncNotificationPreferencesDto, UpdateNotificationPreferencesDto } from './dto/notification-preference.dto'
-import { SaveNotificationSubscriptionGrantDto } from './dto/notification-subscription.dto'
+import {
+  SaveNotificationSubscriptionGrantDto,
+  SaveNotificationSubscriptionGrantsDto
+} from './dto/notification-subscription.dto'
 import { NotificationPreferencesService } from './notification-preferences.service'
 import { NotificationsService } from './notifications.service'
 
@@ -41,6 +44,11 @@ export class NotificationsController {
   @Post('subscriptions/:kind/grant')
   grant (@CurrentUser() user: AuthenticatedUser, @Param('kind') kind: string, @Body() dto: SaveNotificationSubscriptionGrantDto) {
     return this.notifications.saveGrant(user.id, kind, dto.status)
+  }
+
+  @Post('subscriptions/grants')
+  grants (@CurrentUser() user: AuthenticatedUser, @Body() dto: SaveNotificationSubscriptionGrantsDto) {
+    return this.notifications.saveGrants(user.id, dto.items)
   }
 
   @Post('subscriptions/:kind/test')

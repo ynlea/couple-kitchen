@@ -2,8 +2,8 @@ import { Injectable, OnModuleInit } from '@nestjs/common'
 import { BackgroundJob, NotificationChannel, NotificationDeliveryStatus, SubscriptionGrantStatus } from '@prisma/client'
 import { BackgroundJobRunnerService } from '../background-jobs/background-job-runner.service'
 import { PrismaService } from '../prisma/prisma.service'
+import { canSendWechatWithGrant, WECHAT_NOTIFICATION_JOB_KIND } from './notifications.service'
 import { NotificationTemplateRegistryService } from './notification-template-registry.service'
-import { WECHAT_NOTIFICATION_JOB_KIND } from './notifications.service'
 import { WechatNotificationClientService } from './wechat-notification-client.service'
 
 @Injectable()
@@ -27,11 +27,12 @@ export class NotificationDeliveryWorkerService implements OnModuleInit {
     if (!delivery.templateId) throw new Error('Notification delivery template is missing.')
 
     const grant = await this.prisma.subscriptionGrant.findUnique({ where: { userId_templateId: { userId: delivery.userId, templateId: delivery.templateId } } })
-    if (!grant || grant.status !== SubscriptionGrantStatus.accepted || grant.availableCount < 1) {
+    if (!canSendWechatWithGrant(grant) || !grant) {
       await this.prisma.notificationDelivery.update({ where: { id: delivery.id }, data: { status: NotificationDeliveryStatus.skipped, errorCode: 'no_grant' } })
       return
     }
 
+    // Always reserve one local send before calling WeChat, including open-platform work-task completions.
     const reserved = await this.prisma.subscriptionGrant.updateMany({
       where: { id: grant.id, status: SubscriptionGrantStatus.accepted, availableCount: { gt: 0 } },
       data: { availableCount: { decrement: 1 } }

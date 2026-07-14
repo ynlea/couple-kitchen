@@ -41,11 +41,13 @@ import PageShell from '../../components/page-shell/index.vue'
 import { DISCOVER_ROUTE } from '../../constants/navigation'
 import { TOOLBOX_TOOLS } from '../../constants/toolbox'
 import type { ToolboxTool } from '../../constants/toolbox'
+import { topUpSubscriptionsOnUserGesture } from '../../utils/subscription-topup'
 
 const tools = TOOLBOX_TOOLS
 
 function openTool (tool: ToolboxTool) {
   if (!tool.route || tool.disabled) return
+  topUpSubscriptionsOnUserGesture()
   Taro.navigateTo({ url: tool.route })
 }
 </script>

@@ -33,16 +33,19 @@ import { TOOLBOX_TOOLS } from '../../constants/toolbox'
 import type { ToolboxTool } from '../../constants/toolbox'
 import { ensureMainPageAccess } from '../../utils/auth-routing'
 import { syncCustomTabBar } from '../../utils/navigation'
+import { prefetchSubscriptionGrants, topUpSubscriptionsOnUserGesture } from '../../utils/subscription-topup'
 
 const tools = TOOLBOX_TOOLS
 
 useDidShow(() => {
   syncCustomTabBar('discover')
   void ensureMainPageAccess()
+  void prefetchSubscriptionGrants()
 })
 
 function openTool (tool: ToolboxTool) {
   if (!tool.route || tool.disabled) return
+  topUpSubscriptionsOnUserGesture()
   Taro.navigateTo({ url: tool.route })
 }
 </script>

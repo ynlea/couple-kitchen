@@ -104,6 +104,7 @@ import { useOrderStore } from '../../stores/orders'
 import { usePageSessionStore } from '../../stores/page-session'
 import { ensureMainPageAccess } from '../../utils/auth-routing'
 import { syncCustomTabBar } from '../../utils/navigation'
+import { prefetchSubscriptionGrants, topUpSubscriptionsOnUserGesture } from '../../utils/subscription-topup'
 import {
   getOrderSearchText,
   getPendingReviewItemCount,
@@ -168,6 +169,7 @@ const emptyState = computed<EmptyStateContent | null>(() => {
 useDidShow(() => {
   syncCustomTabBar('orders')
   void loadOrders()
+  void prefetchSubscriptionGrants()
 })
 
 watch([searchKeyword, activeView], ([search, filter]) => {
@@ -200,6 +202,7 @@ function getTabCount (tab: OrderListTabKey) {
 }
 
 function openOrderDetail (orderId: string) {
+  topUpSubscriptionsOnUserGesture()
   Taro.navigateTo({ url: buildOrderDetailRoute(orderId) })
 }
 </script>

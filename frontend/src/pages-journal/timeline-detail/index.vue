@@ -155,6 +155,7 @@ import { useJournalEventsStore } from '../../stores/journal-events'
 import type { JournalEvent, JournalReactionType, JournalSupplement } from '../../types/journal-event'
 import { ensureMainPageAccess } from '../../utils/auth-routing'
 import { pickAndCropImages } from '../../utils/image-picker'
+import { topUpSubscriptionsOnUserGesture } from '../../utils/subscription-topup'
 
 interface DraftPhoto {
   url: string
@@ -271,6 +272,7 @@ async function loadEvent () {
 }
 
 function openEditor () {
+  topUpSubscriptionsOnUserGesture()
   draftNote.value = mySupplement.value?.note ?? ''
   draftPhotos.value = (mySupplement.value?.images ?? []).map(image => ({
     url: image.url,
@@ -312,6 +314,7 @@ function removePhoto (index: number) {
 }
 
 async function saveEditor () {
+  topUpSubscriptionsOnUserGesture()
   saveError.value = ''
   const note = draftNote.value.trim()
   if (!note && draftPhotos.value.length === 0) {

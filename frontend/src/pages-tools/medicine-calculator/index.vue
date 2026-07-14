@@ -164,6 +164,7 @@ import { getDisplayImageUrl } from '../../utils/image-url'
 import { pickAndCropImages } from '../../utils/image-picker'
 import { useAuthStore } from '../../stores/auth'
 import { ensureMainPageAccess } from '../../utils/auth-routing'
+import { topUpSubscriptionsOnUserGesture } from '../../utils/subscription-topup'
 
 const medicineStore = useMedicineStore()
 const authStore = useAuthStore()
@@ -229,10 +230,12 @@ async function loadMedicines () {
 }
 
 function goToPurchaseList () {
+  topUpSubscriptionsOnUserGesture()
   Taro.navigateTo({ url: MEDICINE_PURCHASE_LIST_ROUTE })
 }
 
 function openCreateForm () {
+  topUpSubscriptionsOnUserGesture()
   selectedMedicine.value = null
   formMode.value = 'create'
   formError.value = ''
@@ -317,6 +320,7 @@ function clearMedicineImage () {
 }
 
 async function submitForm () {
+  topUpSubscriptionsOnUserGesture()
   formError.value = ''
   try {
     if (formMode.value === 'adjust') {

@@ -190,6 +190,7 @@ import { useOrderStore } from '../../stores/orders'
 import { usePageSessionStore } from '../../stores/page-session'
 import type { Dish, DishCategory } from '../../types/dish'
 import { ensureMainPageAccess } from '../../utils/auth-routing'
+import { prefetchSubscriptionGrants, topUpSubscriptionsOnUserGesture } from '../../utils/subscription-topup'
 import { switchPrimaryTab, syncCustomTabBar } from '../../utils/navigation'
 
 const cartStore = useCartStore()
@@ -249,6 +250,7 @@ useDidShow(() => {
   syncCustomTabBar('menu')
   updateRpxRatio()
   void loadMenu()
+  void prefetchSubscriptionGrants()
 })
 
 watch(visibleCategories, nextCategories => {
@@ -431,6 +433,8 @@ async function submitOrder () {
     })
     return
   }
+
+  topUpSubscriptionsOnUserGesture()
 
   try {
     const order = await orderStore.submitOrder([...cartStore.cartItems])

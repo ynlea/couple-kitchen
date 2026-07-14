@@ -172,6 +172,7 @@ import {
 import { useAuthStore } from '../../stores/auth'
 import { useSessionQueryStore } from '../../stores/session-queries'
 import { ensureMainPageAccess } from '../../utils/auth-routing'
+import { rememberSubscriptionGrants } from '../../utils/subscription-topup'
 
 type PresetField = 'anniversaryOffsets' | 'periodStartOffsets' | 'medicineRemainingDays'
 
@@ -208,7 +209,9 @@ async function loadPreferences (force = false) {
   loadError.value = ''
   try {
     await ensureMainPageAccess()
-    preference.value = await queryStore.ensure(key, CACHE_STALE_TIME.preferences, async () => getNotificationPreferences(await getAccessToken()), { force })
+    const token = await getAccessToken()
+    preference.value = await queryStore.ensure(key, CACHE_STALE_TIME.preferences, async () => getNotificationPreferences(token), { force })
+    rememberSubscriptionGrants(preference.value?.grants, token)
   } catch (error) {
     loadError.value = error instanceof Error ? error.message : '提醒设置加载失败'
   } finally {
@@ -227,6 +230,7 @@ async function savePreference (payload: UpdateNotificationPreferencesPayload) {
     const token = await getAccessToken()
     preference.value = await updateNotificationPreferences(token, payload)
     queryStore.set(queryKeys.notificationPreferences(), CACHE_STALE_TIME.preferences, preference.value)
+    rememberSubscriptionGrants(preference.value?.grants, token)
   } catch (error) {
     Taro.showToast({ title: error instanceof Error ? error.message : '保存失败', icon: 'none' })
   } finally {
@@ -249,6 +253,7 @@ async function changeMasterSwitch (event: { detail?: { value?: boolean } }) {
     await syncNotificationPreferences(token, { templateStatuses: statuses, keepChoice })
     preference.value = await updateNotificationPreferences(token, { enabled: true })
     queryStore.set(queryKeys.notificationPreferences(), CACHE_STALE_TIME.preferences, preference.value)
+    rememberSubscriptionGrants(preference.value?.grants, token)
     Taro.showToast({
       title: acceptedCount
         ? (skippedPopup ? '已开启微信提醒' : `已开启 ${acceptedCount} 类提醒`)
@@ -277,6 +282,7 @@ async function changeWorkTaskSwitch (event: { detail?: { value?: boolean } }) {
     await syncNotificationPreferences(token, { templateStatuses: statuses })
     preference.value = await updateNotificationPreferences(token, { workTaskEnabled: true })
     queryStore.set(queryKeys.notificationPreferences(), CACHE_STALE_TIME.preferences, preference.value)
+    rememberSubscriptionGrants(preference.value?.grants, token)
     Taro.showToast({ title: '已开启工作任务通知', icon: 'none' })
   } catch (error) {
     Taro.showToast({ title: error instanceof Error ? error.message : '开启失败', icon: 'none' })

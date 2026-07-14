@@ -342,6 +342,7 @@ import { useSessionQueryStore } from '../../stores/session-queries'
 import type { CoupleNote, CoupleNoteCategory, CoupleNoteInput, CoupleNoteRemindAudience } from '../../types/couple-note'
 import { COUPLE_NOTE_CATEGORIES } from '../../types/couple-note'
 import { ensureMainPageAccess } from '../../utils/auth-routing'
+import { topUpSubscriptionsOnUserGesture } from '../../utils/subscription-topup'
 
 const category = ref<CoupleNoteCategory | null>(null)
 const search = ref('')
@@ -411,6 +412,7 @@ function selectCategory (value: CoupleNoteCategory | null) {
 }
 
 function openEditor (note: CoupleNote | null) {
+  topUpSubscriptionsOnUserGesture()
   editing.value = note
   const has = Boolean(note?.remindDate)
   reminderEnabled.value = has

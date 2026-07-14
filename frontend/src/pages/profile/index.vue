@@ -186,6 +186,7 @@ import { useHouseholdSpaceStore } from '../../stores/household-space'
 import { useVariantImage } from '../../hooks/use-variant-image'
 import type { HouseholdRole } from '../../types/auth'
 import { ensureMainPageAccess } from '../../utils/auth-routing'
+import { prefetchSubscriptionGrants, topUpSubscriptionsOnUserGesture } from '../../utils/subscription-topup'
 import { pickAndCropImages } from '../../utils/image-picker'
 import { getDisplayImageUrl } from '../../utils/image-url'
 import { replaceAppRoute, syncCustomTabBar } from '../../utils/navigation'
@@ -236,6 +237,7 @@ const canSaveProfile = computed(() => {
 useDidShow(() => {
   syncCustomTabBar('profile')
   void loadSpace()
+  void prefetchSubscriptionGrants()
 })
 
 function getRoleLabel (role: HouseholdRole) {
@@ -444,18 +446,22 @@ async function submitProfileEditor () {
 }
 
 function goToRecords () {
+  topUpSubscriptionsOnUserGesture()
   Taro.navigateTo({ url: OUR_RECORDS_ROUTE })
 }
 
 function goToHousehold () {
+  topUpSubscriptionsOnUserGesture()
   Taro.navigateTo({ url: HOUSEHOLD_MANAGEMENT_ROUTE })
 }
 
 function goToPreferences () {
+  topUpSubscriptionsOnUserGesture()
   Taro.navigateTo({ url: PREFERENCES_ROUTE })
 }
 
 function goToKitchen () {
+  topUpSubscriptionsOnUserGesture()
   Taro.navigateTo({ url: KITCHEN_ROUTE })
 }
 

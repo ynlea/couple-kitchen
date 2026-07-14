@@ -388,6 +388,7 @@ import type { HealthCycleIconName } from './health-cycle-icons'
 import { DISCOVER_ROUTE } from '../../constants/navigation'
 import { formatHealthDate, useHealthCycleStore } from '../../stores/health-cycle'
 import { ensureMainPageAccess } from '../../utils/auth-routing'
+import { topUpSubscriptionsOnUserGesture } from '../../utils/subscription-topup'
 import type {
   HealthCycleCalendarDay,
   HealthCycleCalendarPhase,
@@ -820,6 +821,7 @@ async function submitPrimaryAction () {
     }
     return
   }
+  topUpSubscriptionsOnUserGesture()
   try {
     if (action.type === 'create_period_start' || action.type === 'update_next_period_start') {
       await healthStore.startPeriod({
@@ -840,6 +842,7 @@ async function submitPrimaryAction () {
 }
 
 async function saveMainRecord () {
+  topUpSubscriptionsOnUserGesture()
   formError.value = ''
   try {
     await healthStore.saveDailyState(selectedDate.value, {
@@ -858,6 +861,7 @@ async function saveMainRecord () {
 }
 
 async function saveMoreRecord () {
+  topUpSubscriptionsOnUserGesture()
   formError.value = ''
   try {
     await healthStore.saveDailyState(selectedDate.value, {
@@ -912,6 +916,7 @@ function handleSexualActivityChange (event: SwitchChangeEvent) {
 }
 
 async function submitSettings () {
+  topUpSubscriptionsOnUserGesture()
   formError.value = ''
   try {
     await healthStore.updateSettings({

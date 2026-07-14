@@ -24,13 +24,17 @@ import LineIcon from '../components/line-icon/index.vue'
 import { PRIMARY_TABS, type NavigationItem, type PrimaryTabKey } from '../constants/navigation'
 import { useThemeStore } from '../stores/theme'
 import { switchPrimaryTab, type PrimaryTabRoute } from '../utils/navigation'
+import { prefetchSubscriptionGrants, topUpSubscriptionsOnUserGesture } from '../utils/subscription-topup'
 
 const tabs = PRIMARY_TABS
 const themeStore = useThemeStore()
 const themeClass = computed(() => themeStore.currentThemeOption.className)
 const current = ref<PrimaryTabKey>(getCurrentTab())
 
-onMounted(syncCurrentTab)
+onMounted(() => {
+  syncCurrentTab()
+  void prefetchSubscriptionGrants()
+})
 
 async function navigate (item: NavigationItem) {
   const actual = getCurrentTab()
@@ -38,6 +42,9 @@ async function navigate (item: NavigationItem) {
     current.value = actual
     return
   }
+
+  // Must run inside the tap gesture before awaiting navigation network/work.
+  topUpSubscriptionsOnUserGesture()
 
   const previous = actual
   current.value = item.key

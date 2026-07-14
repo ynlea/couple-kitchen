@@ -44,6 +44,17 @@ export class NotificationsService {
     })
   }
 
+  async saveGrants (
+    userId: string,
+    items: Array<{ kind: string, status: SubscriptionGrantStatus }>
+  ) {
+    const results = []
+    for (const item of items) {
+      results.push(await this.saveGrant(userId, item.kind, item.status))
+    }
+    return { count: results.length }
+  }
+
   async listInApp (userId: string) {
     const membership = await this.currentSessionService.getCurrentMembershipForUserId(userId)
     if (!membership) return []
@@ -119,7 +130,7 @@ export class NotificationsService {
     const template = this.templates.get('work_task_completion')
     if (!template.templateId) return 'skipped_template_missing'
     const grant = await this.prisma.subscriptionGrant.findUnique({ where: { userId_templateId: { userId: input.userId, templateId: template.templateId } } })
-    if (!grant || grant.status !== SubscriptionGrantStatus.accepted || grant.availableCount < 1) return 'skipped_no_grant'
+    if (!canSendWechatWithGrant(grant)) return 'skipped_no_grant'
     const dedupeKey = `work-task-completion:${input.taskId}`
     const existing = await this.prisma.notificationDelivery.findUnique({
       where: { householdId_userId_channel_dedupeKey: { householdId: input.householdId, userId: input.userId, channel: NotificationChannel.wechat, dedupeKey } }
@@ -154,7 +165,7 @@ export class NotificationsService {
       return null
     }
     const grant = await this.prisma.subscriptionGrant.findUnique({ where: { userId_templateId: { userId: common.userId, templateId: template.templateId } } })
-    if (!grant || grant.status !== SubscriptionGrantStatus.accepted || grant.availableCount < 1) return null
+    if (!canSendWechatWithGrant(grant)) return null
 
     const delivery = await this.prisma.notificationDelivery.upsert({
       where: { householdId_userId_channel_dedupeKey: { householdId: common.householdId, userId: common.userId, channel: NotificationChannel.wechat, dedupeKey: common.dedupeKey } },
@@ -166,6 +177,12 @@ export class NotificationsService {
     }
     return delivery
   }
+}
+
+export function canSendWechatWithGrant (
+  grant: { status: SubscriptionGrantStatus, availableCount: number } | null | undefined
+): boolean {
+  return grant?.status === SubscriptionGrantStatus.accepted && grant.availableCount >= 1
 }
 
 function dateKey (date: Date) {

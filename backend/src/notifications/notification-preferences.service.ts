@@ -35,10 +35,18 @@ interface WechatSyncSnapshot {
   syncedAt?: string
 }
 
+interface WechatGrantSummary {
+  kind: NotificationKind
+  templateId: string
+  status: 'accepted' | 'rejected' | 'none'
+  availableCount: number
+}
+
 interface WechatSummary {
   status: NotificationWechatStatus
   hint: string
   keepChoice: boolean
+  grants: WechatGrantSummary[]
 }
 
 @Injectable()
@@ -258,43 +266,72 @@ export class NotificationPreferencesService {
     const configs = NOTIFICATION_KINDS.map(kind => this.templates.get(kind))
     // Only evaluate kinds that currently have a template ID. A later-added kind
     // without env config must not force the whole WeChat switch into "missing".
-    const configuredTemplateIds = configs
-      .map(config => config.templateId)
-      .filter((templateId): templateId is string => Boolean(templateId))
+    const configured = configs.filter((config): config is typeof config & { templateId: string } => Boolean(config.templateId))
+    const configuredTemplateIds = configured.map(config => config.templateId)
     if (configuredTemplateIds.length === 0) {
-      return { status: 'missing', hint: '微信提醒暂时不可用，请稍后再试。', keepChoice: snapshot.keepChoice ?? false }
+      return {
+        status: 'missing',
+        hint: '微信提醒暂时不可用，请稍后再试。',
+        keepChoice: snapshot.keepChoice ?? false,
+        grants: []
+      }
     }
 
     const grants = await this.prisma.subscriptionGrant.findMany({
       where: { userId, templateId: { in: configuredTemplateIds } }
     })
     const grantsByTemplate = new Map(grants.map(grant => [grant.templateId, grant]))
-    const configuredKinds = configs.filter(config => Boolean(config.templateId)).map(config => config.kind)
+    const grantSummaries: WechatGrantSummary[] = configured.map(config => {
+      const grant = grantsByTemplate.get(config.templateId)
+      if (!grant) {
+        return { kind: config.kind, templateId: config.templateId, status: 'none', availableCount: 0 }
+      }
+      return {
+        kind: config.kind,
+        templateId: config.templateId,
+        status: grant.status === SubscriptionGrantStatus.accepted ? 'accepted' : 'rejected',
+        availableCount: Math.max(0, grant.availableCount)
+      }
+    })
+    const configuredKinds = configured.map(config => config.kind)
     const relevantSyncStatuses = configuredKinds
       .map(kind => snapshot.templateStatuses?.[kind])
       .filter((status): status is NotificationSyncStatus => Boolean(status))
     const hasBlockedSync = relevantSyncStatuses.some(status => status !== 'accepted')
     const hasRejectedGrant = grants.some(grant => grant.status === SubscriptionGrantStatus.rejected)
     if (hasBlockedSync || hasRejectedGrant) {
-      return { status: 'blocked', hint: '微信订阅能力已关闭，请在微信设置中恢复后重新开启。', keepChoice: snapshot.keepChoice ?? false }
+      return {
+        status: 'blocked',
+        hint: '微信订阅能力已关闭，请在微信设置中恢复后重新开启。',
+        keepChoice: snapshot.keepChoice ?? false,
+        grants: grantSummaries
+      }
     }
 
-    const acceptedCount = configuredTemplateIds.filter(templateId => grantsByTemplate.get(templateId)?.status === SubscriptionGrantStatus.accepted).length
-    const readyCount = configuredTemplateIds.filter(templateId => {
+    const keepChoice = snapshot.keepChoice === true
+    const acceptedCount = configuredKinds.filter(kind => {
+      const templateId = this.templates.get(kind).templateId
+      if (!templateId) return false
+      const grant = grantsByTemplate.get(templateId)
+      return grant?.status === SubscriptionGrantStatus.accepted
+    }).length
+    const readyCount = configuredKinds.filter(kind => {
+      const templateId = this.templates.get(kind).templateId
+      if (!templateId) return false
       const grant = grantsByTemplate.get(templateId)
       return grant?.status === SubscriptionGrantStatus.accepted && grant.availableCount > 0
     }).length
 
     if (readyCount === configuredTemplateIds.length) {
-      return { status: 'ready', hint: '微信提醒已准备好。', keepChoice: snapshot.keepChoice ?? false }
+      return { status: 'ready', hint: '微信提醒已准备好。', keepChoice, grants: grantSummaries }
     }
     if (readyCount > 0) {
-      return { status: 'partial', hint: '部分提醒需要在下次操作时补充授权。', keepChoice: snapshot.keepChoice ?? false }
+      return { status: 'partial', hint: '部分提醒需要在下次操作时补充授权。', keepChoice, grants: grantSummaries }
     }
     if (acceptedCount > 0) {
-      return { status: 'depleted', hint: '微信提醒需要在下次操作时重新确认。', keepChoice: snapshot.keepChoice ?? false }
+      return { status: 'depleted', hint: '微信提醒需要在下次操作时重新确认。', keepChoice, grants: grantSummaries }
     }
-    return { status: 'unknown', hint: '开启后会请求可用的微信提醒授权。', keepChoice: snapshot.keepChoice ?? false }
+    return { status: 'unknown', hint: '开启后会请求可用的微信提醒授权。', keepChoice, grants: grantSummaries }
   }
 
   private toRuntimeSettings (preference: NotificationPreference): NotificationPreferenceRuntimeSettings {
@@ -317,6 +354,7 @@ export class NotificationPreferencesService {
     preference: NotificationPreference,
     wechat: WechatSummary
   ): NotificationPreferencesResponseDto {
+    const { grants, ...wechatSummary } = wechat
     return {
       enabled: preference.enabled,
       effectiveEnabled: preference.enabled && wechat.status !== 'blocked',
@@ -329,7 +367,8 @@ export class NotificationPreferencesService {
         start: preference.quietHoursStart,
         end: preference.quietHoursEnd
       },
-      wechat,
+      wechat: wechatSummary,
+      grants,
       wechatSyncedAt: preference.wechatSyncedAt?.toISOString() ?? null,
       updatedAt: preference.updatedAt.toISOString()
     }

@@ -175,6 +175,7 @@ import type { IconName } from '../../constants/icons'
 import type { JournalEvent, JournalEventFilter, JournalEventKind } from '../../types/journal-event'
 import { JOURNAL_EVENT_FILTERS } from '../../types/journal-event'
 import { ensureMainPageAccess } from '../../utils/auth-routing'
+import { topUpSubscriptionsOnUserGesture } from '../../utils/subscription-topup'
 import { useVariantImage } from '../../hooks/use-variant-image'
 
 interface TimelineCardView {
@@ -258,6 +259,7 @@ function selectFilter (filter: JournalEventFilter) {
 }
 
 function openEvent (eventId: string) {
+  topUpSubscriptionsOnUserGesture()
   Taro.navigateTo({ url: buildJournalTimelineDetailRoute(eventId) })
 }
 

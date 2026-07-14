@@ -122,6 +122,20 @@ export class NotificationPreferenceWechatDto {
   keepChoice!: boolean
 }
 
+export class NotificationGrantSummaryDto {
+  @ApiProperty({ enum: NOTIFICATION_KINDS })
+  kind!: NotificationKind
+
+  @ApiProperty()
+  templateId!: string
+
+  @ApiProperty({ enum: ['accepted', 'rejected', 'none'] })
+  status!: 'accepted' | 'rejected' | 'none'
+
+  @ApiProperty()
+  availableCount!: number
+}
+
 export class NotificationPreferencesResponseDto {
   @ApiProperty()
   enabled!: boolean
@@ -149,6 +163,9 @@ export class NotificationPreferencesResponseDto {
 
   @ApiProperty({ type: NotificationPreferenceWechatDto })
   wechat!: NotificationPreferenceWechatDto
+
+  @ApiProperty({ type: [NotificationGrantSummaryDto] })
+  grants!: NotificationGrantSummaryDto[]
 
   @ApiProperty({ nullable: true })
   wechatSyncedAt!: string | null

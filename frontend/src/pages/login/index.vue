@@ -38,6 +38,7 @@ import LineIcon from '../../components/line-icon/index.vue'
 import PageShell from '../../components/page-shell/index.vue'
 import { useAuthStore } from '../../stores/auth'
 import { ensureLoginPageRedirect, routeAfterAuthState } from '../../utils/auth-routing'
+import { prefetchSubscriptionGrants } from '../../utils/subscription-topup'
 
 const authStore = useAuthStore()
 const mockLoginAction = __ENABLE_MOCK_LOGIN__
@@ -51,6 +52,7 @@ useDidShow(() => {
 async function handleWechatLogin () {
   try {
     await authStore.loginWithWechat()
+    void prefetchSubscriptionGrants({ force: true })
     routeAfterAuthState()
   } catch {
     Taro.showToast({
@@ -65,6 +67,7 @@ async function handleMockLogin () {
 
   try {
     await authStore.loginWithMock()
+    void prefetchSubscriptionGrants({ force: true })
     routeAfterAuthState()
   } catch {
     Taro.showToast({

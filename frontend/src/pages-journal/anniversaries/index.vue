@@ -89,6 +89,7 @@ import { useAuthStore } from '../../stores/auth'
 import { useSessionQueryStore } from '../../stores/session-queries'
 import type { Anniversary, AnniversaryInput } from '../../types/anniversary'
 import { ensureMainPageAccess } from '../../utils/auth-routing'
+import { topUpSubscriptionsOnUserGesture } from '../../utils/subscription-topup'
 
 const queryStore = useSessionQueryStore()
 const items = ref<Anniversary[]>(queryStore.peek<Anniversary[]>(queryKeys.anniversaries()) ?? [])
@@ -142,6 +143,7 @@ function refresh () {
 }
 
 function openEditor (item: Anniversary | null) {
+  topUpSubscriptionsOnUserGesture()
   editing.value = item
   Object.assign(form, {
     title: item?.title ?? '',
@@ -169,6 +171,7 @@ async function save () {
     editorError.value = '请填写名称、分类和日期'
     return
   }
+  topUpSubscriptionsOnUserGesture()
   try {
     editing.value
       ? await updateAnniversary(await token(), editing.value, form)
