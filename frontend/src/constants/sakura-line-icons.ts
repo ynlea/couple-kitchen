@@ -11,6 +11,9 @@ const SUBPACKAGE_ICON_ROOTS: Partial<Record<IconName, string>> = {
   'memory-book-download': 'pages-journal',
   'wechat-reminder-bell': 'pages-profile',
   'medicine-restock-reminder': 'pages-profile',
+  'email-bind': 'pages-profile',
+  'web-login-confirm': 'pages-profile',
+  'email-verification': 'pages-profile',
   'theme-sun': 'pages-profile',
   toolbox: 'pages-tools'
 }
@@ -87,7 +90,11 @@ export const SAKURA_LINE_ICONS: Record<IconName, string> = {
   'wish-completed': buildIconPath('wish-completed.png'),
   'memory-book-download': buildIconPath('memory-book-download.png'),
   'wechat-reminder-bell': buildIconPath('wechat-reminder-bell.png'),
-  'medicine-restock-reminder': buildIconPath('medicine-restock-reminder.png')
+  'medicine-restock-reminder': buildIconPath('medicine-restock-reminder.png'),
+  'web-login-scan': buildIconPath('web-login-scan.png'),
+  'email-bind': buildIconPath('email-bind.png'),
+  'web-login-confirm': buildIconPath('web-login-confirm.png'),
+  'email-verification': buildIconPath('email-verification.png')
 }
 
 export function resolveSakuraLineIcon (name: IconName) {

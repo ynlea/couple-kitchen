@@ -21,7 +21,7 @@
           :disabled="isScanningWebLogin"
           @tap.stop="scanWebLogin"
         >
-          <line-icon name="security-check" size="36rpx" />
+          <line-icon name="web-login-scan" size="36rpx" />
         </button>
         <view class="profile-hero__avatar-wrap">
           <image
@@ -44,7 +44,7 @@
         <button class="nav-card journal-card" @tap="goToRecords">
           <view class="washi-strip" />
           <view class="nav-card__icon">
-            <line-icon name="heart" size="84rpx" />
+            <line-icon name="photo-frame" size="84rpx" />
           </view>
           <view class="nav-card__body">
             <text class="nav-card__title">我们的记录</text>

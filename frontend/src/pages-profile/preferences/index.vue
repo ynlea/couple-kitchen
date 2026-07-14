@@ -63,14 +63,14 @@ const menuItems: Array<{
   },
   {
     route: PROFILE_REMINDERS_ROUTE,
-    icon: 'calendar-date',
+    icon: 'wechat-reminder-bell',
     tone: 'pref-menu-card__stamp--reminder',
     title: '提醒设置',
     desc: '微信提醒与免打扰'
   },
   {
     route: PROFILE_BIND_EMAIL_ROUTE,
-    icon: 'password-lock',
+    icon: 'email-bind',
     tone: 'pref-menu-card__stamp--security',
     title: '绑定邮箱',
     desc: 'Web 后台邮箱登录'

@@ -47,6 +47,7 @@ const SAKURA_MAIN_ICON_FILES = [
   'star-recommendation.png',
   'time-clock.png',
   'user-family.png',
+  'web-login-scan.png',
   'weekly-journal.png',
   'orders.png'
 ] as const
@@ -54,7 +55,10 @@ const SAKURA_MAIN_ICON_FILES = [
 const SAKURA_PROFILE_ICON_FILES = [
   'theme-sun.png',
   'wechat-reminder-bell.png',
-  'medicine-restock-reminder.png'
+  'medicine-restock-reminder.png',
+  'email-bind.png',
+  'web-login-confirm.png',
+  'email-verification.png'
 ] as const
 
 const SAKURA_TOOLS_ICON_FILES = [

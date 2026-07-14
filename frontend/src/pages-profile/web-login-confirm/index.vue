@@ -3,7 +3,7 @@
     <view class="web-login-page">
       <view class="web-login-heading">
         <view class="web-login-heading__icon">
-          <line-icon name="security-check" size="86rpx" />
+          <line-icon name="web-login-confirm" size="86rpx" />
         </view>
         <view class="web-login-heading__copy">
           <text class="web-login-heading__eyebrow">WEB LOGIN</text>

@@ -23,6 +23,8 @@ import iconDishManagement from '../assets/theme/sakura/icons/dish-management.png
 import iconDragSort from '../assets/theme/sakura/icons/drag-sort.png'
 import iconDrinkCoffee from '../assets/theme/sakura/icons/drink-coffee.png'
 import iconEdit from '../assets/theme/sakura/icons/edit.png'
+import iconEmailBind from '../assets/theme/sakura/icons/email-bind.png'
+import iconEmailVerification from '../assets/theme/sakura/icons/email-verification.png'
 import iconEmptyBowl from '../assets/theme/sakura/icons/empty-bowl.png'
 import iconEmptyBox from '../assets/theme/sakura/icons/empty-box.png'
 import iconEnterArrowRight from '../assets/theme/sakura/icons/enter-arrow-right.png'
@@ -102,6 +104,8 @@ import iconUnloggedBlankNote from '../assets/theme/sakura/icons/unlogged-blank-n
 import iconUploadImage from '../assets/theme/sakura/icons/upload-image.png'
 import iconUserFamily from '../assets/theme/sakura/icons/user-family.png'
 import iconWashiTexture from '../assets/theme/sakura/icons/washi-texture.png'
+import iconWebLoginConfirm from '../assets/theme/sakura/icons/web-login-confirm.png'
+import iconWebLoginScan from '../assets/theme/sakura/icons/web-login-scan.png'
 import iconWechatReminderBell from '../assets/theme/sakura/icons/wechat-reminder-bell.png'
 import iconWeeklyJournal from '../assets/theme/sakura/icons/weekly-journal.png'
 import iconWeightScale from '../assets/theme/sakura/icons/weight-scale.png'
@@ -130,6 +134,8 @@ export type SakuraIconKey =
   | 'drag-sort'
   | 'drink-coffee'
   | 'edit'
+  | 'email-bind'
+  | 'email-verification'
   | 'empty-bowl'
   | 'empty-box'
   | 'enter-arrow-right'
@@ -209,6 +215,8 @@ export type SakuraIconKey =
   | 'upload-image'
   | 'user-family'
   | 'washi-texture'
+  | 'web-login-confirm'
+  | 'web-login-scan'
   | 'wechat-reminder-bell'
   | 'weekly-journal'
   | 'weight-scale'
@@ -237,6 +245,8 @@ export const SAKURA_ICONS: Record<SakuraIconKey, string> = {
   'drag-sort': iconDragSort,
   'drink-coffee': iconDrinkCoffee,
   'edit': iconEdit,
+  'email-bind': iconEmailBind,
+  'email-verification': iconEmailVerification,
   'empty-bowl': iconEmptyBowl,
   'empty-box': iconEmptyBox,
   'enter-arrow-right': iconEnterArrowRight,
@@ -316,6 +326,8 @@ export const SAKURA_ICONS: Record<SakuraIconKey, string> = {
   'upload-image': iconUploadImage,
   'user-family': iconUserFamily,
   'washi-texture': iconWashiTexture,
+  'web-login-confirm': iconWebLoginConfirm,
+  'web-login-scan': iconWebLoginScan,
   'wechat-reminder-bell': iconWechatReminderBell,
   'weekly-journal': iconWeeklyJournal,
   'weight-scale': iconWeightScale,

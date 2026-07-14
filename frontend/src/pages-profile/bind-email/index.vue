@@ -1,9 +1,9 @@
 <template>
   <page-shell show-back back-title="绑定邮箱">
     <view class="bind-email-page">
-      <view class="bind-heading">
+        <view class="bind-heading">
         <view class="bind-heading__icon">
-          <line-icon name="password-lock" size="86rpx" />
+          <line-icon name="email-bind" size="86rpx" />
         </view>
         <view class="bind-heading__copy">
           <text class="bind-heading__eyebrow">WEB ACCOUNT</text>
@@ -30,7 +30,10 @@
         </view>
 
         <view class="bind-field">
-          <text class="bind-field__label">验证码</text>
+          <view class="bind-field__label">
+            <line-icon name="email-verification" size="28rpx" />
+            <text>验证码</text>
+          </view>
           <view class="bind-code-row">
             <input
               v-model="code"
@@ -288,6 +291,9 @@ onUnmounted(clearCountdown)
 }
 
 .bind-field__label {
+  display: flex;
+  align-items: center;
+  gap: 6rpx;
   color: var(--text-secondary);
   font-size: 22rpx;
 }

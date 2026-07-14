@@ -68,3 +68,7 @@ export type IconName =
   | 'memory-book-download'
   | 'wechat-reminder-bell'
   | 'medicine-restock-reminder'
+  | 'web-login-scan'
+  | 'email-bind'
+  | 'web-login-confirm'
+  | 'email-verification'
