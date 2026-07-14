@@ -19,11 +19,17 @@ import {
   PlatformOverviewResponseDto
 } from './dto/admin-auth.dto'
 import {
+  PlatformHouseholdDetailDto,
+  PlatformHouseholdsListResponseDto,
+  PlatformHouseholdsQueryDto
+} from './dto/platform-households.dto'
+import {
   PlatformUsersListResponseDto,
   PlatformUsersQueryDto,
   SetPlatformRoleDto,
   SetPlatformRoleResponseDto
 } from './dto/platform-users.dto'
+import { PlatformHouseholdsService } from './platform-households.service'
 import { PlatformUsersService } from './platform-users.service'
 
 @ApiTags('admin-auth')
@@ -100,7 +106,8 @@ export class AdminAuthController {
 export class AdminPlatformController {
   constructor (
     private readonly adminAuthService: AdminAuthService,
-    private readonly platformUsersService: PlatformUsersService
+    private readonly platformUsersService: PlatformUsersService,
+    private readonly platformHouseholdsService: PlatformHouseholdsService
   ) {}
 
   @Get('overview')
@@ -141,5 +148,27 @@ export class AdminPlatformController {
       ip,
       userAgent
     })
+  }
+
+  @Get('households')
+  @ApiOkResponse({
+    description: 'List households for platform read-only triage.',
+    type: PlatformHouseholdsListResponseDto
+  })
+  listHouseholds (
+    @Query() query: PlatformHouseholdsQueryDto
+  ): Promise<PlatformHouseholdsListResponseDto> {
+    return this.platformHouseholdsService.listHouseholds(query)
+  }
+
+  @Get('households/:householdId')
+  @ApiOkResponse({
+    description: 'Household detail with members for platform read-only triage.',
+    type: PlatformHouseholdDetailDto
+  })
+  getHousehold (
+    @Param('householdId') householdId: string
+  ): Promise<PlatformHouseholdDetailDto> {
+    return this.platformHouseholdsService.getHousehold(householdId)
   }
 }
