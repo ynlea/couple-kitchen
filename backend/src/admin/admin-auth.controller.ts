@@ -24,6 +24,10 @@ import {
   PlatformHouseholdsQueryDto
 } from './dto/platform-households.dto'
 import {
+  PlatformAuditListResponseDto,
+  PlatformAuditQueryDto
+} from './dto/platform-audit.dto'
+import {
   PlatformUsersListResponseDto,
   PlatformUsersQueryDto,
   SetPlatformRoleDto,
@@ -31,6 +35,7 @@ import {
   SetPlatformWebLoginDto,
   SetPlatformWebLoginResponseDto
 } from './dto/platform-users.dto'
+import { PlatformAuditService } from './platform-audit.service'
 import { PlatformHouseholdsService } from './platform-households.service'
 import { PlatformUsersService } from './platform-users.service'
 
@@ -109,7 +114,8 @@ export class AdminPlatformController {
   constructor (
     private readonly adminAuthService: AdminAuthService,
     private readonly platformUsersService: PlatformUsersService,
-    private readonly platformHouseholdsService: PlatformHouseholdsService
+    private readonly platformHouseholdsService: PlatformHouseholdsService,
+    private readonly platformAuditService: PlatformAuditService
   ) {}
 
   @Get('overview')
@@ -194,5 +200,16 @@ export class AdminPlatformController {
     @Param('householdId') householdId: string
   ): Promise<PlatformHouseholdDetailDto> {
     return this.platformHouseholdsService.getHousehold(householdId)
+  }
+
+  @Get('audit-logs')
+  @ApiOkResponse({
+    description: 'Read-only platform admin audit logs with filters and pagination.',
+    type: PlatformAuditListResponseDto
+  })
+  listAuditLogs (
+    @Query() query: PlatformAuditQueryDto
+  ): Promise<PlatformAuditListResponseDto> {
+    return this.platformAuditService.listLogs(query)
   }
 }

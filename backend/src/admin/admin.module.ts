@@ -6,6 +6,7 @@ import { AdminAuthService } from './admin-auth.service'
 import { AdminMenuController } from './admin-menu.controller'
 import { AdminMenuService } from './admin-menu.service'
 import { AdminUploadsController } from './admin-uploads.controller'
+import { PlatformAuditService } from './platform-audit.service'
 import { PlatformHouseholdsService } from './platform-households.service'
 import { PlatformUsersService } from './platform-users.service'
 
@@ -24,7 +25,8 @@ import { PlatformUsersService } from './platform-users.service'
     AdminAuthService,
     AdminMenuService,
     PlatformUsersService,
-    PlatformHouseholdsService
+    PlatformHouseholdsService,
+    PlatformAuditService
   ]
 })
 export class AdminModule {}
