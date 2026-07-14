@@ -1,4 +1,4 @@
-import { Body, Controller, Get, Param, Post, UseGuards } from '@nestjs/common'
+import { Body, Controller, Get, Headers, Param, Post, Query, UseGuards } from '@nestjs/common'
 import { ApiBearerAuth, ApiOkResponse, ApiTags } from '@nestjs/swagger'
 import { CurrentAdmin } from '../auth/decorators/current-admin.decorator'
 import { CurrentUser } from '../auth/decorators/current-user.decorator'
@@ -18,6 +18,13 @@ import {
   LoginTicketStatusResponseDto,
   PlatformOverviewResponseDto
 } from './dto/admin-auth.dto'
+import {
+  PlatformUsersListResponseDto,
+  PlatformUsersQueryDto,
+  SetPlatformRoleDto,
+  SetPlatformRoleResponseDto
+} from './dto/platform-users.dto'
+import { PlatformUsersService } from './platform-users.service'
 
 @ApiTags('admin-auth')
 @Controller('admin/auth')
@@ -91,7 +98,10 @@ export class AdminAuthController {
 @UseGuards(WebAdminAuthGuard, PlatformAdminGuard)
 @Controller('admin/platform')
 export class AdminPlatformController {
-  constructor (private readonly adminAuthService: AdminAuthService) {}
+  constructor (
+    private readonly adminAuthService: AdminAuthService,
+    private readonly platformUsersService: PlatformUsersService
+  ) {}
 
   @Get('overview')
   @ApiOkResponse({
@@ -100,5 +110,36 @@ export class AdminPlatformController {
   })
   getOverview (): Promise<PlatformOverviewResponseDto> {
     return this.adminAuthService.getPlatformOverview()
+  }
+
+  @Get('users')
+  @ApiOkResponse({
+    description: 'List users for platform role management.',
+    type: PlatformUsersListResponseDto
+  })
+  listUsers (@Query() query: PlatformUsersQueryDto): Promise<PlatformUsersListResponseDto> {
+    return this.platformUsersService.listUsers(query)
+  }
+
+  @Post('users/:userId/platform-role')
+  @ApiOkResponse({
+    description: 'Grant or revoke DB platform admin role.',
+    type: SetPlatformRoleResponseDto
+  })
+  setPlatformRole (
+    @CurrentAdmin() admin: AuthenticatedAdmin,
+    @Param('userId') userId: string,
+    @Body() dto: SetPlatformRoleDto,
+    @Headers('x-forwarded-for') forwardedFor?: string,
+    @Headers('user-agent') userAgent?: string
+  ): Promise<SetPlatformRoleResponseDto> {
+    const ip = typeof forwardedFor === 'string'
+      ? forwardedFor.split(',')[0]?.trim()
+      : undefined
+
+    return this.platformUsersService.setPlatformRole(admin.id, userId, dto.role, {
+      ip,
+      userAgent
+    })
   }
 }

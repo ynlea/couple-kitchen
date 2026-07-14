@@ -186,10 +186,31 @@ model User {
   ownedOpenApiKeys            OpenApiKey[]
   confirmedWebLoginTickets    WebLoginTicket[]          @relation("WebLoginTicketConfirmedBy")
   emailVerificationCodes      EmailVerificationCode[]
+  platformAdminAuditsAsActor  PlatformAdminAuditLog[]   @relation("PlatformAdminAuditActor")
+  platformAdminAuditsAsTarget PlatformAdminAuditLog[]   @relation("PlatformAdminAuditTarget")
   createdAt                   DateTime                  @default(now()) @map("created_at")
   updatedAt                   DateTime                  @updatedAt @map("updated_at")
 
   @@map("users")
+}
+
+model PlatformAdminAuditLog {
+  id           String   @id @default(cuid())
+  actorUserId  String   @map("actor_user_id")
+  targetUserId String?  @map("target_user_id")
+  action       String
+  fromValue    String?  @map("from_value")
+  toValue      String?  @map("to_value")
+  ip           String?
+  userAgent    String?  @map("user_agent")
+  createdAt    DateTime @default(now()) @map("created_at")
+  actorUser    User     @relation("PlatformAdminAuditActor", fields: [actorUserId], references: [id], onDelete: Cascade)
+  targetUser   User?    @relation("PlatformAdminAuditTarget", fields: [targetUserId], references: [id], onDelete: SetNull)
+
+  @@index([actorUserId, createdAt])
+  @@index([targetUserId, createdAt])
+  @@index([action, createdAt])
+  @@map("platform_admin_audit_logs")
 }
 
 model Household {

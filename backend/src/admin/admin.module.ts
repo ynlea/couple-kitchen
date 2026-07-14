@@ -6,6 +6,7 @@ import { AdminAuthService } from './admin-auth.service'
 import { AdminMenuController } from './admin-menu.controller'
 import { AdminMenuService } from './admin-menu.service'
 import { AdminUploadsController } from './admin-uploads.controller'
+import { PlatformUsersService } from './platform-users.service'
 
 @Module({
   imports: [
@@ -20,7 +21,8 @@ import { AdminUploadsController } from './admin-uploads.controller'
   ],
   providers: [
     AdminAuthService,
-    AdminMenuService
+    AdminMenuService,
+    PlatformUsersService
   ]
 })
 export class AdminModule {}
