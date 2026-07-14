@@ -8,7 +8,7 @@
         <view class="pref-hub-heading__copy">
           <text class="pref-hub-heading__eyebrow">PREFERENCES</text>
           <text class="pref-hub-heading__title">小家偏好簿</text>
-          <text class="pref-hub-heading__desc">把主题、提醒和管理密码分开放好</text>
+          <text class="pref-hub-heading__desc">把主题、提醒和 Web 账号分开放好</text>
         </view>
         <line-icon class="pref-hub-heading__flower" name="sakura-cluster" size="56rpx" />
       </view>
@@ -41,7 +41,7 @@ import LineIcon from '../../components/line-icon/index.vue'
 import PageShell from '../../components/page-shell/index.vue'
 import type { IconName } from '../../constants/icons'
 import {
-  PROFILE_ADMIN_CREDENTIAL_ROUTE,
+  PROFILE_BIND_EMAIL_ROUTE,
   PROFILE_REMINDERS_ROUTE,
   PROFILE_THEME_ROUTE
 } from '../../constants/navigation'
@@ -69,11 +69,11 @@ const menuItems: Array<{
     desc: '微信提醒与免打扰'
   },
   {
-    route: PROFILE_ADMIN_CREDENTIAL_ROUTE,
+    route: PROFILE_BIND_EMAIL_ROUTE,
     icon: 'password-lock',
     tone: 'pref-menu-card__stamp--security',
-    title: '管理端密码',
-    desc: 'Web 管理端登录'
+    title: '绑定邮箱',
+    desc: 'Web 后台邮箱登录'
   }
 ]
 

@@ -14,9 +14,6 @@ export class HouseholdSpaceHouseholdDto {
 
   @ApiProperty()
   inviteCode: string
-
-  @ApiProperty()
-  hasAdminCredential: boolean
 }
 
 export class HouseholdSpaceMemberDto {

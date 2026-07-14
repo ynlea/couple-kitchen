@@ -4,8 +4,7 @@ import {
   getHouseholdActivity,
   getHouseholdSpace,
   leaveCurrentHousehold,
-  refreshHouseholdInviteCode,
-  setAdminCredential
+  refreshHouseholdInviteCode
 } from '../services/profile'
 import type {
   HouseholdActivity,
@@ -31,7 +30,6 @@ export const useHouseholdSpaceStore = defineStore('householdSpace', () => {
   const isSpaceLoading = computed(() => spaceResource.isLoading.value || spaceResource.isRefreshing.value)
   const isActivityLoading = computed(() => activityResource.isLoading.value || activityResource.isRefreshing.value)
   const isRefreshingInviteCode = ref(false)
-  const isSettingAdminCredential = ref(false)
   const isLeavingHousehold = ref(false)
   const spaceError = ref<string | null>(null)
   const activityError = ref<string | null>(null)
@@ -98,34 +96,6 @@ export const useHouseholdSpaceStore = defineStore('householdSpace', () => {
     }
   }
 
-  async function saveAdminCredential (credential: string) {
-    isSettingAdminCredential.value = true
-    spaceError.value = null
-
-    try {
-      const token = await requireAccessToken()
-      const response = await setAdminCredential(token, credential)
-
-      if (space.value) {
-        space.value = {
-          ...space.value,
-          household: {
-            ...space.value.household,
-            hasAdminCredential: true
-          }
-        }
-        spaceResource.set(space.value)
-      }
-
-      return response
-    } catch (error) {
-      spaceError.value = getErrorMessage(error)
-      throw error
-    } finally {
-      isSettingAdminCredential.value = false
-    }
-  }
-
   async function leaveHousehold () {
     isLeavingHousehold.value = true
     spaceError.value = null
@@ -178,7 +148,6 @@ export const useHouseholdSpaceStore = defineStore('householdSpace', () => {
     isSpaceLoading,
     isActivityLoading,
     isRefreshingInviteCode,
-    isSettingAdminCredential,
     isLeavingHousehold,
     spaceError,
     activityError,
@@ -186,7 +155,6 @@ export const useHouseholdSpaceStore = defineStore('householdSpace', () => {
     loadSpace,
     loadActivity,
     refreshInviteCode,
-    saveAdminCredential,
     leaveHousehold
   }
 })

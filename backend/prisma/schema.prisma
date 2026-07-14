@@ -136,11 +136,34 @@ enum HealthCyclePeriodSource {
   predicted
 }
 
+enum PlatformRole {
+  none
+  admin
+}
+
+enum WebLoginTicketStatus {
+  pending
+  confirmed
+  expired
+  rejected
+  consumed
+}
+
+enum EmailVerificationPurpose {
+  bind_email
+  register
+  reset_password
+}
+
 model User {
   id                          String                    @id @default(cuid())
   wechatOpenid                String                    @unique @map("wechat_openid")
   nickname                    String?
   avatarUrl                   String?                   @map("avatar_url")
+  email                       String?                   @unique
+  emailVerifiedAt             DateTime?                 @map("email_verified_at")
+  passwordHash                String?                   @map("password_hash")
+  platformRole                PlatformRole              @default(none) @map("platform_role")
   memberships                 HouseholdMember[]
   createdOrders               Order[]                   @relation("OrderCreatedBy")
   uploadedObjects             UploadedObject[]
@@ -161,6 +184,8 @@ model User {
   updatedHealthCyclePeriods   HealthCyclePeriod[]       @relation("HealthCyclePeriodLastUpdatedBy")
   updatedHealthCycleDailyLogs HealthCycleDailyLog[]     @relation("HealthCycleDailyLogLastUpdatedBy")
   ownedOpenApiKeys            OpenApiKey[]
+  confirmedWebLoginTickets    WebLoginTicket[]          @relation("WebLoginTicketConfirmedBy")
+  emailVerificationCodes      EmailVerificationCode[]
   createdAt                   DateTime                  @default(now()) @map("created_at")
   updatedAt                   DateTime                  @updatedAt @map("updated_at")
 
@@ -171,8 +196,6 @@ model Household {
   id                       String                 @id @default(cuid())
   name                     String?
   inviteCode               String                 @unique @map("invite_code")
-  adminCredentialHash      String?                @map("admin_credential_hash")
-  adminCredentialUpdatedAt DateTime?              @map("admin_credential_updated_at")
   timezone                 String                 @default("Asia/Shanghai")
   members                  HouseholdMember[]
   categories               DishCategory[]
@@ -202,7 +225,7 @@ model Household {
 model HouseholdMember {
   id          String        @id @default(cuid())
   householdId String        @map("household_id")
-  userId      String        @map("user_id")
+  userId      String        @unique @map("user_id")
   role        HouseholdRole @default(member)
   household   Household     @relation(fields: [householdId], references: [id], onDelete: Cascade)
   user        User          @relation(fields: [userId], references: [id], onDelete: Cascade)
@@ -211,6 +234,38 @@ model HouseholdMember {
 
   @@unique([householdId, userId])
   @@map("household_members")
+}
+
+model WebLoginTicket {
+  id                String               @id @default(cuid())
+  status            WebLoginTicketStatus @default(pending)
+  rejectReason      String?              @map("reject_reason")
+  confirmedByUserId String?              @map("confirmed_by_user_id")
+  accessToken       String?              @map("access_token")
+  expiresAt         DateTime             @map("expires_at")
+  confirmedAt       DateTime?            @map("confirmed_at")
+  consumedAt        DateTime?            @map("consumed_at")
+  confirmedByUser   User?                @relation("WebLoginTicketConfirmedBy", fields: [confirmedByUserId], references: [id], onDelete: SetNull)
+  createdAt         DateTime             @default(now()) @map("created_at")
+  updatedAt         DateTime             @updatedAt @map("updated_at")
+
+  @@index([status, expiresAt])
+  @@map("web_login_tickets")
+}
+
+model EmailVerificationCode {
+  id        String                   @id @default(cuid())
+  email     String
+  purpose   EmailVerificationPurpose
+  codeHash  String                   @map("code_hash")
+  userId    String?                  @map("user_id")
+  expiresAt DateTime                 @map("expires_at")
+  consumedAt DateTime?               @map("consumed_at")
+  user      User?                    @relation(fields: [userId], references: [id], onDelete: Cascade)
+  createdAt DateTime                 @default(now()) @map("created_at")
+
+  @@index([email, purpose, createdAt])
+  @@map("email_verification_codes")
 }
 
 model DishCategory {

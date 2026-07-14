@@ -1,171 +1,197 @@
 import { ForbiddenException, UnauthorizedException } from '@nestjs/common'
-import { HouseholdRole } from '@prisma/client'
+import { PlatformRole, WebLoginTicketStatus } from '@prisma/client'
 import { AdminAuthService } from '../src/admin/admin-auth.service'
-import { AdminCredentialService } from '../src/auth/admin-credential.service'
 import { JwtTokenService } from '../src/auth/jwt-token.service'
-import { CurrentSessionService } from '../src/auth/current-session.service'
-import { HouseholdsService } from '../src/households/households.service'
+import { PasswordService } from '../src/auth/password.service'
 import { PrismaService } from '../src/prisma/prisma.service'
 
-describe('Web admin authentication', () => {
-  it('hashes and verifies admin credentials without storing plaintext', () => {
-    const service = new AdminCredentialService()
-    const hash = service.hashCredential('123456')
+describe('Web user authentication', () => {
+  const passwordService = new PasswordService()
 
-    expect(hash).not.toContain('123456')
-    expect(service.verifyCredential('123456', hash)).toBe(true)
-    expect(service.verifyCredential('000000', hash)).toBe(false)
+  it('hashes and verifies passwords without storing plaintext', () => {
+    const hash = passwordService.hashPassword('secret-pass')
+
+    expect(hash).not.toContain('secret-pass')
+    expect(passwordService.verifyPassword('secret-pass', hash)).toBe(true)
+    expect(passwordService.verifyPassword('wrong-pass', hash)).toBe(false)
   })
 
-  it('allows only household owners to set Web admin credentials', async () => {
-    const credentialService = {
-      hashCredential: jest.fn().mockReturnValue('hashed-credential')
-    } as unknown as AdminCredentialService
+  it('logs in with email and password when the user has a household', async () => {
     const prisma = {
-      household: {
-        update: jest.fn().mockResolvedValue({
-          adminCredentialUpdatedAt: new Date('2026-07-05T06:00:00.000Z')
-        })
-      }
-    } as unknown as PrismaService
-    const currentSessionService = {
-      getCurrentMembershipForUserId: jest.fn().mockResolvedValue({
-        householdId: 'household-1',
-        role: HouseholdRole.owner
-      })
-    } as unknown as CurrentSessionService
-    const service = new HouseholdsService(prisma, currentSessionService, credentialService)
-
-    const result = await service.setAdminCredential('user-1', '123456')
-
-    expect(result.updatedAt).toBe('2026-07-05T06:00:00.000Z')
-    expect(prisma.household.update).toHaveBeenCalledWith(expect.objectContaining({
-      where: { id: 'household-1' },
-      data: expect.objectContaining({
-        adminCredentialHash: 'hashed-credential'
-      })
-    }))
-  })
-
-  it('rejects non-owner Web admin credential reset', async () => {
-    const service = new HouseholdsService({} as PrismaService, {
-      getCurrentMembershipForUserId: jest.fn().mockResolvedValue({
-        householdId: 'household-1',
-        role: HouseholdRole.member
-      })
-    } as unknown as CurrentSessionService)
-
-    await expect(service.setAdminCredential('user-2', '123456'))
-      .rejects.toBeInstanceOf(ForbiddenException)
-  })
-
-  it('logs in with invite code plus admin credential', async () => {
-    const credentialService = {
-      verifyCredential: jest.fn().mockReturnValue(true)
-    } as unknown as AdminCredentialService
-    const jwtTokenService = {
-      signWebAdminToken: jest.fn().mockReturnValue('admin-token')
-    } as unknown as JwtTokenService
-    const prisma = {
-      household: {
+      user: {
         findUnique: jest.fn().mockResolvedValue({
-          id: 'household-1',
-          name: 'Our Home',
-          inviteCode: 'ABC123',
-          adminCredentialHash: 'hashed-credential'
+          id: 'user-1',
+          wechatOpenid: 'openid-1',
+          nickname: 'Owner',
+          avatarUrl: null,
+          email: 'owner@example.com',
+          passwordHash: passwordService.hashPassword('secret-pass'),
+          platformRole: PlatformRole.none
+        })
+      },
+      householdMember: {
+        findFirst: jest.fn().mockResolvedValue({
+          role: 'owner',
+          household: {
+            id: 'household-1',
+            name: 'Our Home',
+            inviteCode: 'ABC123'
+          }
         })
       }
     } as unknown as PrismaService
-    const service = new AdminAuthService(prisma, credentialService, jwtTokenService)
+    const jwtTokenService = {
+      signWebUserToken: jest.fn().mockReturnValue('web-token')
+    } as unknown as JwtTokenService
+    const service = new AdminAuthService(prisma, jwtTokenService, passwordService)
 
-    const result = await service.login({
-      inviteCode: 'ABC123',
-      credential: '123456'
+    const result = await service.loginWithEmail({
+      email: 'owner@example.com',
+      password: 'secret-pass'
     })
 
     expect(result).toEqual({
-      accessToken: 'admin-token',
+      accessToken: 'web-token',
+      user: {
+        id: 'user-1',
+        nickname: 'Owner',
+        avatarUrl: null,
+        email: 'owner@example.com'
+      },
       household: {
         id: 'household-1',
         name: 'Our Home',
-        inviteCode: 'ABC123'
-      }
+        inviteCode: 'ABC123',
+        role: 'owner'
+      },
+      platformRole: PlatformRole.none
     })
-    expect(jwtTokenService.signWebAdminToken).toHaveBeenCalledWith({
-      householdId: 'household-1'
+    expect(jwtTokenService.signWebUserToken).toHaveBeenCalledWith({
+      sub: 'user-1',
+      openid: 'openid-1'
     })
   })
 
-  it('rejects invalid Web admin credentials', async () => {
-    const service = new AdminAuthService({
-      household: {
-        findUnique: jest.fn().mockResolvedValue({
-          id: 'household-1',
-          name: 'Our Home',
-          inviteCode: 'ABC123',
-          adminCredentialHash: 'hashed-credential'
-        })
-      }
-    } as unknown as PrismaService, {
-      verifyCredential: jest.fn().mockReturnValue(false)
-    } as unknown as AdminCredentialService, {} as JwtTokenService)
-
-    await expect(service.login({
-      inviteCode: 'ABC123',
-      credential: 'wrong'
-    })).rejects.toBeInstanceOf(UnauthorizedException)
-  })
-
-  it('changes Web admin credential after verifying the current credential', async () => {
-    const credentialService = {
-      verifyCredential: jest.fn().mockReturnValue(true),
-      hashCredential: jest.fn().mockReturnValue('next-hash')
-    } as unknown as AdminCredentialService
+  it('rejects email login without household membership', async () => {
     const prisma = {
-      household: {
+      user: {
         findUnique: jest.fn().mockResolvedValue({
-          id: 'household-1',
-          adminCredentialHash: 'current-hash'
-        }),
-        update: jest.fn().mockResolvedValue({
-          adminCredentialUpdatedAt: new Date('2026-07-05T08:00:00.000Z')
+          id: 'user-1',
+          wechatOpenid: 'openid-1',
+          nickname: 'Owner',
+          avatarUrl: null,
+          email: 'owner@example.com',
+          passwordHash: passwordService.hashPassword('secret-pass'),
+          platformRole: PlatformRole.none
+        })
+      },
+      householdMember: {
+        findFirst: jest.fn().mockResolvedValue(null)
+      }
+    } as unknown as PrismaService
+    const service = new AdminAuthService(prisma, {
+      signWebUserToken: jest.fn()
+    } as unknown as JwtTokenService, passwordService)
+
+    await expect(service.loginWithEmail({
+      email: 'owner@example.com',
+      password: 'secret-pass'
+    })).rejects.toBeInstanceOf(ForbiddenException)
+  })
+
+  it('rejects invalid email credentials', async () => {
+    const prisma = {
+      user: {
+        findUnique: jest.fn().mockResolvedValue({
+          id: 'user-1',
+          wechatOpenid: 'openid-1',
+          nickname: 'Owner',
+          avatarUrl: null,
+          email: 'owner@example.com',
+          passwordHash: passwordService.hashPassword('secret-pass'),
+          platformRole: PlatformRole.none
         })
       }
     } as unknown as PrismaService
-    const service = new AdminAuthService(prisma, credentialService, {} as JwtTokenService)
+    const service = new AdminAuthService(prisma, {} as JwtTokenService, passwordService)
 
-    const result = await service.changeCredential('household-1', {
-      currentCredential: '123456',
-      nextCredential: '654321'
-    })
-
-    expect(result).toEqual({
-      updatedAt: '2026-07-05T08:00:00.000Z'
-    })
-    expect(credentialService.verifyCredential).toHaveBeenCalledWith('123456', 'current-hash')
-    expect(prisma.household.update).toHaveBeenCalledWith(expect.objectContaining({
-      where: { id: 'household-1' },
-      data: expect.objectContaining({
-        adminCredentialHash: 'next-hash'
-      })
-    }))
+    await expect(service.loginWithEmail({
+      email: 'owner@example.com',
+      password: 'wrong'
+    })).rejects.toBeInstanceOf(UnauthorizedException)
   })
 
-  it('rejects Web admin credential changes with an invalid current credential', async () => {
-    const service = new AdminAuthService({
-      household: {
+  it('confirms login tickets for household members and rejects users without household', async () => {
+    const prisma = {
+      webLoginTicket: {
         findUnique: jest.fn().mockResolvedValue({
-          id: 'household-1',
-          adminCredentialHash: 'current-hash'
+          id: 'ticket-1',
+          status: WebLoginTicketStatus.pending,
+          expiresAt: new Date(Date.now() + 60_000)
+        }),
+        update: jest.fn().mockResolvedValue({})
+      },
+      user: {
+        findUnique: jest.fn().mockResolvedValue({
+          id: 'user-1',
+          wechatOpenid: 'openid-1',
+          nickname: 'Owner',
+          avatarUrl: null,
+          email: null,
+          platformRole: PlatformRole.none
         })
+      },
+      householdMember: {
+        findFirst: jest.fn()
+          .mockResolvedValueOnce({
+            role: 'owner',
+            household: {
+              id: 'household-1',
+              name: 'Our Home',
+              inviteCode: 'ABC123'
+            }
+          })
+          .mockResolvedValueOnce(null)
       }
-    } as unknown as PrismaService, {
-      verifyCredential: jest.fn().mockReturnValue(false)
-    } as unknown as AdminCredentialService, {} as JwtTokenService)
+    } as unknown as PrismaService
+    const jwtTokenService = {
+      signWebUserToken: jest.fn().mockReturnValue('web-token')
+    } as unknown as JwtTokenService
+    const service = new AdminAuthService(prisma, jwtTokenService, passwordService)
 
-    await expect(service.changeCredential('household-1', {
-      currentCredential: 'wrong',
-      nextCredential: '654321'
-    })).rejects.toBeInstanceOf(UnauthorizedException)
+    await expect(service.confirmLoginTicket('ticket-1', 'user-1')).resolves.toEqual({
+      ticketId: 'ticket-1',
+      status: 'confirmed'
+    })
+
+    await expect(service.confirmLoginTicket('ticket-1', 'user-1')).rejects.toBeInstanceOf(ForbiddenException)
+  })
+
+  it('returns platform overview metrics', async () => {
+    const prisma = {
+      user: {
+        count: jest.fn()
+          .mockResolvedValueOnce(12)
+          .mockResolvedValueOnce(3)
+      },
+      household: {
+        count: jest.fn()
+          .mockResolvedValueOnce(5)
+          .mockResolvedValueOnce(1)
+      },
+      householdMember: {
+        count: jest.fn().mockResolvedValue(8)
+      }
+    } as unknown as PrismaService
+    const service = new AdminAuthService(prisma, {} as JwtTokenService, passwordService)
+
+    await expect(service.getPlatformOverview()).resolves.toEqual({
+      userCount: 12,
+      householdCount: 5,
+      membershipCount: 8,
+      recentUsers: 3,
+      recentHouseholds: 1,
+      windowDays: 7
+    })
   })
 })

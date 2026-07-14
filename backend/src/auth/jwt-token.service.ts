@@ -7,8 +7,9 @@ interface AccessTokenInput {
   openid: string
 }
 
-interface WebAdminTokenInput {
-  householdId: string
+interface WebUserTokenInput {
+  sub: string
+  openid: string
 }
 
 interface AccessTokenPayload extends AccessTokenInput {
@@ -17,13 +18,13 @@ interface AccessTokenPayload extends AccessTokenInput {
   exp: number
 }
 
-interface WebAdminTokenPayload extends WebAdminTokenInput {
-  type: 'web-admin'
+interface WebUserTokenPayload extends WebUserTokenInput {
+  type: 'web-user'
   iat: number
   exp: number
 }
 
-type SignedTokenPayload = AccessTokenPayload | WebAdminTokenPayload
+type SignedTokenPayload = AccessTokenPayload | WebUserTokenPayload
 
 @Injectable()
 export class JwtTokenService {
@@ -39,11 +40,11 @@ export class JwtTokenService {
     return this.sign(payload)
   }
 
-  signWebAdminToken (input: WebAdminTokenInput): string {
+  signWebUserToken (input: WebUserTokenInput): string {
     const now = Math.floor(Date.now() / 1000)
-    const payload: WebAdminTokenPayload = {
+    const payload: WebUserTokenPayload = {
       ...input,
-      type: 'web-admin',
+      type: 'web-user',
       iat: now,
       exp: now + this.getAccessTokenTtlSeconds()
     }
@@ -68,20 +69,21 @@ export class JwtTokenService {
     return payload as AccessTokenPayload
   }
 
-  verifyWebAdminToken (token: string): WebAdminTokenPayload {
+  verifyWebUserToken (token: string): WebUserTokenPayload {
     const payload = this.verify(token)
     const now = Math.floor(Date.now() / 1000)
 
     if (
-      payload.type !== 'web-admin' ||
-      typeof payload.householdId !== 'string' ||
+      payload.type !== 'web-user' ||
+      typeof payload.sub !== 'string' ||
+      typeof payload.openid !== 'string' ||
       typeof payload.exp !== 'number' ||
       payload.exp <= now
     ) {
-      throw new UnauthorizedException('Invalid or expired Web admin token.')
+      throw new UnauthorizedException('登录已失效，请重新登录')
     }
 
-    return payload as WebAdminTokenPayload
+    return payload as WebUserTokenPayload
   }
 
   private sign (payload: SignedTokenPayload): string {

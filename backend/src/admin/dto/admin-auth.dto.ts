@@ -1,37 +1,58 @@
-import { ApiProperty } from '@nestjs/swagger'
-import { IsString, MaxLength, MinLength } from 'class-validator'
+import { ApiProperty, ApiPropertyOptional } from '@nestjs/swagger'
+import { PlatformRole } from '@prisma/client'
+import { IsEmail, IsOptional, IsString, MaxLength, MinLength } from 'class-validator'
 
-export class AdminLoginDto {
+export class AdminEmailLoginDto {
+  @ApiProperty()
+  @IsEmail()
+  @MaxLength(254)
+  email: string
+
   @ApiProperty()
   @IsString()
-  @MinLength(1)
-  @MaxLength(32)
-  inviteCode: string
-
-  @ApiProperty()
-  @IsString()
-  @MinLength(4)
+  @MinLength(6)
   @MaxLength(64)
-  credential: string
+  password: string
 }
 
-export class ChangeAdminCredentialDto {
-  @ApiProperty()
+export class AdminMockLoginDto {
+  @ApiPropertyOptional()
+  @IsOptional()
   @IsString()
-  @MinLength(4)
-  @MaxLength(64)
-  currentCredential: string
+  @MaxLength(128)
+  mockOpenid?: string
 
-  @ApiProperty()
+  @ApiPropertyOptional()
+  @IsOptional()
   @IsString()
-  @MinLength(4)
+  @MaxLength(128)
+  code?: string
+
+  @ApiPropertyOptional()
+  @IsOptional()
+  @IsString()
   @MaxLength(64)
-  nextCredential: string
+  nickname?: string
+
+  @ApiPropertyOptional()
+  @IsOptional()
+  @IsString()
+  @MaxLength(512)
+  avatarUrl?: string
 }
 
-export class AdminCredentialUpdatedResponseDto {
+export class AdminUserDto {
   @ApiProperty()
-  updatedAt: string
+  id: string
+
+  @ApiPropertyOptional({ nullable: true })
+  nickname: string | null
+
+  @ApiPropertyOptional({ nullable: true })
+  avatarUrl: string | null
+
+  @ApiPropertyOptional({ nullable: true })
+  email: string | null
 }
 
 export class AdminHouseholdDto {
@@ -43,12 +64,100 @@ export class AdminHouseholdDto {
 
   @ApiProperty()
   inviteCode: string
+
+  @ApiPropertyOptional()
+  role?: string
 }
 
 export class AdminSessionResponseDto {
   @ApiProperty()
   accessToken: string
 
+  @ApiProperty({ type: AdminUserDto })
+  user: AdminUserDto
+
   @ApiProperty({ type: AdminHouseholdDto })
   household: AdminHouseholdDto
+
+  @ApiProperty({ enum: PlatformRole })
+  platformRole: PlatformRole
+}
+
+export class AdminSessionMeResponseDto {
+  @ApiProperty({ type: AdminUserDto })
+  user: AdminUserDto
+
+  @ApiProperty({ type: AdminHouseholdDto })
+  household: AdminHouseholdDto
+
+  @ApiProperty({ enum: PlatformRole })
+  platformRole: PlatformRole
+}
+
+export class CreateLoginTicketResponseDto {
+  @ApiProperty()
+  ticketId: string
+
+  @ApiProperty()
+  expiresAt: string
+
+  @ApiProperty({ description: 'Payload encoded into the QR code.' })
+  qrPayload: string
+}
+
+export class LoginTicketStatusResponseDto {
+  @ApiProperty()
+  ticketId: string
+
+  @ApiProperty({ enum: ['pending', 'confirmed', 'expired', 'rejected', 'consumed'] })
+  status: 'pending' | 'confirmed' | 'expired' | 'rejected' | 'consumed'
+
+  @ApiPropertyOptional({ nullable: true })
+  rejectReason?: string | null
+
+  @ApiPropertyOptional()
+  accessToken?: string
+
+  @ApiPropertyOptional({ type: AdminUserDto })
+  user?: AdminUserDto
+
+  @ApiPropertyOptional({ type: AdminHouseholdDto })
+  household?: AdminHouseholdDto
+
+  @ApiPropertyOptional({ enum: PlatformRole })
+  platformRole?: PlatformRole
+
+  @ApiProperty()
+  expiresAt: string
+}
+
+export class ConfirmLoginTicketResponseDto {
+  @ApiProperty()
+  ticketId: string
+
+  @ApiProperty({ enum: ['confirmed', 'rejected'] })
+  status: 'confirmed' | 'rejected'
+
+  @ApiPropertyOptional({ nullable: true })
+  rejectReason?: string | null
+}
+
+export class PlatformOverviewResponseDto {
+  @ApiProperty()
+  userCount: number
+
+  @ApiProperty()
+  householdCount: number
+
+  @ApiProperty()
+  membershipCount: number
+
+  @ApiProperty()
+  recentUsers: number
+
+  @ApiProperty()
+  recentHouseholds: number
+
+  @ApiProperty()
+  windowDays: number
 }

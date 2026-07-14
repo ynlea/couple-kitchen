@@ -15,6 +15,14 @@
 
     <view v-else-if="space" class="profile-page">
       <view class="profile-hero" @tap="openProfileEditor">
+        <button
+          class="profile-hero__scan"
+          hover-class="none"
+          :disabled="isScanningWebLogin"
+          @tap.stop="scanWebLogin"
+        >
+          <line-icon name="security-check" size="36rpx" />
+        </button>
         <view class="profile-hero__avatar-wrap">
           <image
             v-if="displayUserAvatarImageSrc"
@@ -169,7 +177,8 @@ import {
   KITCHEN_ROUTE,
   LOGIN_ROUTE,
   OUR_RECORDS_ROUTE,
-  PREFERENCES_ROUTE
+  PREFERENCES_ROUTE,
+  PROFILE_WEB_LOGIN_CONFIRM_ROUTE
 } from '../../constants/navigation'
 import { uploadAvatar } from '../../services/uploads'
 import { useAuthStore } from '../../stores/auth'
@@ -182,12 +191,14 @@ import { getDisplayImageUrl } from '../../utils/image-url'
 import { replaceAppRoute, syncCustomTabBar } from '../../utils/navigation'
 
 const PROFILE_PROMPT_STORAGE_KEY = 'profile.complete-prompt.dismissed'
+const WEB_LOGIN_PREFIX = 'web-login:'
 
 const authStore = useAuthStore()
 const householdSpaceStore = useHouseholdSpaceStore()
 const { getSrc: getVariantAvatarSrc, markFailed: markAvatarImageFailed } = useVariantImage('display')
 const isProfileEditorOpen = ref(false)
 const isSavingProfile = ref(false)
+const isScanningWebLogin = ref(false)
 const profileEditorNickname = ref('')
 const profileEditorAvatarLocalPath = ref<string | null>(null)
 const profileEditorError = ref('')
@@ -448,6 +459,50 @@ function goToKitchen () {
   Taro.navigateTo({ url: KITCHEN_ROUTE })
 }
 
+function normalizeWebLoginTicket (raw: string) {
+  const value = raw.trim()
+  if (!value) return ''
+  if (value.startsWith(WEB_LOGIN_PREFIX)) {
+    return value.slice(WEB_LOGIN_PREFIX.length).trim()
+  }
+  try {
+    if (value.includes('ticket=')) {
+      const query = value.includes('?') ? value.split('?')[1] : value
+      const params = new URLSearchParams(query)
+      const fromQuery = params.get('ticket') || params.get('ticketId') || params.get('scene')
+      if (fromQuery) return normalizeWebLoginTicket(decodeURIComponent(fromQuery))
+    }
+  } catch {
+    // fall through
+  }
+  return value
+}
+
+async function scanWebLogin () {
+  if (isScanningWebLogin.value) return
+  isScanningWebLogin.value = true
+  try {
+    const result = await Taro.scanCode({
+      onlyFromCamera: false,
+      scanType: ['qrCode']
+    })
+    const ticketId = normalizeWebLoginTicket(String(result?.result || ''))
+    if (!ticketId) {
+      Taro.showToast({ title: '未识别到登录码', icon: 'none' })
+      return
+    }
+    await Taro.navigateTo({
+      url: `${PROFILE_WEB_LOGIN_CONFIRM_ROUTE}?ticket=${encodeURIComponent(ticketId)}`
+    })
+  } catch (error) {
+    const message = error instanceof Error ? error.message : String(error || '')
+    if (/cancel|取消/i.test(message)) return
+    Taro.showToast({ title: '扫码失败，请重试', icon: 'none' })
+  } finally {
+    isScanningWebLogin.value = false
+  }
+}
+
 function handleLogout () {
   authStore.logout()
   void replaceAppRoute(LOGIN_ROUTE)
@@ -524,6 +579,33 @@ function handleLogout () {
   opacity: 0.62;
   transform: translateX(-50%);
   pointer-events: none;
+}
+
+.profile-hero__scan {
+  position: absolute;
+  top: 18rpx;
+  left: 18rpx;
+  z-index: 3;
+  display: flex;
+  width: 68rpx;
+  height: 68rpx;
+  margin: 0;
+  padding: 0;
+  align-items: center;
+  justify-content: center;
+  border: 2rpx solid rgba(201, 115, 150, 0.18);
+  border-radius: 50%;
+  background: rgba(255, 248, 244, 0.96);
+  color: var(--primary);
+  box-shadow: 0 4rpx 14rpx rgba(240, 150, 180, 0.16);
+}
+
+.profile-hero__scan::after {
+  border: 0;
+}
+
+.profile-hero__scan[disabled] {
+  opacity: 0.6;
 }
 
 .profile-hero__avatar-wrap {

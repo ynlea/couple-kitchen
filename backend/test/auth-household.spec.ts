@@ -471,8 +471,7 @@ describe('HouseholdsService', () => {
         id: 'household-1',
         name: 'Our Home',
         role: HouseholdRole.owner,
-        inviteCode: 'ABC123',
-        hasAdminCredential: false
+        inviteCode: 'ABC123'
       },
       members: [
         expect.objectContaining({

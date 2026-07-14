@@ -22,12 +22,30 @@ PORT=3000
 JWT_SECRET=<long-random-secret>
 JWT_ACCESS_TOKEN_TTL_SECONDS=604800
 AUTH_MOCK_LOGIN_ENABLED=false
+# Optional: only if you must bootstrap platform admins without DB update.
+# Prefer setting users.platform_role=admin in the database for production.
+PLATFORM_ADMIN_USER_IDS=
+PLATFORM_ADMIN_OPENIDS=
+
 WECHAT_APP_ID=<wechat-mini-program-app-id>
 WECHAT_APP_SECRET=<wechat-mini-program-app-secret>
 WECHAT_ANNIVERSARY_TEMPLATE_ID=<anniversary-subscription-template-id>
+WECHAT_HEALTH_CYCLE_TEMPLATE_ID=<health-cycle-template-id>
+WECHAT_MEDICINE_RESTOCK_TEMPLATE_ID=<medicine-restock-template-id>
+WECHAT_COUPLE_NOTE_TEMPLATE_ID=<couple-note-template-id>
 WECHAT_WORK_TASK_TEMPLATE_ID=replace-with-work-task-template-id
 OPEN_API_KEY_ENCRYPTION_KEY=<32-byte-base64url-key>
 WECHAT_MINIPROGRAM_STATE=formal
+
+# Tencent Cloud SES — Web 邮箱绑定/注册/改密验证码（密钥勿入库）
+TENCENT_SES_SECRET_ID=<tencent-cam-secret-id>
+TENCENT_SES_SECRET_KEY=<tencent-cam-secret-key>
+TENCENT_SES_REGION=ap-hongkong
+TENCENT_SES_FROM_EMAIL=noreply@mail.your-domain.example
+TENCENT_SES_FROM_NAME=月牙的厨房日记
+TENCENT_SES_TEMPLATE_BIND_EMAIL=replace-with-bind-template-id
+TENCENT_SES_TEMPLATE_REGISTER=replace-with-register-template-id
+TENCENT_SES_TEMPLATE_RESET_PASSWORD=replace-with-reset-template-id
 
 S3_ENDPOINT=<s3-compatible-endpoint>
 S3_REGION=<region>
@@ -38,7 +56,8 @@ S3_SECRET_ACCESS_KEY=<secret-key>
 S3_SKIP_BUCKET_POLICY=true
 PUBLIC_ASSETS_BASE_URL=https://<assets-domain-or-bucket-public-base>
 
-CORS_ORIGINS=https://<mini-program-web-origin-if-any>
+# Include admin-web origin so browser login works
+CORS_ORIGINS=https://admin.<your-domain>,https://<mini-program-web-origin-if-any>
 ```
 
 Production checks:
@@ -49,11 +68,25 @@ Production checks:
 - `WECHAT_ANNIVERSARY_TEMPLATE_ID` matches the approved mini-program template.
 - `WECHAT_WORK_TASK_TEMPLATE_ID` matches the approved work-task template.
 - `OPEN_API_KEY_ENCRYPTION_KEY` is a 32-byte base64url value and differs from `JWT_SECRET` / `OPEN_API_KEY_PEPPER`.
+- `TENCENT_SES_SECRET_ID` / `TENCENT_SES_SECRET_KEY` are set if bind-email / reset-password must send mail.
+- `TENCENT_SES_FROM_EMAIL` is verified in Tencent SES for region `ap-hongkong`.
+- Template IDs match the SES console (bind <ses-bind-template-id> / register <ses-register-template-id> / reset <ses-reset-template-id>).
+- `CORS_ORIGINS` includes the production admin-web HTTPS origin.
 - `PUBLIC_ASSETS_BASE_URL` can serve uploaded review photos over HTTPS.
 - `PUBLIC_ASSETS_BASE_URL` points to the immutable object-key root; the client
   uses the same root through `TARO_APP_ASSET_BASE_URL` when assets are served
   directly instead of through the API fallback.
 - `S3_EXPORT_BUCKET` is a separate private bucket without anonymous read policy.
+
+Docker Compose / deploy script notes:
+
+- Compose `backend-api` uses `env_file: ./backend/.env`, then overrides
+  `DATABASE_URL` / `S3_ENDPOINT` / `REDIS_URL` for in-network hosts.
+- `scripts/deploy-backend.sh` also injects the same file via `--env-file backend/.env`.
+- Put SES and auth secrets only in server `backend/.env` (or your secret store that
+  materializes that file). Do not bake them into the image.
+- After pulling this auth refactor, run `prisma migrate deploy` before restarting
+  the API container so email/platform/ticket tables exist.
 
 ## 3. Database And Migrations
 

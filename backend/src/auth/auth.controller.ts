@@ -2,8 +2,17 @@ import { Body, Controller, Get, Patch, Post, UseGuards } from '@nestjs/common'
 import { ApiBearerAuth, ApiOkResponse, ApiTags } from '@nestjs/swagger'
 import { CurrentUser } from './decorators/current-user.decorator'
 import { AuthSessionResponseDto, SessionSummaryDto } from './dto/auth-session-response.dto'
+import {
+  BindEmailResponseDto,
+  ConfirmBindEmailDto,
+  EmailCodeSentResponseDto,
+  RegisterEmailDto,
+  ResetPasswordDto,
+  SendEmailCodeDto
+} from './dto/email-account.dto'
 import { UpdateProfileDto } from './dto/update-profile.dto'
 import { WechatLoginDto } from './dto/wechat-login.dto'
+import { EmailAccountService } from './email-account.service'
 import { JwtAuthGuard } from './guards/jwt-auth.guard'
 import { AuthService } from './auth.service'
 import { CurrentSessionService } from './current-session.service'
@@ -14,7 +23,8 @@ import { AuthenticatedUser } from './types/authenticated-user'
 export class AuthController {
   constructor (
     private readonly authService: AuthService,
-    private readonly currentSessionService: CurrentSessionService
+    private readonly currentSessionService: CurrentSessionService,
+    private readonly emailAccountService: EmailAccountService
   ) {}
 
   @Post('wechat-login')
@@ -49,5 +59,67 @@ export class AuthController {
     @Body() dto: UpdateProfileDto
   ): Promise<SessionSummaryDto> {
     return this.authService.updateProfile(user.id, dto)
+  }
+
+  @Post('email/bind/send-code')
+  @UseGuards(JwtAuthGuard)
+  @ApiBearerAuth()
+  @ApiOkResponse({
+    description: 'Send a bind-email verification code to the target address.',
+    type: EmailCodeSentResponseDto
+  })
+  sendBindEmailCode (
+    @CurrentUser() user: AuthenticatedUser,
+    @Body() dto: SendEmailCodeDto
+  ): Promise<EmailCodeSentResponseDto> {
+    return this.emailAccountService.sendBindEmailCode(user.id, dto.email)
+  }
+
+  @Post('email/bind/confirm')
+  @UseGuards(JwtAuthGuard)
+  @ApiBearerAuth()
+  @ApiOkResponse({
+    description: 'Confirm bind-email code and set password.',
+    type: BindEmailResponseDto
+  })
+  confirmBindEmail (
+    @CurrentUser() user: AuthenticatedUser,
+    @Body() dto: ConfirmBindEmailDto
+  ): Promise<BindEmailResponseDto> {
+    return this.emailAccountService.confirmBindEmail(user.id, dto.email, dto.code, dto.password)
+  }
+
+  @Post('email/reset-password/send-code')
+  @ApiOkResponse({
+    description: 'Send a reset-password verification code.',
+    type: EmailCodeSentResponseDto
+  })
+  sendResetPasswordCode (@Body() dto: SendEmailCodeDto): Promise<EmailCodeSentResponseDto> {
+    return this.emailAccountService.sendResetPasswordCode(dto.email)
+  }
+
+  @Post('email/reset-password/confirm')
+  @ApiOkResponse({
+    description: 'Confirm reset-password code and update password.'
+  })
+  resetPassword (@Body() dto: ResetPasswordDto): Promise<{ updated: true }> {
+    return this.emailAccountService.resetPassword(dto.email, dto.code, dto.password)
+  }
+
+  @Post('email/register/send-code')
+  @ApiOkResponse({
+    description: 'Send a register verification code.',
+    type: EmailCodeSentResponseDto
+  })
+  sendRegisterCode (@Body() dto: SendEmailCodeDto): Promise<EmailCodeSentResponseDto> {
+    return this.emailAccountService.sendRegisterCode(dto.email)
+  }
+
+  @Post('email/register/confirm')
+  @ApiOkResponse({
+    description: 'Confirm register code and create an email-backed account.'
+  })
+  registerWithEmail (@Body() dto: RegisterEmailDto): Promise<{ userId: string }> {
+    return this.emailAccountService.registerWithEmail(dto.email, dto.code, dto.password)
   }
 }

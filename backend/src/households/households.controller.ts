@@ -1,4 +1,4 @@
-import { Body, Controller, Delete, Get, Post, Put, UseGuards } from '@nestjs/common'
+import { Body, Controller, Delete, Get, Post, UseGuards } from '@nestjs/common'
 import { ApiBearerAuth, ApiCreatedResponse, ApiOkResponse, ApiTags } from '@nestjs/swagger'
 import { CurrentUser } from '../auth/decorators/current-user.decorator'
 import { HouseholdSummaryDto } from '../auth/dto/auth-session-response.dto'
@@ -10,10 +10,6 @@ import {
   HouseholdSpaceSummaryResponseDto
 } from './dto/household-space-response.dto'
 import { JoinHouseholdDto } from './dto/join-household.dto'
-import {
-  AdminCredentialResponseDto,
-  SetAdminCredentialDto
-} from './dto/set-admin-credential.dto'
 import { HouseholdsService } from './households.service'
 
 @ApiTags('households')
@@ -91,17 +87,5 @@ export class HouseholdsController {
   })
   refreshInviteCode (@CurrentUser() user: AuthenticatedUser): Promise<HouseholdSummaryDto> {
     return this.householdsService.refreshInviteCode(user.id)
-  }
-
-  @Put('current/admin-credential')
-  @ApiOkResponse({
-    description: 'Set or reset the current household Web admin credential. Owner only.',
-    type: AdminCredentialResponseDto
-  })
-  setAdminCredential (
-    @CurrentUser() user: AuthenticatedUser,
-    @Body() dto: SetAdminCredentialDto
-  ): Promise<AdminCredentialResponseDto> {
-    return this.householdsService.setAdminCredential(user.id, dto.credential)
   }
 }

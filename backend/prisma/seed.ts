@@ -1,4 +1,4 @@
-import { HouseholdRole, PrismaClient } from '@prisma/client'
+import { HouseholdRole, PlatformRole, PrismaClient } from '@prisma/client'
 import { DEFAULT_MENU_CATEGORIES } from '../src/menu/default-menu'
 
 const prisma = new PrismaClient()
@@ -6,11 +6,15 @@ const prisma = new PrismaClient()
 const demoUsers = [
   {
     wechatOpenid: 'local-demo-user-one',
-    nickname: 'Demo One'
+    nickname: 'Demo One',
+    // Promote first demo user so local admin-web platform overview is easy to verify.
+    // Production grants should update users.platform_role directly.
+    platformRole: PlatformRole.admin
   },
   {
     wechatOpenid: 'local-demo-user-two',
-    nickname: 'Demo Two'
+    nickname: 'Demo Two',
+    platformRole: PlatformRole.none
   }
 ]
 
@@ -89,9 +93,14 @@ async function upsertDemoUsers () {
       wechatOpenid: user.wechatOpenid
     },
     update: {
-      nickname: user.nickname
+      nickname: user.nickname,
+      platformRole: user.platformRole
     },
-    create: user
+    create: {
+      wechatOpenid: user.wechatOpenid,
+      nickname: user.nickname,
+      platformRole: user.platformRole
+    }
   })))
 }
 
