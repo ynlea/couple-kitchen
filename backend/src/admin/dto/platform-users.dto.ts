@@ -1,7 +1,16 @@
 import { ApiProperty, ApiPropertyOptional } from '@nestjs/swagger'
 import { PlatformRole } from '@prisma/client'
 import { Type } from 'class-transformer'
-import { IsBoolean, IsEnum, IsInt, IsOptional, IsString, Max, Min } from 'class-validator'
+import {
+  IsBoolean,
+  IsEmail,
+  IsEnum,
+  IsInt,
+  IsOptional,
+  IsString,
+  Max,
+  Min
+} from 'class-validator'
 
 export class PlatformUsersQueryDto {
   @ApiPropertyOptional({ description: 'Search by nickname or email' })
@@ -94,6 +103,26 @@ export class SetPlatformRoleResponseDto {
 }
 
 export class SetPlatformWebLoginResponseDto {
+  @ApiProperty({ type: PlatformUserItemDto })
+  user: PlatformUserItemDto
+}
+
+export class UnbindEmailDto {
+  @ApiProperty({ description: 'Must exactly match the target user email (case-insensitive)' })
+  @IsEmail()
+  @IsString()
+  confirmEmail!: string
+}
+
+export class TriggerPasswordResetResponseDto {
+  @ApiProperty({ example: true })
+  ok: true
+
+  @ApiPropertyOptional({ description: 'Verification code TTL in seconds' })
+  expiresInSeconds?: number
+}
+
+export class ForceUnbindEmailResponseDto {
   @ApiProperty({ type: PlatformUserItemDto })
   user: PlatformUserItemDto
 }

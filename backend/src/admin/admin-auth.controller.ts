@@ -28,12 +28,15 @@ import {
   PlatformAuditQueryDto
 } from './dto/platform-audit.dto'
 import {
+  ForceUnbindEmailResponseDto,
   PlatformUsersListResponseDto,
   PlatformUsersQueryDto,
   SetPlatformRoleDto,
   SetPlatformRoleResponseDto,
   SetPlatformWebLoginDto,
-  SetPlatformWebLoginResponseDto
+  SetPlatformWebLoginResponseDto,
+  TriggerPasswordResetResponseDto,
+  UnbindEmailDto
 } from './dto/platform-users.dto'
 import { PlatformAuditService } from './platform-audit.service'
 import { PlatformHouseholdsService } from './platform-households.service'
@@ -178,6 +181,51 @@ export class AdminPlatformController {
       ip,
       userAgent
     })
+  }
+
+  @Post('users/:userId/password-reset')
+  @ApiOkResponse({
+    description: 'Trigger a password-reset email for the target user. Never returns codes.',
+    type: TriggerPasswordResetResponseDto
+  })
+  triggerPasswordReset (
+    @CurrentAdmin() admin: AuthenticatedAdmin,
+    @Param('userId') userId: string,
+    @Headers('x-forwarded-for') forwardedFor?: string,
+    @Headers('user-agent') userAgent?: string
+  ): Promise<TriggerPasswordResetResponseDto> {
+    const ip = typeof forwardedFor === 'string'
+      ? forwardedFor.split(',')[0]?.trim()
+      : undefined
+
+    return this.platformUsersService.triggerPasswordReset(admin.id, userId, {
+      ip,
+      userAgent
+    })
+  }
+
+  @Post('users/:userId/unbind-email')
+  @ApiOkResponse({
+    description: 'Force unbind email and clear password after confirmEmail matches.',
+    type: ForceUnbindEmailResponseDto
+  })
+  forceUnbindEmail (
+    @CurrentAdmin() admin: AuthenticatedAdmin,
+    @Param('userId') userId: string,
+    @Body() dto: UnbindEmailDto,
+    @Headers('x-forwarded-for') forwardedFor?: string,
+    @Headers('user-agent') userAgent?: string
+  ): Promise<ForceUnbindEmailResponseDto> {
+    const ip = typeof forwardedFor === 'string'
+      ? forwardedFor.split(',')[0]?.trim()
+      : undefined
+
+    return this.platformUsersService.forceUnbindEmail(
+      admin.id,
+      userId,
+      dto.confirmEmail,
+      { ip, userAgent }
+    )
   }
 
   @Get('households')

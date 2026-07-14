@@ -5,19 +5,24 @@ import {
   NotFoundException
 } from '@nestjs/common'
 import { PlatformRole, Prisma } from '@prisma/client'
+import { EmailAccountService } from '../auth/email-account.service'
 import { PrismaService } from '../prisma/prisma.service'
 import {
+  ForceUnbindEmailResponseDto,
   PlatformUserItemDto,
   PlatformUsersListResponseDto,
   PlatformUsersQueryDto,
   SetPlatformRoleResponseDto,
-  SetPlatformWebLoginResponseDto
+  SetPlatformWebLoginResponseDto,
+  TriggerPasswordResetResponseDto
 } from './dto/platform-users.dto'
 
 const AUDIT_GRANT = 'grant_platform_admin'
 const AUDIT_REVOKE = 'revoke_platform_admin'
 const AUDIT_DISABLE_WEB_LOGIN = 'disable_web_login'
 const AUDIT_ENABLE_WEB_LOGIN = 'enable_web_login'
+const AUDIT_TRIGGER_PASSWORD_RESET = 'trigger_password_reset'
+const AUDIT_FORCE_UNBIND_EMAIL = 'force_unbind_email'
 
 const userItemSelect = {
   id: true,
@@ -53,7 +58,10 @@ type UserItemRecord = {
 
 @Injectable()
 export class PlatformUsersService {
-  constructor (private readonly prisma: PrismaService) {}
+  constructor (
+    private readonly prisma: PrismaService,
+    private readonly emailAccountService: EmailAccountService
+  ) {}
 
   async listUsers (query: PlatformUsersQueryDto): Promise<PlatformUsersListResponseDto> {
     const page = query.page ?? 1
@@ -186,6 +194,106 @@ export class PlatformUsersService {
           action,
           fromValue,
           toValue,
+          ip: meta?.ip,
+          userAgent: meta?.userAgent
+        }
+      })
+
+      return user
+    })
+
+    return { user: this.toItem(updated) }
+  }
+
+  async triggerPasswordReset (
+    actorUserId: string,
+    targetUserId: string,
+    meta?: { ip?: string; userAgent?: string }
+  ): Promise<TriggerPasswordResetResponseDto> {
+    if (actorUserId === targetUserId) {
+      throw new ForbiddenException('不能对自己触发密码重置')
+    }
+
+    const target = await this.prisma.user.findUnique({
+      where: { id: targetUserId },
+      select: userItemSelect
+    })
+
+    if (!target) {
+      throw new NotFoundException('用户不存在')
+    }
+
+    if (!target.email) {
+      throw new BadRequestException('该用户未绑定邮箱，无法发送重置邮件')
+    }
+
+    const result = await this.emailAccountService.sendResetPasswordCode(target.email)
+
+    await this.prisma.platformAdminAuditLog.create({
+      data: {
+        actorUserId,
+        targetUserId,
+        action: AUDIT_TRIGGER_PASSWORD_RESET,
+        fromValue: target.email,
+        toValue: target.email,
+        ip: meta?.ip,
+        userAgent: meta?.userAgent
+      }
+    })
+
+    return {
+      ok: true,
+      expiresInSeconds: result.expiresInSeconds
+    }
+  }
+
+  async forceUnbindEmail (
+    actorUserId: string,
+    targetUserId: string,
+    confirmEmail: string,
+    meta?: { ip?: string; userAgent?: string }
+  ): Promise<ForceUnbindEmailResponseDto> {
+    if (actorUserId === targetUserId) {
+      throw new ForbiddenException('不能对自己强制解绑邮箱')
+    }
+
+    const target = await this.prisma.user.findUnique({
+      where: { id: targetUserId },
+      select: userItemSelect
+    })
+
+    if (!target) {
+      throw new NotFoundException('用户不存在')
+    }
+
+    if (!target.email) {
+      throw new BadRequestException('该用户未绑定邮箱')
+    }
+
+    const normalizedConfirm = confirmEmail.trim().toLowerCase()
+    const normalizedTarget = target.email.trim().toLowerCase()
+    if (!normalizedConfirm || normalizedConfirm !== normalizedTarget) {
+      throw new BadRequestException('确认邮箱与目标邮箱不一致')
+    }
+
+    const updated = await this.prisma.$transaction(async (tx) => {
+      const user = await tx.user.update({
+        where: { id: targetUserId },
+        data: {
+          email: null,
+          emailVerifiedAt: null,
+          passwordHash: null
+        },
+        select: userItemSelect
+      })
+
+      await tx.platformAdminAuditLog.create({
+        data: {
+          actorUserId,
+          targetUserId,
+          action: AUDIT_FORCE_UNBIND_EMAIL,
+          fromValue: target.email,
+          toValue: null,
           ip: meta?.ip,
           userAgent: meta?.userAgent
         }
