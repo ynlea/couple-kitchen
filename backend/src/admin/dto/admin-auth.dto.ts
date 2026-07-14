@@ -158,6 +158,18 @@ export class PlatformOverviewResponseDto {
   @ApiProperty()
   recentHouseholds: number
 
+  @ApiProperty({ description: 'Users with a bound email address' })
+  boundEmailUserCount: number
+
+  @ApiProperty({ description: 'Users with platform_role=admin in DB (env whitelist excluded)' })
+  dbAdminCount: number
+
+  @ApiProperty({ description: 'Orders created within the recent window' })
+  recentOrderCount: number
+
+  @ApiProperty({ description: 'Distinct households with orders in the recent window' })
+  recentActiveHouseholdCount: number
+
   @ApiProperty()
   windowDays: number
 }

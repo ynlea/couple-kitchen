@@ -173,6 +173,8 @@ describe('Web user authentication', () => {
         count: jest.fn()
           .mockResolvedValueOnce(12)
           .mockResolvedValueOnce(3)
+          .mockResolvedValueOnce(4)
+          .mockResolvedValueOnce(2)
       },
       household: {
         count: jest.fn()
@@ -181,6 +183,14 @@ describe('Web user authentication', () => {
       },
       householdMember: {
         count: jest.fn().mockResolvedValue(8)
+      },
+      order: {
+        count: jest.fn().mockResolvedValue(9),
+        groupBy: jest.fn().mockResolvedValue([
+          { householdId: 'hh-1' },
+          { householdId: 'hh-2' },
+          { householdId: 'hh-3' }
+        ])
       }
     } as unknown as PrismaService
     const service = new AdminAuthService(prisma, {} as JwtTokenService, passwordService)
@@ -191,6 +201,10 @@ describe('Web user authentication', () => {
       membershipCount: 8,
       recentUsers: 3,
       recentHouseholds: 1,
+      boundEmailUserCount: 4,
+      dbAdminCount: 2,
+      recentOrderCount: 9,
+      recentActiveHouseholdCount: 3,
       windowDays: 7
     })
   })

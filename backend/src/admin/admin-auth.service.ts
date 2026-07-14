@@ -300,12 +300,29 @@ export class AdminAuthService {
 
   async getPlatformOverview (): Promise<PlatformOverviewResponseDto> {
     const since = new Date(Date.now() - RECENT_WINDOW_DAYS * 24 * 60 * 60 * 1000)
-    const [userCount, householdCount, membershipCount, recentUsers, recentHouseholds] = await Promise.all([
+    const [
+      userCount,
+      householdCount,
+      membershipCount,
+      recentUsers,
+      recentHouseholds,
+      boundEmailUserCount,
+      dbAdminCount,
+      recentOrderCount,
+      recentActiveHouseholdGroups
+    ] = await Promise.all([
       this.prisma.user.count(),
       this.prisma.household.count(),
       this.prisma.householdMember.count(),
       this.prisma.user.count({ where: { createdAt: { gte: since } } }),
-      this.prisma.household.count({ where: { createdAt: { gte: since } } })
+      this.prisma.household.count({ where: { createdAt: { gte: since } } }),
+      this.prisma.user.count({ where: { email: { not: null } } }),
+      this.prisma.user.count({ where: { platformRole: PlatformRole.admin } }),
+      this.prisma.order.count({ where: { createdAt: { gte: since } } }),
+      this.prisma.order.groupBy({
+        by: ['householdId'],
+        where: { createdAt: { gte: since } }
+      })
     ])
 
     return {
@@ -314,6 +331,10 @@ export class AdminAuthService {
       membershipCount,
       recentUsers,
       recentHouseholds,
+      boundEmailUserCount,
+      dbAdminCount,
+      recentOrderCount,
+      recentActiveHouseholdCount: recentActiveHouseholdGroups.length,
       windowDays: RECENT_WINDOW_DAYS
     }
   }
