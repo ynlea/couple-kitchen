@@ -19,6 +19,7 @@ describe('PlatformUsersService', () => {
   it('lists users with effective role and pagination', async () => {
     process.env.PLATFORM_ADMIN_USER_IDS = 'user-whitelist'
     const createdAt = new Date('2026-07-01T00:00:00.000Z')
+    const disabledAt = new Date('2026-07-10T00:00:00.000Z')
     const prisma = {
       user: {
         count: jest.fn().mockResolvedValue(2),
@@ -29,6 +30,7 @@ describe('PlatformUsersService', () => {
             nickname: 'Admin',
             email: 'admin@example.com',
             platformRole: PlatformRole.admin,
+            webLoginDisabledAt: null,
             createdAt,
             memberships: [{ household: { id: 'hh-1', name: 'Home A' } }]
           },
@@ -38,6 +40,7 @@ describe('PlatformUsersService', () => {
             nickname: 'Whitelist',
             email: null,
             platformRole: PlatformRole.none,
+            webLoginDisabledAt: disabledAt,
             createdAt,
             memberships: []
           }
@@ -59,6 +62,7 @@ describe('PlatformUsersService', () => {
       platformRole: PlatformRole.admin,
       effectivePlatformRole: PlatformRole.admin,
       revocable: true,
+      webLoginDisabledAt: null,
       household: { id: 'hh-1', name: 'Home A' }
     })
     expect(result.items[1]).toMatchObject({
@@ -66,6 +70,7 @@ describe('PlatformUsersService', () => {
       platformRole: PlatformRole.none,
       effectivePlatformRole: PlatformRole.admin,
       revocable: false,
+      webLoginDisabledAt: disabledAt.toISOString(),
       household: null
     })
   })
@@ -78,6 +83,7 @@ describe('PlatformUsersService', () => {
       nickname: 'Target',
       email: 'target@example.com',
       platformRole: PlatformRole.admin,
+      webLoginDisabledAt: null,
       createdAt,
       memberships: []
     }
@@ -97,6 +103,7 @@ describe('PlatformUsersService', () => {
           nickname: 'Target',
           email: 'target@example.com',
           platformRole: PlatformRole.none,
+          webLoginDisabledAt: null,
           createdAt,
           memberships: []
         })
@@ -137,6 +144,7 @@ describe('PlatformUsersService', () => {
       nickname: 'Target',
       email: 'target@example.com',
       platformRole: PlatformRole.none,
+      webLoginDisabledAt: null,
       createdAt,
       memberships: []
     }
@@ -156,6 +164,7 @@ describe('PlatformUsersService', () => {
           nickname: 'Target',
           email: 'target@example.com',
           platformRole: PlatformRole.admin,
+          webLoginDisabledAt: null,
           createdAt,
           memberships: []
         })
@@ -214,6 +223,7 @@ describe('PlatformUsersService', () => {
           nickname: 'Target',
           email: null,
           platformRole: PlatformRole.admin,
+          webLoginDisabledAt: null,
           createdAt,
           memberships: []
         })
@@ -224,6 +234,163 @@ describe('PlatformUsersService', () => {
 
     const result = await service.setPlatformRole('actor-1', 'user-2', PlatformRole.admin)
     expect(result.user.platformRole).toBe(PlatformRole.admin)
+    expect(prisma.$transaction).not.toHaveBeenCalled()
+  })
+
+  it('disables web login and writes audit log', async () => {
+    const createdAt = new Date('2026-07-01T00:00:00.000Z')
+    const disabledAt = new Date('2026-07-14T12:00:00.000Z')
+    const updatedUser = {
+      id: 'user-2',
+      wechatOpenid: 'openid-2',
+      nickname: 'Target',
+      email: 'target@example.com',
+      platformRole: PlatformRole.none,
+      webLoginDisabledAt: disabledAt,
+      createdAt,
+      memberships: []
+    }
+    const tx = {
+      user: {
+        update: jest.fn().mockResolvedValue(updatedUser)
+      },
+      platformAdminAuditLog: {
+        create: jest.fn().mockResolvedValue({ id: 'audit-web-1' })
+      }
+    }
+    const prisma = {
+      user: {
+        findUnique: jest.fn().mockResolvedValue({
+          id: 'user-2',
+          wechatOpenid: 'openid-2',
+          nickname: 'Target',
+          email: 'target@example.com',
+          platformRole: PlatformRole.none,
+          webLoginDisabledAt: null,
+          createdAt,
+          memberships: []
+        })
+      },
+      $transaction: jest.fn(async (fn: (client: typeof tx) => Promise<unknown>) => fn(tx))
+    } as unknown as PrismaService
+
+    const service = new PlatformUsersService(prisma)
+    const result = await service.setWebLogin('actor-1', 'user-2', true, {
+      ip: '127.0.0.1',
+      userAgent: 'jest'
+    })
+
+    expect(tx.user.update).toHaveBeenCalledWith({
+      where: { id: 'user-2' },
+      data: { webLoginDisabledAt: expect.any(Date) },
+      select: expect.any(Object)
+    })
+    expect(tx.platformAdminAuditLog.create).toHaveBeenCalledWith({
+      data: {
+        actorUserId: 'actor-1',
+        targetUserId: 'user-2',
+        action: 'disable_web_login',
+        fromValue: 'enabled',
+        toValue: 'disabled',
+        ip: '127.0.0.1',
+        userAgent: 'jest'
+      }
+    })
+    expect(result.user.webLoginDisabledAt).toBe(disabledAt.toISOString())
+  })
+
+  it('enables web login and writes audit log', async () => {
+    const createdAt = new Date('2026-07-01T00:00:00.000Z')
+    const disabledAt = new Date('2026-07-14T12:00:00.000Z')
+    const updatedUser = {
+      id: 'user-2',
+      wechatOpenid: 'openid-2',
+      nickname: 'Target',
+      email: 'target@example.com',
+      platformRole: PlatformRole.none,
+      webLoginDisabledAt: null,
+      createdAt,
+      memberships: []
+    }
+    const tx = {
+      user: {
+        update: jest.fn().mockResolvedValue(updatedUser)
+      },
+      platformAdminAuditLog: {
+        create: jest.fn().mockResolvedValue({ id: 'audit-web-2' })
+      }
+    }
+    const prisma = {
+      user: {
+        findUnique: jest.fn().mockResolvedValue({
+          id: 'user-2',
+          wechatOpenid: 'openid-2',
+          nickname: 'Target',
+          email: 'target@example.com',
+          platformRole: PlatformRole.none,
+          webLoginDisabledAt: disabledAt,
+          createdAt,
+          memberships: []
+        })
+      },
+      $transaction: jest.fn(async (fn: (client: typeof tx) => Promise<unknown>) => fn(tx))
+    } as unknown as PrismaService
+
+    const service = new PlatformUsersService(prisma)
+    const result = await service.setWebLogin('actor-1', 'user-2', false)
+
+    expect(tx.user.update).toHaveBeenCalledWith({
+      where: { id: 'user-2' },
+      data: { webLoginDisabledAt: null },
+      select: expect.any(Object)
+    })
+    expect(tx.platformAdminAuditLog.create).toHaveBeenCalledWith({
+      data: expect.objectContaining({
+        action: 'enable_web_login',
+        fromValue: 'disabled',
+        toValue: 'enabled'
+      })
+    })
+    expect(result.user.webLoginDisabledAt).toBeNull()
+  })
+
+  it('blocks self web login disable', async () => {
+    const prisma = {
+      user: {
+        findUnique: jest.fn()
+      },
+      $transaction: jest.fn()
+    } as unknown as PrismaService
+    const service = new PlatformUsersService(prisma)
+
+    await expect(
+      service.setWebLogin('user-1', 'user-1', true)
+    ).rejects.toBeInstanceOf(ForbiddenException)
+    expect(prisma.user.findUnique).not.toHaveBeenCalled()
+  })
+
+  it('is a no-op when web login state is already set', async () => {
+    const createdAt = new Date('2026-07-01T00:00:00.000Z')
+    const disabledAt = new Date('2026-07-14T12:00:00.000Z')
+    const prisma = {
+      user: {
+        findUnique: jest.fn().mockResolvedValue({
+          id: 'user-2',
+          wechatOpenid: 'openid-2',
+          nickname: 'Target',
+          email: null,
+          platformRole: PlatformRole.none,
+          webLoginDisabledAt: disabledAt,
+          createdAt,
+          memberships: []
+        })
+      },
+      $transaction: jest.fn()
+    } as unknown as PrismaService
+    const service = new PlatformUsersService(prisma)
+
+    const result = await service.setWebLogin('actor-1', 'user-2', true)
+    expect(result.user.webLoginDisabledAt).toBe(disabledAt.toISOString())
     expect(prisma.$transaction).not.toHaveBeenCalled()
   })
 })

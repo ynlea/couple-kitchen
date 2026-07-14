@@ -27,7 +27,9 @@ import {
   PlatformUsersListResponseDto,
   PlatformUsersQueryDto,
   SetPlatformRoleDto,
-  SetPlatformRoleResponseDto
+  SetPlatformRoleResponseDto,
+  SetPlatformWebLoginDto,
+  SetPlatformWebLoginResponseDto
 } from './dto/platform-users.dto'
 import { PlatformHouseholdsService } from './platform-households.service'
 import { PlatformUsersService } from './platform-users.service'
@@ -145,6 +147,28 @@ export class AdminPlatformController {
       : undefined
 
     return this.platformUsersService.setPlatformRole(admin.id, userId, dto.role, {
+      ip,
+      userAgent
+    })
+  }
+
+  @Post('users/:userId/web-login')
+  @ApiOkResponse({
+    description: 'Disable or enable Web login for a user.',
+    type: SetPlatformWebLoginResponseDto
+  })
+  setWebLogin (
+    @CurrentAdmin() admin: AuthenticatedAdmin,
+    @Param('userId') userId: string,
+    @Body() dto: SetPlatformWebLoginDto,
+    @Headers('x-forwarded-for') forwardedFor?: string,
+    @Headers('user-agent') userAgent?: string
+  ): Promise<SetPlatformWebLoginResponseDto> {
+    const ip = typeof forwardedFor === 'string'
+      ? forwardedFor.split(',')[0]?.trim()
+      : undefined
+
+    return this.platformUsersService.setWebLogin(admin.id, userId, dto.disabled, {
       ip,
       userAgent
     })

@@ -1,7 +1,7 @@
 import { ApiProperty, ApiPropertyOptional } from '@nestjs/swagger'
 import { PlatformRole } from '@prisma/client'
 import { Type } from 'class-transformer'
-import { IsEnum, IsInt, IsOptional, IsString, Max, Min } from 'class-validator'
+import { IsBoolean, IsEnum, IsInt, IsOptional, IsString, Max, Min } from 'class-validator'
 
 export class PlatformUsersQueryDto {
   @ApiPropertyOptional({ description: 'Search by nickname or email' })
@@ -29,6 +29,12 @@ export class SetPlatformRoleDto {
   @ApiProperty({ enum: PlatformRole })
   @IsEnum(PlatformRole)
   role!: PlatformRole
+}
+
+export class SetPlatformWebLoginDto {
+  @ApiProperty({ description: 'Whether Web login should be disabled' })
+  @IsBoolean()
+  disabled!: boolean
 }
 
 export class PlatformUserHouseholdDto {
@@ -61,6 +67,9 @@ export class PlatformUserItemDto {
   @ApiPropertyOptional({ type: PlatformUserHouseholdDto, nullable: true })
   household: PlatformUserHouseholdDto | null
 
+  @ApiProperty({ nullable: true, description: 'ISO timestamp when Web login was disabled' })
+  webLoginDisabledAt: string | null
+
   @ApiProperty()
   createdAt: string
 }
@@ -80,6 +89,11 @@ export class PlatformUsersListResponseDto {
 }
 
 export class SetPlatformRoleResponseDto {
+  @ApiProperty({ type: PlatformUserItemDto })
+  user: PlatformUserItemDto
+}
+
+export class SetPlatformWebLoginResponseDto {
   @ApiProperty({ type: PlatformUserItemDto })
   user: PlatformUserItemDto
 }

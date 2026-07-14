@@ -10,11 +10,46 @@ import {
   PlatformUserItemDto,
   PlatformUsersListResponseDto,
   PlatformUsersQueryDto,
-  SetPlatformRoleResponseDto
+  SetPlatformRoleResponseDto,
+  SetPlatformWebLoginResponseDto
 } from './dto/platform-users.dto'
 
 const AUDIT_GRANT = 'grant_platform_admin'
 const AUDIT_REVOKE = 'revoke_platform_admin'
+const AUDIT_DISABLE_WEB_LOGIN = 'disable_web_login'
+const AUDIT_ENABLE_WEB_LOGIN = 'enable_web_login'
+
+const userItemSelect = {
+  id: true,
+  wechatOpenid: true,
+  nickname: true,
+  email: true,
+  platformRole: true,
+  webLoginDisabledAt: true,
+  createdAt: true,
+  memberships: {
+    take: 1,
+    select: {
+      household: {
+        select: {
+          id: true,
+          name: true
+        }
+      }
+    }
+  }
+} satisfies Prisma.UserSelect
+
+type UserItemRecord = {
+  id: string
+  wechatOpenid: string
+  nickname: string | null
+  email: string | null
+  platformRole: PlatformRole
+  webLoginDisabledAt: Date | null
+  createdAt: Date
+  memberships: Array<{ household: { id: string; name: string | null } }>
+}
 
 @Injectable()
 export class PlatformUsersService {
@@ -41,25 +76,7 @@ export class PlatformUsersService {
         orderBy: { createdAt: 'desc' },
         skip: (page - 1) * pageSize,
         take: pageSize,
-        select: {
-          id: true,
-          wechatOpenid: true,
-          nickname: true,
-          email: true,
-          platformRole: true,
-          createdAt: true,
-          memberships: {
-            take: 1,
-            select: {
-              household: {
-                select: {
-                  id: true,
-                  name: true
-                }
-              }
-            }
-          }
-        }
+        select: userItemSelect
       })
     ])
 
@@ -87,25 +104,7 @@ export class PlatformUsersService {
 
     const target = await this.prisma.user.findUnique({
       where: { id: targetUserId },
-      select: {
-        id: true,
-        wechatOpenid: true,
-        nickname: true,
-        email: true,
-        platformRole: true,
-        createdAt: true,
-        memberships: {
-          take: 1,
-          select: {
-            household: {
-              select: {
-                id: true,
-                name: true
-              }
-            }
-          }
-        }
-      }
+      select: userItemSelect
     })
 
     if (!target) {
@@ -123,25 +122,7 @@ export class PlatformUsersService {
       const user = await tx.user.update({
         where: { id: targetUserId },
         data: { platformRole: role },
-        select: {
-          id: true,
-          wechatOpenid: true,
-          nickname: true,
-          email: true,
-          platformRole: true,
-          createdAt: true,
-          memberships: {
-            take: 1,
-            select: {
-              household: {
-                select: {
-                  id: true,
-                  name: true
-                }
-              }
-            }
-          }
-        }
+        select: userItemSelect
       })
 
       await tx.platformAdminAuditLog.create({
@@ -162,15 +143,61 @@ export class PlatformUsersService {
     return { user: this.toItem(updated) }
   }
 
-  private toItem (user: {
-    id: string
-    wechatOpenid: string
-    nickname: string | null
-    email: string | null
-    platformRole: PlatformRole
-    createdAt: Date
-    memberships: Array<{ household: { id: string; name: string | null } }>
-  }): PlatformUserItemDto {
+  async setWebLogin (
+    actorUserId: string,
+    targetUserId: string,
+    disabled: boolean,
+    meta?: { ip?: string; userAgent?: string }
+  ): Promise<SetPlatformWebLoginResponseDto> {
+    if (disabled && actorUserId === targetUserId) {
+      throw new ForbiddenException('不能禁用自己的 Web 登录')
+    }
+
+    const target = await this.prisma.user.findUnique({
+      where: { id: targetUserId },
+      select: userItemSelect
+    })
+
+    if (!target) {
+      throw new NotFoundException('用户不存在')
+    }
+
+    const currentlyDisabled = target.webLoginDisabledAt != null
+    if (currentlyDisabled === disabled) {
+      return { user: this.toItem(target) }
+    }
+
+    const nextDisabledAt = disabled ? new Date() : null
+    const action = disabled ? AUDIT_DISABLE_WEB_LOGIN : AUDIT_ENABLE_WEB_LOGIN
+    const fromValue = currentlyDisabled ? 'disabled' : 'enabled'
+    const toValue = disabled ? 'disabled' : 'enabled'
+
+    const updated = await this.prisma.$transaction(async (tx) => {
+      const user = await tx.user.update({
+        where: { id: targetUserId },
+        data: { webLoginDisabledAt: nextDisabledAt },
+        select: userItemSelect
+      })
+
+      await tx.platformAdminAuditLog.create({
+        data: {
+          actorUserId,
+          targetUserId,
+          action,
+          fromValue,
+          toValue,
+          ip: meta?.ip,
+          userAgent: meta?.userAgent
+        }
+      })
+
+      return user
+    })
+
+    return { user: this.toItem(updated) }
+  }
+
+  private toItem (user: UserItemRecord): PlatformUserItemDto {
     const effectivePlatformRole = this.resolvePlatformRole(
       user.id,
       user.wechatOpenid,
@@ -187,6 +214,9 @@ export class PlatformUsersService {
       revocable: user.platformRole === PlatformRole.admin,
       household: household
         ? { id: household.id, name: household.name }
+        : null,
+      webLoginDisabledAt: user.webLoginDisabledAt
+        ? user.webLoginDisabledAt.toISOString()
         : null,
       createdAt: user.createdAt.toISOString()
     }

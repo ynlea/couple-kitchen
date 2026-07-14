@@ -43,13 +43,16 @@ export class AdminAuthService {
         avatarUrl: true,
         email: true,
         passwordHash: true,
-        platformRole: true
+        platformRole: true,
+        webLoginDisabledAt: true
       }
     })
 
     if (!user || !this.passwordService.verifyPassword(dto.password, user.passwordHash)) {
       throw new UnauthorizedException('邮箱或密码不正确')
     }
+
+    this.assertWebLoginAllowed(user.webLoginDisabledAt)
 
     return this.issueWebSession(user)
   }
@@ -81,9 +84,12 @@ export class AdminAuthService {
         nickname: true,
         avatarUrl: true,
         email: true,
-        platformRole: true
+        platformRole: true,
+        webLoginDisabledAt: true
       }
     })
+
+    this.assertWebLoginAllowed(user.webLoginDisabledAt)
 
     return this.issueWebSession(user)
   }
@@ -97,13 +103,16 @@ export class AdminAuthService {
         nickname: true,
         avatarUrl: true,
         email: true,
-        platformRole: true
+        platformRole: true,
+        webLoginDisabledAt: true
       }
     })
 
     if (!user) {
       throw new UnauthorizedException('登录已失效，请重新登录')
     }
+
+    this.assertWebLoginAllowed(user.webLoginDisabledAt)
 
     const membership = await this.requireMembership(user.id)
     return {
@@ -242,12 +251,26 @@ export class AdminAuthService {
         nickname: true,
         avatarUrl: true,
         email: true,
-        platformRole: true
+        platformRole: true,
+        webLoginDisabledAt: true
       }
     })
 
     if (!user) {
       throw new UnauthorizedException('用户不存在或已失效')
+    }
+
+    if (user.webLoginDisabledAt) {
+      await this.prisma.webLoginTicket.update({
+        where: { id: ticket.id },
+        data: {
+          status: WebLoginTicketStatus.rejected,
+          rejectReason: '该账号的 Web 登录已被禁用',
+          confirmedByUserId: user.id,
+          confirmedAt: new Date()
+        }
+      })
+      throw new ForbiddenException('该账号的 Web 登录已被禁用')
     }
 
     const membership = await this.prisma.householdMember.findFirst({
@@ -361,6 +384,12 @@ export class AdminAuthService {
       },
       household: membership.household,
       platformRole: this.resolvePlatformRole(user.id, user.wechatOpenid, user.platformRole)
+    }
+  }
+
+  private assertWebLoginAllowed (webLoginDisabledAt: Date | null | undefined): void {
+    if (webLoginDisabledAt) {
+      throw new UnauthorizedException('该账号的 Web 登录已被禁用')
     }
   }
 

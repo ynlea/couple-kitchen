@@ -164,6 +164,7 @@ model User {
   emailVerifiedAt             DateTime?                 @map("email_verified_at")
   passwordHash                String?                   @map("password_hash")
   platformRole                PlatformRole              @default(none) @map("platform_role")
+  webLoginDisabledAt          DateTime?                 @map("web_login_disabled_at")
   memberships                 HouseholdMember[]
   createdOrders               Order[]                   @relation("OrderCreatedBy")
   uploadedObjects             UploadedObject[]

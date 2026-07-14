@@ -24,6 +24,7 @@ export class WebAdminAuthGuard implements CanActivate {
         avatarUrl: true,
         email: true,
         platformRole: true,
+        webLoginDisabledAt: true,
         memberships: {
           orderBy: { createdAt: 'asc' },
           take: 1,
@@ -36,6 +37,10 @@ export class WebAdminAuthGuard implements CanActivate {
 
     if (!user || user.wechatOpenid !== payload.openid) {
       throw new UnauthorizedException('登录已失效，请重新登录')
+    }
+
+    if (user.webLoginDisabledAt) {
+      throw new UnauthorizedException('该账号的 Web 登录已被禁用')
     }
 
     const membership = user.memberships[0]

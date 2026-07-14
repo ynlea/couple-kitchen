@@ -1,6 +1,7 @@
 import { ForbiddenException, UnauthorizedException } from '@nestjs/common'
 import { PlatformRole, WebLoginTicketStatus } from '@prisma/client'
 import { AdminAuthService } from '../src/admin/admin-auth.service'
+import { WebAdminAuthGuard } from '../src/auth/guards/web-admin-auth.guard'
 import { JwtTokenService } from '../src/auth/jwt-token.service'
 import { PasswordService } from '../src/auth/password.service'
 import { PrismaService } from '../src/prisma/prisma.service'
@@ -26,7 +27,8 @@ describe('Web user authentication', () => {
           avatarUrl: null,
           email: 'owner@example.com',
           passwordHash: passwordService.hashPassword('secret-pass'),
-          platformRole: PlatformRole.none
+          platformRole: PlatformRole.none,
+          webLoginDisabledAt: null
         })
       },
       householdMember: {
@@ -82,7 +84,8 @@ describe('Web user authentication', () => {
           avatarUrl: null,
           email: 'owner@example.com',
           passwordHash: passwordService.hashPassword('secret-pass'),
-          platformRole: PlatformRole.none
+          platformRole: PlatformRole.none,
+          webLoginDisabledAt: null
         })
       },
       householdMember: {
@@ -109,7 +112,8 @@ describe('Web user authentication', () => {
           avatarUrl: null,
           email: 'owner@example.com',
           passwordHash: passwordService.hashPassword('secret-pass'),
-          platformRole: PlatformRole.none
+          platformRole: PlatformRole.none,
+          webLoginDisabledAt: null
         })
       }
     } as unknown as PrismaService
@@ -119,6 +123,37 @@ describe('Web user authentication', () => {
       email: 'owner@example.com',
       password: 'wrong'
     })).rejects.toBeInstanceOf(UnauthorizedException)
+  })
+
+  it('rejects email login when web login is disabled', async () => {
+    const prisma = {
+      user: {
+        findUnique: jest.fn().mockResolvedValue({
+          id: 'user-1',
+          wechatOpenid: 'openid-1',
+          nickname: 'Owner',
+          avatarUrl: null,
+          email: 'owner@example.com',
+          passwordHash: passwordService.hashPassword('secret-pass'),
+          platformRole: PlatformRole.none,
+          webLoginDisabledAt: new Date('2026-07-14T00:00:00.000Z')
+        })
+      },
+      householdMember: {
+        findFirst: jest.fn()
+      }
+    } as unknown as PrismaService
+    const jwtTokenService = {
+      signWebUserToken: jest.fn()
+    } as unknown as JwtTokenService
+    const service = new AdminAuthService(prisma, jwtTokenService, passwordService)
+
+    await expect(service.loginWithEmail({
+      email: 'owner@example.com',
+      password: 'secret-pass'
+    })).rejects.toBeInstanceOf(UnauthorizedException)
+    expect(prisma.householdMember.findFirst).not.toHaveBeenCalled()
+    expect(jwtTokenService.signWebUserToken).not.toHaveBeenCalled()
   })
 
   it('confirms login tickets for household members and rejects users without household', async () => {
@@ -138,7 +173,8 @@ describe('Web user authentication', () => {
           nickname: 'Owner',
           avatarUrl: null,
           email: null,
-          platformRole: PlatformRole.none
+          platformRole: PlatformRole.none,
+          webLoginDisabledAt: null
         })
       },
       householdMember: {
@@ -165,6 +201,110 @@ describe('Web user authentication', () => {
     })
 
     await expect(service.confirmLoginTicket('ticket-1', 'user-1')).rejects.toBeInstanceOf(ForbiddenException)
+  })
+
+  it('rejects login ticket confirmation when web login is disabled', async () => {
+    const prisma = {
+      webLoginTicket: {
+        findUnique: jest.fn().mockResolvedValue({
+          id: 'ticket-1',
+          status: WebLoginTicketStatus.pending,
+          expiresAt: new Date(Date.now() + 60_000)
+        }),
+        update: jest.fn().mockResolvedValue({})
+      },
+      user: {
+        findUnique: jest.fn().mockResolvedValue({
+          id: 'user-1',
+          wechatOpenid: 'openid-1',
+          nickname: 'Owner',
+          avatarUrl: null,
+          email: null,
+          platformRole: PlatformRole.none,
+          webLoginDisabledAt: new Date('2026-07-14T00:00:00.000Z')
+        })
+      },
+      householdMember: {
+        findFirst: jest.fn()
+      }
+    } as unknown as PrismaService
+    const jwtTokenService = {
+      signWebUserToken: jest.fn()
+    } as unknown as JwtTokenService
+    const service = new AdminAuthService(prisma, jwtTokenService, passwordService)
+
+    await expect(service.confirmLoginTicket('ticket-1', 'user-1')).rejects.toBeInstanceOf(ForbiddenException)
+    expect(prisma.webLoginTicket.update).toHaveBeenCalledWith({
+      where: { id: 'ticket-1' },
+      data: {
+        status: WebLoginTicketStatus.rejected,
+        rejectReason: '该账号的 Web 登录已被禁用',
+        confirmedByUserId: 'user-1',
+        confirmedAt: expect.any(Date)
+      }
+    })
+    expect(prisma.householdMember.findFirst).not.toHaveBeenCalled()
+    expect(jwtTokenService.signWebUserToken).not.toHaveBeenCalled()
+  })
+
+  it('rejects getSession when web login is disabled', async () => {
+    const prisma = {
+      user: {
+        findUnique: jest.fn().mockResolvedValue({
+          id: 'user-1',
+          wechatOpenid: 'openid-1',
+          nickname: 'Owner',
+          avatarUrl: null,
+          email: 'owner@example.com',
+          platformRole: PlatformRole.none,
+          webLoginDisabledAt: new Date('2026-07-14T00:00:00.000Z')
+        })
+      },
+      householdMember: {
+        findFirst: jest.fn()
+      }
+    } as unknown as PrismaService
+    const service = new AdminAuthService(prisma, {} as JwtTokenService, passwordService)
+
+    await expect(service.getSession('user-1')).rejects.toBeInstanceOf(UnauthorizedException)
+    expect(prisma.householdMember.findFirst).not.toHaveBeenCalled()
+  })
+
+  it('rejects WebAdminAuthGuard when web login is disabled', async () => {
+    const prisma = {
+      user: {
+        findUnique: jest.fn().mockResolvedValue({
+          id: 'user-1',
+          wechatOpenid: 'openid-1',
+          nickname: 'Owner',
+          avatarUrl: null,
+          email: 'owner@example.com',
+          platformRole: PlatformRole.admin,
+          webLoginDisabledAt: new Date('2026-07-14T00:00:00.000Z'),
+          memberships: [{ householdId: 'household-1' }]
+        })
+      }
+    } as unknown as PrismaService
+    const jwtTokenService = {
+      verifyWebUserToken: jest.fn().mockReturnValue({
+        type: 'web_user',
+        sub: 'user-1',
+        openid: 'openid-1'
+      })
+    } as unknown as JwtTokenService
+    const guard = new WebAdminAuthGuard(jwtTokenService, prisma)
+    const request = {
+      headers: { authorization: 'Bearer web-token' },
+      currentAdmin: undefined
+    }
+    const context = {
+      switchToHttp: () => ({
+        getRequest: () => request
+      })
+    }
+
+    await expect(guard.canActivate(context as never)).rejects.toBeInstanceOf(UnauthorizedException)
+    expect(request.currentAdmin).toBeUndefined()
   })
 
   it('returns platform overview metrics', async () => {
