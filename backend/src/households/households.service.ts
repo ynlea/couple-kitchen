@@ -110,7 +110,9 @@ export class HouseholdsService {
       user: {
         id: user.id,
         nickname: user.nickname,
-        avatarUrl: user.avatarUrl
+        avatarUrl: user.avatarUrl,
+        email: user.email,
+        emailVerifiedAt: user.emailVerifiedAt?.toISOString() ?? null
       },
       household: {
         id: household.id,

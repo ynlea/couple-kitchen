@@ -4,6 +4,7 @@ import {
   HttpException,
   HttpStatus,
   Injectable,
+  Logger,
   UnauthorizedException
 } from '@nestjs/common'
 import { EmailVerificationPurpose } from '@prisma/client'
@@ -18,6 +19,8 @@ const MAX_SENDS_PER_HOUR = 8
 
 @Injectable()
 export class EmailAccountService {
+  private readonly logger = new Logger(EmailAccountService.name)
+
   constructor (
     private readonly prisma: PrismaService,
     private readonly passwordService: PasswordService,
@@ -26,6 +29,7 @@ export class EmailAccountService {
 
   async sendBindEmailCode (userId: string, email: string): Promise<{ expiresInSeconds: number }> {
     const normalizedEmail = this.normalizeEmail(email)
+    this.logger.log(`bind-email send-code user=${userId} email=${normalizedEmail}`)
     const user = await this.requireUser(userId)
     await this.assertEmailAvailable(normalizedEmail, userId)
     await this.enforceSendRateLimit(normalizedEmail, EmailVerificationPurpose.bind_email)
@@ -60,6 +64,7 @@ export class EmailAccountService {
     password: string
   ): Promise<{ email: string, emailVerifiedAt: string }> {
     const normalizedEmail = this.normalizeEmail(email)
+    this.logger.log(`bind-email confirm start user=${userId} email=${normalizedEmail}`)
     this.assertPasswordStrength(password)
     await this.requireUser(userId)
     await this.assertEmailAvailable(normalizedEmail, userId)
@@ -70,12 +75,13 @@ export class EmailAccountService {
       userId
     })
 
+    const passwordHash = this.passwordService.hashPassword(password)
     const updated = await this.prisma.user.update({
       where: { id: userId },
       data: {
         email: normalizedEmail,
         emailVerifiedAt: new Date(),
-        passwordHash: this.passwordService.hashPassword(password)
+        passwordHash
       },
       select: {
         email: true,
@@ -83,6 +89,7 @@ export class EmailAccountService {
       }
     })
 
+    this.logger.log(`bind-email confirm success user=${userId} email=${normalizedEmail}`)
     return {
       email: updated.email ?? normalizedEmail,
       emailVerifiedAt: (updated.emailVerifiedAt ?? new Date()).toISOString()

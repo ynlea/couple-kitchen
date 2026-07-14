@@ -35,7 +35,9 @@
   --shadow-lg: 0 -12rpx 48rpx rgba(118, 63, 82, 0.14);
   --tab-height: 116rpx;
   --cart-height: 118rpx;
-  --font-body: -apple-system, BlinkMacSystemFont, 'PingFang SC', 'Helvetica Neue', sans-serif;
+  // 系统字体优先，避免中文字体缺 glyph 时 emoji 无法回退
+  --font-body: -apple-system, BlinkMacSystemFont, 'Helvetica Neue', 'PingFang SC',
+    'Hiragino Sans GB', 'Microsoft YaHei', sans-serif;
 
   // —— 手帐纸纹理变量 ——
   --journal-line: rgba(223, 111, 145, 0.045);

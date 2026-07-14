@@ -58,7 +58,9 @@ const SAKURA_PROFILE_ICON_FILES = [
   'medicine-restock-reminder.png',
   'email-bind.png',
   'web-login-confirm.png',
-  'email-verification.png'
+  'email-verification.png',
+  'show-password.png',
+  'hide-password.png'
 ] as const
 
 const SAKURA_TOOLS_ICON_FILES = [

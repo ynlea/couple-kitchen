@@ -14,6 +14,8 @@ const SUBPACKAGE_ICON_ROOTS: Partial<Record<IconName, string>> = {
   'email-bind': 'pages-profile',
   'web-login-confirm': 'pages-profile',
   'email-verification': 'pages-profile',
+  'show-password': 'pages-profile',
+  'hide-password': 'pages-profile',
   'theme-sun': 'pages-profile',
   toolbox: 'pages-tools'
 }
@@ -94,7 +96,9 @@ export const SAKURA_LINE_ICONS: Record<IconName, string> = {
   'web-login-scan': buildIconPath('web-login-scan.png'),
   'email-bind': buildIconPath('email-bind.png'),
   'web-login-confirm': buildIconPath('web-login-confirm.png'),
-  'email-verification': buildIconPath('email-verification.png')
+  'email-verification': buildIconPath('email-verification.png'),
+  'show-password': buildIconPath('show-password.png'),
+  'hide-password': buildIconPath('hide-password.png')
 }
 
 export function resolveSakuraLineIcon (name: IconName) {

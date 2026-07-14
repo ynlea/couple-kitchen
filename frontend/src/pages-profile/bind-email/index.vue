@@ -1,31 +1,72 @@
 <template>
-  <page-shell show-back back-title="绑定邮箱">
+  <page-shell show-back :back-title="pageTitle">
     <view class="bind-email-page">
-        <view class="bind-heading">
+      <view class="bind-heading">
         <view class="bind-heading__icon">
           <line-icon name="email-bind" size="86rpx" />
         </view>
         <view class="bind-heading__copy">
           <text class="bind-heading__eyebrow">WEB ACCOUNT</text>
-          <text class="bind-heading__title">绑定邮箱与密码</text>
-          <text class="bind-heading__desc">用于「月牙的厨房日记」Web 后台登录</text>
+          <text class="bind-heading__title">{{ headingTitle }}</text>
+          <text class="bind-heading__desc">{{ headingDesc }}</text>
         </view>
         <line-icon class="bind-heading__petal" name="sakura-petal" size="46rpx" />
       </view>
 
-      <view class="bind-paper journal-card">
+      <view v-if="!pageReady" class="bind-paper journal-card">
+        <view class="washi-strip" />
+        <view class="bind-loading">
+          <text class="bind-loading__title">正在读取邮箱账号</text>
+          <text class="bind-loading__desc">稍等片刻，马上就好</text>
+        </view>
+      </view>
+
+      <view v-else-if="mode === 'bound'" class="bind-paper journal-card">
+        <view class="washi-strip" />
+        <view class="bind-status">
+          <view class="bind-status__badge">
+            <line-icon name="check-done" size="34rpx" />
+            <text>已绑定</text>
+          </view>
+          <text class="bind-status__label">当前邮箱</text>
+          <text class="bind-status__email">{{ boundEmail }}</text>
+          <text class="bind-status__meta">可用于 Web 后台邮箱登录；换绑后旧邮箱立即失效。</text>
+        </view>
+
+        <view class="bind-note">
+          <line-icon name="note" size="32rpx" />
+          <text>绑定到微信昵称「{{ nickname }}」。如需更换邮箱或重置密码，请重新验证。</text>
+        </view>
+
+        <view
+          class="bind-submit"
+          role="button"
+          hover-class="bind-submit--hover"
+          @tap="startRebind"
+        >
+          <text class="bind-submit__text">换绑邮箱</text>
+        </view>
+      </view>
+
+      <view v-else class="bind-paper journal-card">
         <view class="washi-strip" />
         <text class="bind-paper__label">将绑定到微信昵称</text>
         <text class="bind-paper__nickname">{{ nickname }}</text>
+        <text v-if="boundEmail && mode === 'rebind'" class="bind-paper__hint">
+          当前已绑定 {{ boundEmail }}，验证通过后将替换为新邮箱。
+        </text>
 
         <view class="bind-field">
           <text class="bind-field__label">邮箱</text>
           <input
-            v-model="email"
             class="bind-input"
             type="text"
             maxlength="254"
             placeholder="请输入邮箱"
+            :value="email"
+            :disabled="submitting"
+            confirm-type="next"
+            @input="onEmailInput"
           />
         </view>
 
@@ -36,42 +77,78 @@
           </view>
           <view class="bind-code-row">
             <input
-              v-model="code"
               class="bind-input bind-input--code"
               type="number"
               maxlength="6"
               placeholder="6 位验证码"
+              :value="code"
+              :disabled="submitting"
+              @input="onCodeInput"
             />
             <button
               class="bind-code-btn"
-              :disabled="sendingCode || countdown > 0 || !email.trim()"
-              @tap="sendCode"
+              :class="{
+                'bind-code-btn--countdown': countdown > 0,
+                'bind-code-btn--busy': sendingCode
+              }"
+              :disabled="sendingCode || countdown > 0 || !email.trim() || submitting"
+              hover-class="bind-code-btn--hover"
+              @tap.stop="sendCode"
             >
-              {{ countdown > 0 ? `${countdown}s` : (sendingCode ? '发送中' : '发送验证码') }}
+              {{ codeButtonLabel }}
             </button>
           </view>
         </view>
 
         <view class="bind-field">
           <text class="bind-field__label">登录密码</text>
-          <input
-            v-model="password"
-            class="bind-input"
-            password
-            maxlength="64"
-            placeholder="至少 6 位"
-          />
+          <view class="bind-password-row">
+            <input
+              class="bind-input bind-input--password"
+              type="text"
+              :password="!showPassword"
+              maxlength="64"
+              placeholder="至少 6 位"
+              :value="password"
+              :disabled="submitting"
+              @input="onPasswordInput"
+            />
+            <button
+              class="bind-password-toggle"
+              aria-label="切换密码可见"
+              hover-class="bind-password-toggle--hover"
+              @tap.stop="toggleShowPassword"
+            >
+              <line-icon :name="showPassword ? 'hide-password' : 'show-password'" size="36rpx" />
+            </button>
+          </view>
         </view>
 
         <view class="bind-field">
           <text class="bind-field__label">确认密码</text>
-          <input
-            v-model="passwordConfirm"
-            class="bind-input"
-            password
-            maxlength="64"
-            placeholder="请再次输入密码"
-          />
+          <view class="bind-password-row">
+            <input
+              class="bind-input bind-input--password"
+              type="text"
+              :password="!showPasswordConfirm"
+              maxlength="64"
+              placeholder="请再次输入密码"
+              :value="passwordConfirm"
+              :disabled="submitting"
+              @input="onPasswordConfirmInput"
+            />
+            <button
+              class="bind-password-toggle"
+              aria-label="切换确认密码可见"
+              hover-class="bind-password-toggle--hover"
+              @tap.stop="toggleShowPasswordConfirm"
+            >
+              <line-icon
+                :name="showPasswordConfirm ? 'hide-password' : 'show-password'"
+                size="36rpx"
+              />
+            </button>
+          </view>
         </view>
 
         <text v-if="errorMessage" class="bind-error">{{ errorMessage }}</text>
@@ -80,9 +157,27 @@
           <text>绑定后可用邮箱与密码登录 Web 后台；需先加入家庭。</text>
         </view>
 
-        <button class="bind-submit" :disabled="submitting" @tap="submitBind">
-          {{ submitting ? '保存中...' : '确认绑定' }}
-        </button>
+        <view
+          class="bind-submit"
+          :class="{ 'bind-submit--busy': submitting, 'bind-submit--disabled': submitting }"
+          role="button"
+          hover-class="bind-submit--hover"
+          @tap="onSubmitTap"
+        >
+          <text class="bind-submit__text">
+            {{ submitting ? '保存中...' : (mode === 'rebind' ? '确认换绑' : '确认绑定') }}
+          </text>
+        </view>
+
+        <view
+          v-if="mode === 'rebind' && boundEmail"
+          class="bind-secondary"
+          role="button"
+          hover-class="bind-secondary--hover"
+          @tap="cancelRebind"
+        >
+          <text class="bind-secondary__text">取消换绑</text>
+        </view>
       </view>
     </view>
   </page-shell>
@@ -90,25 +185,57 @@
 
 <script setup lang="ts">
 import { computed, onUnmounted, ref } from 'vue'
-import Taro from '@tarojs/taro'
+import Taro, { useDidShow } from '@tarojs/taro'
 import LineIcon from '../../components/line-icon/index.vue'
 import PageShell from '../../components/page-shell/index.vue'
 import { confirmBindEmail, sendBindEmailCode } from '../../services/auth'
 import { useAuthStore } from '../../stores/auth'
 import { ensureMainPageAccess } from '../../utils/auth-routing'
 
+type PageMode = 'bound' | 'bind' | 'rebind'
+
 const authStore = useAuthStore()
 const email = ref('')
 const code = ref('')
 const password = ref('')
 const passwordConfirm = ref('')
+const showPassword = ref(false)
+const showPasswordConfirm = ref(false)
 const errorMessage = ref('')
 const sendingCode = ref(false)
 const submitting = ref(false)
 const countdown = ref(0)
+const pageReady = ref(false)
+const mode = ref<PageMode>(resolveInitialMode())
 let countdownTimer: ReturnType<typeof setInterval> | null = null
+let submitLock = false
+let pageLoadSeq = 0
 
 const nickname = computed(() => authStore.user?.nickname?.trim() || '微信用户')
+const boundEmail = computed(() => authStore.user?.email?.trim() || '')
+const pageTitle = computed(() => {
+  if (!pageReady.value) return '邮箱账号'
+  if (mode.value === 'rebind') return '换绑邮箱'
+  if (mode.value === 'bound') return '邮箱账号'
+  return '绑定邮箱'
+})
+const headingTitle = computed(() => {
+  if (!pageReady.value) return '邮箱账号'
+  if (mode.value === 'bound') return '邮箱已绑定'
+  if (mode.value === 'rebind') return '换绑邮箱与密码'
+  return '绑定邮箱与密码'
+})
+const headingDesc = computed(() => {
+  if (!pageReady.value) return '正在同步当前绑定状态'
+  if (mode.value === 'bound') return '可使用该邮箱登录 Web 后台'
+  if (mode.value === 'rebind') return '验证新邮箱后会替换当前绑定'
+  return '用于「月牙的厨房日记」Web 后台登录'
+})
+const codeButtonLabel = computed(() => {
+  if (countdown.value > 0) return `${countdown.value}s 后重发`
+  if (sendingCode.value) return '发送中'
+  return '发送验证码'
+})
 
 function clearCountdown () {
   if (countdownTimer) {
@@ -129,11 +256,101 @@ function startCountdown (seconds: number) {
   }, 1000)
 }
 
+function hideKeyboardSafe () {
+  try {
+    Taro.hideKeyboard()
+  } catch {
+    // ignore platforms without keyboard API
+  }
+}
+
+function readInputValue (event: { detail?: { value?: string } } | string) {
+  if (typeof event === 'string') return event
+  return event?.detail?.value ?? ''
+}
+
+function onEmailInput (event: { detail?: { value?: string } }) {
+  email.value = readInputValue(event)
+}
+
+function onCodeInput (event: { detail?: { value?: string } }) {
+  code.value = readInputValue(event)
+}
+
+function onPasswordInput (event: { detail?: { value?: string } }) {
+  password.value = readInputValue(event)
+}
+
+function onPasswordConfirmInput (event: { detail?: { value?: string } }) {
+  passwordConfirm.value = readInputValue(event)
+}
+
+function toggleShowPassword () {
+  showPassword.value = !showPassword.value
+}
+
+function toggleShowPasswordConfirm () {
+  showPasswordConfirm.value = !showPasswordConfirm.value
+}
+
+function resolveInitialMode (): PageMode {
+  return authStore.user?.email?.trim() ? 'bound' : 'bind'
+}
+
+function resetForm (nextEmail = '') {
+  email.value = nextEmail
+  code.value = ''
+  password.value = ''
+  passwordConfirm.value = ''
+  showPassword.value = false
+  showPasswordConfirm.value = false
+  errorMessage.value = ''
+  clearCountdown()
+  countdown.value = 0
+}
+
+function syncModeFromSession () {
+  if (boundEmail.value) {
+    mode.value = 'bound'
+    resetForm()
+    return
+  }
+  mode.value = 'bind'
+}
+
+function startRebind () {
+  if (!pageReady.value) return
+  mode.value = 'rebind'
+  resetForm('')
+}
+
+function cancelRebind () {
+  mode.value = 'bound'
+  resetForm()
+}
+
+function showInlineError (message: string) {
+  errorMessage.value = message
+  void Taro.hideLoading()
+  Taro.showToast({ title: message, icon: 'none', duration: 2400 })
+}
+
+async function refreshSession () {
+  try {
+    await authStore.bootstrap({ force: true })
+  } catch {
+    // keep local success state if refresh fails transiently
+  }
+}
+
 async function sendCode () {
+  if (sendingCode.value || countdown.value > 0 || submitting.value) return
+
+  hideKeyboardSafe()
   errorMessage.value = ''
   const target = email.value.trim()
   if (!target.includes('@')) {
-    errorMessage.value = '请输入有效邮箱'
+    showInlineError('请输入有效邮箱')
     return
   }
 
@@ -147,57 +364,124 @@ async function sendCode () {
     startCountdown(Math.min(result.expiresInSeconds, 60))
     Taro.showToast({ title: '验证码已发送', icon: 'success' })
   } catch (error) {
-    errorMessage.value = error instanceof Error ? error.message : '发送失败，请稍后重试'
+    showInlineError(error instanceof Error ? error.message : '发送失败，请稍后重试')
   } finally {
     sendingCode.value = false
   }
 }
 
+function onSubmitTap () {
+  void submitBind()
+}
+
 async function submitBind () {
+  if (submitLock || submitting.value) return
+  submitLock = true
+  hideKeyboardSafe()
+
   errorMessage.value = ''
   const target = email.value.trim()
+  const nextCode = code.value.trim()
   const nextPassword = password.value
+  const nextPasswordConfirm = passwordConfirm.value
+
   if (!target.includes('@')) {
-    errorMessage.value = '请输入有效邮箱'
+    submitLock = false
+    showInlineError('请输入有效邮箱')
     return
   }
-  if (code.value.trim().length < 4) {
-    errorMessage.value = '请输入验证码'
+  if (nextCode.length < 4) {
+    submitLock = false
+    showInlineError('请输入验证码')
     return
   }
   if (nextPassword.length < 6) {
-    errorMessage.value = '密码至少 6 位'
+    submitLock = false
+    showInlineError('密码至少 6 位')
     return
   }
-  if (nextPassword !== passwordConfirm.value) {
-    errorMessage.value = '两次输入的密码不一致'
+  if (nextPassword !== nextPasswordConfirm) {
+    submitLock = false
+    showInlineError('两次输入的密码不一致')
+    return
+  }
+
+  const token = authStore.accessToken
+  if (!token) {
+    submitLock = false
+    showInlineError('请先登录')
     return
   }
 
   submitting.value = true
+  void Taro.showLoading({ title: mode.value === 'rebind' ? '换绑中...' : '绑定中...', mask: true })
   try {
-    const token = authStore.accessToken
-    if (!token) {
-      throw new Error('请先登录')
-    }
-    await confirmBindEmail(token, {
+    const result = await confirmBindEmail(token, {
       email: target,
-      code: code.value.trim(),
+      code: nextCode,
       password: nextPassword
     })
-    Taro.showToast({ title: '邮箱已绑定', icon: 'success' })
-    setTimeout(() => {
-      Taro.navigateBack()
-    }, 500)
+    const successTitle = mode.value === 'rebind' ? '换绑成功' : '绑定成功'
+
+    if (authStore.user) {
+      authStore.setSessionSummary({
+        user: {
+          ...authStore.user,
+          email: result.email,
+          emailVerifiedAt: result.emailVerifiedAt
+        },
+        household: authStore.household
+      })
+    }
+
+    await refreshSession()
+    mode.value = 'bound'
+    resetForm()
+    void Taro.hideLoading()
+    Taro.showToast({
+      title: successTitle,
+      icon: 'success'
+    })
   } catch (error) {
-    errorMessage.value = error instanceof Error ? error.message : '绑定失败，请稍后重试'
+    showInlineError(error instanceof Error ? error.message : '绑定失败，请稍后重试')
   } finally {
     submitting.value = false
+    submitLock = false
+    void Taro.hideLoading()
   }
 }
 
-void ensureMainPageAccess()
-onUnmounted(clearCountdown)
+useDidShow(() => {
+  const loadSeq = ++pageLoadSeq
+  const keepRebind = mode.value === 'rebind'
+
+  // Prefer local session immediately so a known bound account does not flash bind form.
+  if (!keepRebind && boundEmail.value) {
+    syncModeFromSession()
+    pageReady.value = true
+  } else if (!keepRebind) {
+    pageReady.value = false
+  }
+
+  void (async () => {
+    await ensureMainPageAccess()
+    try {
+      await authStore.bootstrap({ force: true })
+    } catch {
+      // keep local session
+    }
+    if (loadSeq !== pageLoadSeq) return
+    if (mode.value !== 'rebind') {
+      syncModeFromSession()
+    }
+    pageReady.value = true
+  })()
+})
+
+onUnmounted(() => {
+  clearCountdown()
+  void Taro.hideLoading()
+})
 </script>
 
 <style lang="scss">
@@ -281,7 +565,73 @@ onUnmounted(clearCountdown)
   color: var(--text);
   font-size: 34rpx;
   font-weight: 700;
-  margin-bottom: 8rpx;
+}
+
+.bind-paper__hint {
+  margin-top: -4rpx;
+  color: var(--text-secondary);
+  font-size: 22rpx;
+  line-height: 1.45;
+}
+
+.bind-loading {
+  display: flex;
+  min-height: 220rpx;
+  flex-direction: column;
+  align-items: flex-start;
+  justify-content: center;
+  gap: 10rpx;
+  padding: 18rpx 4rpx;
+}
+
+.bind-loading__title {
+  color: var(--text);
+  font-size: 30rpx;
+  font-weight: 700;
+}
+
+.bind-loading__desc {
+  color: var(--text-secondary);
+  font-size: 24rpx;
+  line-height: 1.45;
+}
+
+.bind-status {
+  display: flex;
+  flex-direction: column;
+  gap: 10rpx;
+}
+
+.bind-status__badge {
+  display: inline-flex;
+  width: fit-content;
+  align-items: center;
+  gap: 8rpx;
+  padding: 8rpx 16rpx;
+  border-radius: 999rpx;
+  background: rgba(86, 156, 112, 0.12);
+  color: #3f8f5d;
+  font-size: 22rpx;
+  font-weight: 700;
+}
+
+.bind-status__label {
+  margin-top: 8rpx;
+  color: var(--text-secondary);
+  font-size: 22rpx;
+}
+
+.bind-status__email {
+  color: var(--text);
+  font-size: 34rpx;
+  font-weight: 700;
+  word-break: break-all;
+}
+
+.bind-status__meta {
+  color: var(--text-secondary);
+  font-size: 22rpx;
+  line-height: 1.5;
 }
 
 .bind-field {
@@ -308,20 +658,27 @@ onUnmounted(clearCountdown)
   font-size: 28rpx;
 }
 
-.bind-code-row {
+.bind-code-row,
+.bind-password-row {
   display: flex;
   gap: 12rpx;
   align-items: center;
 }
 
-.bind-input--code {
+.bind-input--code,
+.bind-input--password {
   flex: 1;
+  min-width: 0;
+}
+
+.bind-input--password {
+  padding-right: 12rpx;
 }
 
 .bind-code-btn {
   margin: 0;
   height: 84rpx;
-  min-width: 180rpx;
+  min-width: 196rpx;
   padding: 0 18rpx;
   border: 0;
   border-radius: 18rpx;
@@ -336,13 +693,57 @@ onUnmounted(clearCountdown)
   border: 0;
 }
 
+.bind-code-btn--hover {
+  opacity: 0.88;
+}
+
+.bind-code-btn--countdown {
+  min-width: 210rpx;
+  background: rgba(142, 86, 103, 0.12);
+  color: var(--text);
+  font-variant-numeric: tabular-nums;
+}
+
+.bind-code-btn--busy {
+  color: var(--text-secondary);
+}
+
 .bind-code-btn[disabled] {
-  opacity: 0.55;
+  opacity: 1;
+}
+
+.bind-code-btn[disabled]:not(.bind-code-btn--countdown) {
+  background: rgba(142, 86, 103, 0.08);
+  color: var(--text-secondary);
+}
+
+.bind-password-toggle {
+  margin: 0;
+  display: flex;
+  width: 72rpx;
+  height: 72rpx;
+  flex-shrink: 0;
+  align-items: center;
+  justify-content: center;
+  border: 0;
+  border-radius: 16rpx;
+  background: rgba(255, 248, 244, 0.95);
+  border: 2rpx solid rgba(201, 115, 150, 0.14);
+  color: var(--text-secondary);
+}
+
+.bind-password-toggle::after {
+  border: 0;
+}
+
+.bind-password-toggle--hover {
+  background: var(--primary-bg);
 }
 
 .bind-error {
   color: #c44b63;
   font-size: 24rpx;
+  line-height: 1.45;
 }
 
 .bind-note {
@@ -356,21 +757,47 @@ onUnmounted(clearCountdown)
 
 .bind-submit {
   margin: 8rpx 0 0;
+  display: flex;
   height: 88rpx;
-  border: 0;
+  align-items: center;
+  justify-content: center;
   border-radius: 22rpx;
   background: linear-gradient(135deg, #f0a0b8, #df6f91);
+}
+
+.bind-submit__text {
   color: #fff;
   font-size: 30rpx;
   font-weight: 700;
-  line-height: 88rpx;
+  line-height: 1;
 }
 
-.bind-submit::after {
-  border: 0;
+.bind-submit--hover {
+  opacity: 0.92;
 }
 
-.bind-submit[disabled] {
-  opacity: 0.6;
+.bind-submit--busy,
+.bind-submit--disabled {
+  opacity: 0.72;
+  pointer-events: none;
+}
+
+.bind-secondary {
+  display: flex;
+  height: 72rpx;
+  align-items: center;
+  justify-content: center;
+  border-radius: 18rpx;
+  background: rgba(142, 86, 103, 0.08);
+}
+
+.bind-secondary__text {
+  color: var(--text-secondary);
+  font-size: 26rpx;
+  font-weight: 600;
+}
+
+.bind-secondary--hover {
+  opacity: 0.88;
 }
 </style>

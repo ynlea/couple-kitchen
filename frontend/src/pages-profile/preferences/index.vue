@@ -36,7 +36,8 @@
 </template>
 
 <script setup lang="ts">
-import Taro from '@tarojs/taro'
+import { computed } from 'vue'
+import Taro, { useDidShow } from '@tarojs/taro'
 import LineIcon from '../../components/line-icon/index.vue'
 import PageShell from '../../components/page-shell/index.vue'
 import type { IconName } from '../../constants/icons'
@@ -45,15 +46,19 @@ import {
   PROFILE_REMINDERS_ROUTE,
   PROFILE_THEME_ROUTE
 } from '../../constants/navigation'
+import { useAuthStore } from '../../stores/auth'
 import { ensureMainPageAccess } from '../../utils/auth-routing'
 
-const menuItems: Array<{
+const authStore = useAuthStore()
+const boundEmail = computed(() => authStore.user?.email?.trim() || '')
+
+const menuItems = computed((): Array<{
   route: string
   icon: IconName
   tone: string
   title: string
   desc: string
-}> = [
+}> => [
   {
     route: PROFILE_THEME_ROUTE,
     icon: 'theme-sun',
@@ -72,16 +77,25 @@ const menuItems: Array<{
     route: PROFILE_BIND_EMAIL_ROUTE,
     icon: 'email-bind',
     tone: 'pref-menu-card__stamp--security',
-    title: '绑定邮箱',
-    desc: 'Web 后台邮箱登录'
+    title: boundEmail.value ? '邮箱账号' : '绑定邮箱',
+    desc: boundEmail.value ? boundEmail.value : 'Web 后台邮箱登录'
   }
-]
+])
 
 function navigateTo (route: string) {
   Taro.navigateTo({ url: route })
 }
 
-void ensureMainPageAccess()
+useDidShow(() => {
+  void (async () => {
+    await ensureMainPageAccess()
+    try {
+      await authStore.bootstrap({ force: true })
+    } catch {
+      // keep local session
+    }
+  })()
+})
 </script>
 
 <style lang="scss">

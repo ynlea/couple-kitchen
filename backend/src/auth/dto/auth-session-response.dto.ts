@@ -10,6 +10,12 @@ export class UserSummaryDto {
 
   @ApiPropertyOptional({ nullable: true })
   avatarUrl: string | null
+
+  @ApiPropertyOptional({ nullable: true })
+  email: string | null
+
+  @ApiPropertyOptional({ nullable: true })
+  emailVerifiedAt: string | null
 }
 
 export class HouseholdSummaryDto {

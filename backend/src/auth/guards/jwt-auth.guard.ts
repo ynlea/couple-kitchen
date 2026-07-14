@@ -26,7 +26,9 @@ export class JwtAuthGuard implements CanActivate {
       id: user.id,
       wechatOpenid: user.wechatOpenid,
       nickname: user.nickname,
-      avatarUrl: user.avatarUrl
+      avatarUrl: user.avatarUrl,
+      email: user.email,
+      emailVerifiedAt: user.emailVerifiedAt?.toISOString() ?? null
     }
 
     return true

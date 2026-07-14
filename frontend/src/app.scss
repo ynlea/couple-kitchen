@@ -8,7 +8,7 @@ page {
   min-height: 100%;
   background: var(--bg);
   color: var(--text);
-  font-family: 'PingFang SC', 'Hiragino Sans GB', 'Microsoft YaHei', sans-serif;
+  font-family: var(--font-body);
 }
 
 view, text, button, scroll-view, image {

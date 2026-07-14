@@ -3,4 +3,6 @@ export interface AuthenticatedUser {
   wechatOpenid: string
   nickname: string | null
   avatarUrl: string | null
+  email: string | null
+  emailVerifiedAt: string | null
 }

@@ -4,6 +4,8 @@ export interface AuthUserSummary {
   id: string
   nickname: string | null
   avatarUrl: string | null
+  email: string | null
+  emailVerifiedAt: string | null
 }
 
 export interface HouseholdSummary {
@@ -51,7 +53,13 @@ function isAuthUserSummary (value: unknown): value is AuthUserSummary {
   const user = value as Partial<AuthUserSummary>
   return typeof user.id === 'string' &&
     (user.nickname === null || typeof user.nickname === 'string') &&
-    (user.avatarUrl === null || typeof user.avatarUrl === 'string')
+    (user.avatarUrl === null || typeof user.avatarUrl === 'string') &&
+    (typeof user.email === 'undefined' || user.email === null || typeof user.email === 'string') &&
+    (
+      typeof user.emailVerifiedAt === 'undefined' ||
+      user.emailVerifiedAt === null ||
+      typeof user.emailVerifiedAt === 'string'
+    )
 }
 
 function isHouseholdSummary (value: unknown): value is HouseholdSummary {

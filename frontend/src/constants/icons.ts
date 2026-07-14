@@ -72,3 +72,5 @@ export type IconName =
   | 'email-bind'
   | 'web-login-confirm'
   | 'email-verification'
+  | 'show-password'
+  | 'hide-password'
