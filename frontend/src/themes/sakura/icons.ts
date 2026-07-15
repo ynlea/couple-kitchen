@@ -1,30 +1,17 @@
-import type { IconName } from './icons'
-import Taro from '@tarojs/taro'
+import type { IconName } from '../../constants/icons'
 
-const SAKURA_ICON_BASE_PATH = '/assets/theme/sakura/icons'
-
-const SUBPACKAGE_ICON_ROOTS: Partial<Record<IconName, string>> = {
-  'journal-timeline': 'pages-journal',
-  'date-wish-list': 'pages-journal',
-  'memory-book-pdf': 'pages-journal',
-  'wish-completed': 'pages-journal',
-  'memory-book-download': 'pages-journal',
-  'wechat-reminder-bell': 'pages-profile',
-  'medicine-restock-reminder': 'pages-profile',
-  'email-bind': 'pages-profile',
-  'web-login-confirm': 'pages-profile',
-  'email-verification': 'pages-profile',
-  'show-password': 'pages-profile',
-  'hide-password': 'pages-profile',
-  'theme-sun': 'pages-profile',
-  toolbox: 'pages-tools'
-}
+const THEME_ICON_BASE_PATH = '/assets/theme/sakura/icons'
 
 function buildIconPath (fileName: string) {
-  return `${SAKURA_ICON_BASE_PATH}/${fileName}`
+  return `${THEME_ICON_BASE_PATH}/${fileName}`
 }
 
-export const SAKURA_LINE_ICONS: Record<IconName, string> = {
+/**
+ * Complete sakura theme icon map.
+ * Semantic IconName → physical PNG path under the sakura asset directory.
+ * Physical filenames may keep historical names; business code uses IconName only.
+ */
+export const sakuraIcons: Record<IconName, string> = {
   'arrow-left': buildIconPath('back.png'),
   'arrow-right': buildIconPath('enter-arrow-right.png'),
   cart: buildIconPath('cart.png'),
@@ -50,18 +37,18 @@ export const SAKURA_LINE_ICONS: Record<IconName, string> = {
   'medicine-calculator': buildIconPath('medicine-calculator.png'),
   'period-tracker': buildIconPath('period-tracker.png'),
   'more-tools': buildIconPath('more-tools.png'),
-  'sakura-petal': buildIconPath('sakura-petal.png'),
-  'sakura-branch': buildIconPath('sakura-branch.png'),
-  'sakura-corner': buildIconPath('sakura-corner.png'),
-  'sakura-cluster': buildIconPath('sakura-cluster.png'),
-  'falling-petals': buildIconPath('falling-petals.png'),
-  'page-divider': buildIconPath('page-divider-flower-line.png'),
-  'washi-tape': buildIconPath('washi-texture.png'),
-  'stamp-sticker': buildIconPath('stamp-sticker.png'),
-  'dish-flower': buildIconPath('dish-card-flower.png'),
-  'rating-flower': buildIconPath('rating-flower.png'),
-  'cart-wreath': buildIconPath('cart-wreath.png'),
-  'journal-tape': buildIconPath('journal-tape.png'),
+  'deco-petal': buildIconPath('sakura-petal.png'),
+  'deco-branch': buildIconPath('sakura-branch.png'),
+  'deco-corner': buildIconPath('sakura-corner.png'),
+  'deco-cluster': buildIconPath('sakura-cluster.png'),
+  'deco-falling': buildIconPath('falling-petals.png'),
+  'deco-divider': buildIconPath('page-divider-flower-line.png'),
+  'deco-washi-tape': buildIconPath('washi-texture.png'),
+  'deco-stamp': buildIconPath('stamp-sticker.png'),
+  'deco-dish': buildIconPath('dish-card-flower.png'),
+  'deco-rating': buildIconPath('rating-flower.png'),
+  'deco-cart-wreath': buildIconPath('cart-wreath.png'),
+  'deco-journal-tape': buildIconPath('journal-tape.png'),
   'quantity-deco': buildIconPath('quantity-decoration.png'),
   'quantity-add-deco': buildIconPath('quantity-add-deco.png'),
   'quantity-minus-deco': buildIconPath('quantity-minus-deco.png'),
@@ -79,7 +66,7 @@ export const SAKURA_LINE_ICONS: Record<IconName, string> = {
   'key-change-password': buildIconPath('key-change-password.png'),
   'note-journal': buildIconPath('note-journal.png'),
   orders: buildIconPath('orders.png'),
-  'page-divider-flower-line': buildIconPath('page-divider-flower-line.png'),
+  'deco-divider-line': buildIconPath('page-divider-flower-line.png'),
   'password-lock': buildIconPath('password-lock.png'),
   refresh: buildIconPath('refresh-retry.png'),
   'security-check': buildIconPath('security-check.png'),
@@ -99,22 +86,4 @@ export const SAKURA_LINE_ICONS: Record<IconName, string> = {
   'email-verification': buildIconPath('email-verification.png'),
   'show-password': buildIconPath('show-password.png'),
   'hide-password': buildIconPath('hide-password.png')
-}
-
-export function resolveSakuraLineIcon (name: IconName) {
-  const root = SUBPACKAGE_ICON_ROOTS[name]
-  if (!root) return SAKURA_LINE_ICONS[name]
-
-  try {
-    const pages = Taro.getCurrentPages()
-    const route = pages[pages.length - 1]?.route ?? ''
-    if (route.startsWith(`${root}/`)) {
-      const fileName = SAKURA_LINE_ICONS[name].split('/').pop()
-      if (fileName) return `/${root}/assets/icons/${fileName}`
-    }
-  } catch {
-    return SAKURA_LINE_ICONS[name]
-  }
-
-  return SAKURA_LINE_ICONS[name]
 }

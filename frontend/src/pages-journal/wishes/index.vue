@@ -8,7 +8,7 @@
           <text class="wishes-heading__title">下一次，一起去</text>
           <text class="wishes-heading__desc">先把想做的小事写下来，再一起完成</text>
         </view>
-        <line-icon class="wishes-heading__petal" name="sakura-petal" size="42rpx" />
+        <line-icon class="wishes-heading__petal" name="deco-petal" size="42rpx" />
       </view>
 
       <view class="wish-toolbar journal-card">

@@ -310,7 +310,7 @@ function isDishMatched (dish: Dish, keyword: string) {
 }
 
 function getCategoryTitleIconName (categoryName: string): IconName {
-  return categoryName.trim() === '今日推荐' ? 'star' : 'dish-flower'
+  return categoryName.trim() === '今日推荐' ? 'star' : 'deco-dish'
 }
 
 function openDishDetail (dishId: string) {
@@ -477,7 +477,7 @@ async function submitOrder () {
   border: 2rpx solid var(--border-strong);
   border-radius: 12rpx 28rpx 28rpx 12rpx;
   background: var(--card);
-  box-shadow: 2rpx 2rpx 0 var(--sakura-shadow);
+  box-shadow: 2rpx 2rpx 0 var(--brand-shadow);
 }
 
 .menu-header-search__icon {
@@ -599,7 +599,7 @@ async function submitOrder () {
   background: var(--primary-bg);
   color: var(--primary);
   font-weight: 700;
-  box-shadow: 2rpx 2rpx 0 var(--sakura-shadow);
+  box-shadow: 2rpx 2rpx 0 var(--brand-shadow);
 }
 
 .menu-content {
@@ -740,7 +740,7 @@ async function submitOrder () {
   font-size: 24rpx;
   font-weight: 700;
   font-family: var(--font-body);
-  box-shadow: 3rpx 3rpx 0 var(--sakura-shadow);
+  box-shadow: 3rpx 3rpx 0 var(--brand-shadow);
 }
 
 .btn-submit--disabled {

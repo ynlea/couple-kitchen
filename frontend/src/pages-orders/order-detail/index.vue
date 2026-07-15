@@ -35,7 +35,7 @@
       <view class="status-summary journal-card">
         <view class="washi-strip" />
         <view class="petal-corner" />
-        <line-icon class="status-summary__flower" name="dish-flower" size="84rpx" />
+        <line-icon class="status-summary__flower" name="deco-dish" size="84rpx" />
         <view class="status-summary__top">
           <view class="status-summary__badge" :class="`status-summary__badge--${order.status}`">
             <line-icon :name="statusIcon" size="36rpx" />
@@ -50,7 +50,7 @@
       <view class="detail-section">
         <view class="section-heading">
           <view class="section-heading__title-group">
-            <line-icon name="dish-flower" size="34rpx" />
+            <line-icon name="deco-dish" size="34rpx" />
             <view>
             <text class="section-heading__title">本次菜品</text>
             <text class="section-heading__meta">共 {{ totalQuantity }} 份</text>
@@ -932,7 +932,7 @@ function formatAmount (value: number) {
   padding: 34rpx 32rpx 32rpx;
   border-radius: 12rpx 40rpx 34rpx 14rpx;
   background: rgba(254, 250, 247, 0.96);
-  box-shadow: 5rpx 6rpx 0 var(--sakura-shadow);
+  box-shadow: 5rpx 6rpx 0 var(--brand-shadow);
 }
 
 .status-summary__top,
@@ -1024,7 +1024,7 @@ function formatAmount (value: number) {
 
 .item-review__action {
   border-radius: 8rpx 20rpx 20rpx 8rpx;
-  box-shadow: 2rpx 2rpx 0 var(--sakura-shadow);
+  box-shadow: 2rpx 2rpx 0 var(--brand-shadow);
 }
 
 .order-note {
@@ -1049,7 +1049,7 @@ function formatAmount (value: number) {
   margin-top: 32rpx;
   padding: 30rpx 30rpx 26rpx;
   border-radius: 12rpx 38rpx 34rpx 12rpx;
-  box-shadow: 5rpx 5rpx 0 var(--sakura-shadow);
+  box-shadow: 5rpx 5rpx 0 var(--brand-shadow);
 }
 
 .amount-summary__row {

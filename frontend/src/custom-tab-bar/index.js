@@ -4,6 +4,9 @@ const AUTH_TOKEN_STORAGE_KEY = 'couple-meal-auth-token'
 const SUBSCRIPTION_TOPUP_CACHE_KEY = 'couple-meal-subscription-topup'
 const TOPUP_BATCH_SIZE = 3
 const RECONCILE_EVERY_MS = 60000
+// Native custom-tab-bar cannot use Vue resolveThemeIcon; keep a single physical base.
+// Multi-theme shipping can read the stored theme and rebuild this base later.
+const THEME_ICON_BASE_PATH = '/assets/theme/sakura/icons'
 const ALL_TOPUP_KINDS = [
   'anniversary_reminder',
   'health_cycle_reminder',
@@ -46,10 +49,10 @@ Component({
   data: {
     current: pendingTab,
     tabs: [
-      { key: 'menu', label: '菜单', route: '/pages/menu/index', icon: '/assets/theme/sakura/icons/menu.png' },
-      { key: 'orders', label: '订单', route: '/pages/orders/index', icon: '/assets/theme/sakura/icons/history-file.png' },
-      { key: 'discover', label: '发现', route: '/pages/discover/index', icon: '/assets/theme/sakura/icons/discover.png' },
-      { key: 'profile', label: '我们', route: '/pages/profile/index', icon: '/assets/theme/sakura/icons/profile.png' }
+      { key: 'menu', label: '菜单', route: '/pages/menu/index', icon: THEME_ICON_BASE_PATH + '/menu.png' },
+      { key: 'orders', label: '订单', route: '/pages/orders/index', icon: THEME_ICON_BASE_PATH + '/history-file.png' },
+      { key: 'discover', label: '发现', route: '/pages/discover/index', icon: THEME_ICON_BASE_PATH + '/discover.png' },
+      { key: 'profile', label: '我们', route: '/pages/profile/index', icon: THEME_ICON_BASE_PATH + '/profile.png' }
     ]
   },
 

@@ -632,7 +632,7 @@ function handleLogout () {
   border-radius: 50%;
   background: var(--primary-bg);
   color: var(--primary);
-  box-shadow: 0 6rpx 22rpx var(--sakura-shadow);
+  box-shadow: 0 6rpx 22rpx var(--brand-shadow);
 }
 
 .profile-hero__avatar--image {
@@ -797,7 +797,7 @@ function handleLogout () {
   border-radius: 50%;
   background: var(--primary-bg);
   color: var(--primary);
-  box-shadow: 0 6rpx 22rpx var(--sakura-shadow);
+  box-shadow: 0 6rpx 22rpx var(--brand-shadow);
 }
 
 .profile-editor__avatar--image {
@@ -927,7 +927,7 @@ function handleLogout () {
   font-size: 28rpx;
   font-weight: 700;
   font-family: var(--font-body);
-  box-shadow: 4rpx 4rpx 0 var(--sakura-shadow);
+  box-shadow: 4rpx 4rpx 0 var(--brand-shadow);
 }
 
 .credential-sheet__submit[disabled] {

@@ -13,7 +13,7 @@
       </view>
 
       <view class="theme-opt theme-opt--active">
-        <image class="theme-opt__preview" :src="sakuraPreview" mode="aspectFit" />
+        <line-icon class="theme-opt__preview" :name="activeOption.previewIcon" size="96rpx" />
         <view class="theme-opt__info">
           <text class="theme-opt__name">{{ activeOption.label }}</text>
           <text class="theme-opt__text">{{ activeOption.description }}</text>
@@ -34,8 +34,6 @@
 <script setup lang="ts">
 import { DEFAULT_THEME, THEME_OPTIONS, type ThemeName } from '../../constants/theme'
 import LineIcon from '../line-icon/index.vue'
-
-const sakuraPreview = '/assets/theme/sakura/icons/sakura-cluster.png'
 
 defineProps<{
   open: boolean
@@ -129,7 +127,7 @@ const activeOption = THEME_OPTIONS.find(option => option.name === DEFAULT_THEME)
 
 .theme-opt--active::before {
   border-color: var(--primary);
-  box-shadow: 4rpx 4rpx 0 var(--sakura-shadow);
+  box-shadow: 4rpx 4rpx 0 var(--brand-shadow);
 }
 
 .theme-opt__preview {

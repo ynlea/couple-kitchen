@@ -8,7 +8,7 @@
   >
     <view class="order-review-page" :class="{ 'order-review-page--with-action': Boolean(editingItem) }">
       <view v-if="isLoading" class="review-state">
-        <line-icon name="rating-flower" size="76rpx" />
+        <line-icon name="deco-rating" size="76rpx" />
         <text class="review-state__title">正在打开菜品评价</text>
         <text class="review-state__desc">稍等一下，正在找这道菜的记录</text>
       </view>
@@ -36,7 +36,7 @@
 
       <template v-else-if="order && editingItem && draft">
         <view class="review-editor">
-          <line-icon class="review-editor__corner-flower" name="sakura-cluster" size="112rpx" />
+          <line-icon class="review-editor__corner-flower" name="deco-cluster" size="112rpx" />
           <view class="review-editor__dish journal-card">
             <view class="washi-strip" />
             <view class="petal-corner" />
@@ -88,7 +88,7 @@
 
           <view class="review-section">
             <view class="review-section__head">
-              <line-icon name="rating-flower" size="42rpx" />
+              <line-icon name="deco-rating" size="42rpx" />
               <text class="review-section__label">这道菜怎么样</text>
             </view>
             <view class="review-ratings" role="radiogroup" aria-label="菜品评价">
@@ -763,7 +763,7 @@ function getDraftPhotoKey () {
   padding: 30rpx 30rpx 28rpx;
   overflow: hidden;
   border-radius: 12rpx 40rpx 34rpx 14rpx;
-  box-shadow: 5rpx 6rpx 0 var(--sakura-shadow);
+  box-shadow: 5rpx 6rpx 0 var(--brand-shadow);
 }
 
 .review-editor__dish-image {
@@ -833,7 +833,7 @@ function getDraftPhotoKey () {
 .review-rating--active {
   border-color: var(--primary);
   background: var(--primary-bg);
-  box-shadow: 4rpx 5rpx 0 var(--sakura-shadow);
+  box-shadow: 4rpx 5rpx 0 var(--brand-shadow);
   transform: translateY(-2rpx);
 }
 

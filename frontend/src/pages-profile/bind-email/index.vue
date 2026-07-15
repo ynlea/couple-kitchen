@@ -10,7 +10,7 @@
           <text class="bind-heading__title">{{ headingTitle }}</text>
           <text class="bind-heading__desc">{{ headingDesc }}</text>
         </view>
-        <line-icon class="bind-heading__petal" name="sakura-petal" size="46rpx" />
+        <line-icon class="bind-heading__petal" name="deco-petal" size="46rpx" />
       </view>
 
       <view v-if="!pageReady" class="bind-paper journal-card">

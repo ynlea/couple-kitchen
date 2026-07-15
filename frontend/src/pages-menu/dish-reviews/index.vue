@@ -7,12 +7,12 @@
   >
     <view class="reviews-page">
       <view class="reviews-heading">
-        <line-icon class="reviews-heading__flower" name="sakura-cluster" size="104rpx" />
+        <line-icon class="reviews-heading__flower" name="deco-cluster" size="104rpx" />
         <view class="reviews-heading__copy">
           <text class="reviews-heading__title">{{ dishName || '菜品评价' }}</text>
           <text v-if="summary" class="reviews-heading__count">共 {{ summary.total }} 条历史评价</text>
         </view>
-        <line-icon class="reviews-heading__divider" name="page-divider" size="148rpx" />
+        <line-icon class="reviews-heading__divider" name="deco-divider" size="148rpx" />
       </view>
 
       <scroll-view class="review-filters" :scroll-x="true" :show-scrollbar="false">
@@ -33,7 +33,7 @@
             <line-icon
               v-if="activeRating === filter.value"
               class="review-filter__active-line"
-              name="page-divider"
+              name="deco-divider"
               size="74rpx"
             />
           </view>
@@ -47,7 +47,7 @@
       </view>
 
       <view v-else-if="isInitialLoading" class="reviews-state">
-        <line-icon name="rating-flower" size="72rpx" />
+        <line-icon name="deco-rating" size="72rpx" />
         <text class="reviews-state__title">评价加载中</text>
       </view>
 
@@ -59,7 +59,7 @@
       </view>
 
       <view v-else-if="reviews.length === 0" class="reviews-state">
-        <line-icon name="sakura-cluster" size="96rpx" />
+        <line-icon name="deco-cluster" size="96rpx" />
         <text class="reviews-state__title">{{ activeFilterLabel }}还没有记录</text>
         <text class="reviews-state__desc">换一个筛选看看吧</text>
       </view>
@@ -101,7 +101,7 @@ import DishReviewItem from '../components/dish-review-item.vue'
 type ReviewFilter = DishReviewRating | null
 
 const filters: Array<{ value: ReviewFilter, label: string, icon: IconName }> = [
-  { value: null, label: '全部', icon: 'rating-flower' },
+  { value: null, label: '全部', icon: 'deco-rating' },
   { value: 'like', label: DISH_REVIEW_RATING_LABELS.like, icon: 'heart' },
   { value: 'normal', label: DISH_REVIEW_RATING_LABELS.normal, icon: 'star' },
   { value: 'adjust', label: DISH_REVIEW_RATING_LABELS.adjust, icon: 'edit' }

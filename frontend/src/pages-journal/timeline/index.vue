@@ -8,7 +8,7 @@
           <text class="timeline-heading__title">一起生活的痕迹</text>
           <text class="timeline-heading__desc">真实发生的小事，会慢慢长成回忆</text>
         </view>
-        <line-icon class="timeline-heading__flower" name="sakura-cluster" size="54rpx" />
+        <line-icon class="timeline-heading__flower" name="deco-cluster" size="54rpx" />
       </view>
 
       <view v-if="onThisDayCards.length" class="memory-strip journal-card">
@@ -80,7 +80,7 @@
       <view v-else class="timeline-list">
         <view v-for="section in monthSections" :key="section.key" class="timeline-month">
           <view class="timeline-month__label">
-            <line-icon name="journal-tape" size="42rpx" />
+            <line-icon name="deco-journal-tape" size="42rpx" />
             <text>{{ section.label }}</text>
           </view>
 
@@ -279,7 +279,7 @@ function toCardView (event: JournalEvent, index: number): TimelineCardView {
     summary: event.summary,
     kindLabel: getKindLabel(event.kind),
     icon: getEventIcon(event.kind),
-    decoIcon: index % 2 === 0 ? 'sakura-petal' : 'heart',
+    decoIcon: index % 2 === 0 ? 'deco-petal' : 'heart',
     dateLabel: formatDate(event.occurredAt),
     yearLabel: getYear(event.occurredAt),
     coverUrl: previewUrls[0] ?? '',
@@ -292,7 +292,7 @@ function toCardView (event: JournalEvent, index: number): TimelineCardView {
 
 function getEventIcon (kind: JournalEventKind): IconName {
   if (kind === 'order_completed') return 'hot-dish'
-  if (kind === 'review_saved') return 'rating-flower'
+  if (kind === 'review_saved') return 'deco-rating'
   if (kind === 'wish_completed') return 'wish-completed'
   return 'calendar-date'
 }
@@ -452,7 +452,7 @@ function getYear (value: string) {
   border: 2rpx solid rgba(215, 102, 137, 0.18);
   border-radius: 8rpx 20rpx 16rpx 10rpx;
   background: var(--paper);
-  box-shadow: 2rpx 3rpx 0 var(--sakura-shadow);
+  box-shadow: 2rpx 3rpx 0 var(--brand-shadow);
   text-align: left;
 }
 

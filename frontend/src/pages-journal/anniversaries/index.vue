@@ -13,7 +13,7 @@
           <text class="ann-heading__title">我们的纪念日</text>
           <text class="ann-heading__desc">把想一起记住的日子收成一页手帐</text>
         </view>
-        <line-icon class="ann-heading__petal" name="sakura-petal" size="42rpx" />
+        <line-icon class="ann-heading__petal" name="deco-petal" size="42rpx" />
       </view>
 
       <view v-if="loading" class="state journal-card"><view class="washi-strip" /><line-icon name="calendar-date" size="72rpx" /><text>正在翻纪念日</text></view>
@@ -27,8 +27,8 @@
           @tap="openEditor(featuredItem)"
         >
           <view class="washi-strip" />
-          <line-icon class="ann-featured__tape" name="journal-tape" size="108rpx" />
-          <line-icon class="ann-featured__deco" name="sakura-corner" size="118rpx" />
+          <line-icon class="ann-featured__tape" name="deco-journal-tape" size="108rpx" />
+          <line-icon class="ann-featured__deco" name="deco-corner" size="118rpx" />
           <text class="ann-featured__eyebrow">{{ featuredEyebrow(featuredItem) }}</text>
           <view class="ann-featured__body">
             <view class="ann-featured__main">
@@ -52,7 +52,7 @@
           <view class="washi-strip" />
           <line-icon
             class="ann-ticket__deco"
-            :name="index % 2 === 0 ? 'sakura-petal' : 'heart'"
+            :name="index % 2 === 0 ? 'deco-petal' : 'heart'"
             size="42rpx"
           />
           <view class="ann-ticket__stamp">
@@ -73,7 +73,7 @@
         </button>
       </view>
     </view>
-    <template #floating><view v-if="editorOpen" class="overlay" @tap="closeEditor"><view class="editor" @tap.stop><view class="editor-paper"><view class="washi-strip" /><line-icon class="editor-deco" name="sakura-corner" size="122rpx" /><view class="editor-head"><view><text class="editor-eyebrow">SPECIAL DAY</text><text class="editor-title">{{ editing ? '编辑纪念日' : '收藏新日子' }}</text></view><view class="editor-close" role="button" aria-label="关闭" @tap="closeEditor"><line-icon name="close" size="48rpx" /></view></view><view class="editor-divider"><line-icon name="sakura-petal" size="30rpx" /></view><text class="field-label">名称</text><input v-model="form.title" class="field-input" maxlength="80" placeholder="例如：我们在一起" /><text class="field-label">日期</text><picker mode="date" :value="form.eventDate" @change="changeDate"><view :class="['field-input', { placeholder: !form.eventDate }]">{{ form.eventDate || '选择日期' }}</view></picker><view class="field-grid"><view><text class="field-label">分类</text><input v-model="form.category" class="field-input" maxlength="32" placeholder="例如：我们" /></view><view><text class="field-label">重复</text><view class="segmented"><view :class="{ active: form.recurrence === 'yearly' }" role="button" @tap="form.recurrence = 'yearly'">每年</view><view :class="{ active: form.recurrence === 'once' }" role="button" @tap="form.recurrence = 'once'">一次</view></view></view></view><text class="field-label">说明</text><textarea v-model="form.description" class="field-textarea" maxlength="500" placeholder="写下一点属于这天的故事" /><text v-if="editorError" class="editor-error">{{ editorError }}</text><view class="editor-actions"><view v-if="editing" class="delete" role="button" @tap="remove">删除</view><view class="save" role="button" @tap="save">{{ editing ? '保存修改' : '收藏这一天' }}</view></view></view></view></view></template>
+    <template #floating><view v-if="editorOpen" class="overlay" @tap="closeEditor"><view class="editor" @tap.stop><view class="editor-paper"><view class="washi-strip" /><line-icon class="editor-deco" name="deco-corner" size="122rpx" /><view class="editor-head"><view><text class="editor-eyebrow">SPECIAL DAY</text><text class="editor-title">{{ editing ? '编辑纪念日' : '收藏新日子' }}</text></view><view class="editor-close" role="button" aria-label="关闭" @tap="closeEditor"><line-icon name="close" size="48rpx" /></view></view><view class="editor-divider"><line-icon name="deco-petal" size="30rpx" /></view><text class="field-label">名称</text><input v-model="form.title" class="field-input" maxlength="80" placeholder="例如：我们在一起" /><text class="field-label">日期</text><picker mode="date" :value="form.eventDate" @change="changeDate"><view :class="['field-input', { placeholder: !form.eventDate }]">{{ form.eventDate || '选择日期' }}</view></picker><view class="field-grid"><view><text class="field-label">分类</text><input v-model="form.category" class="field-input" maxlength="32" placeholder="例如：我们" /></view><view><text class="field-label">重复</text><view class="segmented"><view :class="{ active: form.recurrence === 'yearly' }" role="button" @tap="form.recurrence = 'yearly'">每年</view><view :class="{ active: form.recurrence === 'once' }" role="button" @tap="form.recurrence = 'once'">一次</view></view></view></view><text class="field-label">说明</text><textarea v-model="form.description" class="field-textarea" maxlength="500" placeholder="写下一点属于这天的故事" /><text v-if="editorError" class="editor-error">{{ editorError }}</text><view class="editor-actions"><view v-if="editing" class="delete" role="button" @tap="remove">删除</view><view class="save" role="button" @tap="save">{{ editing ? '保存修改' : '收藏这一天' }}</view></view></view></view></view></template>
   </page-shell>
 </template>
 
@@ -851,7 +851,7 @@ input.field-input {
 .editor-actions .save {
   flex: 2;
   background: var(--primary);
-  box-shadow: 3rpx 5rpx 0 var(--sakura-shadow);
+  box-shadow: 3rpx 5rpx 0 var(--brand-shadow);
   color: #fff;
   font-weight: 700;
 }

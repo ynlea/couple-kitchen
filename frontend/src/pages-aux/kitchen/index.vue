@@ -128,7 +128,7 @@ async function advanceOrder (orderId: string) {
   background: var(--primary);
   color: #fff;
   font-weight: 700;
-  box-shadow: 3rpx 3rpx 0 var(--sakura-shadow);
+  box-shadow: 3rpx 3rpx 0 var(--brand-shadow);
 }
 
 .kitchen-list {

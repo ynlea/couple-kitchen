@@ -10,7 +10,7 @@
           <text class="reminder-heading__title">微信提醒</text>
           <text class="reminder-heading__desc">纪念日、经期、补药和小事备忘提醒统一保管</text>
         </view>
-        <line-icon class="reminder-heading__petal" name="sakura-petal" size="46rpx" />
+        <line-icon class="reminder-heading__petal" name="deco-petal" size="46rpx" />
       </view>
 
       <view v-if="isLoading && !preference" class="reminder-state journal-card">
@@ -29,7 +29,7 @@
       <view v-else-if="preference" class="reminder-content">
         <view class="reminder-master journal-card">
           <view class="washi-strip" />
-          <line-icon class="reminder-master__deco" name="sakura-corner" size="116rpx" />
+          <line-icon class="reminder-master__deco" name="deco-corner" size="116rpx" />
           <view class="reminder-master__row">
             <view class="reminder-master__copy">
               <text class="reminder-master__title">微信提醒</text>

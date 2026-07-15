@@ -399,7 +399,7 @@ function getUpdatedText (medicine: MedicineView) {
   border: 2rpx solid var(--border);
   border-radius: 12rpx 32rpx 32rpx 12rpx;
   background: linear-gradient(180deg, var(--card) 0%, var(--paper-warm) 100%);
-  box-shadow: 5rpx 6rpx 0 var(--sakura-shadow), 0 12rpx 24rpx rgba(74, 46, 58, 0.12);
+  box-shadow: 5rpx 6rpx 0 var(--brand-shadow), 0 12rpx 24rpx rgba(74, 46, 58, 0.12);
 }
 
 .medicine-card-list .mc-more__item {

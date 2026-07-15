@@ -10,7 +10,7 @@
           <text class="pref-hub-heading__title">小家偏好簿</text>
           <text class="pref-hub-heading__desc">把主题、提醒和 Web 账号分开放好</text>
         </view>
-        <line-icon class="pref-hub-heading__flower" name="sakura-cluster" size="56rpx" />
+        <line-icon class="pref-hub-heading__flower" name="deco-cluster" size="56rpx" />
       </view>
 
       <view class="pref-hub-menu">

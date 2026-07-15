@@ -42,7 +42,7 @@
       </view>
 
       <view v-else-if="medicineStore.purchasePlanItems.length === 0" class="purchase-empty journal-card">
-        <line-icon name="sakura-petal" size="72rpx" />
+        <line-icon name="deco-petal" size="72rpx" />
         <text>暂无药品，先添加药品后再生成采购清单。</text>
       </view>
 
@@ -438,7 +438,7 @@ function measureTextWidth (ctx: Taro.CanvasContext, value: string, fontSize: num
   font-size: 23rpx;
   font-weight: 800;
   font-family: var(--font-body);
-  box-shadow: 3rpx 3rpx 0 var(--sakura-shadow);
+  box-shadow: 3rpx 3rpx 0 var(--brand-shadow);
 }
 
 .purchase-header__save[disabled] {

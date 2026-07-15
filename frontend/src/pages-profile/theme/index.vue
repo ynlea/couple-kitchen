@@ -10,12 +10,12 @@
           <text class="pref-sub-heading__title">小家的样子</text>
           <text class="pref-sub-heading__desc">保留纸感、樱花和手帐层级</text>
         </view>
-        <line-icon class="pref-sub-heading__petal" name="sakura-petal" size="46rpx" />
+        <line-icon class="pref-sub-heading__petal" name="deco-petal" size="46rpx" />
       </view>
 
       <view class="theme-paper journal-card">
         <view class="washi-strip" />
-        <line-icon class="theme-paper__branch" name="sakura-branch" size="128rpx" />
+        <line-icon class="theme-paper__branch" name="deco-branch" size="128rpx" />
         <view class="theme-paper__header">
           <text class="theme-paper__caption">当前主题</text>
           <text class="theme-paper__title">{{ themeStore.currentThemeOption.label }}</text>
@@ -28,7 +28,7 @@
             role="button"
             @tap="selectTheme(option.name)"
           >
-            <image class="theme-option__preview" :src="sakuraClusterImage" mode="aspectFit" />
+            <line-icon class="theme-option__preview" :name="option.previewIcon" size="96rpx" />
             <view class="theme-option__body">
               <text class="theme-option__name">{{ option.label }}</text>
               <text class="theme-option__desc">{{ option.description }}</text>
@@ -48,7 +48,6 @@ import Taro from '@tarojs/taro'
 import LineIcon from '../../components/line-icon/index.vue'
 import PageShell from '../../components/page-shell/index.vue'
 import { THEME_OPTIONS, type ThemeName } from '../../constants/theme'
-import sakuraClusterImage from '../../assets/theme/sakura/icons/sakura-cluster.png'
 import { useThemeStore } from '../../stores/theme'
 import { ensureMainPageAccess } from '../../utils/auth-routing'
 

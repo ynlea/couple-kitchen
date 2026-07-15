@@ -1,6 +1,7 @@
 from __future__ import annotations
 
 import json
+import re
 from dataclasses import dataclass
 from pathlib import Path
 
@@ -438,11 +439,37 @@ def main() -> None:
         "../assets/theme/sakura/icons",
     )
     write_admin_ts_mapping()
+    validate_theme_icon_coverage(seen_keys)
 
     print(f"Generated {len(manifest)} Sakura assets")
     print(f"Manifest: {MANIFEST_PATH.relative_to(ROOT)}")
     print(f"Frontend assets: {FRONTEND_OUT.relative_to(ROOT)}")
     print(f"Admin assets: {ADMIN_OUT.relative_to(ROOT)}")
+
+
+def validate_theme_icon_coverage(generated_keys: set[str]) -> None:
+    """Ensure every physical file referenced by themes/sakura/icons.ts exists in generated assets.
+
+    Business IconName coverage is enforced by TypeScript via Record<IconName, string>.
+    This hook only validates that the sakura pack's physical PNG targets were generated.
+    """
+    theme_icons_path = ROOT / "frontend" / "src" / "themes" / "sakura" / "icons.ts"
+    if not theme_icons_path.exists():
+        print("Skip theme icon coverage: themes/sakura/icons.ts not found")
+        return
+
+    text = theme_icons_path.read_text(encoding="utf-8")
+    referenced = set()
+    for match in re.finditer(r"buildIconPath\('([^']+\.png)'\)", text):
+        referenced.add(Path(match.group(1)).stem)
+
+    missing = sorted(referenced - generated_keys)
+    if missing:
+        raise ValueError(
+            "Theme pack references PNG keys missing from generated sakura assets: "
+            + ", ".join(missing)
+        )
+    print(f"Theme icon coverage OK: {len(referenced)} physical keys referenced by sakura pack")
 
 
 if __name__ == "__main__":

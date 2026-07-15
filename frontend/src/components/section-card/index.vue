@@ -1,10 +1,10 @@
 <template>
   <view class="section-divider">
-    <line-icon v-if="showFlower" class="section-divider__flower" name="page-divider" size="28rpx" />
+    <line-icon v-if="showFlower" class="section-divider__flower" name="deco-divider" size="28rpx" />
     <text class="section-divider__title">{{ title }}</text>
     <view class="section-divider__line" />
     <text v-if="extra" class="section-divider__extra">{{ extra }}</text>
-    <line-icon v-if="showFlower" class="section-divider__flower section-divider__flower--flip" name="page-divider" size="28rpx" />
+    <line-icon v-if="showFlower" class="section-divider__flower section-divider__flower--flip" name="deco-divider" size="28rpx" />
   </view>
 </template>
 

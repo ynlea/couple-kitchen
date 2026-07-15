@@ -145,7 +145,7 @@ async function handleMockLogin () {
   color: #fff;
   font-size: 30rpx;
   font-weight: 700;
-  box-shadow: 4rpx 4rpx 0 var(--sakura-shadow);
+  box-shadow: 4rpx 4rpx 0 var(--brand-shadow);
 }
 
 .login-secondary {

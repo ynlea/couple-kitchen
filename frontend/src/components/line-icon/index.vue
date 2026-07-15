@@ -12,7 +12,8 @@
 <script setup lang="ts">
 import { computed } from 'vue'
 import type { IconName } from '../../constants/icons'
-import { resolveSakuraLineIcon } from '../../constants/sakura-line-icons'
+import { useThemeStore } from '../../stores/theme'
+import { resolveThemeIcon } from '../../themes/resolve-icon'
 
 const props = withDefaults(defineProps<{
   name: IconName
@@ -25,7 +26,9 @@ const props = withDefaults(defineProps<{
   strokeWidth: 2
 })
 
-const iconSrc = computed(() => resolveSakuraLineIcon(props.name))
+const themeStore = useThemeStore()
+
+const iconSrc = computed(() => resolveThemeIcon(themeStore.currentTheme, props.name))
 
 const iconStyle = computed(() => ({
   width: props.size,

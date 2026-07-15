@@ -76,8 +76,8 @@
       </scroll-view>
 
       <view class="dish-intro">
-        <line-icon class="dish-intro__flower" name="dish-flower" size="112rpx" />
-        <line-icon class="dish-intro__petal" name="sakura-petal" size="38rpx" />
+        <line-icon class="dish-intro__flower" name="deco-dish" size="112rpx" />
+        <line-icon class="dish-intro__petal" name="deco-petal" size="38rpx" />
         <text class="dish-intro__name">{{ dish.name }}</text>
         <view v-if="dish.tags.length > 0" class="dish-intro__tags">
           <text v-for="tag in dish.tags" :key="tag" class="dish-intro__tag">{{ tag }}</text>
@@ -88,7 +88,7 @@
       <view class="review-section">
         <view class="review-section__head">
           <view class="review-section__heading-copy">
-            <line-icon name="rating-flower" size="48rpx" />
+            <line-icon name="deco-rating" size="48rpx" />
             <view>
               <text class="review-section__title">历史评价</text>
               <text v-if="reviewSummary" class="review-section__total">共 {{ reviewSummary.summary.total }} 条</text>
@@ -132,7 +132,7 @@
           />
         </view>
         <view v-else class="review-state review-state--empty">
-          <line-icon name="sakura-cluster" size="84rpx" />
+          <line-icon name="deco-cluster" size="84rpx" />
           <text>还没有这道菜的评价</text>
         </view>
       </view>
@@ -467,7 +467,7 @@ function decreaseDish () {
 
 .dish-thumbnail--active {
   border-color: var(--primary);
-  box-shadow: 3rpx 4rpx 0 var(--sakura-shadow);
+  box-shadow: 3rpx 4rpx 0 var(--brand-shadow);
   transform: rotate(1deg) translateY(-2rpx);
 }
 

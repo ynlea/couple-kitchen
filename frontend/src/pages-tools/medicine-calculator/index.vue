@@ -32,7 +32,7 @@
       </view>
 
       <view v-else-if="medicineStore.medicineViews.length === 0" class="mc-state journal-card">
-        <line-icon name="sakura-petal" size="72rpx" />
+        <line-icon name="deco-petal" size="72rpx" />
         <text>还没有添加药品</text>
         <button class="mc-state__action" @tap="openCreateForm">添加第一种药</button>
       </view>
@@ -493,7 +493,7 @@ function confirmArchive (medicine: MedicineView) {
   border: 2rpx solid var(--border);
   border-radius: 18rpx 28rpx 28rpx 18rpx;
   background: var(--card);
-  box-shadow: 3rpx 3rpx 0 var(--sakura-shadow);
+  box-shadow: 3rpx 3rpx 0 var(--brand-shadow);
 }
 
 .mc-purchase-bar__bg {

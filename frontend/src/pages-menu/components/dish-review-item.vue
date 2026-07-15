@@ -1,6 +1,6 @@
 <template>
   <view class="review-item" :class="{ 'review-item--photo': Boolean(review.photoUrl) }">
-    <line-icon class="review-item__petal" name="sakura-petal" size="34rpx" />
+    <line-icon class="review-item__petal" name="deco-petal" size="34rpx" />
     <image
       v-if="review.photoUrl && !hasImageFailed(review.photoUrl, photoKey)"
       class="review-item__photo"

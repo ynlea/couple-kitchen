@@ -9,7 +9,9 @@ const LOCAL_API_BASE_URL = 'http://127.0.0.1:3000/api/v1'
 const LOCAL_API_ALLOW_FLAG = 'TARO_APP_ALLOW_LOCAL_API_BASE_URL'
 const MOCK_LOGIN_FLAG = 'TARO_APP_ENABLE_MOCK_LOGIN'
 const ASSET_BASE_URL_FLAG = 'TARO_APP_ASSET_BASE_URL'
-const SAKURA_MAIN_ICON_FILES = [
+// Physical assets currently live under assets/theme/sakura; lists are theme-copy whitelists.
+// When a second theme ships, parameterize the source theme directory.
+const THEME_MAIN_ICON_FILES = [
   'add.png',
   'back.png',
   'calendar-date.png',
@@ -40,6 +42,8 @@ const SAKURA_MAIN_ICON_FILES = [
   'quantity-add-deco.png',
   'quantity-minus-deco.png',
   'rating-flower.png',
+  // Shared decoration used by both journal and profile subpackages.
+  'sakura-corner.png',
   'sakura-cluster.png',
   'search.png',
   'sakura-petal.png',
@@ -52,7 +56,7 @@ const SAKURA_MAIN_ICON_FILES = [
   'orders.png'
 ] as const
 
-const SAKURA_PROFILE_ICON_FILES = [
+const THEME_PROFILE_ICON_FILES = [
   'theme-sun.png',
   'wechat-reminder-bell.png',
   'medicine-restock-reminder.png',
@@ -60,23 +64,28 @@ const SAKURA_PROFILE_ICON_FILES = [
   'web-login-confirm.png',
   'email-verification.png',
   'show-password.png',
-  'hide-password.png'
+  'hide-password.png',
+  // Theme page decoration
+  'sakura-branch.png'
 ] as const
 
-const SAKURA_TOOLS_ICON_FILES = [
+const THEME_TOOLS_ICON_FILES = [
   'toolbox.png'
 ] as const
 
-const SAKURA_JOURNAL_ICON_FILES = [
+const THEME_JOURNAL_ICON_FILES = [
   'journal-timeline.png',
   'date-wish-list.png',
   'memory-book-pdf.png',
   'wish-completed.png',
-  'memory-book-download.png'
+  'memory-book-download.png',
+  // Journal decoration / actions resolved via subpackage-local paths
+  'journal-tape.png',
+  'refresh-retry.png'
 ] as const
 
-// 健康周期专用图标只输出到健康分包，避免继续占用主包体积。
-const SAKURA_HEALTH_ICON_FILES = [
+// Health-cycle icons only ship in the health subpackage to protect main-package size.
+const THEME_HEALTH_ICON_FILES = [
   'bbt-thermometer.png',
   'cycle-complete-wreath.png',
   'discharge-droplet.png',
@@ -302,7 +311,7 @@ export default defineConfig<'vite'>(async (merge) => {
     },
     copy: {
       patterns: [
-        ...SAKURA_MAIN_ICON_FILES.map((fileName) => ({
+        ...THEME_MAIN_ICON_FILES.map((fileName) => ({
           from: `src/assets/theme/sakura/icons/${fileName}`,
           to: `assets/theme/sakura/icons/${fileName}`
         })),
@@ -310,19 +319,19 @@ export default defineConfig<'vite'>(async (merge) => {
         { from: 'src/custom-tab-bar/index.wxml', to: 'custom-tab-bar/index.wxml' },
         { from: 'src/custom-tab-bar/index.js', to: 'custom-tab-bar/index.js' },
         { from: 'src/custom-tab-bar/index.wxss', to: 'custom-tab-bar/index.wxss' },
-        ...SAKURA_PROFILE_ICON_FILES.map((fileName) => ({
+        ...THEME_PROFILE_ICON_FILES.map((fileName) => ({
           from: `src/assets/theme/sakura/icons/${fileName}`,
           to: `pages-profile/assets/icons/${fileName}`
         })),
-        ...SAKURA_JOURNAL_ICON_FILES.map((fileName) => ({
+        ...THEME_JOURNAL_ICON_FILES.map((fileName) => ({
           from: `src/assets/theme/sakura/icons/${fileName}`,
           to: `pages-journal/assets/icons/${fileName}`
         })),
-        ...SAKURA_TOOLS_ICON_FILES.map((fileName) => ({
+        ...THEME_TOOLS_ICON_FILES.map((fileName) => ({
           from: `src/assets/theme/sakura/icons/${fileName}`,
           to: `pages-tools/assets/icons/${fileName}`
         })),
-        ...SAKURA_HEALTH_ICON_FILES.map((fileName) => ({
+        ...THEME_HEALTH_ICON_FILES.map((fileName) => ({
           from: `src/assets/theme/sakura/icons/${fileName}`,
           to: `pages-health/assets/icons/${fileName}`
         }))

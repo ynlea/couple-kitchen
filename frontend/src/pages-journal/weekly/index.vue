@@ -8,7 +8,7 @@
           <text class="title">这一周，我们一起</text>
           <text class="desc">点开某一周，翻看装订好的共同生活</text>
         </view>
-        <line-icon class="heading-flower" name="sakura-cluster" size="52rpx" />
+        <line-icon class="heading-flower" name="deco-cluster" size="52rpx" />
       </view>
 
       <view v-if="loading" class="state journal-card">
@@ -27,7 +27,7 @@
       <template v-else>
         <button v-if="preview" class="current-card journal-card" @tap="openCurrent">
           <view class="washi-strip" />
-          <line-icon class="card-corner" name="sakura-corner" size="110rpx" />
+          <line-icon class="card-corner" name="deco-corner" size="110rpx" />
           <view class="week-label">
             <text>本周进行中</text>
             <text>{{ displayRange(preview.weekStart, preview.weekEnd) }}</text>

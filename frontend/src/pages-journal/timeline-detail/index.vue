@@ -23,7 +23,7 @@
             <text class="detail-heading__title">{{ event.title }}</text>
             <text v-if="event.summary" class="detail-heading__summary">{{ event.summary }}</text>
           </view>
-          <line-icon class="detail-heading__petal" name="sakura-petal" size="42rpx" />
+          <line-icon class="detail-heading__petal" name="deco-petal" size="42rpx" />
         </view>
 
         <view class="source-note journal-card">
@@ -199,7 +199,7 @@ const currentUserId = computed(() => authStore.user?.id ?? '')
 const mySupplement = computed(() => event.value?.supplements.find(item => item.authorUserId === currentUserId.value) ?? null)
 const eventIcon = computed<IconName>(() => {
   if (event.value?.kind === 'order_completed') return 'hot-dish'
-  if (event.value?.kind === 'review_saved') return 'rating-flower'
+  if (event.value?.kind === 'review_saved') return 'deco-rating'
   if (event.value?.kind === 'wish_completed') return 'wish-completed'
   return 'calendar-date'
 })
@@ -356,7 +356,7 @@ async function toggleReaction (type: JournalReactionType) {
 function getReactionIcon (type: JournalReactionType): IconName {
   if (type === 'heart') return 'heart'
   if (type === 'star') return 'star'
-  return 'sakura-cluster'
+  return 'deco-cluster'
 }
 
 function getSupplementUrls (supplement: JournalSupplement) {
@@ -675,7 +675,7 @@ function formatTime (value: string) {
   border-color: var(--primary);
   background: var(--primary-bg);
   color: var(--primary);
-  box-shadow: 2rpx 3rpx 0 var(--sakura-shadow);
+  box-shadow: 2rpx 3rpx 0 var(--brand-shadow);
 }
 
 .supplement-section {

@@ -30,12 +30,12 @@
             <text class="hm-heading__title">小家成员册</text>
             <text class="hm-heading__desc">把邀请码和家人资料收在这一页</text>
           </view>
-          <line-icon class="hm-heading__petal" name="sakura-petal" size="42rpx" />
+          <line-icon class="hm-heading__petal" name="deco-petal" size="42rpx" />
         </view>
 
         <view class="hm-house-card journal-card">
           <view class="washi-strip" />
-          <line-icon class="hm-house-card__corner" name="sakura-corner" size="116rpx" />
+          <line-icon class="hm-house-card__corner" name="deco-corner" size="116rpx" />
           <view class="card-header">
             <view class="card-header__stamp">
               <line-icon name="home-family" size="48rpx" />
@@ -515,7 +515,7 @@ if (!space.value) {
   border: 2rpx solid rgba(215, 102, 137, 0.3);
   border-radius: 50%;
   background: var(--paper);
-  box-shadow: 2rpx 3rpx 0 var(--sakura-shadow);
+  box-shadow: 2rpx 3rpx 0 var(--brand-shadow);
 }
 
 .member-row__avatar {

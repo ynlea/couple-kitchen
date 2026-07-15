@@ -28,7 +28,7 @@
             <line-icon
               v-if="activeView === tab.key"
               class="orders-tab__divider"
-              name="page-divider"
+              name="deco-divider"
               size="82rpx"
             />
           </view>
@@ -68,7 +68,7 @@
             </view>
 
             <view v-else-if="emptyState" class="orders-state">
-              <line-icon name="sakura-cluster" size="92rpx" />
+              <line-icon name="deco-cluster" size="92rpx" />
               <text class="orders-state__title">{{ emptyState.title }}</text>
               <text class="orders-state__desc">{{ emptyState.description }}</text>
             </view>

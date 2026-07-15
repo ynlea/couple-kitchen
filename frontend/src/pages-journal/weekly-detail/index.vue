@@ -18,7 +18,7 @@
       <template v-else>
         <view class="cover journal-card">
           <view class="washi-strip" />
-          <line-icon class="cover__corner" name="sakura-corner" size="110rpx" />
+          <line-icon class="cover__corner" name="deco-corner" size="110rpx" />
           <view class="cover__head">
             <view>
               <text class="cover__eyebrow">{{ detail.status === 'current' ? 'WEEK IN PROGRESS' : 'BOUND WEEK' }}</text>
@@ -87,7 +87,7 @@
 
         <view v-if="!events.length" class="state journal-card">
           <view class="washi-strip" />
-          <line-icon name="sakura-petal" size="72rpx" />
+          <line-icon name="deco-petal" size="72rpx" />
           <text class="state__title">这一周还很安静</text>
           <text class="state__desc">一起点餐、写评价或完成愿望后，会慢慢出现在这里</text>
         </view>
@@ -95,7 +95,7 @@
         <view v-else class="day-list">
           <view v-for="section in daySections" :key="section.key" class="day-section">
             <view class="day-section__label">
-              <line-icon name="journal-tape" size="38rpx" />
+              <line-icon name="deco-journal-tape" size="38rpx" />
               <text>{{ section.label }}</text>
             </view>
 
@@ -211,7 +211,7 @@ interface DaySectionView {
 
 const moods: Array<{ key: string; label: string; icon: IconName }> = [
   { key: 'happy', label: '开心', icon: 'heart' },
-  { key: 'warm', label: '温暖', icon: 'sakura-cluster' },
+  { key: 'warm', label: '温暖', icon: 'deco-cluster' },
   { key: 'calm', label: '平静', icon: 'coffee' },
   { key: 'tired', label: '有点累', icon: 'note' },
   { key: 'mixed', label: '五味杂陈', icon: 'star' }
@@ -424,7 +424,7 @@ function toCardView (event: JournalEvent, index: number): EventCardView {
     summary: event.summary,
     kindLabel: getKindLabel(event.kind),
     icon: getEventIcon(event.kind),
-    decoIcon: index % 2 === 0 ? 'sakura-petal' : 'heart',
+    decoIcon: index % 2 === 0 ? 'deco-petal' : 'heart',
     timeLabel: formatTime(event.occurredAt),
     coverUrl: previewUrls[0] ?? '',
     extraCount: Math.max(0, previewUrls.length - 1),
@@ -436,7 +436,7 @@ function toCardView (event: JournalEvent, index: number): EventCardView {
 
 function getEventIcon (kind: JournalEventKind): IconName {
   if (kind === 'order_completed') return 'hot-dish'
-  if (kind === 'review_saved') return 'rating-flower'
+  if (kind === 'review_saved') return 'deco-rating'
   if (kind === 'wish_completed') return 'wish-completed'
   return 'calendar-date'
 }

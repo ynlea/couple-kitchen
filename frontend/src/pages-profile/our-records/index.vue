@@ -35,7 +35,7 @@
 
         <view class="records-book journal-card">
           <view class="washi-strip" />
-          <line-icon class="records-book__corner" name="sakura-corner" size="120rpx" />
+          <line-icon class="records-book__corner" name="deco-corner" size="120rpx" />
           <view class="card-header">
             <view class="card-header__stamp">
               <line-icon name="heart-like" size="50rpx" />
@@ -45,7 +45,7 @@
               <text class="card-header__title">一起留下的生活刻度</text>
             </view>
           </view>
-          <line-icon class="records-divider" name="page-divider-flower-line" size="360rpx" />
+          <line-icon class="records-divider" name="deco-divider-line" size="360rpx" />
           <view class="stats-grid">
             <view class="stat-item stat-item--orders">
               <line-icon class="stat-item__icon" name="orders" size="62rpx" />
@@ -73,7 +73,7 @@
             </view>
           </view>
           <view class="records-book__footer">
-            <line-icon name="sakura-petal" size="32rpx" />
+            <line-icon name="deco-petal" size="32rpx" />
             <text>以后还会有更多页</text>
           </view>
         </view>

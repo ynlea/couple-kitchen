@@ -6,7 +6,7 @@
     :aria-label="accessibleLabel"
     @tap="emit('open', order.id)"
   >
-    <line-icon class="order-summary__flower" name="dish-flower" size="74rpx" />
+    <line-icon class="order-summary__flower" name="deco-dish" size="74rpx" />
 
     <view class="order-summary__media">
       <image
@@ -20,7 +20,7 @@
       <view v-else class="order-summary__image order-summary__image--empty">
         <line-icon name="hot-dish" size="72rpx" />
       </view>
-      <line-icon class="order-summary__media-petal" name="sakura-petal" size="34rpx" />
+      <line-icon class="order-summary__media-petal" name="deco-petal" size="34rpx" />
       <text v-if="overflowImageCount > 0" class="order-summary__image-count">
         +{{ overflowImageCount }}
       </text>

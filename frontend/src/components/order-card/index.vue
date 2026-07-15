@@ -160,7 +160,7 @@ const itemSummary = computed(() => {
   border: 2rpx solid var(--primary);
   background: var(--primary);
   color: #fff;
-  box-shadow: 3rpx 3rpx 0 var(--sakura-shadow);
+  box-shadow: 3rpx 3rpx 0 var(--brand-shadow);
 }
 
 .btn-done {

@@ -14,12 +14,12 @@
           <text class="notes-heading__title">记住关于你的事</text>
           <text class="notes-heading__desc">喜欢的味道、重要尺寸，也可以藏一份惊喜</text>
         </view>
-        <line-icon class="notes-heading__petal" name="sakura-petal" size="42rpx" />
+        <line-icon class="notes-heading__petal" name="deco-petal" size="42rpx" />
       </view>
 
       <view class="notes-toolbar journal-card">
         <view class="washi-strip" />
-        <line-icon class="notes-toolbar__tape" name="journal-tape" size="96rpx" />
+        <line-icon class="notes-toolbar__tape" name="deco-journal-tape" size="96rpx" />
         <view class="notes-search">
           <line-icon name="search" size="34rpx" />
           <input
@@ -71,7 +71,7 @@
       <view v-else class="notes-wall">
         <view v-if="pinnedNotes.length" class="wall-section">
           <view class="section-head">
-            <line-icon name="journal-tape" size="36rpx" />
+            <line-icon name="deco-journal-tape" size="36rpx" />
             <text>置顶便签</text>
           </view>
           <button
@@ -81,8 +81,8 @@
             @tap="openEditor(note)"
           >
             <view class="washi-strip" />
-            <line-icon class="note-card__tape" name="journal-tape" size="92rpx" />
-            <line-icon class="note-card__deco" name="sakura-corner" size="96rpx" />
+            <line-icon class="note-card__tape" name="deco-journal-tape" size="92rpx" />
+            <line-icon class="note-card__deco" name="deco-corner" size="96rpx" />
             <view class="note-meta">
               <text class="note-tag">{{ categoryLabel(note.category) }}</text>
               <view class="visibility">
@@ -117,7 +117,7 @@
             <view class="washi-strip" />
             <line-icon
               class="note-card__deco"
-              :name="index % 2 === 0 ? 'sakura-petal' : 'heart'"
+              :name="index % 2 === 0 ? 'deco-petal' : 'heart'"
               size="42rpx"
             />
             <view class="note-meta">
@@ -147,7 +147,7 @@
         <view class="editor" @tap.stop>
           <view class="editor-paper">
             <view class="washi-strip" />
-            <line-icon class="editor-deco" name="sakura-corner" size="122rpx" />
+            <line-icon class="editor-deco" name="deco-corner" size="122rpx" />
 
             <view class="editor-head">
               <view>
@@ -161,7 +161,7 @@
               </view>
             </view>
             <view class="editor-divider">
-              <line-icon name="sakura-petal" size="30rpx" />
+              <line-icon name="deco-petal" size="30rpx" />
             </view>
 
             <text class="field-label">标题</text>
@@ -733,7 +733,7 @@ function message (reason: unknown) {
   padding: 14rpx 34rpx;
   border-radius: 10rpx 24rpx 18rpx 12rpx;
   background: var(--primary);
-  box-shadow: 3rpx 5rpx 0 var(--sakura-shadow);
+  box-shadow: 3rpx 5rpx 0 var(--brand-shadow);
   color: #fff;
   font-size: 23rpx;
   font-weight: 700;
@@ -1205,7 +1205,7 @@ input.field-input {
 .editor-actions .save {
   flex: 2;
   background: var(--primary);
-  box-shadow: 3rpx 5rpx 0 var(--sakura-shadow);
+  box-shadow: 3rpx 5rpx 0 var(--brand-shadow);
   color: #fff;
   font-weight: 700;
 }

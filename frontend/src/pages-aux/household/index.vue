@@ -213,7 +213,7 @@ function handleLogout () {
   background: var(--card);
   color: var(--primary);
   font-weight: 700;
-  box-shadow: 2rpx 2rpx 0 var(--sakura-shadow);
+  box-shadow: 2rpx 2rpx 0 var(--brand-shadow);
 }
 
 .household-form {
@@ -259,7 +259,7 @@ function handleLogout () {
   font-size: 28rpx;
   font-weight: 700;
   font-family: var(--font-body);
-  box-shadow: 4rpx 4rpx 0 var(--sakura-shadow);
+  box-shadow: 4rpx 4rpx 0 var(--brand-shadow);
 }
 
 .household-submit[disabled] {

@@ -1,0 +1,41 @@
+// Sakura theme design tokens (semantic / brand-neutral names)
+@mixin theme-tokens {
+  --primary: #df6f91;
+  --primary-strong: #c75078;
+  --primary-light: #f7a8bd;
+  --primary-bg: #fff0f4;
+  --accent: #8bb7a0;
+  --accent-strong: #5f967f;
+  --accent-bg: #edf8f0;
+  --paper: #fefaf7;
+  --paper-warm: #fdf5ee;
+  --bg: #faf5f2;
+  --surface: rgba(254, 250, 247, 0.94);
+  --card: #fefaf7;
+  --text: #4c2d38;
+  --text-secondary: #8b6b73;
+  --text-muted: #bca4aa;
+  --border: #edced6;
+  --border-strong: #e0aebb;
+  --green: #91b99f;
+  --green-bg: #edf8f0;
+  --gray: #c7b9b5;
+  --gray-bg: #f9efed;
+  --ink-shadow: rgba(102, 55, 72, 0.13);
+  --brand-shadow: rgba(223, 111, 145, 0.18);
+  --radius: 30rpx;
+  --radius-sm: 18rpx;
+  --shadow: 0 6rpx 20rpx rgba(142, 86, 103, 0.08);
+  --shadow-sm: 0 3rpx 10rpx rgba(142, 86, 103, 0.05);
+  --shadow-lg: 0 -12rpx 48rpx rgba(118, 63, 82, 0.14);
+  --tab-height: 116rpx;
+  --cart-height: 118rpx;
+  // Prefer system fonts so missing CJK glyphs can fall back for emoji
+  --font-body: -apple-system, BlinkMacSystemFont, 'Helvetica Neue', 'PingFang SC',
+    'Hiragino Sans GB', 'Microsoft YaHei', sans-serif;
+
+  // Journal paper texture tokens
+  --journal-line: rgba(223, 111, 145, 0.045);
+  --journal-line-gap: 40rpx;
+  --paper-grain: rgba(210, 170, 170, 0.03);
+}
