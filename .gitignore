@@ -66,3 +66,6 @@ tmp/
 .codegraph/
 .mindfs/
 /scripts/__pycache__/
+
+# Local helper scripts that may carry personal API keys
+/scripts/notify-work-task.sh
