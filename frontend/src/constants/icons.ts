@@ -74,3 +74,4 @@ export type IconName =
   | 'email-verification'
   | 'show-password'
   | 'hide-password'
+  | 'upload-image'

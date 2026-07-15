@@ -10,7 +10,9 @@
 
 <script setup lang="ts">
 import { computed } from 'vue'
-import { HEALTH_CYCLE_ICONS, type HealthCycleIconName } from '../health-cycle-icons'
+import type { HealthCycleIconName } from '../../../themes/health-icons'
+import { resolveHealthCycleIcon } from '../../../themes/resolve-icon'
+import { useThemeStore } from '../../../stores/theme'
 
 const props = withDefaults(defineProps<{
   name: HealthCycleIconName
@@ -19,7 +21,9 @@ const props = withDefaults(defineProps<{
   size: '48rpx'
 })
 
-const iconSrc = computed(() => HEALTH_CYCLE_ICONS[props.name])
+const themeStore = useThemeStore()
+
+const iconSrc = computed(() => resolveHealthCycleIcon(themeStore.currentTheme, props.name))
 const iconStyle = computed(() => ({
   width: props.size,
   height: props.size

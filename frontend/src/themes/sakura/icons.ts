@@ -85,5 +85,6 @@ export const sakuraIcons: Record<IconName, string> = {
   'web-login-confirm': buildIconPath('web-login-confirm.png'),
   'email-verification': buildIconPath('email-verification.png'),
   'show-password': buildIconPath('show-password.png'),
-  'hide-password': buildIconPath('hide-password.png')
+  'hide-password': buildIconPath('hide-password.png'),
+  'upload-image': buildIconPath('upload-image.png')
 }

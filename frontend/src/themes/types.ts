@@ -1,4 +1,5 @@
 import type { IconName } from '../constants/icons'
+import type { HealthCycleIconName } from './health-icons'
 
 /**
  * Registered theme identifiers.
@@ -16,9 +17,12 @@ export interface ThemeMeta {
 
 /**
  * Theme resource pack contract.
- * `icons` must be a complete Record — missing icons fail TypeScript compile.
+ * `icons` / `healthIcons` must be complete Records — missing keys fail TypeScript compile.
+ * No cross-theme fallback at runtime.
  */
 export interface ThemePack {
   meta: ThemeMeta
   icons: Record<IconName, string>
+  /** Health-cycle feature icons; shipped under pages-health, resolved per theme. */
+  healthIcons: Record<HealthCycleIconName, string>
 }

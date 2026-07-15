@@ -1,3 +1,5 @@
+export type { HealthCycleIconName } from './health-icons'
+export { HEALTH_CYCLE_ICON_NAMES } from './health-icons'
 export type { ThemeMeta, ThemeName, ThemePack } from './types'
 export { getRegisteredThemeNames, getThemePack, THEME_PACKS } from './registry'
-export { resolveThemeIcon } from './resolve-icon'
+export { resolveHealthCycleIcon, resolveThemeIcon } from './resolve-icon'

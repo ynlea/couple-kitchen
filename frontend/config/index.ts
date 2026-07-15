@@ -9,8 +9,10 @@ const LOCAL_API_BASE_URL = 'http://127.0.0.1:3000/api/v1'
 const LOCAL_API_ALLOW_FLAG = 'TARO_APP_ALLOW_LOCAL_API_BASE_URL'
 const MOCK_LOGIN_FLAG = 'TARO_APP_ENABLE_MOCK_LOGIN'
 const ASSET_BASE_URL_FLAG = 'TARO_APP_ASSET_BASE_URL'
-// Physical assets currently live under assets/theme/sakura; lists are theme-copy whitelists.
-// When a second theme ships, parameterize the source theme directory.
+// Registered theme asset directories under src/assets/theme/<name>/icons.
+// Whitelist files are copied per theme; add a theme name when its pack ships.
+const THEME_ASSET_NAMES = ['sakura'] as const
+
 const THEME_MAIN_ICON_FILES = [
   'add.png',
   'back.png',
@@ -70,7 +72,8 @@ const THEME_PROFILE_ICON_FILES = [
 ] as const
 
 const THEME_TOOLS_ICON_FILES = [
-  'toolbox.png'
+  'toolbox.png',
+  'upload-image.png'
 ] as const
 
 const THEME_JOURNAL_ICON_FILES = [
@@ -311,30 +314,41 @@ export default defineConfig<'vite'>(async (merge) => {
     },
     copy: {
       patterns: [
-        ...THEME_MAIN_ICON_FILES.map((fileName) => ({
-          from: `src/assets/theme/sakura/icons/${fileName}`,
-          to: `assets/theme/sakura/icons/${fileName}`
-        })),
+        ...THEME_ASSET_NAMES.flatMap((theme) =>
+          THEME_MAIN_ICON_FILES.map((fileName) => ({
+            from: `src/assets/theme/${theme}/icons/${fileName}`,
+            to: `assets/theme/${theme}/icons/${fileName}`
+          }))
+        ),
         { from: 'src/custom-tab-bar/index.json', to: 'custom-tab-bar/index.json' },
         { from: 'src/custom-tab-bar/index.wxml', to: 'custom-tab-bar/index.wxml' },
         { from: 'src/custom-tab-bar/index.js', to: 'custom-tab-bar/index.js' },
         { from: 'src/custom-tab-bar/index.wxss', to: 'custom-tab-bar/index.wxss' },
-        ...THEME_PROFILE_ICON_FILES.map((fileName) => ({
-          from: `src/assets/theme/sakura/icons/${fileName}`,
-          to: `pages-profile/assets/icons/${fileName}`
-        })),
-        ...THEME_JOURNAL_ICON_FILES.map((fileName) => ({
-          from: `src/assets/theme/sakura/icons/${fileName}`,
-          to: `pages-journal/assets/icons/${fileName}`
-        })),
-        ...THEME_TOOLS_ICON_FILES.map((fileName) => ({
-          from: `src/assets/theme/sakura/icons/${fileName}`,
-          to: `pages-tools/assets/icons/${fileName}`
-        })),
-        ...THEME_HEALTH_ICON_FILES.map((fileName) => ({
-          from: `src/assets/theme/sakura/icons/${fileName}`,
-          to: `pages-health/assets/icons/${fileName}`
-        }))
+        // Subpackage copies keep theme in the path so resolveThemeIcon / resolveHealthCycleIcon can switch.
+        ...THEME_ASSET_NAMES.flatMap((theme) =>
+          THEME_PROFILE_ICON_FILES.map((fileName) => ({
+            from: `src/assets/theme/${theme}/icons/${fileName}`,
+            to: `pages-profile/assets/theme/${theme}/icons/${fileName}`
+          }))
+        ),
+        ...THEME_ASSET_NAMES.flatMap((theme) =>
+          THEME_JOURNAL_ICON_FILES.map((fileName) => ({
+            from: `src/assets/theme/${theme}/icons/${fileName}`,
+            to: `pages-journal/assets/theme/${theme}/icons/${fileName}`
+          }))
+        ),
+        ...THEME_ASSET_NAMES.flatMap((theme) =>
+          THEME_TOOLS_ICON_FILES.map((fileName) => ({
+            from: `src/assets/theme/${theme}/icons/${fileName}`,
+            to: `pages-tools/assets/theme/${theme}/icons/${fileName}`
+          }))
+        ),
+        ...THEME_ASSET_NAMES.flatMap((theme) =>
+          THEME_HEALTH_ICON_FILES.map((fileName) => ({
+            from: `src/assets/theme/${theme}/icons/${fileName}`,
+            to: `pages-health/assets/theme/${theme}/icons/${fileName}`
+          }))
+        )
       ],
       options: {
       }
