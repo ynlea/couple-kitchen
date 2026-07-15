@@ -2,6 +2,7 @@ import Taro from '@tarojs/taro'
 import { defineStore } from 'pinia'
 import { computed, ref } from 'vue'
 import { DEFAULT_THEME, THEME_OPTIONS, THEME_STORAGE_KEY, type ThemeName } from '../constants/theme'
+import { syncCustomTabBarTheme } from '../utils/navigation'
 
 function getInitialTheme (): ThemeName {
   try {
@@ -26,6 +27,8 @@ export const useThemeStore = defineStore('theme', () => {
     const nextTheme = THEME_OPTIONS.some(option => option.name === theme) ? theme : DEFAULT_THEME
     currentTheme.value = nextTheme
     Taro.setStorageSync(THEME_STORAGE_KEY, nextTheme)
+    // Native custom-tab-bar cannot use Vue resolveThemeIcon; refresh from storage.
+    syncCustomTabBarTheme()
   }
 
   return {

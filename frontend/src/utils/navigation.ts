@@ -26,21 +26,46 @@ export function switchPrimaryTab (url: PrimaryTabRoute) {
 }
 
 interface CustomTabBarInstance {
-  setData: (data: { current: PrimaryTabKey }) => void
+  setData: (data: { current?: PrimaryTabKey; theme?: string; tabs?: unknown[] }) => void
+  syncTheme?: () => void
 }
 
 interface PrimaryTabPageInstance {
   getTabBar?: () => CustomTabBarInstance | null
 }
 
-export function syncCustomTabBar (current: PrimaryTabKey) {
-  const pages = Taro.getCurrentPages()
-  const page = pages[pages.length - 1] as unknown as PrimaryTabPageInstance | undefined
+function findAttachedCustomTabBar (): CustomTabBarInstance | null {
+  const pages = Taro.getCurrentPages() as unknown as PrimaryTabPageInstance[]
+  for (let index = pages.length - 1; index >= 0; index -= 1) {
+    try {
+      const tabBar = pages[index]?.getTabBar?.()
+      if (tabBar) return tabBar
+    } catch {
+      // Keep scanning; tab bar may only exist on primary tab pages.
+    }
+  }
+  return null
+}
 
+export function syncCustomTabBar (current: PrimaryTabKey) {
   try {
-    page?.getTabBar?.()?.setData({ current })
+    findAttachedCustomTabBar()?.setData({ current })
   } catch {
     // The tab bar may not be attached during an authentication redirect.
+  }
+}
+
+/** Refresh native custom-tab-bar icons after theme storage changes. */
+export function syncCustomTabBarTheme () {
+  try {
+    const tabBar = findAttachedCustomTabBar()
+    if (!tabBar) return
+    if (typeof tabBar.syncTheme === 'function') {
+      tabBar.syncTheme()
+      return
+    }
+  } catch {
+    // Theme page may sit outside tab pages; show() will re-sync later.
   }
 }
 

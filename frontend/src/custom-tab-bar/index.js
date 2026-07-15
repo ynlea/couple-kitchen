@@ -2,11 +2,19 @@ let pendingTab = ''
 const PENDING_TAB_STORAGE_KEY = 'couple-kitchen.pending-tab'
 const AUTH_TOKEN_STORAGE_KEY = 'couple-meal-auth-token'
 const SUBSCRIPTION_TOPUP_CACHE_KEY = 'couple-meal-subscription-topup'
+const THEME_STORAGE_KEY = 'couple-meal-theme'
+const DEFAULT_THEME = 'sakura'
+// Keep in sync with frontend/src/themes/registry.ts registered packs.
+const REGISTERED_THEMES = ['sakura']
+// Physical filenames under /assets/theme/<theme>/icons/
+const TAB_ICON_FILES = {
+  menu: 'menu.png',
+  orders: 'history-file.png',
+  discover: 'discover.png',
+  profile: 'profile.png'
+}
 const TOPUP_BATCH_SIZE = 3
 const RECONCILE_EVERY_MS = 60000
-// Native custom-tab-bar cannot use Vue resolveThemeIcon; keep a single physical base.
-// Multi-theme shipping can read the stored theme and rebuild this base later.
-const THEME_ICON_BASE_PATH = '/assets/theme/sakura/icons'
 const ALL_TOPUP_KINDS = [
   'anniversary_reminder',
   'health_cycle_reminder',
@@ -45,19 +53,41 @@ function clearPendingTab () {
   }
 }
 
+function resolveStoredTheme () {
+  try {
+    const stored = wx.getStorageSync(THEME_STORAGE_KEY)
+    if (typeof stored === 'string' && REGISTERED_THEMES.indexOf(stored) !== -1) {
+      return stored
+    }
+  } catch {
+    // Fall through to default theme.
+  }
+  return DEFAULT_THEME
+}
+
+function buildThemeIconPath (theme, fileName) {
+  return '/assets/theme/' + theme + '/icons/' + fileName
+}
+
+function buildTabs (theme) {
+  return [
+    { key: 'menu', label: '菜单', route: '/pages/menu/index', icon: buildThemeIconPath(theme, TAB_ICON_FILES.menu) },
+    { key: 'orders', label: '订单', route: '/pages/orders/index', icon: buildThemeIconPath(theme, TAB_ICON_FILES.orders) },
+    { key: 'discover', label: '发现', route: '/pages/discover/index', icon: buildThemeIconPath(theme, TAB_ICON_FILES.discover) },
+    { key: 'profile', label: '我们', route: '/pages/profile/index', icon: buildThemeIconPath(theme, TAB_ICON_FILES.profile) }
+  ]
+}
+
 Component({
   data: {
     current: pendingTab,
-    tabs: [
-      { key: 'menu', label: '菜单', route: '/pages/menu/index', icon: THEME_ICON_BASE_PATH + '/menu.png' },
-      { key: 'orders', label: '订单', route: '/pages/orders/index', icon: THEME_ICON_BASE_PATH + '/history-file.png' },
-      { key: 'discover', label: '发现', route: '/pages/discover/index', icon: THEME_ICON_BASE_PATH + '/discover.png' },
-      { key: 'profile', label: '我们', route: '/pages/profile/index', icon: THEME_ICON_BASE_PATH + '/profile.png' }
-    ]
+    theme: DEFAULT_THEME,
+    tabs: buildTabs(DEFAULT_THEME)
   },
 
   lifetimes: {
     attached () {
+      this.syncTheme()
       const target = pendingTab || readPendingTab()
       if (target) this.setData({ current: target })
       void prefetchTopUpCache()
@@ -66,6 +96,7 @@ Component({
 
   pageLifetimes: {
     show () {
+      this.syncTheme()
       this.syncCurrent()
       void prefetchTopUpCache()
     }
@@ -88,6 +119,16 @@ Component({
       wx.switchTab({
         url: item.route,
         fail: () => this.syncCurrent()
+      })
+    },
+
+    // Re-read theme storage and rebuild tab icon URLs (no Vue resolver available here).
+    syncTheme () {
+      const theme = resolveStoredTheme()
+      if (theme === this.data.theme) return
+      this.setData({
+        theme,
+        tabs: buildTabs(theme)
       })
     },
 
