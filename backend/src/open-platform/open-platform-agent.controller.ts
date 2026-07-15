@@ -1,5 +1,6 @@
 import { Body, Controller, Get, Post, Query, UseGuards } from '@nestjs/common'
 import { ApiBearerAuth, ApiOkResponse, ApiTags } from '@nestjs/swagger'
+import { OpenApiThrottlerGuard } from '../common/throttling/open-api-throttler.guard'
 import { DailyBriefingResponseDto, DateQueryDto } from '../health-cycle/dto/health-cycle.dto'
 import { CurrentOpenClient } from './decorators/current-open-client.decorator'
 import { OpenApiKeyGuard } from './guards/open-api-key.guard'
@@ -12,7 +13,7 @@ import { WorkTaskCompletionDto } from './dto/work-task-completion.dto'
 
 @ApiTags('open-platform-agent')
 @ApiBearerAuth()
-@UseGuards(OpenApiKeyGuard)
+@UseGuards(OpenApiKeyGuard, OpenApiThrottlerGuard)
 @Controller('open/agent')
 export class OpenPlatformAgentController {
   constructor (

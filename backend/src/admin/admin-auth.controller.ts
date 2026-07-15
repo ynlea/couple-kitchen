@@ -1,5 +1,7 @@
 import { Body, Controller, Get, Headers, Param, Post, Query, UseGuards } from '@nestjs/common'
 import { ApiBearerAuth, ApiOkResponse, ApiTags } from '@nestjs/swagger'
+import { Throttle } from '@nestjs/throttler'
+import { authRouteThrottle } from '../common/throttling/throttling.constants'
 import { CurrentAdmin } from '../auth/decorators/current-admin.decorator'
 import { CurrentUser } from '../auth/decorators/current-user.decorator'
 import { JwtAuthGuard } from '../auth/guards/jwt-auth.guard'
@@ -48,6 +50,7 @@ export class AdminAuthController {
   constructor (private readonly adminAuthService: AdminAuthService) {}
 
   @Post('email-login')
+  @Throttle(authRouteThrottle())
   @ApiOkResponse({
     description: 'Authenticated Web user session via email and password.',
     type: AdminSessionResponseDto
@@ -57,6 +60,7 @@ export class AdminAuthController {
   }
 
   @Post('mock-login')
+  @Throttle(authRouteThrottle())
   @ApiOkResponse({
     description: 'Authenticated Web user session via local mock openid.',
     type: AdminSessionResponseDto
@@ -66,6 +70,7 @@ export class AdminAuthController {
   }
 
   @Post('login-ticket')
+  @Throttle(authRouteThrottle())
   @ApiOkResponse({
     description: 'Create a short-lived Web login ticket for mini-program confirmation.',
     type: CreateLoginTicketResponseDto
@@ -74,6 +79,7 @@ export class AdminAuthController {
     return this.adminAuthService.createLoginTicket()
   }
 
+  // Polling stays on the default bucket only so QR login is not blocked by the strict auth limit.
   @Get('login-ticket/:ticketId')
   @ApiOkResponse({
     description: 'Poll login ticket status. Confirmed tickets return a one-time access token.',

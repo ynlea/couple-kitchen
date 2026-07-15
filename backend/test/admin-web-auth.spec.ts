@@ -4,6 +4,7 @@ import { AdminAuthService } from '../src/admin/admin-auth.service'
 import { WebAdminAuthGuard } from '../src/auth/guards/web-admin-auth.guard'
 import { JwtTokenService } from '../src/auth/jwt-token.service'
 import { PasswordService } from '../src/auth/password.service'
+import { AttemptStore } from '../src/common/throttling/attempt.store'
 import { PrismaService } from '../src/prisma/prisma.service'
 
 describe('Web user authentication', () => {
@@ -45,7 +46,7 @@ describe('Web user authentication', () => {
     const jwtTokenService = {
       signWebUserToken: jest.fn().mockReturnValue('web-token')
     } as unknown as JwtTokenService
-    const service = new AdminAuthService(prisma, jwtTokenService, passwordService)
+    const service = new AdminAuthService(prisma, jwtTokenService, passwordService, new AttemptStore())
 
     const result = await service.loginWithEmail({
       email: 'owner@example.com',
@@ -94,7 +95,7 @@ describe('Web user authentication', () => {
     } as unknown as PrismaService
     const service = new AdminAuthService(prisma, {
       signWebUserToken: jest.fn()
-    } as unknown as JwtTokenService, passwordService)
+    } as unknown as JwtTokenService, passwordService, new AttemptStore())
 
     await expect(service.loginWithEmail({
       email: 'owner@example.com',
@@ -117,7 +118,7 @@ describe('Web user authentication', () => {
         })
       }
     } as unknown as PrismaService
-    const service = new AdminAuthService(prisma, {} as JwtTokenService, passwordService)
+    const service = new AdminAuthService(prisma, {} as JwtTokenService, passwordService, new AttemptStore())
 
     await expect(service.loginWithEmail({
       email: 'owner@example.com',
@@ -146,7 +147,7 @@ describe('Web user authentication', () => {
     const jwtTokenService = {
       signWebUserToken: jest.fn()
     } as unknown as JwtTokenService
-    const service = new AdminAuthService(prisma, jwtTokenService, passwordService)
+    const service = new AdminAuthService(prisma, jwtTokenService, passwordService, new AttemptStore())
 
     await expect(service.loginWithEmail({
       email: 'owner@example.com',
@@ -193,7 +194,7 @@ describe('Web user authentication', () => {
     const jwtTokenService = {
       signWebUserToken: jest.fn().mockReturnValue('web-token')
     } as unknown as JwtTokenService
-    const service = new AdminAuthService(prisma, jwtTokenService, passwordService)
+    const service = new AdminAuthService(prisma, jwtTokenService, passwordService, new AttemptStore())
 
     await expect(service.confirmLoginTicket('ticket-1', 'user-1')).resolves.toEqual({
       ticketId: 'ticket-1',
@@ -231,7 +232,7 @@ describe('Web user authentication', () => {
     const jwtTokenService = {
       signWebUserToken: jest.fn()
     } as unknown as JwtTokenService
-    const service = new AdminAuthService(prisma, jwtTokenService, passwordService)
+    const service = new AdminAuthService(prisma, jwtTokenService, passwordService, new AttemptStore())
 
     await expect(service.confirmLoginTicket('ticket-1', 'user-1')).rejects.toBeInstanceOf(ForbiddenException)
     expect(prisma.webLoginTicket.update).toHaveBeenCalledWith({
@@ -264,7 +265,7 @@ describe('Web user authentication', () => {
         findFirst: jest.fn()
       }
     } as unknown as PrismaService
-    const service = new AdminAuthService(prisma, {} as JwtTokenService, passwordService)
+    const service = new AdminAuthService(prisma, {} as JwtTokenService, passwordService, new AttemptStore())
 
     await expect(service.getSession('user-1')).rejects.toBeInstanceOf(UnauthorizedException)
     expect(prisma.householdMember.findFirst).not.toHaveBeenCalled()
@@ -333,7 +334,7 @@ describe('Web user authentication', () => {
         ])
       }
     } as unknown as PrismaService
-    const service = new AdminAuthService(prisma, {} as JwtTokenService, passwordService)
+    const service = new AdminAuthService(prisma, {} as JwtTokenService, passwordService, new AttemptStore())
 
     await expect(service.getPlatformOverview()).resolves.toEqual({
       userCount: 12,

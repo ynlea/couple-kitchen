@@ -9,6 +9,11 @@ import {
 } from '@nestjs/common'
 import { EmailVerificationPurpose } from '@prisma/client'
 import { createHash } from 'node:crypto'
+import { AttemptStore } from '../common/throttling/attempt.store'
+import {
+  EMAIL_CODE_LOCK_ERROR_MESSAGE,
+  resolveAbuseProtectionConfig
+} from '../common/throttling/throttling.constants'
 import { PrismaService } from '../prisma/prisma.service'
 import { PasswordService } from './password.service'
 import { SesMailService } from './ses-mail.service'
@@ -24,7 +29,8 @@ export class EmailAccountService {
   constructor (
     private readonly prisma: PrismaService,
     private readonly passwordService: PasswordService,
-    private readonly sesMailService: SesMailService
+    private readonly sesMailService: SesMailService,
+    private readonly attemptStore: AttemptStore
   ) {}
 
   async sendBindEmailCode (userId: string, email: string): Promise<{ expiresInSeconds: number }> {
@@ -246,6 +252,9 @@ export class EmailAccountService {
     code: string
     userId?: string
   }): Promise<void> {
+    const attemptKey = this.codeAttemptKey(input.purpose, input.email)
+    this.assertCodeNotLocked(attemptKey)
+
     const now = new Date()
     const records = await this.prisma.emailVerificationCode.findMany({
       where: {
@@ -262,13 +271,39 @@ export class EmailAccountService {
     const matched = records.find(record => this.safeCompareHash(input.code, record.codeHash))
 
     if (!matched) {
+      this.recordCodeFailure(attemptKey)
       throw new UnauthorizedException('验证码无效或已过期')
     }
 
+    this.attemptStore.clear(attemptKey)
     await this.prisma.emailVerificationCode.update({
       where: { id: matched.id },
       data: { consumedAt: now }
     })
+  }
+
+  private codeAttemptKey (purpose: EmailVerificationPurpose, email: string): string {
+    return `code-fail:${purpose}:${email}`
+  }
+
+  private assertCodeNotLocked (attemptKey: string): void {
+    if (this.attemptStore.isLocked(attemptKey)) {
+      throw new HttpException(EMAIL_CODE_LOCK_ERROR_MESSAGE, HttpStatus.TOO_MANY_REQUESTS)
+    }
+  }
+
+  private recordCodeFailure (attemptKey: string): void {
+    const config = resolveAbuseProtectionConfig().emailCode
+    const result = this.attemptStore.recordFailure(
+      attemptKey,
+      config.maxFailures,
+      config.lockTtlMs,
+      config.lockTtlMs
+    )
+
+    if (result.locked) {
+      throw new HttpException(EMAIL_CODE_LOCK_ERROR_MESSAGE, HttpStatus.TOO_MANY_REQUESTS)
+    }
   }
 
   private safeCompareHash (code: string, storedHash: string): boolean {

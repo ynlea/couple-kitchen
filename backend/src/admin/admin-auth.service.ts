@@ -1,6 +1,8 @@
 import {
   BadRequestException,
   ForbiddenException,
+  HttpException,
+  HttpStatus,
   Injectable,
   NotFoundException,
   UnauthorizedException
@@ -9,6 +11,11 @@ import { PlatformRole, WebLoginTicketStatus } from '@prisma/client'
 import { randomBytes } from 'node:crypto'
 import { JwtTokenService } from '../auth/jwt-token.service'
 import { PasswordService } from '../auth/password.service'
+import { AttemptStore } from '../common/throttling/attempt.store'
+import {
+  LOGIN_LOCK_ERROR_MESSAGE,
+  resolveAbuseProtectionConfig
+} from '../common/throttling/throttling.constants'
 import { PrismaService } from '../prisma/prisma.service'
 import {
   AdminEmailLoginDto,
@@ -29,11 +36,15 @@ export class AdminAuthService {
   constructor (
     private readonly prisma: PrismaService,
     private readonly jwtTokenService: JwtTokenService,
-    private readonly passwordService: PasswordService
+    private readonly passwordService: PasswordService,
+    private readonly attemptStore: AttemptStore
   ) {}
 
   async loginWithEmail (dto: AdminEmailLoginDto): Promise<AdminSessionResponseDto> {
     const email = dto.email.trim().toLowerCase()
+    const attemptKey = this.loginAttemptKey(email)
+    this.assertLoginNotLocked(attemptKey)
+
     const user = await this.prisma.user.findUnique({
       where: { email },
       select: {
@@ -49,9 +60,11 @@ export class AdminAuthService {
     })
 
     if (!user || !this.passwordService.verifyPassword(dto.password, user.passwordHash)) {
+      this.recordLoginFailure(attemptKey)
       throw new UnauthorizedException('邮箱或密码不正确')
     }
 
+    this.attemptStore.clear(attemptKey)
     this.assertWebLoginAllowed(user.webLoginDisabledAt)
 
     return this.issueWebSession(user)
@@ -460,5 +473,29 @@ export class AdminAuthService {
     }
 
     return null
+  }
+
+  private loginAttemptKey (email: string): string {
+    return `login-fail:${email}`
+  }
+
+  private assertLoginNotLocked (attemptKey: string): void {
+    if (this.attemptStore.isLocked(attemptKey)) {
+      throw new HttpException(LOGIN_LOCK_ERROR_MESSAGE, HttpStatus.TOO_MANY_REQUESTS)
+    }
+  }
+
+  private recordLoginFailure (attemptKey: string): void {
+    const config = resolveAbuseProtectionConfig().login
+    const result = this.attemptStore.recordFailure(
+      attemptKey,
+      config.maxFailures,
+      config.lockTtlMs,
+      config.lockTtlMs
+    )
+
+    if (result.locked) {
+      throw new HttpException(LOGIN_LOCK_ERROR_MESSAGE, HttpStatus.TOO_MANY_REQUESTS)
+    }
   }
 }

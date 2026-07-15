@@ -1,5 +1,7 @@
 import { Body, Controller, Get, Patch, Post, UseGuards } from '@nestjs/common'
 import { ApiBearerAuth, ApiOkResponse, ApiTags } from '@nestjs/swagger'
+import { Throttle } from '@nestjs/throttler'
+import { authRouteThrottle } from '../common/throttling/throttling.constants'
 import { CurrentUser } from './decorators/current-user.decorator'
 import { AuthSessionResponseDto, SessionSummaryDto } from './dto/auth-session-response.dto'
 import {
@@ -28,6 +30,7 @@ export class AuthController {
   ) {}
 
   @Post('wechat-login')
+  @Throttle(authRouteThrottle())
   @ApiOkResponse({
     description: 'Login with a WeChat mini-program code or local mock openid.',
     type: AuthSessionResponseDto
@@ -62,6 +65,7 @@ export class AuthController {
   }
 
   @Post('email/bind/send-code')
+  @Throttle(authRouteThrottle())
   @UseGuards(JwtAuthGuard)
   @ApiBearerAuth()
   @ApiOkResponse({
@@ -76,6 +80,7 @@ export class AuthController {
   }
 
   @Post('email/bind/confirm')
+  @Throttle(authRouteThrottle())
   @UseGuards(JwtAuthGuard)
   @ApiBearerAuth()
   @ApiOkResponse({
@@ -90,6 +95,7 @@ export class AuthController {
   }
 
   @Post('email/reset-password/send-code')
+  @Throttle(authRouteThrottle())
   @ApiOkResponse({
     description: 'Send a reset-password verification code.',
     type: EmailCodeSentResponseDto
@@ -99,6 +105,7 @@ export class AuthController {
   }
 
   @Post('email/reset-password/confirm')
+  @Throttle(authRouteThrottle())
   @ApiOkResponse({
     description: 'Confirm reset-password code and update password.'
   })
@@ -107,6 +114,7 @@ export class AuthController {
   }
 
   @Post('email/register/send-code')
+  @Throttle(authRouteThrottle())
   @ApiOkResponse({
     description: 'Send a register verification code.',
     type: EmailCodeSentResponseDto
@@ -116,6 +124,7 @@ export class AuthController {
   }
 
   @Post('email/register/confirm')
+  @Throttle(authRouteThrottle())
   @ApiOkResponse({
     description: 'Confirm register code and create an email-backed account.'
   })
