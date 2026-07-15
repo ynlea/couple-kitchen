@@ -139,7 +139,7 @@ function handleScroll (event: ShellScrollEvent) {
 .app-shell__header {
   position: fixed;
   left: 18rpx;
-  right: 162rpx;
+  right: var(--capsule-safe-right);
   top: calc(var(--status-safe-top) + 2rpx);
   z-index: 20;
   display: flex;

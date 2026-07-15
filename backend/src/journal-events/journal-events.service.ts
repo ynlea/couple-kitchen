@@ -36,23 +36,58 @@ export class JournalEventsService {
 
   async listPage (userId: string, query: JournalEventPageQueryDto): Promise<JournalEventPageResponseDto> {
     const membership = await this.getMembership(userId)
-    const limit = query.limit ?? 20
-    const cursor = query.cursor ? this.decodeCursor(query.cursor) : null
+    return this.listWindow(userId, membership.householdId, {
+      kind: query.kind,
+      limit: query.limit ?? 20,
+      cursor: query.cursor,
+      order: 'desc'
+    })
+  }
+
+  async listWindow (
+    userId: string,
+    householdId: string,
+    options: {
+      start?: Date
+      end?: Date
+      kind?: JournalEventPageQueryDto['kind']
+      limit?: number
+      cursor?: string
+      order?: 'asc' | 'desc'
+    } = {}
+  ): Promise<JournalEventPageResponseDto> {
+    const limit = options.limit ?? 20
+    const order = options.order ?? 'desc'
+    const cursor = options.cursor ? this.decodeCursor(options.cursor) : null
+    const cursorDate = cursor ? new Date(cursor.occurredAt) : null
     const events = await this.prisma.journalEvent.findMany({
       where: {
-        householdId: membership.householdId,
+        householdId,
         hiddenAt: null,
-        kind: query.kind,
-        ...(cursor
+        kind: options.kind,
+        ...(options.start || options.end
           ? {
-              OR: [
-                { occurredAt: { lt: new Date(cursor.occurredAt) } },
-                { occurredAt: new Date(cursor.occurredAt), id: { lt: cursor.id } }
-              ]
+              occurredAt: {
+                ...(options.start ? { gte: options.start } : {}),
+                ...(options.end ? { lt: options.end } : {})
+              }
+            }
+          : {}),
+        ...(cursor && cursorDate
+          ? {
+              OR: order === 'asc'
+                ? [
+                    { occurredAt: { gt: cursorDate } },
+                    { occurredAt: cursorDate, id: { gt: cursor.id } }
+                  ]
+                : [
+                    { occurredAt: { lt: cursorDate } },
+                    { occurredAt: cursorDate, id: { lt: cursor.id } }
+                  ]
             }
           : {})
       },
-      orderBy: [{ occurredAt: 'desc' }, { id: 'desc' }],
+      orderBy: [{ occurredAt: order }, { id: order }],
       take: limit + 1,
       include: this.eventInclude()
     })

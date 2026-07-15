@@ -1,5 +1,5 @@
 import type { IconName } from './icons'
-import { ANNIVERSARIES_ROUTE, COUPLE_NOTES_ROUTE, HEALTH_CYCLE_ROUTE, JOURNAL_TIMELINE_ROUTE, MEDICINE_CALCULATOR_ROUTE, WEEKLY_JOURNAL_ROUTE } from './navigation'
+import { ANNIVERSARIES_ROUTE, COUPLE_NOTES_ROUTE, HEALTH_CYCLE_ROUTE, JOURNAL_TIMELINE_ROUTE, MEDICINE_CALCULATOR_ROUTE } from './navigation'
 
 export interface ToolboxTool {
   key: string
@@ -38,13 +38,6 @@ export const TOOLBOX_TOOLS: ToolboxTool[] = [
     description: '把共同点餐、评价和纪念日收进一页手帐。',
     icon: 'heart',
     route: JOURNAL_TIMELINE_ROUTE
-  },
-  {
-    key: 'weekly-journal',
-    title: '本周手帐',
-    description: '看看这一周一起留下了多少生活痕迹。',
-    icon: 'weekly-journal',
-    route: WEEKLY_JOURNAL_ROUTE
   },
   {
     key: 'anniversaries',

@@ -61,6 +61,7 @@
         'timeline-detail/index',
         'notes/index',
         'weekly/index',
+        'weekly-detail/index',
         'anniversaries/index'
       ]
     }

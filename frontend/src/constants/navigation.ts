@@ -37,6 +37,7 @@ export const JOURNAL_TIMELINE_ROUTE = '/pages-journal/timeline/index'
 export const JOURNAL_TIMELINE_DETAIL_ROUTE = '/pages-journal/timeline-detail/index'
 export const COUPLE_NOTES_ROUTE = '/pages-journal/notes/index'
 export const WEEKLY_JOURNAL_ROUTE = '/pages-journal/weekly/index'
+export const WEEKLY_JOURNAL_DETAIL_ROUTE = '/pages-journal/weekly-detail/index'
 export const ANNIVERSARIES_ROUTE = '/pages-journal/anniversaries/index'
 
 export function buildDishDetailRoute (dishId: string) {
@@ -59,6 +60,14 @@ export function buildOrderReviewRoute (orderId: string, orderItemId: string) {
 
 export function buildJournalTimelineDetailRoute (eventId: string) {
   return `${JOURNAL_TIMELINE_DETAIL_ROUTE}?eventId=${encodeURIComponent(eventId)}`
+}
+
+export function buildWeeklyJournalDetailRoute (journalId: string) {
+  return `${WEEKLY_JOURNAL_DETAIL_ROUTE}?id=${encodeURIComponent(journalId)}`
+}
+
+export function buildCurrentWeeklyJournalRoute () {
+  return `${WEEKLY_JOURNAL_DETAIL_ROUTE}?mode=current`
 }
 
 export const PRIMARY_TABS: NavigationItem[] = [

@@ -3,14 +3,21 @@ import { Buffer } from 'node:buffer'
 import { JournalEventKind, Prisma } from '@prisma/client'
 import { CurrentSessionService } from '../auth/current-session.service'
 import { addCalendarDays, getWeekStartKey, zonedDateStartToUtc } from '../common/utils/timezone-date'
+import { JournalEventsService } from '../journal-events/journal-events.service'
 import { PrismaService } from '../prisma/prisma.service'
-import { UpsertWeeklyReflectionDto, WeeklyJournalPageQueryDto } from './dto/weekly-journal.dto'
+import {
+  UpsertWeeklyReflectionDto,
+  WeeklyJournalEventsQueryDto,
+  WeeklyJournalEventsResponseDto,
+  WeeklyJournalPageQueryDto
+} from './dto/weekly-journal.dto'
 
 @Injectable()
 export class WeeklyJournalsService {
   constructor (
     private readonly prisma: PrismaService,
-    private readonly currentSessionService: CurrentSessionService
+    private readonly currentSessionService: CurrentSessionService,
+    private readonly journalEventsService: JournalEventsService
   ) {}
 
   async list (userId: string, query: WeeklyJournalPageQueryDto = {}) {
@@ -76,6 +83,81 @@ export class WeeklyJournalsService {
       create: { weeklyJournalId: journalId, userId, mood: dto.mood?.trim() || null, note: dto.note?.trim() || null },
       update: { mood: dto.mood?.trim() || null, note: dto.note?.trim() || null }
     })
+  }
+
+  async currentEvents (userId: string, query: WeeklyJournalEventsQueryDto = {}): Promise<WeeklyJournalEventsResponseDto> {
+    const membership = await this.membership(userId)
+    const household = await this.prisma.household.findUnique({ where: { id: membership.householdId }, select: { timezone: true } })
+    if (!household) throw new NotFoundException('Household not found.')
+    const weekStart = getWeekStartKey(new Date(), household.timezone)
+    return this.buildEventsResponse(userId, membership.householdId, {
+      journalId: null,
+      weekStart,
+      timezone: household.timezone,
+      status: 'current',
+      reflections: [],
+      query
+    })
+  }
+
+  async journalEvents (userId: string, journalId: string, query: WeeklyJournalEventsQueryDto = {}): Promise<WeeklyJournalEventsResponseDto> {
+    const journal = await this.get(userId, journalId)
+    const membership = await this.membership(userId)
+    const weekStart = journal.weekStartDate.toISOString().slice(0, 10)
+    return this.buildEventsResponse(userId, membership.householdId, {
+      journalId: journal.id,
+      weekStart,
+      timezone: journal.timezone,
+      status: 'frozen',
+      reflections: journal.reflections.map(item => ({
+        id: item.id,
+        userId: item.userId,
+        mood: item.mood,
+        note: item.note,
+        updatedAt: item.updatedAt.toISOString()
+      })),
+      query
+    })
+  }
+
+  private async buildEventsResponse (
+    userId: string,
+    householdId: string,
+    input: {
+      journalId: string | null
+      weekStart: string
+      timezone: string
+      status: 'current' | 'frozen'
+      reflections: WeeklyJournalEventsResponseDto['reflections']
+      query: WeeklyJournalEventsQueryDto
+    }
+  ): Promise<WeeklyJournalEventsResponseDto> {
+    const weekEnd = addCalendarDays(input.weekStart, 7)
+    const start = zonedDateStartToUtc(input.weekStart, input.timezone)
+    const end = zonedDateStartToUtc(weekEnd, input.timezone)
+    const [snapshot, page] = await Promise.all([
+      this.aggregate(householdId, input.weekStart, input.timezone),
+      this.journalEventsService.listWindow(userId, householdId, {
+        start,
+        end,
+        limit: input.query.limit ?? 30,
+        cursor: input.query.cursor,
+        order: 'asc'
+      })
+    ])
+
+    return {
+      journalId: input.journalId,
+      weekStart: input.weekStart,
+      weekEnd,
+      timezone: input.timezone,
+      status: input.status,
+      stats: snapshot.stats,
+      reflections: input.reflections,
+      events: page.items,
+      hasMore: page.hasMore,
+      nextCursor: page.nextCursor
+    }
   }
 
   private async aggregate (householdId: string, weekStart: string, timezone: string) {

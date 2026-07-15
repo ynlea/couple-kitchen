@@ -1,5 +1,6 @@
 import { JournalEventKind } from '@prisma/client'
 import { CurrentSessionService } from '../src/auth/current-session.service'
+import { JournalEventsService } from '../src/journal-events/journal-events.service'
 import { PrismaService } from '../src/prisma/prisma.service'
 import { WeeklyJournalsService } from '../src/weekly-journals/weekly-journals.service'
 
@@ -54,8 +55,81 @@ describe('WeeklyJournalsService', () => {
       update: {}
     }))
   })
+
+  it('loads current week events through the shared journal event window reader', async () => {
+    const listWindow = jest.fn().mockResolvedValue({
+      items: [{ id: 'event-1' }],
+      hasMore: false,
+      nextCursor: null
+    })
+    const findMany = jest.fn().mockResolvedValue([])
+    const service = createService(
+      {
+        household: { findUnique: jest.fn().mockResolvedValue({ timezone: 'Asia/Shanghai' }) },
+        journalEvent: { findMany }
+      },
+      { listWindow } as unknown as JournalEventsService
+    )
+
+    const result = await service.currentEvents('user-1', { limit: 30 })
+
+    expect(result.status).toBe('current')
+    expect(result.journalId).toBeNull()
+    expect(result.events).toEqual([{ id: 'event-1' }])
+    expect(listWindow).toHaveBeenCalledWith(
+      'user-1',
+      'household-1',
+      expect.objectContaining({
+        limit: 30,
+        order: 'asc'
+      })
+    )
+  })
+
+  it('loads frozen week events for a household journal id', async () => {
+    const listWindow = jest.fn().mockResolvedValue({
+      items: [],
+      hasMore: false,
+      nextCursor: null
+    })
+    const service = createService(
+      {
+        weeklyJournal: {
+          findFirst: jest.fn().mockResolvedValue({
+            id: 'weekly-1',
+            weekStartDate: new Date('2026-07-06T00:00:00.000Z'),
+            timezone: 'Asia/Shanghai',
+            reflections: [{
+              id: 'reflection-1',
+              userId: 'user-1',
+              mood: 'warm',
+              note: '还不错',
+              updatedAt: new Date('2026-07-08T00:00:00.000Z')
+            }]
+          })
+        },
+        journalEvent: { findMany: jest.fn().mockResolvedValue([]) }
+      },
+      { listWindow } as unknown as JournalEventsService
+    )
+
+    const result = await service.journalEvents('user-1', 'weekly-1')
+
+    expect(result.status).toBe('frozen')
+    expect(result.journalId).toBe('weekly-1')
+    expect(result.reflections).toHaveLength(1)
+    expect(listWindow).toHaveBeenCalledWith(
+      'user-1',
+      'household-1',
+      expect.objectContaining({ order: 'asc' })
+    )
+  })
 })
 
-function createService (prisma: object) {
-  return new WeeklyJournalsService(prisma as PrismaService, { getCurrentMembershipForUserId: jest.fn().mockResolvedValue({ householdId: 'household-1' }) } as unknown as CurrentSessionService)
+function createService (prisma: object, journalEventsService?: JournalEventsService) {
+  return new WeeklyJournalsService(
+    prisma as PrismaService,
+    { getCurrentMembershipForUserId: jest.fn().mockResolvedValue({ householdId: 'household-1' }) } as unknown as CurrentSessionService,
+    journalEventsService ?? ({ listWindow: jest.fn() } as unknown as JournalEventsService)
+  )
 }

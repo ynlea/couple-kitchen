@@ -17,6 +17,7 @@ export const queryKeys = {
   notes: (category: CoupleNoteCategory | null, search: string) =>
     `${QUERY_PREFIX.notes}${category ?? 'all'}:${normalizeSearch(search)}`,
   weekly: () => QUERY_PREFIX.weekly,
+  weeklyDetail: (key: string) => `${QUERY_PREFIX.weekly}:detail:${key}`,
   memoryExports: () => QUERY_PREFIX.memoryExports,
   notificationPreferences: () => QUERY_PREFIX.notificationPreferences
 } as const
