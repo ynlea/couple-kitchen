@@ -19,6 +19,7 @@
     "prisma:seed": "prisma db seed",
     "journal:backfill": "ts-node scripts/backfill-journal-events.ts",
     "uploads:backfill-variants": "ts-node scripts/backfill-uploaded-image-variants.ts",
+    "theme-pack:publish": "ts-node scripts/publish-theme-pack.ts",
     "prisma:validate": "cross-env DATABASE_URL=postgresql://couple_meal:couple_meal_password@127.0.0.1:15432/couple_meal?schema=public prisma validate"
   },
   "dependencies": {

@@ -150,6 +150,8 @@ In the WeChat Mini Program admin console:
 - Add `https://api.<your-domain>` to request legal domains.
 - Add the public object storage asset domain if uploaded images use a different
   HTTPS host.
+- The same asset host must be allowed for `downloadFile` before publishing a
+  client with remote theme packs.
 - Use the real mini-program AppID that matches `WECHAT_APP_ID`.
 
 Experience and production packages must not depend on the Developer Tools
@@ -179,6 +181,11 @@ powershell -NoProfile -ExecutionPolicy Bypass -File scripts/build-miniapp-weapp.
   -AssetBaseUrl 'https://assets.<your-domain>' `
   -TypeCheck -Lint
 ```
+
+Before building a version that changes a remote theme's registered asset
+version, publish and fetch-smoke the matching immutable theme pack. Follow
+[`miniapp-theme-pack-delivery.md`](./miniapp-theme-pack-delivery.md); the publish
+CLI is dry-run unless `--execute` is explicitly supplied.
 
 Local real-device builds are separate and must use:
 

@@ -4,16 +4,14 @@ import { defineConfig, type UserConfigExport } from '@tarojs/cli'
 
 import devConfig from './dev'
 import prodConfig from './prod'
+import { BUNDLED_THEME_ASSET_NAMES, REMOTE_THEME_BOOTSTRAP_ASSETS } from './theme-assets'
 
 const LOCAL_API_BASE_URL = 'http://127.0.0.1:3000/api/v1'
 const LOCAL_API_ALLOW_FLAG = 'TARO_APP_ALLOW_LOCAL_API_BASE_URL'
 const MOCK_LOGIN_FLAG = 'TARO_APP_ENABLE_MOCK_LOGIN'
 const ASSET_BASE_URL_FLAG = 'TARO_APP_ASSET_BASE_URL'
-// Registered theme asset directories under src/assets/theme/<name>/icons.
-// Whitelist files are copied per theme; add a theme name when its pack ships.
-const THEME_ASSET_NAMES = ['sakura', 'warm-cream'] as const
-type ThemeAssetName = typeof THEME_ASSET_NAMES[number]
-
+// Only the default offline theme ships a complete runtime pack.
+// Every non-default theme must use the versioned remote theme-pack contract.
 const THEME_MAIN_ICON_FILES = [
   'add.png',
   'back.png',
@@ -129,30 +127,6 @@ const THEME_HEALTH_ICON_FILES = [
   'unlogged-blank-note.png',
   'weight-scale.png'
 ] as const
-
-// Warm-cream keeps semantic icon names while using its own physical artwork names.
-// All other assets deliberately retain their neutral filenames across theme packs.
-const WARM_CREAM_FILE_VARIANTS: Record<string, string> = {
-  'dish-card-flower.png': 'dish-card-leaf.png',
-  'rating-flower.png': 'rating-heart.png',
-  'cart-wreath.png': 'cart-citrus-wreath.png',
-  'sakura-petal.png': 'cream-petal.png',
-  'sakura-branch.png': 'cream-branch.png',
-  'sakura-corner.png': 'cream-corner.png',
-  'sakura-cluster.png': 'cream-cluster.png',
-  'falling-petals.png': 'falling-leaves.png',
-  'page-divider-flower-line.png': 'cream-divider.png',
-  'washi-texture.png': 'cream-washi.png',
-  'stamp-sticker.png': 'cream-stamp.png',
-  'mood-sakura-face.png': 'mood-cream-face.png',
-  'today-sakura-bookmark.png': 'today-cream-bookmark.png'
-}
-
-function themeAssetFileName (theme: ThemeAssetName, fileName: string) {
-  return theme === 'warm-cream'
-    ? WARM_CREAM_FILE_VARIANTS[fileName] ?? fileName
-    : fileName
-}
 
 loadLocalEnvFiles()
 
@@ -349,55 +323,44 @@ export default defineConfig<'vite'>(async (merge) => {
     },
     copy: {
       patterns: [
-        ...THEME_ASSET_NAMES.flatMap((theme) =>
-          THEME_MAIN_ICON_FILES.map((fileName) => {
-            const themeFileName = themeAssetFileName(theme, fileName)
-            return {
-              from: `src/assets/theme/${theme}/icons/${themeFileName}`,
-              to: `assets/theme/${theme}/icons/${themeFileName}`
-            }
-          })
+        ...BUNDLED_THEME_ASSET_NAMES.flatMap((theme) =>
+          THEME_MAIN_ICON_FILES.map((fileName) => ({
+            from: `src/assets/theme/${theme}/icons/${fileName}`,
+            to: `assets/theme/${theme}/icons/${fileName}`
+          }))
         ),
+        ...REMOTE_THEME_BOOTSTRAP_ASSETS.map(({ theme, fileName }) => ({
+          from: `src/assets/theme/${theme}/icons/${fileName}`,
+          to: `assets/theme/${theme}/icons/${fileName}`
+        })),
         { from: 'src/custom-tab-bar/index.json', to: 'custom-tab-bar/index.json' },
         { from: 'src/custom-tab-bar/index.wxml', to: 'custom-tab-bar/index.wxml' },
         { from: 'src/custom-tab-bar/index.js', to: 'custom-tab-bar/index.js' },
         { from: 'src/custom-tab-bar/index.wxss', to: 'custom-tab-bar/index.wxss' },
         // Subpackage copies keep theme in the path so resolveThemeIcon / resolveHealthCycleIcon can switch.
-        ...THEME_ASSET_NAMES.flatMap((theme) =>
-          THEME_PROFILE_ICON_FILES.map((fileName) => {
-            const themeFileName = themeAssetFileName(theme, fileName)
-            return {
-              from: `src/assets/theme/${theme}/icons/${themeFileName}`,
-              to: `pages-profile/assets/theme/${theme}/icons/${themeFileName}`
-            }
-          })
+        ...BUNDLED_THEME_ASSET_NAMES.flatMap((theme) =>
+          THEME_PROFILE_ICON_FILES.map((fileName) => ({
+            from: `src/assets/theme/${theme}/icons/${fileName}`,
+            to: `pages-profile/assets/theme/${theme}/icons/${fileName}`
+          }))
         ),
-        ...THEME_ASSET_NAMES.flatMap((theme) =>
-          THEME_JOURNAL_ICON_FILES.map((fileName) => {
-            const themeFileName = themeAssetFileName(theme, fileName)
-            return {
-              from: `src/assets/theme/${theme}/icons/${themeFileName}`,
-              to: `pages-journal/assets/theme/${theme}/icons/${themeFileName}`
-            }
-          })
+        ...BUNDLED_THEME_ASSET_NAMES.flatMap((theme) =>
+          THEME_JOURNAL_ICON_FILES.map((fileName) => ({
+            from: `src/assets/theme/${theme}/icons/${fileName}`,
+            to: `pages-journal/assets/theme/${theme}/icons/${fileName}`
+          }))
         ),
-        ...THEME_ASSET_NAMES.flatMap((theme) =>
-          THEME_TOOLS_ICON_FILES.map((fileName) => {
-            const themeFileName = themeAssetFileName(theme, fileName)
-            return {
-              from: `src/assets/theme/${theme}/icons/${themeFileName}`,
-              to: `pages-tools/assets/theme/${theme}/icons/${themeFileName}`
-            }
-          })
+        ...BUNDLED_THEME_ASSET_NAMES.flatMap((theme) =>
+          THEME_TOOLS_ICON_FILES.map((fileName) => ({
+            from: `src/assets/theme/${theme}/icons/${fileName}`,
+            to: `pages-tools/assets/theme/${theme}/icons/${fileName}`
+          }))
         ),
-        ...THEME_ASSET_NAMES.flatMap((theme) =>
-          THEME_HEALTH_ICON_FILES.map((fileName) => {
-            const themeFileName = themeAssetFileName(theme, fileName)
-            return {
-              from: `src/assets/theme/${theme}/icons/${themeFileName}`,
-              to: `pages-health/assets/theme/${theme}/icons/${themeFileName}`
-            }
-          })
+        ...BUNDLED_THEME_ASSET_NAMES.flatMap((theme) =>
+          THEME_HEALTH_ICON_FILES.map((fileName) => ({
+            from: `src/assets/theme/${theme}/icons/${fileName}`,
+            to: `pages-health/assets/theme/${theme}/icons/${fileName}`
+          }))
         )
       ],
       options: {

@@ -10,6 +10,7 @@ interface UploadsServiceTestOverrides {
   putObject: (objectKey: string, file: UploadedReviewPhoto) => Promise<void>
   deleteObjectsBestEffort: (objectKeys: string[]) => Promise<void>
   getPublicUrl: (objectKey: string) => string
+  s3Client: { send: jest.Mock }
 }
 
 describe('UploadsService', () => {
@@ -47,6 +48,47 @@ describe('UploadsService', () => {
 
     await expect(service.uploadAvatar('user-1', undefined))
       .rejects.toBeInstanceOf(BadRequestException)
+  })
+
+  it('allows household objects and immutable theme-pack assets through the public reader', async () => {
+    const body = Buffer.from('public-object')
+    const send = jest.fn().mockResolvedValue({
+      Body: { transformToByteArray: async () => body },
+      ContentType: 'application/octet-stream',
+      ContentLength: body.length
+    })
+    const service = new UploadsService({} as PrismaService, createSessionService())
+    const overrides = service as unknown as UploadsServiceTestOverrides
+    overrides.s3Client = { send }
+
+    await expect(service.getPublicObject('households/h1/avatars/photo.png'))
+      .resolves.toMatchObject({ size: body.length })
+    await expect(service.getPublicObject('theme-packs/warm-cream/2026.07.16.1/manifest.json'))
+      .resolves.toMatchObject({ size: body.length })
+    await expect(service.getPublicObject('theme-packs/warm-cream/2026.07.16.1/icons/menu.png'))
+      .resolves.toMatchObject({ size: body.length })
+
+    expect(send).toHaveBeenCalledTimes(3)
+  })
+
+  it('rejects arbitrary or malformed public theme-pack object keys', async () => {
+    const send = jest.fn()
+    const service = new UploadsService({} as PrismaService, createSessionService())
+    const overrides = service as unknown as UploadsServiceTestOverrides
+    overrides.s3Client = { send }
+
+    const invalidKeys = [
+      'theme-packs/warm-cream/2026.07.16.1/private.txt',
+      'theme-packs/Warm-Cream/2026.07.16.1/manifest.json',
+      'theme-packs/warm-cream/2026.07.16.1/icons/menu.svg',
+      'theme-packs/warm-cream/../manifest.json',
+      'private/config.json'
+    ]
+
+    for (const objectKey of invalidKeys) {
+      await expect(service.getPublicObject(objectKey)).rejects.toBeInstanceOf(BadRequestException)
+    }
+    expect(send).not.toHaveBeenCalled()
   })
 
   it('stores medicine images under the household medicine-images folder', async () => {

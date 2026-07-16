@@ -50,6 +50,9 @@ const SUPPORTED_IMAGE_TYPES = new Set([
   'image/png',
   'image/webp'
 ])
+const THEME_PACK_THEME_PATTERN = /^[a-z0-9-]+$/
+const THEME_PACK_VERSION_PATTERN = /^[A-Za-z0-9._-]+$/
+const THEME_PACK_ICON_FILE_PATTERN = /^[A-Za-z0-9][A-Za-z0-9._-]*\.png$/i
 
 @Injectable()
 export class UploadsService {
@@ -455,11 +458,31 @@ export class UploadsService {
       throw new BadRequestException('Uploaded object key is invalid.')
     }
 
-    if (!normalized.startsWith('households/')) {
+    if (!normalized.startsWith('households/') && !this.isPublicThemePackObjectKey(normalized)) {
       throw new BadRequestException('Uploaded object key is invalid.')
     }
 
     return normalized
+  }
+
+  /** Allow only immutable theme-pack manifests and PNG assets, not arbitrary bucket keys. */
+  private isPublicThemePackObjectKey (objectKey: string) {
+    const segments = objectKey.split('/')
+    if (
+      segments[0] !== 'theme-packs' ||
+      !THEME_PACK_THEME_PATTERN.test(segments[1] ?? '') ||
+      !THEME_PACK_VERSION_PATTERN.test(segments[2] ?? '')
+    ) {
+      return false
+    }
+
+    if (segments.length === 4) {
+      return segments[3] === 'manifest.json'
+    }
+
+    return segments.length === 5 &&
+      segments[3] === 'icons' &&
+      THEME_PACK_ICON_FILE_PATTERN.test(segments[4] ?? '')
   }
 
   private createObjectKey (

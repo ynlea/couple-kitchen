@@ -2,6 +2,8 @@ import Taro from '@tarojs/taro'
 import type { IconName } from '../constants/icons'
 import type { HealthCycleIconName } from './health-icons'
 import { getThemePack } from './registry'
+import { themePackCache } from './theme-pack-cache-taro'
+import { getThemeAssetFileName } from './theme-pack-manifest'
 import type { ThemeName } from './types'
 
 /**
@@ -30,10 +32,6 @@ const SUBPACKAGE_ICON_ROOTS: Partial<Record<IconName, string>> = {
   'upload-image': 'pages-tools'
 }
 
-function fileNameFromThemePath (path: string): string | undefined {
-  return path.split('/').pop()
-}
-
 function subpackageThemeIconPath (root: string, theme: ThemeName, fileName: string) {
   return `/${root}/assets/theme/${theme}/icons/${fileName}`
 }
@@ -50,6 +48,14 @@ export function resolveThemeIcon (theme: ThemeName, name: IconName): string {
     throw new Error(`[theme] Missing icon "${name}" in theme "${theme}"`)
   }
 
+  const fileName = getThemeAssetFileName(mainPath)
+  if (pack.assetDelivery.kind === 'remote') {
+    const localPath = themePackCache.getLocalFilePath(pack, fileName)
+    if (localPath) return localPath
+    if (pack.assetDelivery.bootstrapIconNames.includes(name)) return mainPath
+    throw new Error(`[theme] Remote theme "${theme}" is not ready for icon "${name}".`)
+  }
+
   const root = SUBPACKAGE_ICON_ROOTS[name]
   if (!root) return mainPath
 
@@ -57,8 +63,7 @@ export function resolveThemeIcon (theme: ThemeName, name: IconName): string {
     const pages = Taro.getCurrentPages()
     const route = pages[pages.length - 1]?.route ?? ''
     if (route.startsWith(`${root}/`)) {
-      const fileName = fileNameFromThemePath(mainPath)
-      if (fileName) return subpackageThemeIconPath(root, theme, fileName)
+      return subpackageThemeIconPath(root, theme, fileName)
     }
   } catch {
     return mainPath
@@ -80,9 +85,11 @@ export function resolveHealthCycleIcon (theme: ThemeName, name: HealthCycleIconN
     throw new Error(`[theme] Missing health icon "${name}" in theme "${theme}"`)
   }
 
-  const fileName = fileNameFromThemePath(mainPath)
-  if (!fileName) {
-    throw new Error(`[theme] Invalid health icon path for "${name}" in theme "${theme}": ${mainPath}`)
+  const fileName = getThemeAssetFileName(mainPath)
+  if (pack.assetDelivery.kind === 'remote') {
+    const localPath = themePackCache.getLocalFilePath(pack, fileName)
+    if (localPath) return localPath
+    throw new Error(`[theme] Remote theme "${theme}" is not ready for health icon "${name}".`)
   }
 
   return subpackageThemeIconPath('pages-health', theme, fileName)

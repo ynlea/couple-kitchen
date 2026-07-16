@@ -16,6 +16,22 @@ export interface ThemeMeta {
   previewIcon: IconName
 }
 
+export interface BundledThemeAssetDelivery {
+  kind: 'bundled'
+}
+
+export interface RemoteThemeAssetDelivery {
+  kind: 'remote'
+  /** Immutable asset version. Bump whenever any runtime icon changes. */
+  version: string
+  /** Object-storage prefix before the version segment. */
+  objectPrefix: string
+  /** Small icons copied into the main package for previews and native tabs. */
+  bootstrapIconNames: readonly IconName[]
+}
+
+export type ThemeAssetDelivery = BundledThemeAssetDelivery | RemoteThemeAssetDelivery
+
 /**
  * Theme resource pack contract.
  * `icons` / `healthIcons` / `chrome` must be complete — missing keys fail TypeScript compile.
@@ -28,4 +44,6 @@ export interface ThemePack {
   healthIcons: Record<HealthCycleIconName, string>
   /** JS-readable chrome for native APIs / canvas / tab-bar docs. Sync with tokens.scss. */
   chrome: ThemeChromeColors
+  /** Runtime delivery mode. Only the default theme may ship a complete bundled pack. */
+  assetDelivery: ThemeAssetDelivery
 }

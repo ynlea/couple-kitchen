@@ -8,7 +8,8 @@ export const sakuraTheme: ThemePack = {
   meta: sakuraMeta,
   icons: sakuraIcons,
   healthIcons: sakuraHealthIcons,
-  chrome: sakuraChrome
+  chrome: sakuraChrome,
+  assetDelivery: { kind: 'bundled' }
 }
 
 export { sakuraChrome, sakuraHealthIcons, sakuraIcons, sakuraMeta }

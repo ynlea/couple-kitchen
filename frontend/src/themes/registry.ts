@@ -1,4 +1,5 @@
 import type { ThemeName, ThemePack } from './types'
+import type { IconName } from '../constants/icons'
 import { sakuraTheme } from './sakura'
 import { warmCreamTheme } from './warm-cream'
 
@@ -21,4 +22,35 @@ export function getThemePack (theme: ThemeName): ThemePack {
 
 export function getRegisteredThemeNames (): ThemeName[] {
   return Object.keys(THEME_PACKS) as ThemeName[]
+}
+
+const REQUIRED_REMOTE_BOOTSTRAP_ICONS: readonly IconName[] = [
+  'menu',
+  'history-file',
+  'compass',
+  'profile',
+  'check-done'
+]
+
+/** Enforce the project rule: one bundled default theme, every other theme remote. */
+export function assertThemeAssetDeliveryPolicy (defaultTheme: ThemeName) {
+  getRegisteredThemeNames().forEach(theme => {
+    const pack = getThemePack(theme)
+    if (theme === defaultTheme) {
+      if (pack.assetDelivery.kind !== 'bundled') {
+        throw new Error(`[theme] Default theme "${theme}" must use bundled assets.`)
+      }
+      return
+    }
+
+    if (pack.assetDelivery.kind !== 'remote') {
+      throw new Error(`[theme] Non-default theme "${theme}" must use remote assets.`)
+    }
+    const delivery = pack.assetDelivery
+    const required = [...REQUIRED_REMOTE_BOOTSTRAP_ICONS, pack.meta.previewIcon]
+    const missing = required.filter(name => !delivery.bootstrapIconNames.includes(name))
+    if (missing.length) {
+      throw new Error(`[theme] Remote theme "${theme}" is missing bootstrap icons: ${missing.join(', ')}`)
+    }
+  })
 }

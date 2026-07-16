@@ -27,9 +27,13 @@
             :class="[
               'theme-option',
               option.className,
-              { 'theme-option--active': option.name === themeStore.currentTheme }
+              {
+                'theme-option--active': option.name === themeStore.currentTheme,
+                'theme-option--preparing': option.name === themeStore.preparingTheme
+              }
             ]"
             role="button"
+            :aria-disabled="option.name === themeStore.preparingTheme"
             @tap="selectTheme(option.name)"
           >
             <line-icon
@@ -41,6 +45,15 @@
             <view class="theme-option__body">
               <text class="theme-option__name">{{ option.label }}</text>
               <text class="theme-option__desc">{{ option.description }}</text>
+              <text v-if="option.name === themeStore.preparingTheme" class="theme-option__status">
+                正在准备主题 {{ themeStore.preparationProgress }}%
+              </text>
+              <text
+                v-else-if="option.name === themeStore.preferredTheme && themeStore.preparationError"
+                class="theme-option__status theme-option__status--error"
+              >
+                准备失败，点击重试
+              </text>
             </view>
             <view class="theme-option__check">
               <line-icon name="check-done" :theme="option.name" size="34rpx" />
@@ -63,9 +76,14 @@ import { ensureMainPageAccess } from '../../utils/auth-routing'
 const themeStore = useThemeStore()
 const themeOptions = THEME_OPTIONS
 
-function selectTheme (theme: ThemeName) {
-  themeStore.setTheme(theme)
-  Taro.showToast({ title: '主题已保存', icon: 'success' })
+async function selectTheme (theme: ThemeName) {
+  if (themeStore.preparingTheme === theme) return
+  try {
+    await themeStore.setTheme(theme)
+    Taro.showToast({ title: '主题已保存', icon: 'success' })
+  } catch {
+    Taro.showToast({ title: '主题准备失败，请重试', icon: 'none' })
+  }
 }
 
 void ensureMainPageAccess()
@@ -155,6 +173,22 @@ void ensureMainPageAccess()
 .theme-option-list {
   position: relative;
   z-index: 2;
+}
+
+.theme-option--preparing {
+  cursor: wait;
+}
+
+.theme-option__status {
+  display: block;
+  margin-top: 8rpx;
+  color: var(--primary);
+  font-size: 22rpx;
+  font-weight: 700;
+}
+
+.theme-option__status--error {
+  color: var(--danger);
 }
 
 .theme-paper__caption {

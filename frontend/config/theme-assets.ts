@@ -1,0 +1,15 @@
+export const BUNDLED_THEME_ASSET_NAMES = ['sakura'] as const
+
+/**
+ * Build-time bootstrap copies for remote themes.
+ * Keep this physical list aligned with each theme's semantic bootstrapIconNames;
+ * frontend/test/theme-pack-cache.test.ts owns the drift check.
+ */
+export const REMOTE_THEME_BOOTSTRAP_ASSETS = [
+  { theme: 'warm-cream', fileName: 'menu.png' },
+  { theme: 'warm-cream', fileName: 'history-file.png' },
+  { theme: 'warm-cream', fileName: 'discover.png' },
+  { theme: 'warm-cream', fileName: 'profile.png' },
+  { theme: 'warm-cream', fileName: 'cream-cluster.png' },
+  { theme: 'warm-cream', fileName: 'check-done.png' }
+] as const
