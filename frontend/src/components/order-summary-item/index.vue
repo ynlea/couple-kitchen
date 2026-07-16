@@ -126,7 +126,7 @@ function formatAmount (value: number) {
   border: 2rpx solid var(--border);
   border-radius: 10rpx 24rpx 24rpx 10rpx;
   background: rgba(255, 252, 249, 0.97);
-  box-shadow: 3rpx 4rpx 0 rgba(224, 174, 187, 0.18);
+  box-shadow: 3rpx 4rpx 0 var(--brand-shadow);
   text-align: left;
   transition: background-color 120ms ease, transform 120ms ease;
 }
@@ -279,7 +279,7 @@ function formatAmount (value: number) {
   min-height: 36rpx;
   margin-top: auto;
   padding-top: 8rpx;
-  border-top: 2rpx dashed rgba(224, 174, 187, 0.55);
+  border-top: 2rpx dashed var(--border-strong);
 }
 
 .order-summary__facts {

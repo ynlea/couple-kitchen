@@ -1,0 +1,63 @@
+// Warm-cream theme design tokens (semantic / brand-neutral names)
+@mixin theme-tokens {
+  --primary: #e8843d;
+  --primary-strong: #cf6a2d;
+  --primary-light: #f5a36a;
+  --primary-bg: #fff3e0;
+  --accent: #8c8a4e;
+  --accent-strong: #6d6b39;
+  --accent-bg: #f4f0d9;
+  --paper: #fffdf7;
+  --paper-warm: #fff6e9;
+  --bg: #fff8f0;
+  --surface: rgba(255, 253, 247, 0.94);
+  --card: #fffdf7;
+  --text: #3d2a1a;
+  --text-secondary: #8f7a68;
+  --text-muted: #bbafa0;
+  --border: #f0e8de;
+  --border-strong: #e7c9ac;
+  --green: #8c8a4e;
+  --green-bg: #f4f0d9;
+  --gray: #c8b8a6;
+  --gray-bg: #fbf2e8;
+  --ink-shadow: rgba(91, 58, 35, 0.13);
+  --brand-shadow: rgba(232, 132, 61, 0.2);
+  --radius: 30rpx;
+  --radius-sm: 18rpx;
+  --shadow: 0 6rpx 20rpx rgba(133, 82, 45, 0.09);
+  --shadow-sm: 0 3rpx 10rpx rgba(133, 82, 45, 0.06);
+  --shadow-lg: 0 -12rpx 48rpx rgba(105, 60, 30, 0.14);
+  --tab-height: 116rpx;
+  --cart-height: 118rpx;
+  --font-body: -apple-system, BlinkMacSystemFont, 'Helvetica Neue', 'PingFang SC',
+    'Hiragino Sans GB', 'Microsoft YaHei', sans-serif;
+
+  --journal-line: rgba(232, 132, 61, 0.05);
+  --journal-line-gap: 40rpx;
+  --paper-grain: rgba(191, 131, 85, 0.035);
+
+  // Integration chrome — keep in sync with warm-cream/chrome.ts
+  --washi-strip: rgba(245, 163, 106, 0.28);
+  --switch-on: #e8843d;
+  --confirm: #cf6a2d;
+  --cta-from: #f5a36a;
+  --cta-to: #e8843d;
+  --danger: #c45a2d;
+  --danger-bg: rgba(232, 132, 61, 0.16);
+  --deco-petal: rgba(245, 163, 106, 0.44);
+  --deco-petal-soft: rgba(255, 232, 210, 0.72);
+  --deco-line: rgba(232, 132, 61, 0.18);
+  --deco-line-soft: rgba(232, 132, 61, 0.14);
+
+  // Health calendar phase colors
+  --hc-period-bg: rgba(214, 92, 58, 0.28);
+  --hc-period-border: rgba(180, 70, 40, 0.22);
+  --hc-predicted-bg: rgba(232, 132, 61, 0.08);
+  --hc-predicted-border: rgba(207, 106, 45, 0.55);
+  --hc-fertile-bg: rgba(212, 176, 74, 0.26);
+  --hc-ovulation-bg: rgba(140, 138, 78, 0.24);
+  --hc-ovulation-border: rgba(109, 107, 57, 0.55);
+  --hc-ordinary-bg: rgba(140, 168, 120, 0.2);
+  --hc-selected-glow: rgba(232, 132, 61, 0.14);
+}

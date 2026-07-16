@@ -164,6 +164,7 @@ import { ApiError } from '../../services/http'
 import { useAuthStore } from '../../stores/auth'
 import { useDishReviewStore } from '../../stores/dish-reviews'
 import { useOrderStore } from '../../stores/orders'
+import { useThemeStore } from '../../stores/theme'
 import type { DishReview, DishReviewRating } from '../../types/dish-review'
 import type { RuntimeOrder, RuntimeOrderItem } from '../../types/order'
 import { ensureMainPageAccess } from '../../utils/auth-routing'
@@ -193,6 +194,7 @@ const orderItemId = parseOrderId(routeParams?.orderItemId)
 const authStore = useAuthStore()
 const orderStore = useOrderStore()
 const reviewStore = useDishReviewStore()
+const themeStore = useThemeStore()
 const { hasImageFailed, markImageFailed } = useImageLoadFailures()
 const ratingOptions = DISH_REVIEW_RATING_OPTIONS
 const order = ref<RuntimeOrder | null>(null)
@@ -425,7 +427,7 @@ async function requestPageBack () {
       title: '放弃未保存评价？',
       content: '离开后，这道菜尚未保存的内容会丢失。',
       confirmText: '放弃并返回',
-      confirmColor: '#d85d85',
+      confirmColor: themeStore.chrome.confirm,
       cancelText: '继续编辑'
     })
     if (!confirm) return
@@ -770,7 +772,7 @@ function getDraftPhotoKey () {
   width: 116rpx;
   height: 116rpx;
   border-radius: 8rpx 30rpx 26rpx 8rpx;
-  box-shadow: 3rpx 3rpx 0 rgba(223, 111, 145, 0.14);
+  box-shadow: 3rpx 3rpx 0 var(--brand-shadow);
 }
 
 .review-editor__dish-name {
@@ -799,7 +801,7 @@ function getDraftPhotoKey () {
   border: 3rpx dashed var(--border-strong);
   border-radius: 10rpx 36rpx 30rpx 10rpx;
   background: rgba(253, 245, 238, 0.82);
-  box-shadow: 4rpx 4rpx 0 rgba(223, 111, 145, 0.10);
+  box-shadow: 4rpx 4rpx 0 var(--brand-shadow);
 }
 
 .review-photo__replace {
@@ -858,11 +860,11 @@ function getDraftPhotoKey () {
       0deg,
       transparent,
       transparent 46rpx,
-      rgba(223, 111, 145, 0.08) 46rpx,
-      rgba(223, 111, 145, 0.08) 48rpx
+      var(--brand-shadow) 46rpx,
+      var(--brand-shadow) 48rpx
     ),
     var(--card);
-  box-shadow: 3rpx 3rpx 0 rgba(223, 111, 145, 0.10);
+  box-shadow: 3rpx 3rpx 0 var(--brand-shadow);
 }
 
 .review-save-error {

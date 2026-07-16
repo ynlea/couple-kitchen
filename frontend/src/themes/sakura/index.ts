@@ -1,4 +1,5 @@
 import type { ThemePack } from '../types'
+import { sakuraChrome } from './chrome'
 import { sakuraHealthIcons } from './health-icons'
 import { sakuraIcons } from './icons'
 import { sakuraMeta } from './meta'
@@ -6,7 +7,8 @@ import { sakuraMeta } from './meta'
 export const sakuraTheme: ThemePack = {
   meta: sakuraMeta,
   icons: sakuraIcons,
-  healthIcons: sakuraHealthIcons
+  healthIcons: sakuraHealthIcons,
+  chrome: sakuraChrome
 }
 
-export { sakuraHealthIcons, sakuraIcons, sakuraMeta }
+export { sakuraChrome, sakuraHealthIcons, sakuraIcons, sakuraMeta }

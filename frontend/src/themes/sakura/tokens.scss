@@ -38,4 +38,28 @@
   --journal-line: rgba(223, 111, 145, 0.045);
   --journal-line-gap: 40rpx;
   --paper-grain: rgba(210, 170, 170, 0.03);
+
+  // Integration chrome — keep in sync with sakura/chrome.ts
+  --washi-strip: rgba(247, 168, 189, 0.28);
+  --switch-on: #d76b8a;
+  --confirm: #d85d85;
+  --cta-from: #f0a0b8;
+  --cta-to: #df6f91;
+  --danger: #c45a78;
+  --danger-bg: rgba(216, 93, 133, 0.14);
+  --deco-petal: rgba(247, 168, 189, 0.44);
+  --deco-petal-soft: rgba(255, 226, 232, 0.62);
+  --deco-line: rgba(223, 111, 145, 0.18);
+  --deco-line-soft: rgba(223, 111, 145, 0.14);
+
+  // Health calendar phase colors
+  --hc-period-bg: rgba(204, 54, 94, 0.3);
+  --hc-period-border: rgba(181, 40, 78, 0.18);
+  --hc-predicted-bg: rgba(216, 93, 133, 0.06);
+  --hc-predicted-border: rgba(196, 66, 105, 0.62);
+  --hc-fertile-bg: rgba(240, 190, 82, 0.24);
+  --hc-ovulation-bg: rgba(143, 94, 167, 0.22);
+  --hc-ovulation-border: rgba(119, 67, 148, 0.62);
+  --hc-ordinary-bg: rgba(123, 178, 118, 0.18);
+  --hc-selected-glow: rgba(216, 93, 133, 0.12);
 }

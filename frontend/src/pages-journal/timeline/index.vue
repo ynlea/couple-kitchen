@@ -449,7 +449,7 @@ function getYear (value: string) {
 .memory-chip {
   width: 196rpx;
   padding: 12rpx 12rpx 14rpx;
-  border: 2rpx solid rgba(215, 102, 137, 0.18);
+  border: 2rpx solid var(--border);
   border-radius: 8rpx 20rpx 16rpx 10rpx;
   background: var(--paper);
   box-shadow: 2rpx 3rpx 0 var(--brand-shadow);
@@ -524,12 +524,12 @@ function getYear (value: string) {
 
 .timeline-filter {
   padding: 12rpx 24rpx;
-  border: 2rpx solid rgba(215, 102, 137, 0.16);
+  border: 2rpx solid var(--border);
   border-radius: 999rpx;
   background: var(--paper);
   color: var(--text-secondary);
   font-size: 24rpx;
-  box-shadow: 1rpx 2rpx 0 rgba(215, 102, 137, 0.08);
+  box-shadow: 1rpx 2rpx 0 var(--brand-shadow);
 }
 
 .timeline-filter--active {
@@ -630,7 +630,7 @@ function getYear (value: string) {
   width: 100%;
   height: 360rpx;
   overflow: hidden;
-  border: 2rpx solid rgba(215, 102, 137, 0.12);
+  border: 2rpx solid var(--border);
   border-radius: 8rpx 18rpx 12rpx 10rpx;
   background: var(--gray-bg);
   box-shadow: inset 0 0 0 10rpx rgba(255, 255, 255, 0.55);

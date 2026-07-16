@@ -1,6 +1,5 @@
 .custom-tab-shell {
   height: calc(116rpx + env(safe-area-inset-bottom));
-  color: #8b6b73;
 }
 
 .tab-bar {
@@ -12,9 +11,6 @@
   display: flex;
   height: calc(116rpx + env(safe-area-inset-bottom));
   padding: 8rpx 18rpx env(safe-area-inset-bottom);
-  background: rgba(254, 250, 247, 0.98);
-  border-top: 2rpx solid #edced6;
-  box-shadow: 0 -6rpx 24rpx rgba(135, 80, 98, 0.06);
 }
 
 .tab-bar__tape {
@@ -25,7 +21,6 @@
   z-index: 1;
   height: 18rpx;
   border-radius: 3rpx;
-  background: rgba(247, 168, 189, 0.22);
   pointer-events: none;
   transform: translateY(-8rpx) rotate(-0.3deg);
 }
@@ -42,15 +37,10 @@
   gap: 2rpx;
   border: 2rpx solid transparent;
   border-radius: 14rpx 24rpx 24rpx 14rpx;
-  color: #8b6b73;
   font-family: -apple-system, BlinkMacSystemFont, 'PingFang SC', sans-serif;
 }
 
 .tab-item--active {
-  border-color: rgba(224, 174, 187, 0.62);
-  background: rgba(255, 240, 244, 0.72);
-  color: #df6f91;
-  box-shadow: 3rpx 3rpx 0 rgba(223, 111, 145, 0.10);
   transform: translateY(-4rpx);
 }
 
@@ -70,4 +60,56 @@
   font-size: 21rpx;
   font-weight: 700;
   line-height: 1.2;
+}
+
+/* Keep in sync with themes/sakura/chrome.ts tab + tokens.scss */
+.tab-theme-sakura {
+  color: #8b6b73;
+}
+
+.tab-theme-sakura .tab-bar {
+  background: rgba(254, 250, 247, 0.98);
+  border-top: 2rpx solid #edced6;
+  box-shadow: 0 -6rpx 24rpx rgba(135, 80, 98, 0.06);
+}
+
+.tab-theme-sakura .tab-bar__tape {
+  background: rgba(247, 168, 189, 0.22);
+}
+
+.tab-theme-sakura .tab-item {
+  color: #8b6b73;
+}
+
+.tab-theme-sakura .tab-item--active {
+  border-color: rgba(224, 174, 187, 0.62);
+  background: rgba(255, 240, 244, 0.72);
+  color: #df6f91;
+  box-shadow: 3rpx 3rpx 0 rgba(223, 111, 145, 0.10);
+}
+
+/* Keep in sync with themes/warm-cream/chrome.ts tab + tokens.scss */
+.tab-theme-warm-cream {
+  color: #8f7a68;
+}
+
+.tab-theme-warm-cream .tab-bar {
+  background: rgba(255, 253, 247, 0.98);
+  border-top: 2rpx solid #f0e8de;
+  box-shadow: 0 -6rpx 24rpx rgba(133, 82, 45, 0.08);
+}
+
+.tab-theme-warm-cream .tab-bar__tape {
+  background: rgba(245, 163, 106, 0.28);
+}
+
+.tab-theme-warm-cream .tab-item {
+  color: #8f7a68;
+}
+
+.tab-theme-warm-cream .tab-item--active {
+  border-color: rgba(231, 201, 172, 0.72);
+  background: rgba(255, 243, 224, 0.82);
+  color: #e8843d;
+  box-shadow: 3rpx 3rpx 0 rgba(232, 132, 61, 0.12);
 }

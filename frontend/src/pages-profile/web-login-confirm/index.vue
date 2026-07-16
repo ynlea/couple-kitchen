@@ -150,7 +150,7 @@ void ensureMainPageAccess()
   flex-shrink: 0;
   align-items: center;
   justify-content: center;
-  border: 2rpx solid rgba(201, 115, 150, 0.2);
+  border: 2rpx solid var(--border);
   border-radius: 36rpx 14rpx 36rpx 14rpx;
   background: var(--primary-bg);
   color: var(--primary);
@@ -203,7 +203,7 @@ void ensureMainPageAccess()
 }
 
 .web-login-error {
-  color: #c44b63;
+  color: var(--danger);
   font-size: 24rpx;
 }
 
@@ -229,14 +229,14 @@ void ensureMainPageAccess()
 
 .web-login-submit {
   margin-top: 8rpx;
-  background: linear-gradient(135deg, #f0a0b8, #df6f91);
+  background: linear-gradient(135deg, var(--cta-from), var(--cta-to));
   color: #fff;
 }
 
 .web-login-cancel {
   background: rgba(255, 248, 244, 0.95);
   color: var(--text-secondary);
-  border: 2rpx solid rgba(201, 115, 150, 0.14);
+  border: 2rpx solid var(--border);
 }
 
 .web-login-submit::after,

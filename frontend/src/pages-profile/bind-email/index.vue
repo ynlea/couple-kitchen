@@ -506,7 +506,7 @@ onUnmounted(() => {
   flex-shrink: 0;
   align-items: center;
   justify-content: center;
-  border: 2rpx solid rgba(201, 115, 150, 0.2);
+  border: 2rpx solid var(--border);
   border-radius: 36rpx 14rpx 36rpx 14rpx;
   background: var(--primary-bg);
   color: var(--primary);
@@ -653,7 +653,7 @@ onUnmounted(() => {
   padding: 0 22rpx;
   border-radius: 18rpx;
   background: rgba(255, 248, 244, 0.9);
-  border: 2rpx solid rgba(201, 115, 150, 0.14);
+  border: 2rpx solid var(--border);
   color: var(--text);
   font-size: 28rpx;
 }
@@ -728,7 +728,7 @@ onUnmounted(() => {
   border: 0;
   border-radius: 16rpx;
   background: rgba(255, 248, 244, 0.95);
-  border: 2rpx solid rgba(201, 115, 150, 0.14);
+  border: 2rpx solid var(--border);
   color: var(--text-secondary);
 }
 
@@ -741,7 +741,7 @@ onUnmounted(() => {
 }
 
 .bind-error {
-  color: #c44b63;
+  color: var(--danger);
   font-size: 24rpx;
   line-height: 1.45;
 }
@@ -762,7 +762,7 @@ onUnmounted(() => {
   align-items: center;
   justify-content: center;
   border-radius: 22rpx;
-  background: linear-gradient(135deg, #f0a0b8, #df6f91);
+  background: linear-gradient(135deg, var(--cta-from), var(--cta-to));
 }
 
 .bind-submit__text {

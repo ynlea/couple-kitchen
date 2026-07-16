@@ -127,10 +127,12 @@ import LineIcon from '../../components/line-icon/index.vue'
 import PageShell from '../../components/page-shell/index.vue'
 import { HOUSEHOLD_ROUTE } from '../../constants/navigation'
 import { useHouseholdSpaceStore } from '../../stores/household-space'
+import { useThemeStore } from '../../stores/theme'
 import { useVariantImage } from '../../hooks/use-variant-image'
 import { ensureMainPageAccess } from '../../utils/auth-routing'
 
 const householdSpaceStore = useHouseholdSpaceStore()
+const themeStore = useThemeStore()
 const { getSrc: getVariantAvatarSrc, markFailed: markMemberAvatarFailed } = useVariantImage('thumbnail')
 const isLoading = ref(false)
 
@@ -191,7 +193,7 @@ async function confirmLeaveHousehold () {
     title: '退出当前小家？',
     content: '退出后将看不到这里的订单、纪念日和共同记录，之后仍可通过邀请码重新加入。',
     confirmText: '确认退出',
-    confirmColor: '#c1485d'
+    confirmColor: themeStore.chrome.confirm
   })
   if (!result.confirm) return
   try {
@@ -373,7 +375,7 @@ if (!space.value) {
   flex-shrink: 0;
   align-items: center;
   justify-content: center;
-  border: 2rpx dashed rgba(215, 102, 137, 0.46);
+  border: 2rpx dashed var(--border-strong);
   border-radius: 18rpx 12rpx 20rpx 14rpx;
   background: var(--primary-bg);
   transform: rotate(-3deg);
@@ -394,7 +396,7 @@ if (!space.value) {
 
 .card-header__badge {
   padding: 6rpx 18rpx;
-  border: 2rpx dashed rgba(215, 102, 137, 0.42);
+  border: 2rpx dashed var(--border-strong);
   border-radius: 8rpx 18rpx 18rpx 8rpx;
   background: var(--primary-bg);
   color: var(--primary);
@@ -415,7 +417,7 @@ if (!space.value) {
   border: 2rpx dashed rgba(194, 142, 114, 0.4);
   border-radius: 8rpx 24rpx 18rpx 12rpx;
   background: var(--paper-warm);
-  box-shadow: 3rpx 4rpx 0 rgba(223, 111, 145, 0.1);
+  box-shadow: 3rpx 4rpx 0 var(--brand-shadow);
 }
 
 .invite-section__head {
@@ -512,7 +514,7 @@ if (!space.value) {
   height: 78rpx;
   flex-shrink: 0;
   padding: 4rpx;
-  border: 2rpx solid rgba(215, 102, 137, 0.3);
+  border: 2rpx solid var(--border-strong);
   border-radius: 50%;
   background: var(--paper);
   box-shadow: 2rpx 3rpx 0 var(--brand-shadow);

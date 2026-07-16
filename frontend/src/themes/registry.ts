@@ -1,12 +1,14 @@
 import type { ThemeName, ThemePack } from './types'
 import { sakuraTheme } from './sakura'
+import { warmCreamTheme } from './warm-cream'
 
 /**
  * Registered theme packs.
  * Adding a theme: provide a complete pack under themes/<name>/ and register it here.
  */
 export const THEME_PACKS: Record<ThemeName, ThemePack> = {
-  sakura: sakuraTheme
+  sakura: sakuraTheme,
+  'warm-cream': warmCreamTheme
 }
 
 export function getThemePack (theme: ThemeName): ThemePack {

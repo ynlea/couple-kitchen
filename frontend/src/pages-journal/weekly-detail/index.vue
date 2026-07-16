@@ -626,7 +626,7 @@ function message (reason: unknown) {
 }
 
 .cover__badge--live {
-  background: rgba(223, 111, 145, 0.14);
+  background: var(--danger-bg);
 }
 
 .stats {
@@ -726,7 +726,7 @@ function message (reason: unknown) {
 .save-error {
   display: block;
   margin-top: 10rpx;
-  color: #d94761;
+  color: var(--danger);
   font-size: 21rpx;
 }
 

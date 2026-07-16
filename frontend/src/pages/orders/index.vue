@@ -320,7 +320,7 @@ function openOrderDetail (orderId: string) {
   justify-content: space-between;
   gap: 20rpx;
   padding: 14rpx 18rpx;
-  border: 2rpx solid rgba(224, 174, 187, 0.72);
+  border: 2rpx solid var(--border-strong);
   border-radius: 10rpx;
   background: rgba(255, 240, 244, 0.76);
 }

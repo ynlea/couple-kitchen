@@ -1005,7 +1005,7 @@ function formatAmount (value: number) {
 
 .order-item__image-wrap {
   border: 2rpx solid var(--border);
-  box-shadow: 3rpx 3rpx 0 rgba(223, 111, 145, 0.12);
+  box-shadow: 3rpx 3rpx 0 var(--brand-shadow);
 }
 
 .item-review {

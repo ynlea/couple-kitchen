@@ -231,7 +231,7 @@
                 </view>
                 <switch
                   :checked="reminderEnabled"
-                  color="#d76689"
+                  :color="themeStore.chrome.switchOn"
                   :disabled="isPartnerReadonly"
                   @change="toggleReminder"
                 />
@@ -338,6 +338,7 @@ import {
   type NotificationKind
 } from '../../services/notifications'
 import { useAuthStore } from '../../stores/auth'
+import { useThemeStore } from '../../stores/theme'
 import { useSessionQueryStore } from '../../stores/session-queries'
 import type { CoupleNote, CoupleNoteCategory, CoupleNoteInput, CoupleNoteRemindAudience } from '../../types/couple-note'
 import { COUPLE_NOTE_CATEGORIES } from '../../types/couple-note'
@@ -367,6 +368,7 @@ const form = reactive<CoupleNoteInput>({
 })
 
 const auth = useAuthStore()
+const themeStore = useThemeStore()
 const currentUserId = computed(() => auth.user?.id ?? '')
 const categoryLabels = COUPLE_NOTE_CATEGORIES.map(item => item.label)
 const categoryIndex = computed(() => Math.max(0, COUPLE_NOTE_CATEGORIES.findIndex(item => item.key === form.category)))
@@ -699,7 +701,7 @@ function message (reason: unknown) {
 }
 
 .notes-filter--active {
-  border-color: rgba(215, 102, 137, 0.35);
+  border-color: var(--border-strong);
   background: var(--primary-bg);
   color: var(--primary);
   font-weight: 700;
@@ -794,7 +796,7 @@ function message (reason: unknown) {
 
 .note-card.overdue {
   box-shadow:
-    inset 0 0 0 2rpx rgba(201, 72, 93, 0.24),
+    inset 0 0 0 2rpx var(--danger-bg),
     4rpx 8rpx 0 rgba(155, 65, 95, 0.06);
 }
 
@@ -873,7 +875,7 @@ function message (reason: unknown) {
   align-items: center;
   gap: 6rpx;
   padding: 6rpx 14rpx;
-  border: 2rpx solid rgba(215, 102, 137, 0.18);
+  border: 2rpx solid var(--border);
   border-radius: 999rpx;
   background: rgba(255, 255, 255, 0.7);
   color: var(--primary);
@@ -882,9 +884,9 @@ function message (reason: unknown) {
 }
 
 .remind-chip.overdue {
-  border-color: rgba(201, 72, 93, 0.22);
-  background: rgba(201, 72, 93, 0.1);
-  color: #c1485d;
+  border-color: var(--danger);
+  background: var(--danger-bg);
+  color: var(--danger);
 }
 
 .overlay {
@@ -1175,7 +1177,7 @@ input.field-input {
 .editor-error {
   display: block;
   margin-top: 14rpx;
-  color: #d94761;
+  color: var(--danger);
   font-size: 22rpx;
 }
 
@@ -1199,7 +1201,7 @@ input.field-input {
 .editor-actions .delete {
   flex: 1;
   background: var(--gray-bg);
-  color: #c1485d;
+  color: var(--danger);
 }
 
 .editor-actions .save {

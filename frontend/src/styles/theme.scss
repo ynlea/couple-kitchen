@@ -1,12 +1,24 @@
 // Theme shell assembly: only registered themes inject tokens.
 // Add a new theme by creating themes/<name>/tokens.scss and registering a class here.
+//
+// Token classes (`.theme-<name>`) may be mounted on local scopes such as theme
+// settings option cards. Shell geometry (min-height / page bg) stays on
+// `.app-shell.theme-<name>` so option cards do not inherit full-page layout.
 
 @use '../themes/sakura/tokens.scss' as sakura;
+@use '../themes/warm-cream/tokens.scss' as warm-cream;
 
 .theme-sakura {
+  @include sakura.theme-tokens;
+}
+
+.theme-warm-cream {
+  @include warm-cream.theme-tokens;
+}
+
+.app-shell.theme-sakura,
+.app-shell.theme-warm-cream {
   min-height: 100vh;
   color: var(--text);
   background: var(--bg);
-
-  @include sakura.theme-tokens;
 }

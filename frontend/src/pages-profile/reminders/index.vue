@@ -36,7 +36,7 @@
               <text class="reminder-master__hint">{{ preference.wechat.hint }}</text>
             </view>
             <switch
-              color="#d76b8a"
+              :color="themeStore.chrome.switchOn"
               :checked="preference.effectiveEnabled"
               :disabled="isSaving"
               @change="changeMasterSwitch"
@@ -51,7 +51,7 @@
               <text class="reminder-master__title">工作任务通知</text>
               <text class="reminder-master__hint">Agent 完成工作后即时通知，不受上方日常提醒开关影响</text>
             </view>
-            <switch color="#d76b8a" :checked="preference.workTaskEnabled" :disabled="isSaving" @change="changeWorkTaskSwitch" />
+            <switch :color="themeStore.chrome.switchOn" :checked="preference.workTaskEnabled" :disabled="isSaving" @change="changeWorkTaskSwitch" />
           </view>
         </view>
 
@@ -124,7 +124,7 @@
               <text class="quiet-card__desc">{{ quietSummary }}</text>
             </view>
             <switch
-              color="#d76b8a"
+              :color="themeStore.chrome.switchOn"
               :checked="preference.quietHoursEnabled"
               :disabled="isSaving"
               @change="changeQuietHoursEnabled"
@@ -171,8 +171,11 @@ import {
 } from '../../services/notifications'
 import { useAuthStore } from '../../stores/auth'
 import { useSessionQueryStore } from '../../stores/session-queries'
+import { useThemeStore } from '../../stores/theme'
 import { ensureMainPageAccess } from '../../utils/auth-routing'
 import { rememberSubscriptionGrants } from '../../utils/subscription-topup'
+
+const themeStore = useThemeStore()
 
 type PresetField = 'anniversaryOffsets' | 'periodStartOffsets' | 'medicineRemainingDays'
 
@@ -452,7 +455,7 @@ void loadPreferences()
   flex-shrink: 0;
   align-items: center;
   justify-content: center;
-  border: 2rpx solid rgba(201, 115, 150, 0.2);
+  border: 2rpx solid var(--border);
   border-radius: 34rpx 12rpx 34rpx 12rpx;
   background: var(--primary-bg);
   color: var(--primary);
@@ -605,7 +608,7 @@ void loadPreferences()
   min-width: 104rpx;
   box-sizing: border-box;
   padding: 16rpx 18rpx;
-  border: 2rpx dashed rgba(201, 115, 150, 0.28);
+  border: 2rpx dashed var(--border-strong);
   border-radius: 6rpx 22rpx 22rpx 6rpx;
   background: rgba(255, 247, 250, 0.72);
   color: var(--text-secondary);
@@ -625,7 +628,7 @@ void loadPreferences()
   z-index: 2;
   height: 2rpx;
   margin: 26rpx 0;
-  background: linear-gradient(90deg, transparent, rgba(201, 115, 150, 0.26), transparent);
+  background: linear-gradient(90deg, transparent, var(--brand-shadow), transparent);
 }
 
 .quiet-card {
@@ -678,7 +681,7 @@ void loadPreferences()
   justify-content: space-between;
   gap: 12rpx;
   padding: 0 20rpx;
-  border: 2rpx solid rgba(201, 115, 150, 0.18);
+  border: 2rpx solid var(--border);
   border-radius: 6rpx 22rpx 22rpx 6rpx;
   background: #fff;
 }

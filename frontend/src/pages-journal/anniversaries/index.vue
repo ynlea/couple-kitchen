@@ -821,7 +821,7 @@ input.field-input {
 .editor-error {
   display: block;
   margin-top: 14rpx;
-  color: #d94761;
+  color: var(--danger);
   font-size: 22rpx;
 }
 
@@ -845,7 +845,7 @@ input.field-input {
 .editor-actions .delete {
   flex: 1;
   background: var(--gray-bg);
-  color: #c1485d;
+  color: var(--danger);
 }
 
 .editor-actions .save {

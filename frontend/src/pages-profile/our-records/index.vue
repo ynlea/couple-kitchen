@@ -259,7 +259,7 @@ if (!householdSpaceStore.space) {
   flex-shrink: 0;
   align-items: center;
   justify-content: center;
-  border: 2rpx dashed rgba(215, 102, 137, 0.48);
+  border: 2rpx dashed var(--border-strong);
   border-radius: 18rpx 12rpx 20rpx 14rpx;
   background: var(--primary-bg);
   transform: rotate(-3deg);
@@ -302,7 +302,7 @@ if (!householdSpaceStore.space) {
   padding: 20rpx 20rpx 18rpx;
   border: 2rpx solid rgba(194, 142, 114, 0.2);
   background: var(--paper-warm);
-  box-shadow: 3rpx 4rpx 0 rgba(223, 111, 145, 0.12);
+  box-shadow: 3rpx 4rpx 0 var(--brand-shadow);
 }
 
 .stat-item--orders {

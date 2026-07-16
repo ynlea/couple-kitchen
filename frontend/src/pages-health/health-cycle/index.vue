@@ -361,7 +361,7 @@
             </view>
             <view class="hc-inline-switch__row">
               <text class="hc-inline-switch__value">{{ moreForm.sexualActivity === 'true' ? '已记录' : '未记录' }}</text>
-              <switch color="#d85d85" :checked="moreForm.sexualActivity === 'true'" @change="handleSexualActivityChange" />
+              <switch :color="themeStore.chrome.switchOn" :checked="moreForm.sexualActivity === 'true'" @change="handleSexualActivityChange" />
             </view>
           </view>
           <view class="hc-sheet-actions">
@@ -387,6 +387,7 @@ import HealthCycleIcon from './components/health-cycle-icon.vue'
 import type { HealthCycleIconName } from './health-cycle-icons'
 import { DISCOVER_ROUTE } from '../../constants/navigation'
 import { formatHealthDate, useHealthCycleStore } from '../../stores/health-cycle'
+import { useThemeStore } from '../../stores/theme'
 import { ensureMainPageAccess } from '../../utils/auth-routing'
 import { topUpSubscriptionsOnUserGesture } from '../../utils/subscription-topup'
 import type {
@@ -420,6 +421,7 @@ const fallbackLegend: Array<{ key: HealthCycleCalendarPhase; label: string; colo
 ]
 
 const healthStore = useHealthCycleStore()
+const themeStore = useThemeStore()
 const todayValue = toDateOnly(new Date())
 const selectedDate = ref(todayValue)
 const calendarMonth = ref(toMonthStart(todayValue))
@@ -730,7 +732,7 @@ async function requestCloseActiveSheet () {
       title: '放弃未保存修改？',
       content: '当前填写的内容尚未保存，关闭后将丢失。',
       confirmText: '放弃修改',
-      confirmColor: '#d85d85',
+      confirmColor: themeStore.chrome.confirm,
       cancelText: '继续编辑'
     })
     if (!confirm) return
@@ -1208,7 +1210,7 @@ function getErrorMessage (error: unknown) {
 
 .hc-soft-btn--active {
   border-color: transparent;
-  background: rgba(216, 93, 133, 0.14);
+  background: var(--danger-bg);
   color: var(--primary);
 }
 
@@ -1271,28 +1273,28 @@ function getErrorMessage (error: unknown) {
 }
 
 .hc-day--period {
-  border-color: rgba(181, 40, 78, 0.18);
-  background: rgba(204, 54, 94, 0.3);
+  border-color: var(--hc-period-border);
+  background: var(--hc-period-bg);
 }
 
 .hc-day--predicted_period {
-  border-color: rgba(196, 66, 105, 0.62);
+  border-color: var(--hc-predicted-border);
   border-style: dashed;
-  background: rgba(216, 93, 133, 0.06);
+  background: var(--hc-predicted-bg);
 }
 
 .hc-day--fertile_window {
-  background: rgba(240, 190, 82, 0.24);
+  background: var(--hc-fertile-bg);
 }
 
 .hc-day--ovulation {
-  border-color: rgba(119, 67, 148, 0.62);
-  background: rgba(143, 94, 167, 0.22);
-  box-shadow: inset 0 0 0 2rpx rgba(119, 67, 148, 0.1);
+  border-color: var(--hc-ovulation-border);
+  background: var(--hc-ovulation-bg);
+  box-shadow: inset 0 0 0 2rpx var(--hc-ovulation-border);
 }
 
 .hc-day--ordinary_reference {
-  background: rgba(123, 178, 118, 0.18);
+  background: var(--hc-ordinary-bg);
 }
 
 .hc-day--muted {
@@ -1307,7 +1309,7 @@ function getErrorMessage (error: unknown) {
 .hc-day--selected {
   border-color: var(--primary);
   border-style: solid;
-  box-shadow: 0 0 0 4rpx rgba(216, 93, 133, 0.12);
+  box-shadow: 0 0 0 4rpx var(--hc-selected-glow);
 }
 
 .hc-day__num {
@@ -1374,27 +1376,27 @@ function getErrorMessage (error: unknown) {
 }
 
 .hc-legend__swatch--period {
-  border-color: rgba(181, 40, 78, 0.18);
-  background: rgba(204, 54, 94, 0.3);
+  border-color: var(--hc-period-border);
+  background: var(--hc-period-bg);
 }
 
 .hc-legend__swatch--predicted_period {
-  border-color: rgba(196, 66, 105, 0.62);
+  border-color: var(--hc-predicted-border);
   border-style: dashed;
-  background: rgba(216, 93, 133, 0.06);
+  background: var(--hc-predicted-bg);
 }
 
 .hc-legend__swatch--fertile_window {
-  background: rgba(240, 190, 82, 0.24);
+  background: var(--hc-fertile-bg);
 }
 
 .hc-legend__swatch--ovulation {
-  border-color: rgba(119, 67, 148, 0.62);
-  background: rgba(143, 94, 167, 0.22);
+  border-color: var(--hc-ovulation-border);
+  background: var(--hc-ovulation-bg);
 }
 
 .hc-legend__swatch--ordinary_reference {
-  background: rgba(123, 178, 118, 0.18);
+  background: var(--hc-ordinary-bg);
 }
 
 .hc-state {
@@ -1532,8 +1534,8 @@ function getErrorMessage (error: unknown) {
 }
 
 .hc-record-btn--main {
-  border-color: rgba(216, 93, 133, 0.28);
-  background: rgba(216, 93, 133, 0.1);
+  border-color: var(--border-strong);
+  background: var(--danger-bg);
   color: var(--primary);
 }
 
@@ -1633,7 +1635,7 @@ function getErrorMessage (error: unknown) {
 .hc-chip--active,
 .hc-toggle--on {
   border-color: transparent;
-  background: rgba(216, 93, 133, 0.16);
+  background: var(--danger-bg);
   color: var(--primary);
   font-weight: 800;
 }
@@ -1697,7 +1699,7 @@ function getErrorMessage (error: unknown) {
 .hc-error {
   display: block;
   margin: 18rpx 0;
-  color: #c84a72;
+  color: var(--danger);
   font-size: 23rpx;
 }
 
@@ -1746,9 +1748,9 @@ function getErrorMessage (error: unknown) {
 }
 
 .hc-sheet-content .hc-chip--active {
-  border-color: rgba(216, 93, 133, 0.48);
-  background: rgba(216, 93, 133, 0.14);
-  box-shadow: inset 0 0 0 2rpx rgba(216, 93, 133, 0.06);
+  border-color: var(--border-strong);
+  background: var(--danger-bg);
+  box-shadow: inset 0 0 0 2rpx var(--hc-selected-glow);
 }
 
 .hc-sheet-content .hc-input {

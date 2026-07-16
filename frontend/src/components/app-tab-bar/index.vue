@@ -56,7 +56,7 @@ function navigate (route: string, key: PrimaryTabKey) {
   right: 60rpx;
   height: 28rpx;
   border-radius: 3rpx;
-  background: rgba(247, 168, 189, 0.22);
+  background: var(--washi-strip);
   transform: rotate(-0.3deg);
   pointer-events: none;
   z-index: 1;
@@ -92,10 +92,10 @@ function navigate (route: string, key: PrimaryTabKey) {
 }
 
 .tab-item--active {
-  border-color: rgba(224, 174, 187, 0.62);
-  background: rgba(255, 240, 244, 0.72);
+  border-color: var(--border-strong);
+  background: var(--primary-bg);
   color: var(--primary);
-  box-shadow: 3rpx 3rpx 0 rgba(223, 111, 145, 0.10);
+  box-shadow: 3rpx 3rpx 0 var(--brand-shadow);
   transform: translateY(-4rpx);
 }
 

@@ -271,7 +271,7 @@ function previewReviewPhoto (review: DishReview) {
   min-height: 142rpx;
   overflow: hidden;
   padding: 24rpx 112rpx 32rpx 10rpx;
-  border-bottom: 2rpx dashed rgba(224, 174, 187, 0.68);
+  border-bottom: 2rpx dashed var(--border-strong);
 }
 
 .reviews-heading__copy {

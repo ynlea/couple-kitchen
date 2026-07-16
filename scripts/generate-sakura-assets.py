@@ -2,6 +2,9 @@ from __future__ import annotations
 
 import json
 import re
+import shutil
+import subprocess
+import tempfile
 from dataclasses import dataclass
 from pathlib import Path
 
@@ -271,7 +274,43 @@ def get_category(key: str) -> str:
 
 
 def get_max_size(category: str) -> int:
-    return 384 if category == "decoration" else 128
+    # Decoration used to be 384, but dual-theme main package delivery needs a
+    # tighter budget once warm-cream is also shipped in the main package.
+    return 256 if category == "decoration" else 128
+
+
+PNGQUANT_QUALITY = "60-80"
+
+
+def maybe_pngquant(png_path: Path) -> bool:
+    if not shutil.which("pngquant"):
+        return False
+
+    with tempfile.TemporaryDirectory() as tmp:
+        out_path = Path(tmp) / "quant.png"
+        result = subprocess.run(
+            [
+                "pngquant",
+                "--quality",
+                PNGQUANT_QUALITY,
+                "--skip-if-larger",
+                "--force",
+                "--output",
+                str(out_path),
+                str(png_path),
+            ],
+            capture_output=True,
+            text=True,
+            check=False,
+        )
+        if result.returncode not in (0, 98, 99):
+            return False
+        if not out_path.exists() or out_path.stat().st_size <= 0:
+            return False
+        if out_path.stat().st_size >= png_path.stat().st_size:
+            return False
+        shutil.copyfile(out_path, png_path)
+        return True
 
 
 def make_asset(path: Path) -> Asset:
@@ -296,11 +335,16 @@ def resize_image(source_path: Path, output_path: Path, max_size: int) -> dict[st
         image.thumbnail((max_size, max_size), Image.Resampling.LANCZOS)
         output_path.parent.mkdir(parents=True, exist_ok=True)
         image.save(output_path, "PNG", optimize=True)
+        quantized = maybe_pngquant(output_path)
+        with Image.open(output_path) as written:
+            written_size = written.size
         return {
             "originalWidth": original_size[0],
             "originalHeight": original_size[1],
-            "width": image.size[0],
-            "height": image.size[1],
+            "width": written_size[0],
+            "height": written_size[1],
+            "bytes": output_path.stat().st_size,
+            "quantized": quantized,
         }
 
 

@@ -163,11 +163,13 @@ import { uploadMedicineImage } from '../../services/uploads'
 import { getDisplayImageUrl } from '../../utils/image-url'
 import { pickAndCropImages } from '../../utils/image-picker'
 import { useAuthStore } from '../../stores/auth'
+import { useThemeStore } from '../../stores/theme'
 import { ensureMainPageAccess } from '../../utils/auth-routing'
 import { topUpSubscriptionsOnUserGesture } from '../../utils/subscription-topup'
 
 const medicineStore = useMedicineStore()
 const authStore = useAuthStore()
+const themeStore = useThemeStore()
 const formMode = ref<'create' | 'edit' | 'adjust' | 'missed-dose' | null>(null)
 const selectedMedicine = ref<MedicineView | null>(null)
 const formError = ref('')
@@ -440,7 +442,7 @@ function confirmArchive (medicine: MedicineView) {
     title: '停用药品',
     content: `确定停用「${medicine.name}」吗？停用后不会出现在当前清单里。`,
     confirmText: '停用',
-    confirmColor: '#d85d85'
+    confirmColor: themeStore.chrome.confirm
   }).then(async result => {
     if (!result.confirm) return
     try {
@@ -627,7 +629,7 @@ function confirmArchive (medicine: MedicineView) {
 }
 
 .mc-sheet__error {
-  color: #c45a78;
+  color: var(--danger);
 }
 
 .mc-field {

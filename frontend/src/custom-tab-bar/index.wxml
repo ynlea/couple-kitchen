@@ -1,4 +1,4 @@
-<view class="custom-tab-shell">
+<view class="custom-tab-shell tab-theme-{{theme}}">
   <view class="tab-bar">
     <view class="tab-bar__tape"></view>
     <button wx:for="{{tabs}}" wx:key="key" class="tab-item {{item.key === current ? 'tab-item--active' : ''}}" data-key="{{item.key}}" data-route="{{item.route}}" bindtap="navigate" aria-label="{{item.label}}">

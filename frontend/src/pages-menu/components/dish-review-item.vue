@@ -86,7 +86,7 @@ function formatReviewDate (value: string) {
   border: 2rpx solid var(--border);
   border-radius: 8rpx 26rpx 22rpx 8rpx;
   background: rgba(254, 250, 247, 0.94);
-  box-shadow: 3rpx 4rpx 0 rgba(224, 174, 187, 0.16);
+  box-shadow: 3rpx 4rpx 0 var(--brand-shadow);
 }
 
 .review-item:last-child {
@@ -141,7 +141,7 @@ function formatReviewDate (value: string) {
   align-items: center;
   gap: 5rpx;
   padding: 4rpx 12rpx;
-  border: 2rpx dashed rgba(224, 174, 187, 0.62);
+  border: 2rpx dashed var(--border-strong);
   border-radius: 6rpx 20rpx 20rpx 6rpx;
   background: rgba(255, 240, 244, 0.7);
   color: var(--primary-strong);

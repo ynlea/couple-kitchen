@@ -563,7 +563,7 @@ function handleLogout () {
   font-size: 24rpx;
   font-weight: 700;
   font-family: var(--font-body);
-  box-shadow: 3rpx 3rpx 0 rgba(240, 150, 180, 0.12);
+  box-shadow: 3rpx 3rpx 0 var(--brand-shadow);
 }
 
 .profile-hero {
@@ -579,9 +579,9 @@ function handleLogout () {
   left: 50%;
   width: 170rpx;
   height: 68rpx;
-  border-top: 3rpx dashed rgba(223, 111, 145, 0.24);
+  border-top: 3rpx dashed var(--brand-shadow);
   border-radius: 50%;
-  box-shadow: 28rpx 10rpx 0 -8rpx rgba(247, 168, 189, 0.40);
+  box-shadow: 28rpx 10rpx 0 -8rpx var(--washi-strip);
   opacity: 0.62;
   transform: translateX(-50%);
   pointer-events: none;
@@ -599,11 +599,11 @@ function handleLogout () {
   padding: 0;
   align-items: center;
   justify-content: center;
-  border: 2rpx solid rgba(201, 115, 150, 0.18);
+  border: 2rpx solid var(--border);
   border-radius: 50%;
   background: rgba(255, 248, 244, 0.96);
   color: var(--primary);
-  box-shadow: 0 4rpx 14rpx rgba(240, 150, 180, 0.16);
+  box-shadow: 0 4rpx 14rpx var(--brand-shadow);
 }
 
 .profile-hero__scan::after {
@@ -910,7 +910,7 @@ function handleLogout () {
 }
 
 .credential-sheet__error {
-  color: #c45a78;
+  color: var(--danger);
 }
 
 .credential-sheet__submit {

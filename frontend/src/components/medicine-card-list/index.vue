@@ -199,7 +199,7 @@ function getUpdatedText (medicine: MedicineView) {
 }
 
 .medicine-card-list .mc-card--low {
-  border-color: rgba(216, 93, 133, 0.42);
+  border-color: var(--border-strong);
 }
 
 .medicine-card-list .mc-card__row,
@@ -224,12 +224,12 @@ function getUpdatedText (medicine: MedicineView) {
   align-items: center;
   justify-content: center;
   overflow: hidden;
-  border: 2rpx solid rgba(237, 206, 214, 0.9);
+  border: 2rpx solid var(--border);
   border-radius: 14rpx 30rpx 30rpx 14rpx;
   background:
     radial-gradient(circle at 24% 20%, rgba(255, 255, 255, 0.72), transparent 34%),
     linear-gradient(135deg, var(--primary-bg) 0%, var(--paper-warm) 100%);
-  box-shadow: inset 0 0 0 6rpx rgba(255, 255, 255, 0.34), 3rpx 3rpx 0 rgba(223, 111, 145, 0.12);
+  box-shadow: inset 0 0 0 6rpx rgba(255, 255, 255, 0.34), 3rpx 3rpx 0 var(--brand-shadow);
 }
 
 .medicine-card-list .mc-card__image::after {
@@ -259,13 +259,13 @@ function getUpdatedText (medicine: MedicineView) {
 .medicine-card-list .mc-card--tone-1 .mc-card__image {
   background:
     radial-gradient(circle at 24% 20%, rgba(255, 255, 255, 0.72), transparent 34%),
-    linear-gradient(135deg, var(--accent-bg) 0%, #fff8ec 100%);
+    linear-gradient(135deg, var(--accent-bg) 0%, var(--paper-warm) 100%);
 }
 
 .medicine-card-list .mc-card--tone-2 .mc-card__image {
   background:
     radial-gradient(circle at 24% 20%, rgba(255, 255, 255, 0.72), transparent 34%),
-    linear-gradient(135deg, #fff4df 0%, var(--primary-bg) 100%);
+    linear-gradient(135deg, var(--paper-warm) 0%, var(--primary-bg) 100%);
 }
 
 .medicine-card-list .mc-card--tone-3 .mc-card__image {
@@ -303,8 +303,8 @@ function getUpdatedText (medicine: MedicineView) {
   flex-shrink: 0;
   padding: 4rpx 14rpx;
   border-radius: 999rpx;
-  background: rgba(216, 93, 133, 0.14);
-  color: #c45a78;
+  background: var(--danger-bg);
+  color: var(--danger);
   font-size: 18rpx;
   font-weight: 800;
 }

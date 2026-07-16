@@ -147,7 +147,7 @@ function blockBackgroundScroll () {
   padding: 0;
   border: 0;
   border-radius: 999rpx;
-  background: rgba(216, 93, 133, 0.1);
+  background: var(--danger-bg);
   color: var(--primary);
 }
 

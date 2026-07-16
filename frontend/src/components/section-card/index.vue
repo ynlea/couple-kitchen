@@ -52,7 +52,7 @@ const showFlower = computed(() => {
 .section-divider__line {
   flex: 1;
   height: 28rpx;
-  border-top: 3rpx dashed rgba(223, 111, 145, 0.28);
+  border-top: 3rpx dashed var(--brand-shadow);
   border-radius: 50%;
   opacity: 0.70;
 }

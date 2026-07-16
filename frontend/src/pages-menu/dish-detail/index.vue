@@ -438,7 +438,7 @@ function decreaseDish () {
 .dish-thumbnails {
   width: 100%;
   padding: 18rpx 0;
-  border-bottom: 2rpx dashed rgba(224, 174, 187, 0.62);
+  border-bottom: 2rpx dashed var(--border-strong);
   background: rgba(254, 250, 247, 0.96);
   white-space: nowrap;
 }
@@ -461,7 +461,7 @@ function decreaseDish () {
   border-radius: 6rpx 18rpx 16rpx 6rpx;
   background: var(--gray-bg);
   color: var(--text-muted);
-  box-shadow: 2rpx 3rpx 0 rgba(224, 174, 187, 0.16);
+  box-shadow: 2rpx 3rpx 0 var(--brand-shadow);
   transform: rotate(-1deg);
 }
 
@@ -617,7 +617,7 @@ function decreaseDish () {
   border: 2rpx dashed var(--border);
   border-radius: 8rpx 24rpx 20rpx 8rpx;
   background: rgba(254, 250, 247, 0.9);
-  box-shadow: 2rpx 3rpx 0 rgba(224, 174, 187, 0.15);
+  box-shadow: 2rpx 3rpx 0 var(--brand-shadow);
 }
 
 .review-stat:nth-child(2) {

@@ -1,3 +1,8 @@
+export type {
+  ThemeChromeColors,
+  ThemeHealthCalendarChrome,
+  ThemeTabChrome
+} from './chrome'
 export type { HealthCycleIconName } from './health-icons'
 export { HEALTH_CYCLE_ICON_NAMES } from './health-icons'
 export type { ThemeMeta, ThemeName, ThemePack } from './types'

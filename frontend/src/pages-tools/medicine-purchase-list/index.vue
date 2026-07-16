@@ -97,6 +97,7 @@ import LineIcon from '../../components/line-icon/index.vue'
 import PageShell from '../../components/page-shell/index.vue'
 import { MEDICINE_CALCULATOR_ROUTE } from '../../constants/navigation'
 import { formatQuantity, useMedicineStore } from '../../stores/medicines'
+import { useThemeStore } from '../../stores/theme'
 import type { MedicinePurchasePlanItem } from '../../stores/medicines'
 import { ensureMainPageAccess } from '../../utils/auth-routing'
 import { useVariantImage } from '../../hooks/use-variant-image'
@@ -109,6 +110,7 @@ const CANVAS_BASE_HEIGHT = 340
 const CANVAS_FOOTER = 72
 
 const medicineStore = useMedicineStore()
+const themeStore = useThemeStore()
 const isSavingImage = ref(false)
 const { getSrc: getVariantImageSrc, markFailed: markImageFailed } = useVariantImage('thumbnail')
 
@@ -179,25 +181,26 @@ async function drawPurchaseListImage () {
   const generatedAt = `${now.getMonth() + 1}月${now.getDate()}日`
   const totalBoxes = items.reduce((sum, item) => sum + item.boxesToBuy, 0)
   const localImages = await Promise.all(items.map(item => resolveLocalImagePath(item)))
+  const chrome = themeStore.chrome
 
-  ctx.setFillStyle('#fefaf7')
+  ctx.setFillStyle(chrome.paper)
   ctx.fillRect(0, 0, canvasWidth, canvasHeight.value)
-  ctx.setFillStyle('#fff0f4')
+  ctx.setFillStyle(chrome.primaryBg)
   ctx.fillRect(18, 18, canvasWidth - 36, canvasHeight.value - 36)
-  ctx.setFillStyle('#fefaf7')
+  ctx.setFillStyle(chrome.paper)
   ctx.fillRect(28, 28, canvasWidth - 56, canvasHeight.value - 56)
 
-  ctx.setFillStyle('#df6f91')
+  ctx.setFillStyle(chrome.primary)
   ctx.setFontSize(40)
   ctx.fillText('本次采购清单', CANVAS_PADDING, 86)
 
-  ctx.setFillStyle('#8b6b73')
+  ctx.setFillStyle(chrome.textSecondary)
   ctx.setFontSize(24)
   ctx.fillText(`按现有库存补足未来 ${medicineStore.targetDays} 天 · ${generatedAt}`, CANVAS_PADDING, 126)
 
-  ctx.setFillStyle('#fff0f4')
+  ctx.setFillStyle(chrome.primaryBg)
   ctx.fillRect(CANVAS_PADDING, 152, canvasWidth - (CANVAS_PADDING * 2), 72)
-  ctx.setFillStyle('#4c2d38')
+  ctx.setFillStyle(chrome.text)
   ctx.setFontSize(26)
   ctx.fillText(`需采购 ${items.length} 种`, CANVAS_PADDING + 20, 198)
   ctx.fillText(`合计 ${totalBoxes} 盒`, 430, 198)
@@ -208,7 +211,7 @@ async function drawPurchaseListImage () {
     currentY += CANVAS_ROW_HEIGHT
   }
 
-  ctx.setFillStyle('#bca4aa')
+  ctx.setFillStyle(chrome.muted)
   ctx.setFontSize(22)
   ctx.fillText('用药计算器生成 · 大图方便货架对照，避免买错包装。', CANVAS_PADDING, canvasHeight.value - 40)
 
@@ -223,6 +226,7 @@ function drawRow (
   localImagePath: string | null,
   y: number
 ) {
+  const chrome = themeStore.chrome
   const rowWidth = canvasWidth - (CANVAS_PADDING * 2)
   const rowHeight = CANVAS_ROW_HEIGHT - 20
   const imageX = CANVAS_PADDING + 14
@@ -230,16 +234,16 @@ function drawRow (
   const textX = imageX + CANVAS_IMAGE_SIZE + 22
   const textMaxWidth = canvasWidth - textX - CANVAS_PADDING - 14
 
-  ctx.setFillStyle(item.boxesToBuy > 0 ? '#fdf5ee' : '#faf5f2')
+  ctx.setFillStyle(item.boxesToBuy > 0 ? chrome.paperWarm : chrome.bg)
   ctx.fillRect(CANVAS_PADDING, y, rowWidth, rowHeight)
 
-  ctx.setFillStyle('#f9efed')
+  ctx.setFillStyle(chrome.grayBg)
   ctx.fillRect(imageX, imageY, CANVAS_IMAGE_SIZE, CANVAS_IMAGE_SIZE)
 
   if (localImagePath) {
     ctx.drawImage(localImagePath, imageX, imageY, CANVAS_IMAGE_SIZE, CANVAS_IMAGE_SIZE)
   } else {
-    ctx.setFillStyle('#df6f91')
+    ctx.setFillStyle(chrome.primary)
     ctx.setFontSize(42)
     ctx.setTextAlign('center')
     ctx.fillText('药', imageX + CANVAS_IMAGE_SIZE / 2, imageY + CANVAS_IMAGE_SIZE / 2 + 14)
@@ -249,7 +253,7 @@ function drawRow (
   // 右侧文案：药名按宽度换行完整显示，再画买几盒与库存信息
   const nameFontSize = 30
   const nameLineHeight = 38
-  ctx.setFillStyle('#4c2d38')
+  ctx.setFillStyle(chrome.text)
   ctx.setFontSize(nameFontSize)
   ctx.setTextAlign('left')
   const nameLines = wrapText(ctx, item.name.trim() || '未命名药品', textMaxWidth, 3, nameFontSize)
@@ -261,11 +265,11 @@ function drawRow (
     y + 54 + nameLines.length * nameLineHeight + 30,
     y + rowHeight - 120
   )
-  ctx.setFillStyle(item.boxesToBuy > 0 ? '#df6f91' : '#bca4aa')
+  ctx.setFillStyle(item.boxesToBuy > 0 ? chrome.primary : chrome.muted)
   ctx.setFontSize(48)
   ctx.fillText(item.boxesToBuy > 0 ? `买 ${item.boxesToBuy} 盒` : '不用补', textX, buyY)
 
-  ctx.setFillStyle('#8b6b73')
+  ctx.setFillStyle(chrome.textSecondary)
   ctx.setFontSize(24)
   const metaLines = [
     `剩 ${formatQuantity(item.estimatedRemainingQuantity)}${item.unitLabel}`,
@@ -550,7 +554,7 @@ function measureTextWidth (ctx: Taro.CanvasContext, value: string, fontSize: num
   align-items: center;
   justify-content: center;
   overflow: hidden;
-  border: 2rpx solid rgba(215, 102, 137, 0.16);
+  border: 2rpx solid var(--border);
   border-radius: 14rpx 22rpx 18rpx 12rpx;
   background: var(--primary-bg);
 }

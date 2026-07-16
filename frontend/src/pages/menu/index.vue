@@ -188,6 +188,7 @@ import { useCartStore } from '../../stores/cart'
 import { useMenuStore } from '../../stores/menu'
 import { useOrderStore } from '../../stores/orders'
 import { usePageSessionStore } from '../../stores/page-session'
+import { useThemeStore } from '../../stores/theme'
 import type { Dish, DishCategory } from '../../types/dish'
 import { ensureMainPageAccess } from '../../utils/auth-routing'
 import { prefetchSubscriptionGrants, topUpSubscriptionsOnUserGesture } from '../../utils/subscription-topup'
@@ -196,6 +197,7 @@ import { switchPrimaryTab, syncCustomTabBar } from '../../utils/navigation'
 const cartStore = useCartStore()
 const menuStore = useMenuStore()
 const orderStore = useOrderStore()
+const themeStore = useThemeStore()
 const { getSrc: getCartImageSrc, markFailed: markCartImageFailed } = useVariantImage('thumbnail')
 const pageSessionStore = usePageSessionStore()
 const restoredPageState = pageSessionStore.get(MENU_ROUTE)
@@ -416,7 +418,7 @@ function confirmClearCart () {
     title: '清空购物车',
     content: '确定清空已选菜品吗？',
     confirmText: '清空',
-    confirmColor: '#f07fa8',
+    confirmColor: themeStore.chrome.confirm,
     cancelText: '再想想'
   }).then(({ confirm }) => {
     if (!confirm) return
@@ -554,7 +556,7 @@ async function submitOrder () {
   font-size: 24rpx;
   font-weight: 700;
   font-family: var(--font-body);
-  box-shadow: 3rpx 3rpx 0 rgba(240, 150, 180, 0.12);
+  box-shadow: 3rpx 3rpx 0 var(--brand-shadow);
 }
 
 .menu-state__action[disabled] {

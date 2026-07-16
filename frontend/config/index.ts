@@ -11,13 +11,15 @@ const MOCK_LOGIN_FLAG = 'TARO_APP_ENABLE_MOCK_LOGIN'
 const ASSET_BASE_URL_FLAG = 'TARO_APP_ASSET_BASE_URL'
 // Registered theme asset directories under src/assets/theme/<name>/icons.
 // Whitelist files are copied per theme; add a theme name when its pack ships.
-const THEME_ASSET_NAMES = ['sakura'] as const
+const THEME_ASSET_NAMES = ['sakura', 'warm-cream'] as const
+type ThemeAssetName = typeof THEME_ASSET_NAMES[number]
 
 const THEME_MAIN_ICON_FILES = [
   'add.png',
   'back.png',
   'calendar-date.png',
   'cart.png',
+  'cart-wreath.png',
   'check-done.png',
   'close.png',
   'dish-card-flower.png',
@@ -25,34 +27,43 @@ const THEME_MAIN_ICON_FILES = [
   'drink-coffee.png',
   'edit.png',
   'enter-arrow-right.png',
+  'falling-petals.png',
   'gift.png',
   'heart-like.png',
   'history-file.png',
   'home-family.png',
   'hot-dish-soup-bowl.png',
   'info.png',
+  'key-change-password.png',
   'kitchen.png',
   'logout.png',
   'menu.png',
   'medicine-calculator.png',
   'more-tools.png',
   'note.png',
+  'note-journal.png',
   'page-divider-flower-line.png',
+  'password-lock.png',
   'period-tracker.png',
   'photo-frame.png',
   'profile.png',
   'quantity-add-deco.png',
+  'quantity-decoration.png',
   'quantity-minus-deco.png',
   'rating-flower.png',
   // Shared decoration used by both journal and profile subpackages.
   'sakura-corner.png',
   'sakura-cluster.png',
   'search.png',
+  'security-check.png',
   'sakura-petal.png',
+  'stamp-sticker.png',
   'settings.png',
   'star-recommendation.png',
+  'theme-sun.png',
   'time-clock.png',
   'user-family.png',
+  'washi-texture.png',
   'web-login-scan.png',
   'weekly-journal.png',
   'orders.png'
@@ -118,6 +129,30 @@ const THEME_HEALTH_ICON_FILES = [
   'unlogged-blank-note.png',
   'weight-scale.png'
 ] as const
+
+// Warm-cream keeps semantic icon names while using its own physical artwork names.
+// All other assets deliberately retain their neutral filenames across theme packs.
+const WARM_CREAM_FILE_VARIANTS: Record<string, string> = {
+  'dish-card-flower.png': 'dish-card-leaf.png',
+  'rating-flower.png': 'rating-heart.png',
+  'cart-wreath.png': 'cart-citrus-wreath.png',
+  'sakura-petal.png': 'cream-petal.png',
+  'sakura-branch.png': 'cream-branch.png',
+  'sakura-corner.png': 'cream-corner.png',
+  'sakura-cluster.png': 'cream-cluster.png',
+  'falling-petals.png': 'falling-leaves.png',
+  'page-divider-flower-line.png': 'cream-divider.png',
+  'washi-texture.png': 'cream-washi.png',
+  'stamp-sticker.png': 'cream-stamp.png',
+  'mood-sakura-face.png': 'mood-cream-face.png',
+  'today-sakura-bookmark.png': 'today-cream-bookmark.png'
+}
+
+function themeAssetFileName (theme: ThemeAssetName, fileName: string) {
+  return theme === 'warm-cream'
+    ? WARM_CREAM_FILE_VARIANTS[fileName] ?? fileName
+    : fileName
+}
 
 loadLocalEnvFiles()
 
@@ -315,10 +350,13 @@ export default defineConfig<'vite'>(async (merge) => {
     copy: {
       patterns: [
         ...THEME_ASSET_NAMES.flatMap((theme) =>
-          THEME_MAIN_ICON_FILES.map((fileName) => ({
-            from: `src/assets/theme/${theme}/icons/${fileName}`,
-            to: `assets/theme/${theme}/icons/${fileName}`
-          }))
+          THEME_MAIN_ICON_FILES.map((fileName) => {
+            const themeFileName = themeAssetFileName(theme, fileName)
+            return {
+              from: `src/assets/theme/${theme}/icons/${themeFileName}`,
+              to: `assets/theme/${theme}/icons/${themeFileName}`
+            }
+          })
         ),
         { from: 'src/custom-tab-bar/index.json', to: 'custom-tab-bar/index.json' },
         { from: 'src/custom-tab-bar/index.wxml', to: 'custom-tab-bar/index.wxml' },
@@ -326,28 +364,40 @@ export default defineConfig<'vite'>(async (merge) => {
         { from: 'src/custom-tab-bar/index.wxss', to: 'custom-tab-bar/index.wxss' },
         // Subpackage copies keep theme in the path so resolveThemeIcon / resolveHealthCycleIcon can switch.
         ...THEME_ASSET_NAMES.flatMap((theme) =>
-          THEME_PROFILE_ICON_FILES.map((fileName) => ({
-            from: `src/assets/theme/${theme}/icons/${fileName}`,
-            to: `pages-profile/assets/theme/${theme}/icons/${fileName}`
-          }))
+          THEME_PROFILE_ICON_FILES.map((fileName) => {
+            const themeFileName = themeAssetFileName(theme, fileName)
+            return {
+              from: `src/assets/theme/${theme}/icons/${themeFileName}`,
+              to: `pages-profile/assets/theme/${theme}/icons/${themeFileName}`
+            }
+          })
         ),
         ...THEME_ASSET_NAMES.flatMap((theme) =>
-          THEME_JOURNAL_ICON_FILES.map((fileName) => ({
-            from: `src/assets/theme/${theme}/icons/${fileName}`,
-            to: `pages-journal/assets/theme/${theme}/icons/${fileName}`
-          }))
+          THEME_JOURNAL_ICON_FILES.map((fileName) => {
+            const themeFileName = themeAssetFileName(theme, fileName)
+            return {
+              from: `src/assets/theme/${theme}/icons/${themeFileName}`,
+              to: `pages-journal/assets/theme/${theme}/icons/${themeFileName}`
+            }
+          })
         ),
         ...THEME_ASSET_NAMES.flatMap((theme) =>
-          THEME_TOOLS_ICON_FILES.map((fileName) => ({
-            from: `src/assets/theme/${theme}/icons/${fileName}`,
-            to: `pages-tools/assets/theme/${theme}/icons/${fileName}`
-          }))
+          THEME_TOOLS_ICON_FILES.map((fileName) => {
+            const themeFileName = themeAssetFileName(theme, fileName)
+            return {
+              from: `src/assets/theme/${theme}/icons/${themeFileName}`,
+              to: `pages-tools/assets/theme/${theme}/icons/${themeFileName}`
+            }
+          })
         ),
         ...THEME_ASSET_NAMES.flatMap((theme) =>
-          THEME_HEALTH_ICON_FILES.map((fileName) => ({
-            from: `src/assets/theme/${theme}/icons/${fileName}`,
-            to: `pages-health/assets/theme/${theme}/icons/${fileName}`
-          }))
+          THEME_HEALTH_ICON_FILES.map((fileName) => {
+            const themeFileName = themeAssetFileName(theme, fileName)
+            return {
+              from: `src/assets/theme/${theme}/icons/${themeFileName}`,
+              to: `pages-health/assets/theme/${theme}/icons/${themeFileName}`
+            }
+          })
         )
       ],
       options: {

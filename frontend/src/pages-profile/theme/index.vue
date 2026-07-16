@@ -24,17 +24,26 @@
           <view
             v-for="option in themeOptions"
             :key="option.name"
-            :class="['theme-option', { 'theme-option--active': option.name === themeStore.currentTheme }]"
+            :class="[
+              'theme-option',
+              option.className,
+              { 'theme-option--active': option.name === themeStore.currentTheme }
+            ]"
             role="button"
             @tap="selectTheme(option.name)"
           >
-            <line-icon class="theme-option__preview" :name="option.previewIcon" size="96rpx" />
+            <line-icon
+              class="theme-option__preview"
+              :name="option.previewIcon"
+              :theme="option.name"
+              size="96rpx"
+            />
             <view class="theme-option__body">
               <text class="theme-option__name">{{ option.label }}</text>
               <text class="theme-option__desc">{{ option.description }}</text>
             </view>
             <view class="theme-option__check">
-              <line-icon name="check-done" size="34rpx" />
+              <line-icon name="check-done" :theme="option.name" size="34rpx" />
             </view>
           </view>
         </view>
@@ -84,7 +93,7 @@ void ensureMainPageAccess()
   flex-shrink: 0;
   align-items: center;
   justify-content: center;
-  border: 2rpx solid rgba(201, 115, 150, 0.2);
+  border: 2rpx solid var(--border);
   border-radius: 34rpx 12rpx 34rpx 12rpx;
   background: var(--primary-bg);
   color: var(--primary);
@@ -175,14 +184,16 @@ void ensureMainPageAccess()
   align-items: center;
   gap: 18rpx;
   padding: 20rpx;
-  border: 2rpx dashed rgba(201, 115, 150, 0.28);
+  border: 2rpx dashed var(--border-strong);
   border-radius: 6rpx 24rpx 24rpx 6rpx;
-  background: rgba(255, 247, 250, 0.76);
+  background: var(--primary-bg);
+  color: var(--text);
 }
 
 .theme-option--active {
   border-style: solid;
-  background: #fff9fb;
+  background: var(--paper);
+  box-shadow: 3rpx 3rpx 0 var(--brand-shadow);
 }
 
 .theme-option__preview {

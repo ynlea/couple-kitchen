@@ -120,7 +120,7 @@ useDidShow(() => {
   flex-shrink: 0;
   align-items: center;
   justify-content: center;
-  border: 2rpx solid rgba(201, 115, 150, 0.2);
+  border: 2rpx solid var(--border);
   border-radius: 36rpx 14rpx 36rpx 14rpx;
   background: var(--primary-bg);
   color: var(--primary);
@@ -199,7 +199,7 @@ useDidShow(() => {
   flex-shrink: 0;
   align-items: center;
   justify-content: center;
-  border: 2rpx solid rgba(201, 115, 150, 0.22);
+  border: 2rpx solid var(--border);
   border-radius: 28rpx 10rpx 28rpx 10rpx;
   color: var(--primary);
 }
@@ -209,7 +209,7 @@ useDidShow(() => {
 }
 
 .pref-menu-card__stamp--reminder {
-  background: #ffe8ee;
+  background: var(--primary-bg);
 }
 
 .pref-menu-card__stamp--security {

@@ -860,7 +860,7 @@ function formatTime (value: string) {
 .editor-error {
   display: block;
   margin-top: 14rpx;
-  color: #d94761;
+  color: var(--danger);
   font-size: 22rpx;
 }
 
@@ -881,7 +881,7 @@ function formatTime (value: string) {
 .editor-delete {
   flex: 1;
   background: var(--gray-bg);
-  color: #c1485d;
+  color: var(--danger);
 }
 
 .editor-save {
