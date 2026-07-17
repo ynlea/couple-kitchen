@@ -49,7 +49,7 @@ export const sakuraIcons: Record<IconName, string> = {
   'deco-rating': buildIconPath('rating-flower.png'),
   'deco-cart-wreath': buildIconPath('cart-wreath.png'),
   'deco-journal-tape': buildIconPath('journal-tape.png'),
-  'quantity-deco': buildIconPath('quantity-decoration.png'),
+  'quantity-deco': buildIconPath('quantity-add-deco.png'),
   'quantity-add-deco': buildIconPath('quantity-add-deco.png'),
   'quantity-minus-deco': buildIconPath('quantity-minus-deco.png'),
   'photo-frame': buildIconPath('photo-frame.png'),
