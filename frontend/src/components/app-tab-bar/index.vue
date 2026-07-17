@@ -44,9 +44,9 @@ function navigate (route: string, key: PrimaryTabKey) {
   height: calc(var(--tab-height) + env(safe-area-inset-bottom));
   padding: 8rpx 18rpx env(safe-area-inset-bottom);
   background:
-    linear-gradient(180deg, rgba(254, 250, 247, 0.98), rgba(254, 250, 247, 0.98));
+    linear-gradient(180deg, var(--surface), var(--surface));
   border-top: 2rpx solid var(--border);
-  box-shadow: 0 -6rpx 24rpx rgba(135, 80, 98, 0.06);
+  box-shadow: 0 -6rpx 24rpx var(--ink-shadow);
 }
 
 .tab-bar__tape {

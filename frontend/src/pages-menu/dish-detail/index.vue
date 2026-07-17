@@ -429,7 +429,7 @@ function decreaseDish () {
   min-width: 76rpx;
   padding: 8rpx 16rpx;
   border-radius: 999rpx;
-  background: rgba(58, 39, 46, 0.68);
+  background: var(--overlay-strong);
   color: #fff;
   font-size: 22rpx;
   text-align: center;
@@ -439,7 +439,7 @@ function decreaseDish () {
   width: 100%;
   padding: 18rpx 0;
   border-bottom: 2rpx dashed var(--border-strong);
-  background: rgba(254, 250, 247, 0.96);
+  background: var(--surface);
   white-space: nowrap;
 }
 
@@ -486,7 +486,7 @@ function decreaseDish () {
   overflow: hidden;
   padding-top: 42rpx;
   border-bottom: 2rpx dashed var(--border);
-  background: rgba(254, 250, 247, 0.96);
+  background: var(--surface);
 }
 
 .dish-intro__flower {
@@ -537,7 +537,7 @@ function decreaseDish () {
   background: var(--green-bg);
   color: var(--text-secondary);
   font-size: 21rpx;
-  box-shadow: 2rpx 2rpx 0 rgba(139, 183, 160, 0.16);
+  box-shadow: 2rpx 2rpx 0 var(--green);
 }
 
 .dish-intro__description {
@@ -616,7 +616,7 @@ function decreaseDish () {
   padding: 12rpx 6rpx;
   border: 2rpx dashed var(--border);
   border-radius: 8rpx 24rpx 20rpx 8rpx;
-  background: rgba(254, 250, 247, 0.9);
+  background: var(--surface);
   box-shadow: 2rpx 3rpx 0 var(--brand-shadow);
 }
 
@@ -672,8 +672,8 @@ function decreaseDish () {
   gap: 22rpx;
   padding: 18rpx 28rpx calc(18rpx + env(safe-area-inset-bottom));
   border-top: 2rpx solid var(--border);
-  background: rgba(254, 250, 247, 0.97);
-  box-shadow: 0 -8rpx 28rpx rgba(91, 54, 68, 0.10);
+  background: var(--surface);
+  box-shadow: 0 -8rpx 28rpx var(--ink-shadow);
 }
 
 .detail-stepper {

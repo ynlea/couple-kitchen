@@ -627,7 +627,7 @@ function formatTime (value: string) {
   height: 100%;
   align-items: center;
   justify-content: center;
-  background: rgba(57, 35, 44, 0.48);
+  background: var(--overlay);
   color: #fff;
   font-size: 30rpx;
   font-weight: 800;
@@ -744,7 +744,7 @@ function formatTime (value: string) {
   inset: 0;
   display: flex;
   align-items: flex-end;
-  background: rgba(57, 35, 44, 0.36);
+  background: var(--overlay);
 }
 
 .editor-sheet {

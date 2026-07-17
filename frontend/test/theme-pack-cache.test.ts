@@ -12,9 +12,12 @@ import {
 } from '../src/themes/theme-pack-manifest.ts'
 import type { ThemePack } from '../src/themes/types.ts'
 import { createThemeSelectionGuard, resolveThemeStartupState } from '../src/themes/theme-selection-guard.ts'
-import { assertThemeAssetDeliveryPolicy } from '../src/themes/registry.ts'
+import {
+  assertThemeAssetDeliveryPolicy,
+  getRegisteredThemeNames,
+  getThemePack
+} from '../src/themes/registry.ts'
 import { REMOTE_THEME_BOOTSTRAP_ASSETS } from '../config/theme-assets.ts'
-import { warmCreamTheme } from '../src/themes/warm-cream/index.ts'
 
 const SHA1_A = 'aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa'
 const SHA1_B = 'bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb'
@@ -199,16 +202,19 @@ test('enforces bundled default and remote non-default theme delivery', () => {
 })
 
 test('keeps build bootstrap filenames aligned with semantic theme metadata', () => {
-  assert.equal(warmCreamTheme.assetDelivery.kind, 'remote')
-  if (warmCreamTheme.assetDelivery.kind !== 'remote') return
-  const expected = [...new Set(warmCreamTheme.assetDelivery.bootstrapIconNames.map(name =>
-    getThemeAssetFileName(warmCreamTheme.icons[name])
-  ))].sort()
-  const configured = REMOTE_THEME_BOOTSTRAP_ASSETS
-    .filter(asset => asset.theme === 'warm-cream')
-    .map(asset => asset.fileName)
-    .sort()
-  assert.deepEqual(configured, expected)
+  getRegisteredThemeNames().forEach(theme => {
+    const pack = getThemePack(theme)
+    if (pack.assetDelivery.kind !== 'remote') return
+
+    const expected = [...new Set(pack.assetDelivery.bootstrapIconNames.map(name =>
+      getThemeAssetFileName(pack.icons[name])
+    ))].sort()
+    const configured = REMOTE_THEME_BOOTSTRAP_ASSETS
+      .filter(asset => asset.theme === theme)
+      .map(asset => asset.fileName)
+      .sort()
+    assert.deepEqual(configured, expected, `bootstrap assets drifted for ${theme}`)
+  })
 })
 
 test('migrates a legacy remote active theme to bundled fallback until cache is ready', () => {

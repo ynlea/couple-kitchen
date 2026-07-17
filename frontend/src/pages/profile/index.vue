@@ -815,7 +815,7 @@ function handleLogout () {
   display: flex;
   align-items: flex-end;
   justify-content: center;
-  background: rgba(74, 46, 58, 0.20);
+  background: var(--ink-shadow);
   box-sizing: border-box;
 }
 

@@ -82,9 +82,9 @@ function getCurrentTab (): PrimaryTabKey {
   display: flex;
   height: calc(var(--tab-height) + env(safe-area-inset-bottom));
   padding: 8rpx 18rpx env(safe-area-inset-bottom);
-  background: rgba(254, 250, 247, 0.98);
+  background: var(--surface);
   border-top: 2rpx solid var(--border);
-  box-shadow: 0 -6rpx 24rpx rgba(135, 80, 98, 0.06);
+  box-shadow: 0 -6rpx 24rpx var(--ink-shadow);
 }
 
 .tab-bar__tape {

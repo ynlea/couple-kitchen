@@ -86,7 +86,7 @@ function blockBackgroundScroll () {
   z-index: 140;
   display: flex;
   align-items: flex-end;
-  background: rgba(74, 46, 58, 0.24);
+  background: var(--ink-shadow);
 }
 
 .app-bottom-sheet {
@@ -147,8 +147,8 @@ function blockBackgroundScroll () {
   padding: 0;
   border: 0;
   border-radius: 999rpx;
-  background: var(--danger-bg);
-  color: var(--primary);
+  background: var(--gray-bg);
+  color: var(--text-secondary);
 }
 
 .app-bottom-sheet__close::after {

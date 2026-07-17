@@ -610,7 +610,7 @@ onUnmounted(() => {
   padding: 8rpx 16rpx;
   border-radius: 999rpx;
   background: rgba(86, 156, 112, 0.12);
-  color: #3f8f5d;
+  color: var(--green);
   font-size: 22rpx;
   font-weight: 700;
 }
@@ -699,7 +699,7 @@ onUnmounted(() => {
 
 .bind-code-btn--countdown {
   min-width: 210rpx;
-  background: rgba(142, 86, 103, 0.12);
+  background: var(--ink-shadow);
   color: var(--text);
   font-variant-numeric: tabular-nums;
 }
@@ -713,7 +713,7 @@ onUnmounted(() => {
 }
 
 .bind-code-btn[disabled]:not(.bind-code-btn--countdown) {
-  background: rgba(142, 86, 103, 0.08);
+  background: var(--ink-shadow);
   color: var(--text-secondary);
 }
 
@@ -788,7 +788,7 @@ onUnmounted(() => {
   align-items: center;
   justify-content: center;
   border-radius: 18rpx;
-  background: rgba(142, 86, 103, 0.08);
+  background: var(--ink-shadow);
 }
 
 .bind-secondary__text {

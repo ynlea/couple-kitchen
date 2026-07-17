@@ -85,7 +85,7 @@ function formatReviewDate (value: string) {
   padding: 22rpx 20rpx;
   border: 2rpx solid var(--border);
   border-radius: 8rpx 26rpx 22rpx 8rpx;
-  background: rgba(254, 250, 247, 0.94);
+  background: var(--surface);
   box-shadow: 3rpx 4rpx 0 var(--brand-shadow);
 }
 
@@ -109,7 +109,7 @@ function formatReviewDate (value: string) {
   border: 3rpx solid rgba(255, 255, 255, 0.94);
   border-radius: 7rpx 24rpx 20rpx 7rpx;
   background: var(--paper-warm);
-  box-shadow: 0 5rpx 12rpx rgba(96, 54, 70, 0.12);
+  box-shadow: 0 5rpx 12rpx var(--ink-shadow);
   transform: rotate(-1deg);
 }
 
@@ -143,7 +143,7 @@ function formatReviewDate (value: string) {
   padding: 4rpx 12rpx;
   border: 2rpx dashed var(--border-strong);
   border-radius: 6rpx 20rpx 20rpx 6rpx;
-  background: rgba(255, 240, 244, 0.7);
+  background: var(--primary-bg);
   color: var(--primary-strong);
   font-weight: 700;
 }

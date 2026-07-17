@@ -583,7 +583,7 @@ if (!space.value) {
 }
 
 .hm-exit-section__title {
-  color: #b84f69;
+  color: var(--danger);
   font-size: 24rpx;
   font-weight: 700;
 }
@@ -602,7 +602,7 @@ if (!space.value) {
   border: 2rpx solid rgba(193, 72, 93, .48);
   border-radius: 10rpx 22rpx 18rpx 12rpx;
   background: transparent;
-  color: #b84f69;
+  color: var(--danger);
   font-size: 21rpx;
   font-weight: 700;
   line-height: 1.2;

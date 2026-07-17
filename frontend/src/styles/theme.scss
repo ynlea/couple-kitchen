@@ -7,6 +7,7 @@
 
 @use '../themes/sakura/tokens.scss' as sakura;
 @use '../themes/warm-cream/tokens.scss' as warm-cream;
+@use '../themes/suzukaze/tokens.scss' as suzukaze;
 
 .theme-sakura {
   @include sakura.theme-tokens;
@@ -16,8 +17,13 @@
   @include warm-cream.theme-tokens;
 }
 
+.theme-suzukaze {
+  @include suzukaze.theme-tokens;
+}
+
 .app-shell.theme-sakura,
-.app-shell.theme-warm-cream {
+.app-shell.theme-warm-cream,
+.app-shell.theme-suzukaze {
   min-height: 100vh;
   color: var(--text);
   background: var(--bg);

@@ -380,7 +380,7 @@ function message (reason: unknown) {
 }
 
 .ann-featured.is-today {
-  box-shadow: 0 8rpx 22rpx rgba(155, 65, 95, 0.12);
+  box-shadow: 0 8rpx 22rpx var(--brand-shadow);
 }
 
 .ann-featured__tape {
@@ -639,7 +639,7 @@ function message (reason: unknown) {
   inset: 0;
   display: flex;
   align-items: flex-end;
-  background: rgba(57, 35, 44, 0.28);
+  background: var(--overlay);
 }
 
 .editor {
@@ -656,7 +656,7 @@ function message (reason: unknown) {
   overflow: hidden;
   border-radius: 22rpx 22rpx 0 0;
   background: var(--paper);
-  box-shadow: 0 -10rpx 30rpx rgba(57, 35, 44, 0.12);
+  box-shadow: 0 -10rpx 30rpx var(--overlay);
   box-sizing: border-box;
 }
 

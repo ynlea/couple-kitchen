@@ -1210,7 +1210,7 @@ function getErrorMessage (error: unknown) {
 
 .hc-soft-btn--active {
   border-color: transparent;
-  background: var(--danger-bg);
+  background: var(--primary-bg);
   color: var(--primary);
 }
 
@@ -1535,7 +1535,7 @@ function getErrorMessage (error: unknown) {
 
 .hc-record-btn--main {
   border-color: var(--border-strong);
-  background: var(--danger-bg);
+  background: var(--primary-bg);
   color: var(--primary);
 }
 
@@ -1635,7 +1635,7 @@ function getErrorMessage (error: unknown) {
 .hc-chip--active,
 .hc-toggle--on {
   border-color: transparent;
-  background: var(--danger-bg);
+  background: var(--primary-bg);
   color: var(--primary);
   font-weight: 800;
 }
@@ -1718,7 +1718,7 @@ function getErrorMessage (error: unknown) {
 .hc-sheet-content .hc-field {
   margin-top: 20rpx;
   padding-top: 20rpx;
-  border-top: 2rpx solid rgba(237, 206, 214, 0.72);
+  border-top: 2rpx solid var(--border);
 }
 
 .hc-sheet-content .hc-field--first {
@@ -1749,7 +1749,7 @@ function getErrorMessage (error: unknown) {
 
 .hc-sheet-content .hc-chip--active {
   border-color: var(--border-strong);
-  background: var(--danger-bg);
+  background: var(--primary-bg);
   box-shadow: inset 0 0 0 2rpx var(--hc-selected-glow);
 }
 
@@ -1794,7 +1794,7 @@ function getErrorMessage (error: unknown) {
   justify-content: space-between;
   margin-top: 20rpx;
   padding-top: 20rpx;
-  border-top: 2rpx solid rgba(237, 206, 214, 0.72);
+  border-top: 2rpx solid var(--border);
 }
 
 .hc-inline-switch__row {

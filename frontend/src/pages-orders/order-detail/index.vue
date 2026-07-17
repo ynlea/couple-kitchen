@@ -874,8 +874,8 @@ function formatAmount (value: number) {
   gap: 22rpx;
   padding: 16rpx 24rpx calc(16rpx + env(safe-area-inset-bottom));
   border-top: 2rpx solid var(--border);
-  background: rgba(254, 250, 247, 0.97);
-  box-shadow: 0 -8rpx 28rpx rgba(91, 54, 68, 0.10);
+  background: var(--surface);
+  box-shadow: 0 -8rpx 28rpx var(--ink-shadow);
 }
 
 .continue-action__copy {
@@ -931,7 +931,7 @@ function formatAmount (value: number) {
   overflow: hidden;
   padding: 34rpx 32rpx 32rpx;
   border-radius: 12rpx 40rpx 34rpx 14rpx;
-  background: rgba(254, 250, 247, 0.96);
+  background: var(--surface);
   box-shadow: 5rpx 6rpx 0 var(--brand-shadow);
 }
 
@@ -1010,16 +1010,16 @@ function formatAmount (value: number) {
 
 .item-review {
   padding: 16rpx 18rpx;
-  border: 2rpx dashed rgba(139, 183, 160, 0.58);
+  border: 2rpx dashed var(--green);
   border-left: 6rpx solid var(--green);
   border-radius: 8rpx 24rpx 20rpx 8rpx;
-  background: rgba(237, 248, 240, 0.72);
+  background: var(--green-bg);
 }
 
 .item-review--empty {
   border-color: var(--border);
   border-left-color: var(--border-strong);
-  background: rgba(253, 245, 238, 0.76);
+  background: var(--paper-warm);
 }
 
 .item-review__action {
@@ -1032,7 +1032,7 @@ function formatAmount (value: number) {
   padding: 20rpx 22rpx;
   border-left: 6rpx solid var(--primary-light);
   border-radius: 6rpx 24rpx 24rpx 6rpx;
-  background: rgba(253, 245, 238, 0.82);
+  background: var(--paper-warm);
 }
 
 .order-info__row {
@@ -1062,8 +1062,8 @@ function formatAmount (value: number) {
 }
 
 .continue-action {
-  background: rgba(254, 250, 247, 0.98);
-  box-shadow: 0 -6rpx 20rpx rgba(118, 63, 82, 0.08);
+  background: var(--surface);
+  box-shadow: 0 -6rpx 20rpx var(--ink-shadow);
 }
 
 .continue-action__button {

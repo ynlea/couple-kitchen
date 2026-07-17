@@ -457,7 +457,7 @@ function getYear (value: string) {
 }
 
 .memory-chip--polaroid {
-  background: #fffdf9;
+  background: var(--paper);
 }
 
 .memory-chip--note {
@@ -607,7 +607,7 @@ function getYear (value: string) {
 
 .timeline-card--polaroid {
   padding: 28rpx 18rpx 16rpx;
-  background: #fffdf9;
+  background: var(--paper);
 }
 
 .timeline-card--note {
@@ -650,7 +650,7 @@ function getYear (value: string) {
   z-index: 1;
   padding: 6rpx 14rpx;
   border-radius: 999rpx;
-  background: rgba(57, 35, 44, 0.62);
+  background: var(--overlay);
   color: #fff;
   font-size: 20rpx;
   font-weight: 700;

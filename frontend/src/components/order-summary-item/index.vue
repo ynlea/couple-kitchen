@@ -125,7 +125,7 @@ function formatAmount (value: number) {
   padding: 20rpx;
   border: 2rpx solid var(--border);
   border-radius: 10rpx 24rpx 24rpx 10rpx;
-  background: rgba(255, 252, 249, 0.97);
+  background: var(--paper);
   box-shadow: 3rpx 4rpx 0 var(--brand-shadow);
   text-align: left;
   transition: background-color 120ms ease, transform 120ms ease;
@@ -180,7 +180,7 @@ function formatAmount (value: number) {
   border: 3rpx solid rgba(255, 255, 255, 0.92);
   border-radius: 8rpx 22rpx 22rpx 8rpx;
   background: var(--paper-warm);
-  box-shadow: 0 5rpx 12rpx rgba(96, 54, 70, 0.12);
+  box-shadow: 0 5rpx 12rpx var(--ink-shadow);
   transform: rotate(-0.8deg);
 }
 
@@ -214,7 +214,7 @@ function formatAmount (value: number) {
   padding: 4rpx 8rpx;
   border: 2rpx solid rgba(255, 255, 255, 0.8);
   border-radius: 999rpx;
-  background: rgba(91, 58, 70, 0.72);
+  background: var(--overlay-strong);
   color: #fff;
   font-size: 19rpx;
   font-weight: 700;

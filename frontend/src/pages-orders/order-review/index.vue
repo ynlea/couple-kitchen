@@ -716,7 +716,7 @@ function getDraftPhotoKey () {
   z-index: 18;
   padding: 18rpx 30rpx calc(18rpx + env(safe-area-inset-bottom));
   border-top: 2rpx solid var(--border);
-  background: rgba(255, 249, 250, 0.97);
+  background: var(--surface);
 }
 
 .review-action__button {
@@ -800,14 +800,14 @@ function getDraftPhotoKey () {
   height: 330rpx;
   border: 3rpx dashed var(--border-strong);
   border-radius: 10rpx 36rpx 30rpx 10rpx;
-  background: rgba(253, 245, 238, 0.82);
+  background: var(--paper-warm);
   box-shadow: 4rpx 4rpx 0 var(--brand-shadow);
 }
 
 .review-photo__replace {
   border: 2rpx solid var(--border);
   border-radius: 6rpx 18rpx 18rpx 6rpx;
-  background: rgba(254, 250, 247, 0.94);
+  background: var(--surface);
 }
 
 .review-ratings {
@@ -818,18 +818,18 @@ function getDraftPhotoKey () {
   min-height: 154rpx;
   padding: 16rpx 8rpx 14rpx;
   border-radius: 10rpx 28rpx 24rpx 10rpx;
-  background: rgba(254, 250, 247, 0.88);
-  box-shadow: 3rpx 3rpx 0 rgba(142, 86, 103, 0.08);
+  background: var(--surface);
+  box-shadow: 3rpx 3rpx 0 var(--ink-shadow);
 }
 
 .review-rating--normal {
   border-radius: 26rpx 10rpx 26rpx 10rpx;
-  background: rgba(237, 248, 240, 0.68);
+  background: var(--green-bg);
 }
 
 .review-rating--adjust {
   border-radius: 28rpx 24rpx 10rpx 26rpx;
-  background: rgba(249, 239, 237, 0.82);
+  background: var(--gray-bg);
 }
 
 .review-rating--active {
@@ -875,8 +875,8 @@ function getDraftPhotoKey () {
 }
 
 .review-action {
-  background: rgba(254, 250, 247, 0.98);
-  box-shadow: 0 -6rpx 20rpx rgba(118, 63, 82, 0.08);
+  background: var(--surface);
+  box-shadow: 0 -6rpx 20rpx var(--ink-shadow);
 }
 
 .review-action__button {

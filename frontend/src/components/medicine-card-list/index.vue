@@ -271,7 +271,7 @@ function getUpdatedText (medicine: MedicineView) {
 .medicine-card-list .mc-card--tone-3 .mc-card__image {
   background:
     radial-gradient(circle at 24% 20%, rgba(255, 255, 255, 0.72), transparent 34%),
-    linear-gradient(135deg, #eef4ff 0%, var(--paper-warm) 100%);
+    linear-gradient(135deg, var(--primary-bg) 0%, var(--paper-warm) 100%);
 }
 
 .medicine-card-list .mc-card__body {
@@ -399,7 +399,7 @@ function getUpdatedText (medicine: MedicineView) {
   border: 2rpx solid var(--border);
   border-radius: 12rpx 32rpx 32rpx 12rpx;
   background: linear-gradient(180deg, var(--card) 0%, var(--paper-warm) 100%);
-  box-shadow: 5rpx 6rpx 0 var(--brand-shadow), 0 12rpx 24rpx rgba(74, 46, 58, 0.12);
+  box-shadow: 5rpx 6rpx 0 var(--brand-shadow), 0 12rpx 24rpx var(--ink-shadow);
 }
 
 .medicine-card-list .mc-more__item {
@@ -410,7 +410,7 @@ function getUpdatedText (medicine: MedicineView) {
   margin: 6rpx 10rpx;
   padding: 0 22rpx;
   border-radius: 10rpx 22rpx 22rpx 10rpx;
-  background: rgba(255, 240, 244, 0.72);
+  background: var(--primary-bg);
   color: var(--text);
   font-size: 23rpx;
   font-weight: 700;

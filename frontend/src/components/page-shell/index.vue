@@ -221,12 +221,12 @@ function handleScroll (event: ShellScrollEvent) {
   border: 2rpx solid rgba(255, 255, 255, 0.72);
   border-radius: 50%;
   background: rgba(255, 255, 255, 0.84);
-  box-shadow: 0 6rpx 20rpx rgba(73, 44, 55, 0.16);
+  box-shadow: 0 6rpx 20rpx var(--ink-shadow);
 }
 
 .app-shell__header--compact {
-  background: rgba(255, 249, 250, 0.96);
-  box-shadow: 0 2rpx 14rpx rgba(122, 72, 91, 0.12);
+  background: var(--surface);
+  box-shadow: 0 2rpx 14rpx var(--ink-shadow);
 }
 
 .app-shell__header--compact .app-shell__back {

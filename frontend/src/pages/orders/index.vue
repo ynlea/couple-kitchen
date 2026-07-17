@@ -220,8 +220,8 @@ function openOrderDetail (orderId: string) {
   z-index: 3;
   flex-shrink: 0;
   padding: 24rpx 32rpx 0;
-  background: rgba(250, 245, 242, 0.96);
-  border-bottom: 2rpx solid rgba(237, 206, 214, 0.58);
+  background: var(--bg);
+  border-bottom: 2rpx solid var(--border);
 }
 
 .orders-search {
@@ -322,7 +322,7 @@ function openOrderDetail (orderId: string) {
   padding: 14rpx 18rpx;
   border: 2rpx solid var(--border-strong);
   border-radius: 10rpx;
-  background: rgba(255, 240, 244, 0.76);
+  background: var(--primary-bg);
 }
 
 .orders-refresh-error__title,

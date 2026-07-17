@@ -832,7 +832,7 @@ function message (reason: unknown) {
   bottom: 12rpx;
   padding: 4rpx 12rpx;
   border-radius: 999rpx;
-  background: rgba(57, 35, 44, 0.72);
+  background: var(--overlay);
   color: #fff;
   font-size: 18rpx;
 }

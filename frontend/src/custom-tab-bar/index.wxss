@@ -113,3 +113,29 @@
   color: #e8843d;
   box-shadow: 3rpx 3rpx 0 rgba(232, 132, 61, 0.12);
 }
+
+/* Keep in sync with themes/suzukaze/chrome.ts tab + tokens.scss */
+.tab-theme-suzukaze {
+  color: #6B838D;
+}
+
+.tab-theme-suzukaze .tab-bar {
+  background: rgba(248, 251, 252, 0.98);
+  border-top: 2rpx solid #CDE2E8;
+  box-shadow: 0 -6rpx 24rpx rgba(53, 74, 85, 0.06);
+}
+
+.tab-theme-suzukaze .tab-bar__tape {
+  background: rgba(157, 203, 219, 0.26);
+}
+
+.tab-theme-suzukaze .tab-item {
+  color: #6B838D;
+}
+
+.tab-theme-suzukaze .tab-item--active {
+  border-color: rgba(176, 208, 218, 0.62);
+  background: rgba(239, 247, 250, 0.72);
+  color: #4A8FA6;
+  box-shadow: 3rpx 3rpx 0 rgba(109, 174, 197, 0.10);
+}

@@ -573,7 +573,7 @@ async function submitOrder () {
   flex-shrink: 0;
   flex-direction: column;
   padding: 16rpx 10rpx 18rpx 12rpx;
-  background: rgba(254, 250, 247, 0.88);
+  background: var(--surface);
   border-right: 2rpx solid var(--border);
 }
 
@@ -674,7 +674,7 @@ async function submitOrder () {
   height: var(--cart-height);
   background: var(--card);
   border-top: 2rpx solid var(--border);
-  box-shadow: 0 -6rpx 20rpx rgba(118, 63, 82, 0.06);
+  box-shadow: 0 -6rpx 20rpx var(--ink-shadow);
 }
 
 .cart-bar {

@@ -697,7 +697,7 @@ function message (reason: unknown) {
   color: var(--text-secondary);
   font-size: 22rpx;
   line-height: 56rpx;
-  box-shadow: 0 4rpx 0 rgba(155, 65, 95, 0.05);
+  box-shadow: 0 4rpx 0 var(--brand-shadow);
 }
 
 .notes-filter--active {
@@ -775,11 +775,11 @@ function message (reason: unknown) {
   overflow: hidden;
   color: var(--text);
   text-align: left;
-  box-shadow: 4rpx 8rpx 0 rgba(155, 65, 95, 0.06);
+  box-shadow: 4rpx 8rpx 0 var(--brand-shadow);
 }
 
 .note-card.tone-a {
-  background: #fffdf9;
+  background: var(--paper);
 }
 
 .note-card.tone-b {
@@ -797,7 +797,7 @@ function message (reason: unknown) {
 .note-card.overdue {
   box-shadow:
     inset 0 0 0 2rpx var(--danger-bg),
-    4rpx 8rpx 0 rgba(155, 65, 95, 0.06);
+    4rpx 8rpx 0 var(--brand-shadow);
 }
 
 .note-card__tape {
@@ -895,7 +895,7 @@ function message (reason: unknown) {
   inset: 0;
   display: flex;
   align-items: flex-end;
-  background: rgba(57, 35, 44, 0.28);
+  background: var(--overlay);
 }
 
 .editor {
@@ -912,7 +912,7 @@ function message (reason: unknown) {
   overflow: hidden;
   border-radius: 22rpx 22rpx 0 0;
   background: var(--paper);
-  box-shadow: 0 -10rpx 30rpx rgba(57, 35, 44, 0.12);
+  box-shadow: 0 -10rpx 30rpx var(--overlay);
   box-sizing: border-box;
 }
 
@@ -1097,7 +1097,7 @@ input.field-input {
   padding: 18rpx;
   border: 2rpx dashed var(--border);
   border-radius: 12rpx 24rpx 18rpx 14rpx;
-  background: rgba(255, 253, 249, 0.9);
+  background: var(--paper);
 }
 
 .remind-head {

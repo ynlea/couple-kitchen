@@ -91,7 +91,7 @@ const itemSummary = computed(() => {
   padding: 4rpx 20rpx;
   border: 2rpx solid var(--border);
   border-radius: 999rpx;
-  background: rgba(255, 253, 249, 0.74);
+  background: var(--paper);
   font-size: 22rpx;
   font-weight: 600;
   color: var(--text);
@@ -103,7 +103,7 @@ const itemSummary = computed(() => {
 }
 
 .admin-card__status--cooking {
-  border-color: rgba(139, 183, 160, 0.72);
+  border-color: var(--green);
   color: var(--accent-strong);
 }
 
@@ -167,7 +167,7 @@ const itemSummary = computed(() => {
   border: 2rpx solid var(--green);
   background: var(--green);
   color: #fff;
-  box-shadow: 3rpx 3rpx 0 rgba(91, 143, 115, 0.12);
+  box-shadow: 3rpx 3rpx 0 var(--brand-shadow);
 }
 
 .btn-finish {

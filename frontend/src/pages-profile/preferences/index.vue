@@ -205,7 +205,7 @@ useDidShow(() => {
 }
 
 .pref-menu-card__stamp--theme {
-  background: #fff2ce;
+  background: var(--primary-bg);
 }
 
 .pref-menu-card__stamp--reminder {
@@ -213,7 +213,7 @@ useDidShow(() => {
 }
 
 .pref-menu-card__stamp--security {
-  background: #eaf6f0;
+  background: var(--green-bg);
   color: var(--green);
 }
 
