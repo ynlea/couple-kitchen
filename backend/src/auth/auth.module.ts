@@ -23,9 +23,10 @@ import { WebAdminAuthGuard } from './guards/web-admin-auth.guard'
     JwtTokenService,
     PasswordService,
     SesMailService,
-    WechatAuthClientService
+    WechatAuthClientService,
   ],
   exports: [
+    AuthService,
     CurrentSessionService,
     EmailAccountService,
     JwtAuthGuard,
@@ -33,7 +34,7 @@ import { WebAdminAuthGuard } from './guards/web-admin-auth.guard'
     PlatformAdminGuard,
     JwtTokenService,
     PasswordService,
-    SesMailService
-  ]
+    SesMailService,
+  ],
 })
 export class AuthModule {}

@@ -1,10 +1,16 @@
-import { Controller, Post, UploadedFile, UseGuards, UseInterceptors } from '@nestjs/common'
+import {
+  Controller,
+  Post,
+  UploadedFile,
+  UseGuards,
+  UseInterceptors,
+} from '@nestjs/common'
 import {
   ApiBearerAuth,
   ApiBody,
   ApiConsumes,
   ApiCreatedResponse,
-  ApiTags
+  ApiTags,
 } from '@nestjs/swagger'
 import { FileInterceptor } from '@nestjs/platform-express'
 import { CurrentAdmin } from '../auth/decorators/current-admin.decorator'
@@ -18,14 +24,16 @@ import { UploadedReviewPhoto, UploadsService } from '../uploads/uploads.service'
 @UseGuards(WebAdminAuthGuard)
 @Controller('admin/uploads')
 export class AdminUploadsController {
-  constructor (private readonly uploadsService: UploadsService) {}
+  constructor(private readonly uploadsService: UploadsService) {}
 
   @Post('dish-image')
-  @UseInterceptors(FileInterceptor('file', {
-    limits: {
-      fileSize: 5 * 1024 * 1024
-    }
-  }))
+  @UseInterceptors(
+    FileInterceptor('file', {
+      limits: {
+        fileSize: 5 * 1024 * 1024,
+      },
+    }),
+  )
   @ApiConsumes('multipart/form-data')
   @ApiBody({
     schema: {
@@ -33,20 +41,52 @@ export class AdminUploadsController {
       properties: {
         file: {
           type: 'string',
-          format: 'binary'
-        }
+          format: 'binary',
+        },
       },
-      required: ['file']
-    }
+      required: ['file'],
+    },
   })
   @ApiCreatedResponse({
     description: 'Uploaded a dish image for the current household.',
-    type: UploadedObjectResponseDto
+    type: UploadedObjectResponseDto,
   })
-  uploadDishImage (
+  uploadDishImage(
     @CurrentAdmin() admin: AuthenticatedAdmin,
-    @UploadedFile() file: UploadedReviewPhoto | undefined
+    @UploadedFile() file: UploadedReviewPhoto | undefined,
   ): Promise<UploadedObjectResponseDto> {
     return this.uploadsService.uploadDishImageForAdmin(admin.householdId, file)
+  }
+
+  @Post('avatar')
+  @UseInterceptors(
+    FileInterceptor('file', {
+      limits: {
+        fileSize: 5 * 1024 * 1024,
+      },
+    }),
+  )
+  @ApiConsumes('multipart/form-data')
+  @ApiBody({
+    schema: {
+      type: 'object',
+      properties: {
+        file: {
+          type: 'string',
+          format: 'binary',
+        },
+      },
+      required: ['file'],
+    },
+  })
+  @ApiCreatedResponse({
+    description: 'Uploaded a profile avatar for the current web user.',
+    type: UploadedObjectResponseDto,
+  })
+  uploadAvatar(
+    @CurrentAdmin() admin: AuthenticatedAdmin,
+    @UploadedFile() file: UploadedReviewPhoto | undefined,
+  ): Promise<UploadedObjectResponseDto> {
+    return this.uploadsService.uploadAvatar(admin.id, file)
   }
 }
