@@ -78,11 +78,11 @@ Production checks:
   directly instead of through the API fallback.
 - `S3_EXPORT_BUCKET` is a separate private bucket without anonymous read policy.
 
-Docker Compose / deploy script notes:
+Docker Compose / unified deployment notes:
 
 - Compose `backend-api` uses `env_file: ./backend/.env`, then overrides
   `DATABASE_URL` / `S3_ENDPOINT` / `REDIS_URL` for in-network hosts.
-- `scripts/deploy-backend.sh` also injects the same file via `--env-file backend/.env`.
+- `node scripts/ck.mjs backend deploy` uses the Compose service definition and the same `backend/.env` file.
 - Put SES and auth secrets only in server `backend/.env` (or your secret store that
   materializes that file). Do not bake them into the image.
 - After pulling this auth refactor, run `prisma migrate deploy` before restarting
@@ -99,10 +99,29 @@ pnpm --dir backend prisma:generate
 pnpm --dir backend prisma:migrate:deploy
 ```
 
-`scripts/deploy-backend.sh` takes and verifies a database backup before running
+`node scripts/ck.mjs backend deploy` takes and verifies a database backup before running
 `prisma migrate deploy`. Keep the backup outside ephemeral containers and test
 restore procedures before a production release.
 Do not run `prisma:migrate:reset` or the local seed command against production.
+
+The recommended full server-stack deployment entry is:
+
+```bash
+node scripts/ck.mjs stack deploy
+```
+
+It displays the deployment impact and requires explicit confirmation before it
+ensures PostgreSQL, MinIO, and Redis, backs up and migrates PostgreSQL, and
+replaces both backend and admin-web containers. Non-interactive automation must
+add `--yes` only after the same risks have been reviewed.
+
+Individual server components remain available when needed:
+
+```bash
+node scripts/ck.mjs stack infra
+node scripts/ck.mjs backend deploy
+node scripts/ck.mjs admin-web deploy
+```
 
 ## 4. Backend Start
 
@@ -125,7 +144,7 @@ After login, run the read-only journal smoke checks with a real household token:
 ```bash
 ACCESS_TOKEN='<access-token>' \
 API_BASE_URL='https://api.<your-domain>/api/v1' \
-bash scripts/smoke-journal-api.sh
+node scripts/ck.mjs api smoke
 ```
 
 Swagger docs are disabled when `NODE_ENV=production`.
@@ -167,7 +186,7 @@ $env:TARO_APP_ASSET_BASE_URL='https://assets.<your-domain>'
 Remove-Item Env:TARO_APP_ALLOW_LOCAL_API_BASE_URL -ErrorAction SilentlyContinue
 Remove-Item Env:TARO_APP_ENABLE_MOCK_LOGIN -ErrorAction SilentlyContinue
 pnpm --dir frontend build:weapp
-powershell -NoProfile -ExecutionPolicy Bypass -File scripts/check-miniapp-release.ps1
+node scripts/ck.mjs miniapp check
 ```
 
 The build fails if the API URL is missing, uses `api.example.com`, uses
@@ -176,10 +195,10 @@ localhost, uses a LAN IP, is not HTTPS, or enables local mock login.
 The repository build helper accepts the same asset root explicitly:
 
 ```powershell
-powershell -NoProfile -ExecutionPolicy Bypass -File scripts/build-miniapp-weapp.ps1 `
-  -ApiBaseUrl 'https://api.<your-domain>/api/v1' `
-  -AssetBaseUrl 'https://assets.<your-domain>' `
-  -TypeCheck -Lint
+node scripts/ck.mjs miniapp build -- `
+  --api-base-url 'https://api.<your-domain>/api/v1' `
+  --asset-base-url 'https://assets.<your-domain>' `
+  --type-check --lint
 ```
 
 Before building a version that changes a remote theme's registered asset

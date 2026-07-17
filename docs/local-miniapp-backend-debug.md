@@ -20,7 +20,7 @@ http://<computer-lan-ip>:3000/api/v1
 From the repository root:
 
 ```powershell
-powershell -NoProfile -ExecutionPolicy Bypass -File scripts/setup-miniapp-local-debug.ps1
+node scripts/ck.mjs miniapp local --yes
 ```
 
 The script writes:
@@ -40,18 +40,28 @@ TARO_APP_ENABLE_MOCK_LOGIN=true
 If the script picks the wrong adapter, pass the IP explicitly:
 
 ```powershell
-powershell -NoProfile -ExecutionPolicy Bypass -File scripts/setup-miniapp-local-debug.ps1 -IpAddress 192.168.1.100
+node scripts/ck.mjs miniapp local --yes -- --ip 192.168.1.100
 ```
 
 To also ensure local mock login is enabled in the ignored backend env file:
 
 ```powershell
-powershell -NoProfile -ExecutionPolicy Bypass -File scripts/setup-miniapp-local-debug.ps1 -EnsureBackendMockLogin
+node scripts/ck.mjs miniapp local --yes -- --ensure-backend-mock-login
 ```
 
 ## Start Local Services
 
 From the repository root:
+
+The unified entry can start the standard backend development environment on
+port `3001`:
+
+```powershell
+node scripts/ck.mjs backend dev -- --port 3001
+```
+
+The commands below remain available when you need the older port `3000` manual
+flow used by this guide:
 
 ```powershell
 docker compose stop backend-api
@@ -76,7 +86,13 @@ and can compile `https://api.example.com/api/v1` into `frontend/dist`.
 For local real-device debugging, either let the helper inject the local API URL:
 
 ```powershell
-powershell -NoProfile -ExecutionPolicy Bypass -File scripts/setup-miniapp-local-debug.ps1 -BuildFrontend
+node scripts/ck.mjs miniapp local --yes -- --build
+```
+
+Or use the unified build entry directly:
+
+```powershell
+node scripts/ck.mjs miniapp build -- --local
 ```
 
 Or set the environment variable for this PowerShell command:
@@ -88,7 +104,7 @@ $env:TARO_APP_ENABLE_MOCK_LOGIN='true'
 pnpm --dir frontend build:weapp
 ```
 
-The helper's `-BuildFrontend` path also injects `TARO_APP_ENABLE_MOCK_LOGIN=true`
+The helper's `--build` path also injects `TARO_APP_ENABLE_MOCK_LOGIN=true`
 so the local debug login button is available during real-device backend
 debugging. You can also use the same flags with a watch build:
 
@@ -136,11 +152,11 @@ Invoke-RestMethod `
 Or let the helper run the smoke checks:
 
 ```powershell
-powershell -NoProfile -ExecutionPolicy Bypass -File scripts/setup-miniapp-local-debug.ps1 -RunSmoke
+node scripts/ck.mjs miniapp local --yes -- --smoke
 ```
 
 If mock login returns a configuration error, add this to `backend/.env` or rerun
-the helper with `-EnsureBackendMockLogin`:
+the helper with `--ensure-backend-mock-login`:
 
 ```env
 AUTH_MOCK_LOGIN_ENABLED=true
