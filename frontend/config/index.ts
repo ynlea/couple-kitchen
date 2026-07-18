@@ -176,6 +176,22 @@ function resolveAssetBaseUrl () {
   return configured.replace(/\/$/, '')
 }
 
+function resolveAppVersion () {
+  const fromEnv = process.env.TARO_APP_VERSION?.trim()
+  if (fromEnv) return fromEnv
+
+  try {
+    const pkg = JSON.parse(
+      readFileSync(resolve(process.cwd(), 'package.json'), 'utf8')
+    ) as { version?: string }
+    if (pkg.version?.trim()) return pkg.version.trim()
+  } catch {
+    // fall through
+  }
+
+  return '0.0.0'
+}
+
 function isLocalDebugApiConfigured (isProduction: boolean) {
   const configured = process.env.TARO_APP_API_BASE_URL?.trim() || (isProduction ? '' : LOCAL_API_BASE_URL)
   if (!configured || process.env[LOCAL_API_ALLOW_FLAG] !== 'true') {
@@ -319,7 +335,8 @@ export default defineConfig<'vite'>(async (merge) => {
     defineConstants: {
       __API_BASE_URL__: JSON.stringify(resolveApiBaseUrl()),
       __ASSET_BASE_URL__: JSON.stringify(resolveAssetBaseUrl()),
-      __ENABLE_MOCK_LOGIN__: JSON.stringify(resolveEnableMockLogin())
+      __ENABLE_MOCK_LOGIN__: JSON.stringify(resolveEnableMockLogin()),
+      __APP_VERSION__: JSON.stringify(resolveAppVersion())
     },
     copy: {
       patterns: [

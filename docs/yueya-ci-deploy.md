@@ -60,6 +60,17 @@ sudo docker login <your-acr-registry>
 
 ## 发布示例
 
+推荐用统一入口（会检查分支/脏工作区，可选等待 Actions）：
+
+```bash
+node scripts/ck.mjs yueya release --yes -- --scope backend --version 1.0.0
+node scripts/ck.mjs yueya release --yes -- --scope admin --version 1.0.0
+node scripts/ck.mjs yueya release --yes -- --scope stack --version 1.0.0 --watch
+node scripts/ck.mjs yueya status
+```
+
+等价的手工 tag：
+
 ```bash
 # 只发后端
 git tag backend/v1.0.0
@@ -73,9 +84,17 @@ git push origin admin/v1.0.0
 git tag stack/v1.0.0
 git push origin stack/v1.0.0
 ```
-
 后端部署会执行 `prisma migrate deploy`，再 force-recreate `backend-api`，并检查  
 `http://127.0.0.1:3000/api/v1/health`。
+
+## 版本信息
+
+- 后端 / 管理端版本以各自 `package.json` 的 `version` 为准（当前生产基线 `1.0.0`）。
+- CI 构建会注入 `APP_VERSION` / `VITE_APP_VERSION`，以及短 git sha、构建时间。
+- 查看方式：
+  - 后端：`GET /api/v1/health` 的 `version`（可选 `gitSha` / `builtAt`）
+  - 管理端：设置页「版本信息」
+  - 小程序：个人页底部「版本 vX.Y.Z」；上传默认也用 `frontend/package.json` 版本
 
 ## 流程说明
 

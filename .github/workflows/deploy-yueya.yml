@@ -97,6 +97,23 @@ jobs:
           echo "scope=${SCOPE} image_tag=${IMAGE_TAG}"
           echo "registry=${REGISTRY}/${NAMESPACE}"
 
+      - name: Resolve build version metadata
+        id: ver
+        shell: bash
+        run: |
+          set -euo pipefail
+          BACKEND_VERSION="$(node -p "require('./backend/package.json').version")"
+          ADMIN_VERSION="$(node -p "require('./admin-web/package.json').version")"
+          GIT_SHA="$(git rev-parse --short HEAD)"
+          BUILT_AT="$(date -u +%Y-%m-%dT%H:%M:%SZ)"
+          {
+            echo "backend_version=${BACKEND_VERSION}"
+            echo "admin_version=${ADMIN_VERSION}"
+            echo "git_sha=${GIT_SHA}"
+            echo "built_at=${BUILT_AT}"
+          } >> "$GITHUB_OUTPUT"
+          echo "backend=${BACKEND_VERSION} admin=${ADMIN_VERSION} sha=${GIT_SHA}"
+
       - name: Set up Docker Buildx
         uses: docker/setup-buildx-action@v3
 
@@ -114,6 +131,10 @@ jobs:
           context: ./backend
           file: ./backend/Dockerfile
           push: true
+          build-args: |
+            APP_VERSION=${{ steps.ver.outputs.backend_version }}
+            APP_GIT_SHA=${{ steps.ver.outputs.git_sha }}
+            APP_BUILT_AT=${{ steps.ver.outputs.built_at }}
           tags: |
             ${{ steps.meta.outputs.backend_image }}
           cache-from: type=gha,scope=backend-api
@@ -128,6 +149,9 @@ jobs:
           push: true
           build-args: |
             VITE_API_BASE_URL=/api/v1
+            VITE_APP_VERSION=${{ steps.ver.outputs.admin_version }}
+            VITE_APP_GIT_SHA=${{ steps.ver.outputs.git_sha }}
+            VITE_APP_BUILT_AT=${{ steps.ver.outputs.built_at }}
           tags: |
             ${{ steps.meta.outputs.admin_image }}
           cache-from: type=gha,scope=admin-web

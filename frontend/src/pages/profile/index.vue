@@ -91,6 +91,8 @@
         <line-icon name="logout" size="36rpx" />
         <text>退出登录</text>
       </button>
+
+      <text class="profile-version">版本 v{{ appVersion }}</text>
     </view>
 
     <view v-else class="profile-state">
@@ -205,6 +207,7 @@ const profileEditorAvatarLocalPath = ref<string | null>(null)
 const profileEditorError = ref('')
 let hasAskedProfileCompletion = false
 
+const appVersion = __APP_VERSION__
 const space = computed(() => householdSpaceStore.space)
 const isInitialLoading = computed(() => householdSpaceStore.isSpaceLoading && !space.value)
 const isInitialError = computed(() => Boolean(householdSpaceStore.spaceError) && !space.value)
@@ -739,6 +742,15 @@ function handleLogout () {
   padding: 48rpx 0 32rpx;
   color: var(--gray);
   font-size: 24rpx;
+}
+
+.profile-version {
+  display: block;
+  margin: 0 0 24rpx;
+  color: var(--text-secondary);
+  font-size: 22rpx;
+  line-height: 1.4;
+  text-align: center;
 }
 
 /* Profile editor overlay */

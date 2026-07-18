@@ -61,6 +61,7 @@ test('lists the complete self-contained command set', () => {
   for (const command of [
     'backend dev', 'backend deploy', 'admin-web deploy', 'stack infra', 'stack deploy',
     'miniapp build', 'miniapp local', 'miniapp check', 'miniapp upload', 'api smoke',
+    'yueya release', 'yueya status',
   ]) {
     assert.match(result.stdout, new RegExp(command.replace('-', '\\-')))
   }
@@ -89,6 +90,10 @@ test('dry-run describes every internal workflow without executing it', () => {
     [['miniapp', 'check'], /检查 frontend\/dist/],
     [['miniapp', 'upload', '--', '--check-only'], /仅执行本地发布检查/],
     [['api', 'smoke'], /9 项只读 GET 检查/],
+    [['yueya', 'release', '--', '--scope', 'backend', '--version', '1.0.1'], /git tag backend\/v1\.0\.1/],
+    [['yueya', 'release', '--', '--scope', 'stack', '--version', 'v2.0.0', '--watch'], /git push origin stack\/v2\.0\.0/],
+    [['yueya', 'release', '--', '--scope', 'admin', '--dispatch', '--image-tag', 'manual-admin-1'], /gh workflow run/],
+    [['yueya', 'status'], /api\.yz1314\.cloud\/api\/v1\/health/],
   ]
 
   for (const [command, expected] of cases) {
@@ -116,6 +121,7 @@ test('rejects dangerous workflows without confirmation', () => {
   for (const command of [
     ['backend', 'deploy'], ['admin-web', 'deploy'], ['stack', 'infra'],
     ['stack', 'deploy'], ['miniapp', 'local'],
+    ['yueya', 'release', '--', '--scope', 'backend', '--version', '1.0.1'],
   ]) {
     const result = runCli(command)
     assert.equal(result.status, 3, `${command.join(' ')}\n${result.stderr}`)
@@ -143,6 +149,8 @@ test('reports command and argument usage errors', () => {
   const unknown = runCli(['unknown', 'thing'])
   const incomplete = runCli(['backend'])
   const extraDeployArg = runCli(['stack', 'deploy', '--dry-run', '--', 'unexpected'])
+  const yueyaMissingScope = runCli(['yueya', 'release', '--dry-run', '--', '--version', '1.0.1'])
+  const yueyaBadScope = runCli(['yueya', 'release', '--dry-run', '--', '--scope', 'web', '--version', '1.0.1'])
 
   assert.equal(unknown.status, 2)
   assert.match(unknown.stderr, /未知命令/)
@@ -150,6 +158,10 @@ test('reports command and argument usage errors', () => {
   assert.match(incomplete.stderr, /缺少动作/)
   assert.equal(extraDeployArg.status, 2)
   assert.match(extraDeployArg.stderr, /不接受额外参数/)
+  assert.equal(yueyaMissingScope.status, 2)
+  assert.match(yueyaMissingScope.stderr, /--scope/)
+  assert.equal(yueyaBadScope.status, 2)
+  assert.match(yueyaBadScope.stderr, /--scope/)
 })
 
 test('returns 127 when Docker is unavailable', () => {

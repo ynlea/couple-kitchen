@@ -31,6 +31,13 @@ const EXIT_USAGE = 2
 const EXIT_CONFIRMATION_REQUIRED = 3
 const EXIT_RUNTIME_MISSING = 127
 const DEFAULT_API_BASE_URL = 'https://love.13142021.xyz/api/v1'
+const YUEYA_RELEASE_SCOPES = new Set(['backend', 'admin', 'stack'])
+const YUEYA_DEFAULT_REMOTE = 'origin'
+const YUEYA_DEFAULT_BRANCH = 'main'
+const YUEYA_WORKFLOW_FILE = 'deploy-yueya.yml'
+const YUEYA_WORKFLOW_NAME = 'Deploy yueya'
+const YUEYA_PUBLIC_API_HEALTH = 'https://api.your-domain.example/api/v1/health'
+const YUEYA_PUBLIC_ADMIN_URL = 'https://admin.your-domain.example/'
 
 class CliError extends Error {
   constructor(message, exitCode = 1) {
@@ -167,6 +174,25 @@ const commands = [
     title: '处理健康周期看板图标',
     risk: '只读',
     example: 'node scripts/ck.mjs theme process-boards',
+  },
+  {
+    group: 'yueya',
+    action: 'release',
+    title: '通过 Git tag 触发 yueya 生产部署',
+    risk: '高',
+    confirmation: {
+      operation: 'yueya 生产发布',
+      impact: '创建并推送部署 tag（或 workflow_dispatch），触发 GitHub Actions 构建镜像并在 yueya 替换容器',
+      consequence: '后端或管理端会短暂中断；错误版本会进入生产环境',
+    },
+    example: 'node scripts/ck.mjs yueya release --yes -- --scope backend --version 1.0.1',
+  },
+  {
+    group: 'yueya',
+    action: 'status',
+    title: '检查 yueya 生产 HTTPS 健康状态',
+    risk: '只读',
+    example: 'node scripts/ck.mjs yueya status',
   },
 ]
 
@@ -507,6 +533,273 @@ async function runDeployAction(action) {
   await deployAdminWeb(docker)
 }
 
+function normalizeYueyaReleaseVersion(version) {
+  const raw = String(version || '').trim()
+  if (!raw) throw new CliError('请通过 --version 指定版本号，例如 1.0.1。', EXIT_USAGE)
+  if (raw.includes('/')) {
+    throw new CliError('版本号不要带 scope 前缀，请用 --scope 指定。', EXIT_USAGE)
+  }
+  const bare = /^v/i.test(raw) ? raw.slice(1) : raw
+  if (!/^\d+\.\d+\.\d+([.+-][A-Za-z0-9.+-]+)?$/.test(bare)) {
+    throw new CliError(`版本号格式无效：${version}，期望如 1.0.1 或 v1.0.1。`, EXIT_USAGE)
+  }
+  return `v${bare}`
+}
+
+function parseYueyaReleaseArgs(args) {
+  const options = {
+    scope: '',
+    version: '',
+    remote: YUEYA_DEFAULT_REMOTE,
+    ref: YUEYA_DEFAULT_BRANCH,
+    watch: false,
+    dispatch: false,
+    imageTag: '',
+    allowDirty: false,
+    skipBranchCheck: false,
+  }
+
+  for (let index = 0; index < args.length; index += 1) {
+    const arg = args[index]
+    if (arg === '--scope') {
+      options.scope = requireValue(args, index, arg)
+      index += 1
+    } else if (arg === '--version') {
+      options.version = requireValue(args, index, arg)
+      index += 1
+    } else if (arg === '--remote') {
+      options.remote = requireValue(args, index, arg)
+      index += 1
+    } else if (arg === '--ref') {
+      options.ref = requireValue(args, index, arg)
+      index += 1
+    } else if (arg === '--image-tag') {
+      options.imageTag = requireValue(args, index, arg)
+      index += 1
+    } else if (arg === '--watch') {
+      options.watch = true
+    } else if (arg === '--dispatch') {
+      options.dispatch = true
+    } else if (arg === '--allow-dirty') {
+      options.allowDirty = true
+    } else if (arg === '--skip-branch-check') {
+      options.skipBranchCheck = true
+    } else {
+      throw new CliError(`未知 yueya release 参数：${arg}`, EXIT_USAGE)
+    }
+  }
+
+  if (!YUEYA_RELEASE_SCOPES.has(options.scope)) {
+    throw new CliError('--scope 必须是 backend、admin 或 stack。', EXIT_USAGE)
+  }
+
+  if (options.dispatch) {
+    if (options.imageTag) {
+      if (!/^[A-Za-z0-9_][A-Za-z0-9_.-]{0,127}$/.test(options.imageTag)) {
+        throw new CliError(`image-tag 无效：${options.imageTag}`, EXIT_USAGE)
+      }
+    } else if (options.version) {
+      const version = normalizeYueyaReleaseVersion(options.version)
+      options.imageTag = `${options.scope}-${version}`
+      options.version = version
+    } else {
+      throw new CliError('workflow_dispatch 模式需要 --version 或 --image-tag。', EXIT_USAGE)
+    }
+  } else {
+    if (options.imageTag) {
+      throw new CliError('仅 --dispatch 时可使用 --image-tag。', EXIT_USAGE)
+    }
+    const version = normalizeYueyaReleaseVersion(options.version)
+    options.version = version
+    options.gitTag = `${options.scope}/${version}`
+  }
+
+  return options
+}
+
+function gitCapture(git, args) {
+  return runProcess(git, args, { capture: true, encoding: 'utf8' })
+}
+
+function assertYueyaReleaseGitState(git, options) {
+  gitCapture(git, ['rev-parse', '--is-inside-work-tree'])
+
+  if (!options.allowDirty) {
+    const status = gitCapture(git, ['status', '--porcelain'])
+    if (status.stdout.trim()) {
+      throw new CliError('工作区不干净。提交或暂存变更后再发布，或使用 --allow-dirty。')
+    }
+  }
+
+  if (!options.skipBranchCheck) {
+    const branch = gitCapture(git, ['rev-parse', '--abbrev-ref', 'HEAD']).stdout.trim()
+    if (branch !== YUEYA_DEFAULT_BRANCH) {
+      throw new CliError(
+        `当前分支是 ${branch}，生产发布默认要求在 ${YUEYA_DEFAULT_BRANCH}。如需跳过请加 --skip-branch-check。`,
+      )
+    }
+  }
+}
+
+function assertGitTagAvailable(git, remote, gitTag) {
+  const local = runProcess(git, ['rev-parse', '--verify', `refs/tags/${gitTag}`], {
+    capture: true,
+    encoding: 'utf8',
+    allowFailure: true,
+  })
+  if (local.status === 0) {
+    throw new CliError(`本地已存在 tag：${gitTag}`)
+  }
+
+  const remoteCheck = runProcess(git, ['ls-remote', '--tags', remote, `refs/tags/${gitTag}`], {
+    capture: true,
+    encoding: 'utf8',
+    allowFailure: true,
+  })
+  if (remoteCheck.status === 0 && remoteCheck.stdout.trim()) {
+    throw new CliError(`远程已存在 tag：${gitTag}`)
+  }
+}
+
+function buildYueyaReleasePlan(options) {
+  const steps = [
+    `检查 git 工作区${options.allowDirty ? '（允许脏工作区）' : ''}`,
+    options.skipBranchCheck
+      ? '跳过分支检查'
+      : `确认当前分支为 ${YUEYA_DEFAULT_BRANCH}`,
+  ]
+
+  if (options.dispatch) {
+    steps.push(
+      formatCommand('gh', [
+        'workflow',
+        'run',
+        YUEYA_WORKFLOW_NAME,
+        '--ref',
+        options.ref,
+        '-f',
+        `scope=${options.scope}`,
+        '-f',
+        `image_tag=${options.imageTag}`,
+      ]),
+    )
+  } else {
+    steps.push(formatCommand('git', ['tag', options.gitTag]))
+    steps.push(formatCommand('git', ['push', options.remote, options.gitTag]))
+  }
+
+  if (options.watch) {
+    steps.push(`等待 GitHub Actions 工作流 ${YUEYA_WORKFLOW_FILE} 完成`)
+  }
+  steps.push(`公网健康检查：${YUEYA_PUBLIC_API_HEALTH}`)
+  return steps
+}
+
+async function watchYueyaDeployRun(gh, timeoutMinutes = 45) {
+  console.log(`=== 等待 GitHub Actions：${YUEYA_WORKFLOW_FILE} ===`)
+  const deadline = Date.now() + timeoutMinutes * 60 * 1000
+  let runId = ''
+
+  while (Date.now() < deadline) {
+    const listed = runProcess(
+      gh,
+      ['run', 'list', '--workflow', YUEYA_WORKFLOW_FILE, '--limit', '1', '--json', 'databaseId,status,conclusion,url,createdAt'],
+      { capture: true, encoding: 'utf8', allowFailure: true },
+    )
+    if (listed.status === 0 && listed.stdout.trim()) {
+      try {
+        const rows = JSON.parse(listed.stdout)
+        if (Array.isArray(rows) && rows[0]?.databaseId) {
+          runId = String(rows[0].databaseId)
+          console.log(`找到运行：${runId}${rows[0].url ? ` ${rows[0].url}` : ''}`)
+          break
+        }
+      } catch {
+        // retry
+      }
+    }
+    await sleep(3000)
+  }
+
+  if (!runId) throw new CliError(`在 ${timeoutMinutes} 分钟内未找到 ${YUEYA_WORKFLOW_FILE} 运行记录。`)
+
+  runProcess(gh, ['run', 'watch', runId, '--exit-status'])
+  console.log(`Actions 已完成：${runId}`)
+}
+
+async function checkYueyaPublicHealth() {
+  console.log('=== 检查 yueya 公网健康 ===')
+  await waitForHttp200('yueya-api', YUEYA_PUBLIC_API_HEALTH, 12, 5000)
+
+  let adminOk = false
+  for (let attempt = 1; attempt <= 6; attempt += 1) {
+    try {
+      const response = await fetch(YUEYA_PUBLIC_ADMIN_URL, { method: 'GET', redirect: 'manual' })
+      if (response.status >= 200 && response.status < 400) {
+        adminOk = true
+        console.log(`  admin 第 ${attempt} 次检查：status=${response.status}`)
+        break
+      }
+      console.log(`  admin 第 ${attempt} 次检查：status=${response.status}`)
+    } catch (error) {
+      console.log(`  admin 第 ${attempt} 次检查失败：${error instanceof Error ? error.message : String(error)}`)
+    }
+    await sleep(3000)
+  }
+  if (!adminOk) throw new CliError(`admin 健康检查失败：${YUEYA_PUBLIC_ADMIN_URL}`)
+}
+
+async function runYueyaRelease(args) {
+  const options = parseYueyaReleaseArgs(args)
+  const git = requireExecutable('git', 'CK_GIT')
+  assertYueyaReleaseGitState(git, options)
+
+  if (options.dispatch) {
+    const gh = requireExecutable('gh', 'CK_GH')
+    console.log(`=== workflow_dispatch 发布 scope=${options.scope} image_tag=${options.imageTag} ===`)
+    runProcess(gh, [
+      'workflow',
+      'run',
+      YUEYA_WORKFLOW_NAME,
+      '--ref',
+      options.ref,
+      '-f',
+      `scope=${options.scope}`,
+      '-f',
+      `image_tag=${options.imageTag}`,
+    ])
+    if (options.watch) await watchYueyaDeployRun(gh)
+  } else {
+    assertGitTagAvailable(git, options.remote, options.gitTag)
+    console.log(`=== 创建并推送 tag：${options.gitTag} ===`)
+    runProcess(git, ['tag', options.gitTag])
+    try {
+      runProcess(git, ['push', options.remote, options.gitTag])
+    } catch (error) {
+      runProcess(git, ['tag', '-d', options.gitTag], { allowFailure: true, capture: true })
+      throw error
+    }
+    if (options.watch) {
+      const gh = requireExecutable('gh', 'CK_GH')
+      await watchYueyaDeployRun(gh)
+    }
+  }
+
+  if (options.watch) await checkYueyaPublicHealth()
+  else {
+    console.log('已触发生产部署。查看进度：')
+    console.log(`  gh run list --workflow ${YUEYA_WORKFLOW_FILE}`)
+    console.log(`  或打开 GitHub Actions → ${YUEYA_WORKFLOW_NAME}`)
+    console.log(`健康检查：curl -fsS ${YUEYA_PUBLIC_API_HEALTH}`)
+  }
+}
+
+async function runYueyaStatus(args) {
+  if (args.length > 0) throw new CliError('yueya status 不接受额外参数。', EXIT_USAGE)
+  await checkYueyaPublicHealth()
+  console.log('yueya 公网健康检查通过。')
+}
+
 function parseBackendDevArgs(args) {
   const options = { port: 3001, healthTimeout: 45, restart: false, skipDockerDesktop: false, skipMigrate: false }
   for (let index = 0; index < args.length; index += 1) {
@@ -672,13 +965,28 @@ function parseMiniappBuildArgs(args) {
   return options
 }
 
+function readPackageVersion(packageJsonPath) {
+  try {
+    const pkg = JSON.parse(readFileSync(packageJsonPath, 'utf8'))
+    if (typeof pkg.version === 'string' && pkg.version.trim()) return pkg.version.trim()
+  } catch {
+    // fall through
+  }
+  return ''
+}
+
 function miniappBuildEnvironment(options) {
   const local = isLocalApiBaseUrl(options.apiBaseUrl)
+  const appVersion =
+    process.env.TARO_APP_VERSION?.trim() ||
+    readPackageVersion(join(frontendDir, 'package.json')) ||
+    '0.0.0'
   return {
     ...process.env,
     TARO_APP_API_BASE_URL: options.apiBaseUrl,
     TARO_APP_ALLOW_LOCAL_API_BASE_URL: options.noAllowLocal || !local ? 'false' : 'true',
     TARO_APP_ENABLE_MOCK_LOGIN: options.noMockLogin || !local ? 'false' : 'true',
+    TARO_APP_VERSION: appVersion,
     ...(options.assetBaseUrl ? { TARO_APP_ASSET_BASE_URL: options.assetBaseUrl.replace(/\/+$/, '') } : {}),
   }
 }
@@ -689,6 +997,7 @@ function runMiniappBuildOptions(options) {
   console.log('微信小程序构建')
   console.log(`  API 地址：${env.TARO_APP_API_BASE_URL}`)
   console.log(`  资源地址：${env.TARO_APP_ASSET_BASE_URL || ''}`)
+  console.log(`  版本：${env.TARO_APP_VERSION}`)
   console.log(`  允许本地地址：${env.TARO_APP_ALLOW_LOCAL_API_BASE_URL}`)
   console.log(`  启用模拟登录：${env.TARO_APP_ENABLE_MOCK_LOGIN}`)
   if (options.typeCheck) runProcess(pnpm, ['--dir', 'frontend', 'typecheck'], { env })
@@ -885,6 +1194,8 @@ function readProjectAppId(projectPath) {
 }
 
 function defaultUploadVersion() {
+  const fromPackage = readPackageVersion(join(frontendDir, 'package.json'))
+  if (fromPackage) return fromPackage
   const now = new Date()
   const pad = (value) => String(value).padStart(2, '0')
   return `${now.getFullYear()}.${pad(now.getMonth() + 1)}.${pad(now.getDate())}.${pad(now.getHours())}${pad(now.getMinutes())}`
@@ -1226,6 +1537,13 @@ function buildDryRunPlan(command, args) {
       `${process.execPath} -r dotenv/config <nest-cli> start --watch (PORT=${options.port})`,
     ]
   }
+  if (command.group === 'yueya' && command.action === 'release') {
+    return buildYueyaReleasePlan(parseYueyaReleaseArgs(args))
+  }
+  if (command.group === 'yueya' && command.action === 'status') {
+    if (args.length > 0) throw new CliError('yueya status 不接受额外参数。', EXIT_USAGE)
+    return [`请求 ${YUEYA_PUBLIC_API_HEALTH}`, `请求 ${YUEYA_PUBLIC_ADMIN_URL}`]
+  }
   if (['backend', 'admin-web', 'stack'].includes(command.group)) {
     if (args.length > 0) throw new CliError(`${command.group} ${command.action} 不接受额外参数。`, EXIT_USAGE)
     const action = command.group === 'stack' ? command.action : command.group
@@ -1285,6 +1603,8 @@ async function executeCommand(command, args) {
   if (command.group === 'backend' && command.action === 'deploy') return runDeployAction('backend')
   if (command.group === 'admin-web') return runDeployAction('admin-web')
   if (command.group === 'stack') return runDeployAction(command.action === 'infra' ? 'infra' : 'all')
+  if (command.group === 'yueya' && command.action === 'release') return runYueyaRelease(args)
+  if (command.group === 'yueya' && command.action === 'status') return runYueyaStatus(args)
   if (command.group === 'miniapp' && command.action === 'build') return runMiniappBuildOptions(parseMiniappBuildArgs(args))
   if (command.group === 'miniapp' && command.action === 'local') return runMiniappLocal(args)
   if (command.group === 'miniapp' && command.action === 'check') return checkReleaseDist(parseMiniappCheckArgs(args).distPath)

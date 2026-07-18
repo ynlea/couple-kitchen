@@ -1,9 +1,22 @@
 import { Controller, Get } from '@nestjs/common'
-import { ApiOkResponse, ApiTags } from '@nestjs/swagger'
+import { ApiOkResponse, ApiProperty, ApiPropertyOptional, ApiTags } from '@nestjs/swagger'
+import { resolveAppVersionInfo } from './app-version'
 
-interface HealthResponse {
-  status: 'ok'
-  service: 'couple-meal-backend'
+class HealthResponseDto {
+  @ApiProperty({ example: 'ok' })
+  status!: 'ok'
+
+  @ApiProperty({ example: 'couple-meal-backend' })
+  service!: 'couple-meal-backend'
+
+  @ApiProperty({ example: '1.0.0' })
+  version!: string
+
+  @ApiPropertyOptional({ example: '4ee9ff3' })
+  gitSha?: string
+
+  @ApiPropertyOptional({ example: '2026-07-18T04:00:00.000Z' })
+  builtAt?: string
 }
 
 @ApiTags('health')
@@ -11,12 +24,17 @@ interface HealthResponse {
 export class HealthController {
   @Get()
   @ApiOkResponse({
-    description: 'Backend health status.'
+    description: 'Backend health status.',
+    type: HealthResponseDto
   })
-  getHealth (): HealthResponse {
+  getHealth (): HealthResponseDto {
+    const info = resolveAppVersionInfo()
     return {
       status: 'ok',
-      service: 'couple-meal-backend'
+      service: 'couple-meal-backend',
+      version: info.version,
+      ...(info.gitSha ? { gitSha: info.gitSha } : {}),
+      ...(info.builtAt ? { builtAt: info.builtAt } : {})
     }
   }
 }

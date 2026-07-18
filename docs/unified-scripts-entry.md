@@ -15,6 +15,8 @@ node scripts/ck.mjs backend deploy
 node scripts/ck.mjs admin-web deploy
 node scripts/ck.mjs stack infra
 node scripts/ck.mjs stack deploy
+node scripts/ck.mjs yueya release -- --scope backend --version 1.0.1
+node scripts/ck.mjs yueya status
 node scripts/ck.mjs miniapp build -- --type-check --lint
 node scripts/ck.mjs miniapp local --yes -- --build
 node scripts/ck.mjs miniapp check
@@ -48,6 +50,7 @@ explicitly:
 ```bash
 node scripts/ck.mjs backend deploy --yes
 node scripts/ck.mjs stack deploy --yes
+node scripts/ck.mjs yueya release --yes -- --scope stack --version 1.0.1
 node scripts/ck.mjs miniapp upload --yes -- --version 1.0.1 --desc "release"
 ```
 
@@ -72,3 +75,9 @@ non-standard path.
 `stack infra` ensures PostgreSQL, MinIO, and Redis are running with persistent
 volumes. `stack deploy` then backs up and migrates PostgreSQL, replaces the
 backend container, rebuilds admin-web, and verifies both health endpoints.
+That path is for local or Compose-on-host deploys.
+
+`yueya release` is the **production** path: it creates `backend/v*`, `admin/v*`,
+or `stack/v*` tags (or `workflow_dispatch`), which trigger GitHub Actions to
+build, push Aliyun ACR, and SSH-deploy yueya. Use `yueya status` for public
+HTTPS health. See `docs/yueya-ci-deploy.md`.
