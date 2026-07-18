@@ -5,7 +5,7 @@ const SUBSCRIPTION_TOPUP_CACHE_KEY = 'couple-meal-subscription-topup'
 const THEME_STORAGE_KEY = 'couple-meal-theme'
 const DEFAULT_THEME = 'sakura'
 // Keep in sync with frontend/src/themes/registry.ts registered packs.
-const REGISTERED_THEMES = ['sakura', 'warm-cream', 'suzukaze']
+const REGISTERED_THEMES = ['sakura', 'warm-cream', 'suzukaze', 'moon-tuantuan']
 // Physical filenames under /assets/theme/<theme>/icons/
 const TAB_ICON_FILES = {
   menu: 'menu.png',

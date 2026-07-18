@@ -139,3 +139,29 @@
   color: #4A8FA6;
   box-shadow: 3rpx 3rpx 0 rgba(109, 174, 197, 0.10);
 }
+
+/* Keep in sync with themes/moon-tuantuan/chrome.ts tab + tokens.scss */
+.tab-theme-moon-tuantuan {
+  color: #8A6B5A;
+}
+
+.tab-theme-moon-tuantuan .tab-bar {
+  background: rgba(255, 253, 249, 0.98);
+  border-top: 2rpx solid #F0DCD0;
+  box-shadow: 0 -6rpx 24rpx rgba(122, 75, 53, 0.06);
+}
+
+.tab-theme-moon-tuantuan .tab-bar__tape {
+  background: rgba(255, 193, 204, 0.28);
+}
+
+.tab-theme-moon-tuantuan .tab-item {
+  color: #8A6B5A;
+}
+
+.tab-theme-moon-tuantuan .tab-item--active {
+  border-color: rgba(255, 193, 204, 0.62);
+  background: rgba(255, 245, 247, 0.78);
+  color: #E8899C;
+  box-shadow: 3rpx 3rpx 0 rgba(245, 168, 184, 0.12);
+}

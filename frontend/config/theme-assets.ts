@@ -17,5 +17,11 @@ export const REMOTE_THEME_BOOTSTRAP_ASSETS = [
   { theme: 'suzukaze', fileName: 'discover.png' },
   { theme: 'suzukaze', fileName: 'profile.png' },
   { theme: 'suzukaze', fileName: 'suzukaze-cluster.png' },
-  { theme: 'suzukaze', fileName: 'check-done.png' }
+  { theme: 'suzukaze', fileName: 'check-done.png' },
+  { theme: 'moon-tuantuan', fileName: 'menu.png' },
+  { theme: 'moon-tuantuan', fileName: 'history-file.png' },
+  { theme: 'moon-tuantuan', fileName: 'discover.png' },
+  { theme: 'moon-tuantuan', fileName: 'profile.png' },
+  { theme: 'moon-tuantuan', fileName: 'mt-cluster.png' },
+  { theme: 'moon-tuantuan', fileName: 'check-done.png' }
 ] as const

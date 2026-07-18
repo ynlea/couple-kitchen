@@ -8,6 +8,7 @@
 @use '../themes/sakura/tokens.scss' as sakura;
 @use '../themes/warm-cream/tokens.scss' as warm-cream;
 @use '../themes/suzukaze/tokens.scss' as suzukaze;
+@use '../themes/moon-tuantuan/tokens.scss' as moon-tuantuan;
 
 .theme-sakura {
   @include sakura.theme-tokens;
@@ -21,9 +22,14 @@
   @include suzukaze.theme-tokens;
 }
 
+.theme-moon-tuantuan {
+  @include moon-tuantuan.theme-tokens;
+}
+
 .app-shell.theme-sakura,
 .app-shell.theme-warm-cream,
-.app-shell.theme-suzukaze {
+.app-shell.theme-suzukaze,
+.app-shell.theme-moon-tuantuan {
   min-height: 100vh;
   color: var(--text);
   background: var(--bg);
