@@ -1,0 +1,76 @@
+services:
+  admin-web:
+    image: couple-kitchen-admin-web:latest
+    depends_on:
+      - backend-api
+    restart: unless-stopped
+    ports:
+      - '127.0.0.1:8080:80'
+    networks:
+      - couple-meal
+
+  backend-api:
+    image: mneu-backend-backend-api:latest
+    depends_on:
+      - postgres
+      - minio
+      - redis
+    env_file:
+      - ./backend/.env
+    environment:
+      DATABASE_URL: postgresql://couple_meal:couple_meal_password@postgres:5432/couple_meal?schema=public
+      S3_ENDPOINT: http://minio:9000
+      REDIS_URL: redis://redis:6379
+    restart: unless-stopped
+    ports:
+      - '127.0.0.1:3000:3000'
+    networks:
+      - couple-meal
+
+  redis:
+    image: redis:7-alpine
+    restart: unless-stopped
+    ports:
+      - '127.0.0.1:6379:6379'
+    volumes:
+      - redis_data:/data
+    networks:
+      - couple-meal
+
+  postgres:
+    image: postgres:15-alpine
+    environment:
+      POSTGRES_DB: couple_meal
+      POSTGRES_USER: couple_meal
+      POSTGRES_PASSWORD: couple_meal_password
+    restart: unless-stopped
+    ports:
+      - '127.0.0.1:15432:5432'
+    volumes:
+      - postgres_data:/var/lib/postgresql/data
+    networks:
+      - couple-meal
+
+  minio:
+    image: quay.io/minio/minio:RELEASE.2025-01-20T14-49-07Z
+    command: server /data --console-address ':9001'
+    environment:
+      MINIO_ROOT_USER: minioadmin
+      MINIO_ROOT_PASSWORD: minioadmin
+    restart: unless-stopped
+    ports:
+      - '127.0.0.1:9000:9000'
+      - '127.0.0.1:9001:9001'
+    volumes:
+      - minio_data:/data
+    networks:
+      - couple-meal
+
+volumes:
+  postgres_data:
+  minio_data:
+  redis_data:
+
+networks:
+  couple-meal:
+    driver: bridge

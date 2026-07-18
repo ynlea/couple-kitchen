@@ -1,0 +1,168 @@
+# Tag-triggered build + deploy to yueya via Aliyun ACR (personal).
+#
+# Tags:
+#   backend/v1.2.3  -> build/push backend only, deploy backend
+#   admin/v1.2.3    -> build/push admin-web only, deploy admin
+#   stack/v1.2.3    -> both
+#
+# Required GitHub Secrets:
+#   ACR_USERNAME, ACR_PASSWORD
+#   YUEYA_SSH_HOST, YUEYA_SSH_PORT, YUEYA_SSH_USER, YUEYA_SSH_KEY
+#
+# Optional vars (repository Variables):
+#   ACR_REGISTRY   default: <your-acr-registry>
+#   ACR_NAMESPACE  default: couple-kitchen
+
+name: Deploy yueya
+
+on:
+  push:
+    tags:
+      - 'backend/v*'
+      - 'admin/v*'
+      - 'stack/v*'
+  workflow_dispatch:
+    inputs:
+      scope:
+        description: 'backend | admin | stack'
+        required: true
+        default: 'backend'
+        type: choice
+        options:
+          - backend
+          - admin
+          - stack
+      image_tag:
+        description: 'Image tag to build/push/deploy (e.g. manual-2026-07-18)'
+        required: true
+        type: string
+
+concurrency:
+  group: deploy-yueya-${{ github.ref }}
+  cancel-in-progress: false
+
+permissions:
+  contents: read
+
+jobs:
+  deploy:
+    runs-on: ubuntu-latest
+    timeout-minutes: 60
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+
+      - name: Resolve scope and image tag
+        id: meta
+        shell: bash
+        run: |
+          set -euo pipefail
+          if [[ "${{ github.event_name }}" == "workflow_dispatch" ]]; then
+            SCOPE="${{ inputs.scope }}"
+            RAW_TAG="${{ inputs.image_tag }}"
+          else
+            REF_NAME="${GITHUB_REF_NAME}"
+            case "${REF_NAME}" in
+              backend/*) SCOPE=backend ;;
+              admin/*) SCOPE=admin ;;
+              stack/*) SCOPE=stack ;;
+              *)
+                echo "unsupported tag: ${REF_NAME}" >&2
+                exit 1
+                ;;
+            esac
+            RAW_TAG="${REF_NAME}"
+          fi
+          IMAGE_TAG="${RAW_TAG//\//-}"
+          if [[ ! "${IMAGE_TAG}" =~ ^[A-Za-z0-9_][A-Za-z0-9_.-]{0,127}$ ]]; then
+            echo "invalid image tag after sanitize: ${IMAGE_TAG}" >&2
+            exit 1
+          fi
+          REGISTRY="${{ vars.ACR_REGISTRY }}"
+          NAMESPACE="${{ vars.ACR_NAMESPACE }}"
+          if [[ -z "${REGISTRY}" ]]; then
+            REGISTRY="<your-acr-registry>"
+          fi
+          if [[ -z "${NAMESPACE}" ]]; then
+            NAMESPACE="couple-kitchen"
+          fi
+          {
+            echo "scope=${SCOPE}"
+            echo "image_tag=${IMAGE_TAG}"
+            echo "registry=${REGISTRY}"
+            echo "namespace=${NAMESPACE}"
+            echo "backend_image=${REGISTRY}/${NAMESPACE}/backend-api:${IMAGE_TAG}"
+            echo "admin_image=${REGISTRY}/${NAMESPACE}/admin-web:${IMAGE_TAG}"
+          } >> "$GITHUB_OUTPUT"
+          echo "scope=${SCOPE} image_tag=${IMAGE_TAG}"
+          echo "registry=${REGISTRY}/${NAMESPACE}"
+
+      - name: Set up Docker Buildx
+        uses: docker/setup-buildx-action@v3
+
+      - name: Login to Aliyun ACR
+        uses: docker/login-action@v3
+        with:
+          registry: ${{ steps.meta.outputs.registry }}
+          username: ${{ secrets.ACR_USERNAME }}
+          password: ${{ secrets.ACR_PASSWORD }}
+
+      - name: Build and push backend
+        if: steps.meta.outputs.scope == 'backend' || steps.meta.outputs.scope == 'stack'
+        uses: docker/build-push-action@v6
+        with:
+          context: ./backend
+          file: ./backend/Dockerfile
+          push: true
+          tags: |
+            ${{ steps.meta.outputs.backend_image }}
+          cache-from: type=gha,scope=backend-api
+          cache-to: type=gha,mode=max,scope=backend-api
+
+      - name: Build and push admin-web
+        if: steps.meta.outputs.scope == 'admin' || steps.meta.outputs.scope == 'stack'
+        uses: docker/build-push-action@v6
+        with:
+          context: ./admin-web
+          file: ./admin-web/Dockerfile
+          push: true
+          build-args: |
+            VITE_API_BASE_URL=/api/v1
+          tags: |
+            ${{ steps.meta.outputs.admin_image }}
+          cache-from: type=gha,scope=admin-web
+          cache-to: type=gha,mode=max,scope=admin-web
+
+      - name: Copy deploy script to yueya
+        uses: appleboy/scp-action@v0.1.7
+        with:
+          host: ${{ secrets.YUEYA_SSH_HOST }}
+          port: ${{ secrets.YUEYA_SSH_PORT }}
+          username: ${{ secrets.YUEYA_SSH_USER }}
+          key: ${{ secrets.YUEYA_SSH_KEY }}
+          source: scripts/deploy/yueya-remote.sh
+          target: /tmp/couple-kitchen-deploy/
+          strip_components: 2
+          overwrite: true
+
+      - name: Deploy to yueya over SSH
+        uses: appleboy/ssh-action@v1.2.0
+        with:
+          host: ${{ secrets.YUEYA_SSH_HOST }}
+          port: ${{ secrets.YUEYA_SSH_PORT }}
+          username: ${{ secrets.YUEYA_SSH_USER }}
+          key: ${{ secrets.YUEYA_SSH_KEY }}
+          command_timeout: 30m
+          script_stop: true
+          envs: ACR_REGISTRY,ACR_NAMESPACE,ACR_USERNAME,ACR_PASSWORD,IMAGE_TAG,DEPLOY_SCOPE
+          script: |
+            set -euo pipefail
+            chmod +x /tmp/couple-kitchen-deploy/yueya-remote.sh
+            /tmp/couple-kitchen-deploy/yueya-remote.sh
+        env:
+          ACR_REGISTRY: ${{ steps.meta.outputs.registry }}
+          ACR_NAMESPACE: ${{ steps.meta.outputs.namespace }}
+          ACR_USERNAME: ${{ secrets.ACR_USERNAME }}
+          ACR_PASSWORD: ${{ secrets.ACR_PASSWORD }}
+          IMAGE_TAG: ${{ steps.meta.outputs.image_tag }}
+          DEPLOY_SCOPE: ${{ steps.meta.outputs.scope }}

@@ -158,9 +158,27 @@ Example routing shape:
 
 ```text
 https://api.<your-domain>/api/v1/* -> http://127.0.0.1:3000/api/v1/*
+https://admin.<your-domain>/*      -> http://127.0.0.1:8080/*
+https://assets.<your-domain>/*     -> http://127.0.0.1:9000/*   # public bucket path
 ```
 
 The public mini-program backend URL must include `/api/v1`.
+
+### 5.1 Current production host (yueya, 2026-07-18)
+
+| Role | Host | Upstream |
+|------|------|----------|
+| API | `https://api.your-domain.example` | `127.0.0.1:3000` |
+| Admin | `https://admin.your-domain.example` | `127.0.0.1:8080` |
+| Assets | `https://assets.your-domain.example` | `127.0.0.1:9000`（MinIO；`couple-meal` 公开读） |
+
+- Server: Ubuntu 22.04, public IP `<your-server-ip>`, SSH `<your-ssh-port>`.
+- Compose file on host: `docker-compose.yueya.yml` (project `mneu-backend`); app ports bind `127.0.0.1` only.
+- Repo sample: `docker-compose.yueya.yml` (ports only; secrets stay in server `backend/.env`).
+- TLS: host Nginx + Certbot Let’s Encrypt; `certbot.timer` renews; cloud security group must allow **80/443**.
+- `PUBLIC_ASSETS_BASE_URL=https://assets.your-domain.example/couple-meal`
+- `CORS_ORIGINS=https://admin.your-domain.example`
+- Health: `curl -fsS https://api.your-domain.example/api/v1/health`
 
 ## 6. WeChat Platform Settings
 
