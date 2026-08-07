@@ -13,7 +13,7 @@
                 <text class="hc-calendar__month">{{ monthTitle }}</text>
                 <line-icon name="calendar-date" size="24rpx" />
               </view>
-              <text class="hc-calendar__sub">{{ selectedDateLabel }}</text>
+              <text class="hc-calendar__sub">{{ selectedDateContext }}</text>
             </view>
           </picker>
           <button class="hc-icon-btn" aria-label="下个月" @tap="changeMonth(1)">
@@ -69,7 +69,14 @@
                   @tap="selectDay(day)"
                 >
                   <text class="hc-day__num">{{ dayNumber(day.date) }}</text>
-                  <health-cycle-icon v-if="day.isToday" class="hc-day__today" name="hc-today" size="28rpx" />
+                  <view class="hc-day__markers">
+                    <text v-if="day.isToday" class="hc-day__today">今</text>
+                    <text v-if="isPeriodStart(day) && isPeriodEnd(day)" class="hc-day__period-marker">始末</text>
+                    <template v-else>
+                      <text v-if="isPeriodStart(day)" class="hc-day__period-marker">始</text>
+                      <text v-if="isPeriodEnd(day)" class="hc-day__period-marker">末</text>
+                    </template>
+                  </view>
                   <health-cycle-icon v-if="day.hasDailyLog" class="hc-day__log" name="hc-logged" size="20rpx" />
                 </button>
               </view>
@@ -95,7 +102,8 @@
         <view class="washi-strip" />
         <view class="hc-selected__head">
           <view>
-            <text class="hc-selected__date">{{ selectedDateLabel }}</text>
+            <text class="hc-selected__date">{{ selectedDateContext }}</text>
+            <text v-if="selectedPeriodBoundaryLabel" class="hc-selected__period-start">{{ selectedPeriodBoundaryLabel }}</text>
             <text class="hc-selected__phase">{{ selectedPhaseLabel }}</text>
           </view>
           <health-cycle-icon :name="selectedDay?.hasDailyLog ? 'hc-logged' : 'hc-unlogged'" size="58rpx" />
@@ -469,7 +477,7 @@ const activeSheetTitle = computed(() => ({
   more: '更多记录'
 })[activeSheet.value])
 const activeSheetDescription = computed(() => {
-  if (activeSheet.value === 'record' || activeSheet.value === 'more') return selectedDateLabel.value
+  if (activeSheet.value === 'record' || activeSheet.value === 'more') return selectedDateContext.value
   if (activeSheet.value === 'settings') return '调整周期参数和提醒偏好'
   if (activeSheet.value === 'trends') return '查看近期周期与记录概况'
   return ''
@@ -488,7 +496,15 @@ const monthTitle = computed(() => {
 const currentCalendar = computed(() => healthStore.getCachedCalendar(getCalendarQuery(calendarMonth.value)))
 const selectedDay = computed(() => currentCalendar.value?.days.find(day => day.date === selectedDate.value) ?? null)
 const selectedPrimaryAction = computed(() => selectedDay.value?.primaryAction ?? null)
-const selectedDateLabel = computed(() => formatHealthDate(selectedDate.value))
+const businessToday = computed(() => currentCalendar.value?.today || healthStore.today || todayValue)
+const selectedDateContext = computed(() => formatHealthDateContext(selectedDate.value, businessToday.value))
+const selectedPeriodBoundaryLabel = computed(() => {
+  if (!selectedDay.value) return ''
+  const labels: string[] = []
+  if (isPeriodStart(selectedDay.value)) labels.push('经期第一天')
+  if (isPeriodEnd(selectedDay.value)) labels.push('经期最后一天')
+  return labels.join(' · ')
+})
 const selectedPhaseLabel = computed(() => selectedDay.value?.cyclePhase?.label ?? phaseLabel(selectedDay.value?.phase))
 const primaryActionLabel = computed(() => {
   if (!selectedPrimaryAction.value) return '选择日期'
@@ -947,9 +963,27 @@ function dayClass (day: HealthCycleCalendarDay) {
       'hc-day--muted': !day.inCurrentMonth,
       'hc-day--selected': day.date === selectedDate.value,
       'hc-day--today': day.isToday,
+      'hc-day--period-start': isPeriodStart(day),
+      'hc-day--period-end': isPeriodEnd(day),
       'hc-day--logged': day.hasDailyLog
     }
   ]
+}
+
+function isActualPeriodDay (day: HealthCycleCalendarDay) {
+  return day.phase === 'period' &&
+    Boolean(day.periodId) &&
+    day.cyclePhase?.key === 'menstrual'
+}
+
+function isPeriodStart (day: HealthCycleCalendarDay) {
+  return isActualPeriodDay(day) && day.cyclePhase?.startDate === day.date
+}
+
+function isPeriodEnd (day: HealthCycleCalendarDay) {
+  return isActualPeriodDay(day) &&
+    day.cyclePhase?.endDate !== null &&
+    day.cyclePhase?.endDate === day.date
 }
 
 function dayNumber (value: string) {
@@ -1095,6 +1129,19 @@ function toDateOnly (date: Date) {
 
 function getErrorMessage (error: unknown) {
   return error instanceof Error ? error.message : '操作失败'
+}
+
+function formatHealthDateContext (value: string, today: string) {
+  const dateLabel = formatHealthDate(value)
+  const offset = dateOnlyEpochDay(value) - dateOnlyEpochDay(today)
+  if (offset === 0) return `今天 · ${dateLabel}`
+  if (offset < 0) return `${dateLabel} · ${Math.abs(offset)}天前`
+  return `${dateLabel} · ${offset}天后`
+}
+
+function dateOnlyEpochDay (value: string) {
+  const [year, month, day] = value.split('-').map(Number)
+  return Math.floor(Date.UTC(year, month - 1, day) / 86_400_000)
 }
 </script>
 
@@ -1312,19 +1359,98 @@ function getErrorMessage (error: unknown) {
   box-shadow: 0 0 0 4rpx var(--hc-selected-glow);
 }
 
+.hc-day--today {
+  border-color: var(--primary-strong);
+  box-shadow:
+    inset 0 0 0 2rpx var(--primary-strong),
+    0 0 0 4rpx var(--hc-selected-glow);
+}
+
+.hc-day--today.hc-day--selected {
+  box-shadow:
+    inset 0 0 0 2rpx var(--primary-strong),
+    0 0 0 4rpx var(--hc-selected-glow),
+    0 0 0 8rpx var(--hc-selected-glow);
+}
+
+.hc-day--period-start,
+.hc-day--period-end {
+  box-shadow:
+    inset 0 0 0 2rpx var(--primary),
+    0 0 0 4rpx var(--primary-bg);
+}
+
+.hc-day--period-start.hc-day--selected,
+.hc-day--period-end.hc-day--selected {
+  box-shadow:
+    inset 0 0 0 2rpx var(--primary),
+    0 0 0 4rpx var(--primary-bg),
+    0 0 0 8rpx var(--hc-selected-glow);
+}
+
+.hc-day--today.hc-day--period-start,
+.hc-day--today.hc-day--period-end {
+  box-shadow:
+    inset 0 0 0 2rpx var(--primary-strong),
+    0 0 0 4rpx var(--hc-selected-glow);
+}
+
+.hc-day--today.hc-day--period-start.hc-day--selected,
+.hc-day--today.hc-day--period-end.hc-day--selected {
+  box-shadow:
+    inset 0 0 0 2rpx var(--primary-strong),
+    0 0 0 4rpx var(--hc-selected-glow),
+    0 0 0 8rpx var(--hc-selected-glow);
+}
+
+.hc-day__markers {
+  position: absolute;
+  top: 4rpx;
+  right: 4rpx;
+  display: flex;
+  flex-direction: column;
+  align-items: flex-end;
+  gap: 4rpx;
+  pointer-events: none;
+}
+
+.hc-day__today {
+  display: flex;
+  min-width: 30rpx;
+  height: 30rpx;
+  align-items: center;
+  justify-content: center;
+  padding: 0 6rpx;
+  border-radius: 999rpx;
+  background: var(--primary-strong);
+  color: var(--surface);
+  font-size: 18rpx;
+  font-weight: 800;
+  line-height: 30rpx;
+  pointer-events: none;
+}
+
+.hc-day__period-marker {
+  display: flex;
+  min-width: 30rpx;
+  height: 30rpx;
+  align-items: center;
+  justify-content: center;
+  padding: 0 6rpx;
+  border: 2rpx solid var(--primary-light);
+  border-radius: 999rpx;
+  background: var(--primary-bg);
+  color: var(--primary);
+  font-size: 18rpx;
+  font-weight: 800;
+  line-height: 30rpx;
+  pointer-events: none;
+}
+
 .hc-day__num {
   color: inherit;
   font-size: 25rpx;
   font-weight: 800;
-}
-
-.hc-day__today {
-  position: absolute;
-  top: 4rpx;
-  right: 4rpx;
-  color: var(--primary);
-  line-height: 1;
-  pointer-events: none;
 }
 
 .hc-day__log {

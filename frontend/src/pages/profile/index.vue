@@ -74,18 +74,7 @@
           </view>
           <line-icon class="nav-card__arrow" name="arrow-right" size="38rpx" />
         </button>
-        <button class="nav-card journal-card" @tap="goToAnnouncements">
-          <view class="washi-strip" />
-          <view class="nav-card__icon">
-            <line-icon name="note" size="84rpx" />
-          </view>
-          <view class="nav-card__body">
-            <text class="nav-card__title">更新公告</text>
-            <text class="nav-card__desc">查看版本更新内容</text>
-          </view>
-          <line-icon class="nav-card__arrow" name="arrow-right" size="38rpx" />
-        </button>
-        <button class="nav-card journal-card" @tap="openMenuManagement">
+        <button class="nav-card journal-card" hover-class="none" @tap.stop="openMenuManagement">
           <view class="washi-strip" />
           <view class="nav-card__icon">
             <line-icon name="menu" size="84rpx" />
@@ -104,6 +93,17 @@
           <view class="nav-card__body">
             <text class="nav-card__title">进入厨房管理端</text>
             <text class="nav-card__desc">Web 管理后台</text>
+          </view>
+          <line-icon class="nav-card__arrow" name="arrow-right" size="38rpx" />
+        </button>
+        <button class="nav-card journal-card" @tap="goToAnnouncements">
+          <view class="washi-strip" />
+          <view class="nav-card__icon">
+            <line-icon name="note" size="84rpx" />
+          </view>
+          <view class="nav-card__body">
+            <text class="nav-card__title">更新公告</text>
+            <text class="nav-card__desc">查看版本更新内容</text>
           </view>
           <line-icon class="nav-card__arrow" name="arrow-right" size="38rpx" />
         </button>
@@ -496,31 +496,18 @@ function goToAnnouncements () {
 }
 
 async function openMenuManagement () {
-  const result = await Taro.showModal({
-    title: '打开菜单管理',
-    content: '菜单管理不在小程序内完成。你可以用已绑定邮箱登录网页后台，也可以在网页左上角扫码登录。',
-    confirmText: '打开网页',
-    cancelText: '留在小程序',
-    confirmColor: themeStore.chrome.confirm
-  })
-  if (!result.confirm) return
-
-  type ExternalUrlRuntime = {
-    openUrl?: (options: { url: string }) => Promise<unknown> | unknown
-  }
-  const runtime = Taro as unknown as ExternalUrlRuntime
-  if (typeof runtime.openUrl === 'function') {
-    try {
-      await runtime.openUrl({ url: MENU_ADMIN_WEB_URL })
-      return
-    } catch {
-      // Fall back to copying the URL when the host does not expose browser launch.
-    }
-  }
-
   try {
+    const result = await Taro.showModal({
+      title: '打开菜单管理',
+      content: '菜单管理不在小程序内完成。你可以用已绑定邮箱登录网页后台，也可以在网页左上角扫码登录。',
+      confirmText: '复制链接',
+      cancelText: '留在小程序',
+      confirmColor: themeStore.chrome.confirm
+    })
+    if (!result.confirm) return
+
     await Taro.setClipboardData({ data: MENU_ADMIN_WEB_URL })
-    Taro.showModal({
+    await Taro.showModal({
       title: '链接已复制',
       content: '请打开手机浏览器，粘贴链接进入菜单管理网页。',
       confirmText: '知道了',
