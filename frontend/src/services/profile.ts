@@ -97,3 +97,20 @@ export function leaveCurrentHousehold (token: string) {
     token
   })
 }
+
+export function dissolveCurrentHousehold (token: string) {
+  return apiRequest<{ dissolved: true }>({
+    path: '/households/current',
+    method: 'DELETE',
+    token
+  })
+}
+
+export function transferHouseholdOwnership (token: string, targetUserId: string) {
+  return apiRequest<HouseholdSummary>({
+    path: '/households/current/ownership/transfer',
+    method: 'POST',
+    token,
+    data: { targetUserId }
+  })
+}

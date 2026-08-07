@@ -10,6 +10,7 @@ import {
   HouseholdSpaceSummaryResponseDto
 } from './dto/household-space-response.dto'
 import { JoinHouseholdDto } from './dto/join-household.dto'
+import { TransferHouseholdOwnershipDto } from './dto/transfer-household-ownership.dto'
 import { HouseholdsService } from './households.service'
 
 @ApiTags('households')
@@ -66,6 +67,24 @@ export class HouseholdsController {
   @ApiOkResponse({ description: 'Leave the current household. Household owners must transfer ownership or dissolve the household first.' })
   leaveCurrentHousehold (@CurrentUser() user: AuthenticatedUser): Promise<{ left: true }> {
     return this.householdsService.leaveHousehold(user.id)
+  }
+
+  @Delete('current')
+  @ApiOkResponse({ description: 'Dissolve the current household when it has only one owner.' })
+  dissolveCurrentHousehold (@CurrentUser() user: AuthenticatedUser): Promise<{ dissolved: true }> {
+    return this.householdsService.dissolveHousehold(user.id)
+  }
+
+  @Post('current/ownership/transfer')
+  @ApiOkResponse({
+    description: 'Transfer current household ownership to another member.',
+    type: HouseholdSummaryDto
+  })
+  transferCurrentHouseholdOwnership (
+    @CurrentUser() user: AuthenticatedUser,
+    @Body() dto: TransferHouseholdOwnershipDto
+  ): Promise<HouseholdSummaryDto> {
+    return this.householdsService.transferOwnership(user.id, dto)
   }
 
   @Post('join')

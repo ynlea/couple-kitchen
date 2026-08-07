@@ -110,8 +110,32 @@
         </view>
 
         <view class="hm-exit-section">
-          <view><text class="hm-exit-section__title">退出当前小家</text><text class="hm-exit-section__desc">{{ isOwner ? '户主需要先转让户主或解散小家' : '退出后将无法继续查看这里的共同记录' }}</text></view>
-          <button class="hm-exit-section__button" :disabled="isOwner || householdSpaceStore.isLeavingHousehold" @tap="confirmLeaveHousehold">
+          <view>
+            <text class="hm-exit-section__title">{{ isOwner && isSingleMember ? '解散当前小家' : '退出当前小家' }}</text>
+            <text class="hm-exit-section__desc">{{ exitDescription }}</text>
+          </view>
+          <button
+            v-if="isOwner && isSingleMember"
+            class="hm-exit-section__button hm-exit-section__button--danger"
+            :disabled="householdSpaceStore.isDissolvingHousehold"
+            @tap="confirmDissolveHousehold"
+          >
+            {{ householdSpaceStore.isDissolvingHousehold ? '解散中...' : '解散小家' }}
+          </button>
+          <button
+            v-else-if="isOwner"
+            class="hm-exit-section__button"
+            :disabled="householdSpaceStore.isTransferringOwnership"
+            @tap="chooseTransferTarget"
+          >
+            {{ householdSpaceStore.isTransferringOwnership ? '转让中...' : '转让户主' }}
+          </button>
+          <button
+            v-else
+            class="hm-exit-section__button"
+            :disabled="householdSpaceStore.isLeavingHousehold"
+            @tap="confirmLeaveHousehold"
+          >
             {{ householdSpaceStore.isLeavingHousehold ? '退出中...' : '退出小家' }}
           </button>
         </view>
@@ -138,6 +162,12 @@ const isLoading = ref(false)
 
 const space = computed(() => householdSpaceStore.space)
 const isOwner = computed(() => space.value?.household.role === 'owner')
+const isSingleMember = computed(() => (space.value?.members.length ?? 0) === 1)
+const exitDescription = computed(() => {
+  if (!isOwner.value) return '退出后将无法继续查看这里的共同记录'
+  if (isSingleMember.value) return '解散后会清理这个家庭的订单、菜单、日记和健康周期，且无法恢复'
+  return '家庭还有其他成员，请先选择一位成员转让户主'
+})
 const roleLabel = computed(() => getRoleLabel(space.value?.household.role ?? 'member'))
 
 function getRoleLabel (role: string) {
@@ -202,6 +232,59 @@ async function confirmLeaveHousehold () {
     setTimeout(() => { Taro.reLaunch({ url: HOUSEHOLD_ROUTE }) }, 500)
   } catch (error) {
     Taro.showToast({ title: error instanceof Error ? error.message : '退出失败，请重试', icon: 'none' })
+  }
+}
+
+async function confirmDissolveHousehold () {
+  if (!isOwner.value || !isSingleMember.value || householdSpaceStore.isDissolvingHousehold) return
+  const result = await Taro.showModal({
+    title: '确定解散小家？',
+    content: '解散后会清理这个家庭的订单、菜单、日记和健康周期等共享数据，无法恢复。确定继续吗？',
+    confirmText: '解散小家',
+    cancelText: '再想想',
+    confirmColor: themeStore.chrome.danger
+  })
+  if (!result.confirm) return
+  try {
+    await householdSpaceStore.dissolveHousehold()
+    Taro.showToast({ title: '小家已解散', icon: 'success' })
+    setTimeout(() => { Taro.reLaunch({ url: HOUSEHOLD_ROUTE }) }, 500)
+  } catch (error) {
+    Taro.showToast({ title: error instanceof Error ? error.message : '解散失败，请重试', icon: 'none' })
+  }
+}
+
+async function chooseTransferTarget () {
+  if (!isOwner.value || isSingleMember.value || householdSpaceStore.isTransferringOwnership) return
+  const members = (space.value?.members ?? []).filter(member => member.userId !== space.value?.user.id)
+  if (members.length === 0) {
+    Taro.showToast({ title: '暂时没有可转让的成员', icon: 'none' })
+    return
+  }
+  let selection: { tapIndex: number }
+  try {
+    selection = await Taro.showActionSheet({
+      itemList: members.map(member => member.nickname || '微信用户')
+    })
+  } catch {
+    return
+  }
+  const target = members[selection.tapIndex]
+  if (!target) return
+  const result = await Taro.showModal({
+    title: '转让户主？',
+    content: `确认将户主转给“${target.nickname || '微信用户'}”吗？转让后你会变成普通成员，之后仍可单独退出小家。`,
+    confirmText: '确认转让',
+    cancelText: '取消',
+    confirmColor: themeStore.chrome.confirm
+  })
+  if (!result.confirm) return
+  try {
+    await householdSpaceStore.transferOwnership(target.userId)
+    Taro.showToast({ title: '户主已转让', icon: 'success' })
+  } catch (error) {
+    Taro.showToast({ title: error instanceof Error ? error.message : '转让失败，请刷新后重试', icon: 'none' })
+    await loadData()
   }
 }
 

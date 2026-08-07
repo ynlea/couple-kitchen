@@ -13,6 +13,7 @@ import {
   HouseholdSpaceSummaryResponseDto
 } from './dto/household-space-response.dto'
 import { JoinHouseholdDto } from './dto/join-household.dto'
+import { TransferHouseholdOwnershipDto } from './dto/transfer-household-ownership.dto'
 
 const INVITE_CODE_ALPHABET = 'ABCDEFGHJKLMNPQRSTUVWXYZ23456789'
 const INVITE_CODE_LENGTH = 6
@@ -209,6 +210,114 @@ export class HouseholdsService {
     })
     if (result.count !== 1) throw new ConflictException('Household membership changed. Reload and retry.')
     return { left: true }
+  }
+
+  async dissolveHousehold (userId: string): Promise<{ dissolved: true }> {
+    const result = await this.prisma.$transaction(async tx => {
+      const membership = await tx.householdMember.findFirst({
+        where: { userId },
+        select: { id: true, householdId: true, role: true }
+      })
+
+      if (!membership) {
+        throw new NotFoundException('User does not belong to a household.')
+      }
+      if (membership.role !== HouseholdRole.owner) {
+        throw new ForbiddenException('Only the household owner can dissolve the household.')
+      }
+
+      const memberCount = await tx.householdMember.count({
+        where: { householdId: membership.householdId }
+      })
+      if (memberCount !== 1) {
+        throw new ConflictException('只有一个成员时才能解散小家，请先转让户主。')
+      }
+
+      // The relation is restrictive from uploaded objects to journal images.
+      // Remove those join rows before the household cascade runs.
+      await tx.journalEventSupplementImage.deleteMany({
+        where: { uploadedObject: { householdId: membership.householdId } }
+      })
+      await tx.household.delete({
+        where: { id: membership.householdId }
+      })
+      return { dissolved: true as const }
+    }, {
+      isolationLevel: Prisma.TransactionIsolationLevel.Serializable
+    })
+
+    return result
+  }
+
+  async transferOwnership (
+    userId: string,
+    dto: TransferHouseholdOwnershipDto
+  ): Promise<HouseholdSummaryDto> {
+    const targetUserId = dto.targetUserId.trim()
+    const household = await this.prisma.$transaction(async tx => {
+      const currentMembership = await tx.householdMember.findFirst({
+        where: { userId },
+        select: { id: true, householdId: true, role: true }
+      })
+      if (!currentMembership) {
+        throw new NotFoundException('User does not belong to a household.')
+      }
+      if (currentMembership.role !== HouseholdRole.owner) {
+        throw new ForbiddenException('Only the household owner can transfer ownership.')
+      }
+      if (targetUserId === userId) {
+        throw new ConflictException('不能把户主转让给自己。')
+      }
+
+      const targetMembership = await tx.householdMember.findFirst({
+        where: {
+          householdId: currentMembership.householdId,
+          userId: targetUserId,
+          role: HouseholdRole.member
+        },
+        select: { id: true }
+      })
+      if (!targetMembership) {
+        throw new NotFoundException('转让目标不是当前家庭成员。')
+      }
+
+      const ownerUpdate = await tx.householdMember.updateMany({
+        where: {
+          id: currentMembership.id,
+          householdId: currentMembership.householdId,
+          role: HouseholdRole.owner
+        },
+        data: { role: HouseholdRole.member }
+      })
+      if (ownerUpdate.count !== 1) {
+        throw new ConflictException('家庭成员状态已变化，请刷新后重试。')
+      }
+
+      const targetUpdate = await tx.householdMember.updateMany({
+        where: {
+          id: targetMembership.id,
+          householdId: currentMembership.householdId,
+          role: HouseholdRole.member
+        },
+        data: { role: HouseholdRole.owner }
+      })
+      if (targetUpdate.count !== 1) {
+        throw new ConflictException('家庭成员状态已变化，请刷新后重试。')
+      }
+
+      return tx.household.findUniqueOrThrow({
+        where: { id: currentMembership.householdId }
+      })
+    }, {
+      isolationLevel: Prisma.TransactionIsolationLevel.Serializable
+    })
+
+    return {
+      id: household.id,
+      name: household.name,
+      role: HouseholdRole.member,
+      inviteCode: household.inviteCode
+    }
   }
 
   async refreshInviteCode (userId: string): Promise<HouseholdSummaryDto> {

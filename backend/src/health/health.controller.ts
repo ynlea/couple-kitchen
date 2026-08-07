@@ -9,7 +9,7 @@ class HealthResponseDto {
   @ApiProperty({ example: 'couple-meal-backend' })
   service!: 'couple-meal-backend'
 
-  @ApiProperty({ example: '1.0.0' })
+  @ApiProperty({ example: '1.0.1' })
   version!: string
 
   @ApiPropertyOptional({ example: '4ee9ff3' })

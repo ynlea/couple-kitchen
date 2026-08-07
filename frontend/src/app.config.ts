@@ -37,7 +37,8 @@
         'theme/index',
         'reminders/index',
         'bind-email/index',
-        'web-login-confirm/index'
+        'web-login-confirm/index',
+        'announcements/index'
       ]
     },
     {

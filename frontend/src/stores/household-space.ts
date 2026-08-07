@@ -3,8 +3,10 @@ import { computed, ref } from 'vue'
 import {
   getHouseholdActivity,
   getHouseholdSpace,
+  dissolveCurrentHousehold,
   leaveCurrentHousehold,
-  refreshHouseholdInviteCode
+  refreshHouseholdInviteCode,
+  transferHouseholdOwnership
 } from '../services/profile'
 import type {
   HouseholdActivity,
@@ -31,6 +33,8 @@ export const useHouseholdSpaceStore = defineStore('householdSpace', () => {
   const isActivityLoading = computed(() => activityResource.isLoading.value || activityResource.isRefreshing.value)
   const isRefreshingInviteCode = ref(false)
   const isLeavingHousehold = ref(false)
+  const isDissolvingHousehold = ref(false)
+  const isTransferringOwnership = ref(false)
   const spaceError = ref<string | null>(null)
   const activityError = ref<string | null>(null)
 
@@ -115,6 +119,63 @@ export const useHouseholdSpaceStore = defineStore('householdSpace', () => {
     }
   }
 
+  async function dissolveHousehold () {
+    isDissolvingHousehold.value = true
+    spaceError.value = null
+    try {
+      const token = await requireAccessToken()
+      const response = await dissolveCurrentHousehold(token)
+      const authStore = useAuthStore()
+      authStore.setCurrentHousehold(null)
+      space.value = null
+      activity.value = null
+      return response
+    } catch (error) {
+      spaceError.value = getErrorMessage(error)
+      throw error
+    } finally {
+      isDissolvingHousehold.value = false
+    }
+  }
+
+  async function transferOwnership (targetUserId: string) {
+    isTransferringOwnership.value = true
+    spaceError.value = null
+    try {
+      const token = await requireAccessToken()
+      const household = await transferHouseholdOwnership(token, targetUserId)
+      const authStore = useAuthStore()
+      authStore.setCurrentHousehold(household)
+      if (space.value) {
+        space.value = {
+          ...space.value,
+          household: {
+            ...space.value.household,
+            role: household.role,
+            name: household.name,
+            inviteCode: household.inviteCode
+          },
+          members: space.value.members.map(member => {
+            if (member.userId === authStore.user?.id) {
+              return { ...member, role: 'member' as const }
+            }
+            if (member.userId === targetUserId) {
+              return { ...member, role: 'owner' as const }
+            }
+            return member
+          })
+        }
+        spaceResource.set(space.value)
+      }
+      return household
+    } catch (error) {
+      spaceError.value = getErrorMessage(error)
+      throw error
+    } finally {
+      isTransferringOwnership.value = false
+    }
+  }
+
   registerSessionResource(() => {
     spaceResource.clear()
     activityResource.clear()
@@ -149,12 +210,16 @@ export const useHouseholdSpaceStore = defineStore('householdSpace', () => {
     isActivityLoading,
     isRefreshingInviteCode,
     isLeavingHousehold,
+    isDissolvingHousehold,
+    isTransferringOwnership,
     spaceError,
     activityError,
     hasRecentActivity,
     loadSpace,
     loadActivity,
     refreshInviteCode,
-    leaveHousehold
+    leaveHousehold,
+    dissolveHousehold,
+    transferOwnership
   }
 })

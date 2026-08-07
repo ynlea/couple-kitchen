@@ -26,6 +26,7 @@ const repoRoot = resolve(scriptDir, '..')
 const backendDir = join(repoRoot, 'backend')
 const frontendDir = join(repoRoot, 'frontend')
 const runtimeDir = join(repoRoot, '.runtime')
+const releaseAnnouncementManifestPath = join(repoRoot, 'docs', 'release-announcement.json')
 
 const EXIT_USAGE = 2
 const EXIT_CONFIRMATION_REQUIRED = 3
@@ -1042,6 +1043,22 @@ function checkReleaseDist(distPath) {
   }
   if (apiHits.length > 0) throw new CliError(`小程序产物包含本地或占位 API 地址：\n${apiHits.slice(0, 20).join('\n')}`)
   if (mockHits.length > 0) throw new CliError(`小程序产物包含模拟登录内容：\n${mockHits.slice(0, 20).join('\n')}`)
+
+  if (resolve(distPath) === resolve(frontendDir, 'dist')) {
+    const buildVersion = readPackageVersion(join(frontendDir, 'package.json'))
+    if (!existsSync(releaseAnnouncementManifestPath)) {
+      throw new CliError(`缺少版本公告清单：${relative(repoRoot, releaseAnnouncementManifestPath)}`)
+    }
+    const manifest = readJson(releaseAnnouncementManifestPath)
+    if (manifest.version !== buildVersion) {
+      throw new CliError(`版本公告清单版本 ${manifest.version || '未填写'} 与小程序构建版本 ${buildVersion || '未读取'} 不一致。`)
+    }
+    if (typeof manifest.title !== 'string' || !manifest.title.trim() ||
+        typeof manifest.content !== 'string' || !manifest.content.trim()) {
+      throw new CliError('版本公告清单必须包含非空 title 和 content。')
+    }
+    console.log(`[ok] 版本公告清单与小程序构建版本一致：v${buildVersion}。`)
+  }
 
   if (appConfig.tabBar?.custom === true) {
     const required = ['index.json', 'index.js', 'index.wxml', 'index.wxss']

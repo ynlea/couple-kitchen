@@ -2,6 +2,7 @@ import Taro from '@tarojs/taro'
 import { HOUSEHOLD_ROUTE, LOGIN_ROUTE, MENU_ROUTE } from '../constants/navigation'
 import { ApiError } from '../services/http'
 import { useAuthStore } from '../stores/auth'
+import { useAnnouncementsStore } from '../stores/announcements'
 import { replaceAppRoute } from './navigation'
 
 export async function ensureMainPageAccess () {
@@ -18,6 +19,7 @@ export async function ensureMainPageAccess () {
     return false
   }
 
+  void useAnnouncementsStore().checkForCurrentAnnouncement()
   return true
 }
 

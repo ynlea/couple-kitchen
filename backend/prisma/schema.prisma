@@ -155,6 +155,12 @@ enum EmailVerificationPurpose {
   reset_password
 }
 
+enum ReleaseAnnouncementStatus {
+  draft
+  published
+  withdrawn
+}
+
 model User {
   id                          String                    @id @default(cuid())
   wechatOpenid                String                    @unique @map("wechat_openid")
@@ -189,6 +195,10 @@ model User {
   emailVerificationCodes      EmailVerificationCode[]
   platformAdminAuditsAsActor  PlatformAdminAuditLog[]   @relation("PlatformAdminAuditActor")
   platformAdminAuditsAsTarget PlatformAdminAuditLog[]   @relation("PlatformAdminAuditTarget")
+  createdReleaseAnnouncements ReleaseAnnouncement[]     @relation("ReleaseAnnouncementCreatedBy")
+  updatedReleaseAnnouncements ReleaseAnnouncement[]     @relation("ReleaseAnnouncementUpdatedBy")
+  publishedReleaseAnnouncements ReleaseAnnouncement[]    @relation("ReleaseAnnouncementPublishedBy")
+  releaseAnnouncementReads    ReleaseAnnouncementRead[]
   createdAt                   DateTime                  @default(now()) @map("created_at")
   updatedAt                   DateTime                  @updatedAt @map("updated_at")
 
@@ -212,6 +222,41 @@ model PlatformAdminAuditLog {
   @@index([targetUserId, createdAt])
   @@index([action, createdAt])
   @@map("platform_admin_audit_logs")
+}
+
+model ReleaseAnnouncement {
+  id                  String                    @id @default(cuid())
+  version             String
+  title               String
+  content             String
+  status              ReleaseAnnouncementStatus @default(draft)
+  publishedAt         DateTime?                 @map("published_at")
+  createdByUserId     String                    @map("created_by_user_id")
+  updatedByUserId     String                    @map("updated_by_user_id")
+  publishedByUserId   String?                   @map("published_by_user_id")
+  createdBy           User                      @relation("ReleaseAnnouncementCreatedBy", fields: [createdByUserId], references: [id], onDelete: Restrict)
+  updatedBy           User                      @relation("ReleaseAnnouncementUpdatedBy", fields: [updatedByUserId], references: [id], onDelete: Restrict)
+  publishedBy         User?                     @relation("ReleaseAnnouncementPublishedBy", fields: [publishedByUserId], references: [id], onDelete: SetNull)
+  reads               ReleaseAnnouncementRead[]
+  createdAt           DateTime                  @default(now()) @map("created_at")
+  updatedAt           DateTime                  @updatedAt @map("updated_at")
+
+  @@index([status, publishedAt])
+  @@index([version, status, publishedAt])
+  @@map("release_announcements")
+}
+
+model ReleaseAnnouncementRead {
+  id             String              @id @default(cuid())
+  announcementId String              @map("announcement_id")
+  userId         String              @map("user_id")
+  readAt         DateTime            @default(now()) @map("read_at")
+  announcement   ReleaseAnnouncement @relation(fields: [announcementId], references: [id], onDelete: Cascade)
+  user           User                @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@unique([announcementId, userId])
+  @@index([userId, readAt])
+  @@map("release_announcement_reads")
 }
 
 model Household {

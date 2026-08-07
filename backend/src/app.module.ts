@@ -2,6 +2,7 @@ import { Module } from '@nestjs/common'
 import { APP_GUARD } from '@nestjs/core'
 import { ThrottlerModule } from '@nestjs/throttler'
 import { AdminModule } from './admin/admin.module'
+import { AnnouncementsModule } from './announcements/announcements.module'
 import { AnniversariesModule } from './anniversaries/anniversaries.module'
 import { AuthModule } from './auth/auth.module'
 import { BackgroundJobsModule } from './background-jobs/background-jobs.module'
@@ -60,6 +61,7 @@ const abuseConfig = resolveAbuseProtectionConfig()
     }),
     ThrottlingModule,
     AdminModule,
+    AnnouncementsModule,
     AnniversariesModule,
     AuthModule,
     BackgroundJobsModule,

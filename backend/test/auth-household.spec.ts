@@ -239,7 +239,9 @@ describe('JwtAuthGuard', () => {
           id: 'user-1',
           wechatOpenid: 'openid-1',
           nickname: 'User',
-          avatarUrl: null
+          avatarUrl: null,
+          email: null,
+          emailVerifiedAt: null
         })
       }
     } as unknown as PrismaService
@@ -255,7 +257,9 @@ describe('JwtAuthGuard', () => {
       id: 'user-1',
       wechatOpenid: 'openid-1',
       nickname: 'User',
-      avatarUrl: null
+      avatarUrl: null,
+      email: null,
+      emailVerifiedAt: null
     })
   })
 
@@ -424,7 +428,9 @@ describe('HouseholdsService', () => {
               user: {
                 id: 'user-1',
                 nickname: 'Owner',
-                avatarUrl: 'https://example.com/avatar.jpg'
+                avatarUrl: 'https://example.com/avatar.jpg',
+                email: null,
+                emailVerifiedAt: null
               }
             }),
             createHouseholdMember({
@@ -434,7 +440,9 @@ describe('HouseholdsService', () => {
               user: {
                 id: 'user-2',
                 nickname: 'Partner',
-                avatarUrl: null
+                avatarUrl: null,
+                email: null,
+                emailVerifiedAt: null
               }
             })
           ]
@@ -465,7 +473,9 @@ describe('HouseholdsService', () => {
       user: {
         id: 'user-1',
         nickname: 'Owner',
-        avatarUrl: 'https://example.com/avatar.jpg'
+        avatarUrl: 'https://example.com/avatar.jpg',
+        email: null,
+        emailVerifiedAt: null
       },
       household: {
         id: 'household-1',
@@ -614,6 +624,101 @@ describe('HouseholdsService', () => {
 
     await expect(service.leaveHousehold('user-2')).rejects.toThrow('Household membership changed. Reload and retry.')
   })
+
+  it('dissolves a one-member household only for its owner', async () => {
+    const tx = {
+      householdMember: {
+        findFirst: jest.fn().mockResolvedValue({
+          id: 'membership-1',
+          householdId: 'household-1',
+          role: HouseholdRole.owner
+        }),
+        count: jest.fn().mockResolvedValue(1)
+      },
+      journalEventSupplementImage: {
+        deleteMany: jest.fn().mockResolvedValue({ count: 0 })
+      },
+      household: {
+        delete: jest.fn().mockResolvedValue({ id: 'household-1' })
+      }
+    }
+    const prisma = {
+      $transaction: jest.fn(async (callback: (value: typeof tx) => Promise<unknown>) => callback(tx))
+    } as unknown as PrismaService
+    const service = new HouseholdsService(prisma, {} as CurrentSessionService)
+
+    await expect(service.dissolveHousehold('user-1')).resolves.toEqual({ dissolved: true })
+    expect(tx.household.delete).toHaveBeenCalledWith({ where: { id: 'household-1' } })
+  })
+
+  it('rejects household dissolution when another member exists', async () => {
+    const tx = {
+      householdMember: {
+        findFirst: jest.fn().mockResolvedValue({
+          id: 'membership-1',
+          householdId: 'household-1',
+          role: HouseholdRole.owner
+        }),
+        count: jest.fn().mockResolvedValue(2)
+      },
+      journalEventSupplementImage: {
+        deleteMany: jest.fn()
+      },
+      household: {
+        delete: jest.fn()
+      }
+    }
+    const prisma = {
+      $transaction: jest.fn(async (callback: (value: typeof tx) => Promise<unknown>) => callback(tx))
+    } as unknown as PrismaService
+    const service = new HouseholdsService(prisma, {} as CurrentSessionService)
+
+    await expect(service.dissolveHousehold('user-1')).rejects.toThrow('只有一个成员时才能解散小家，请先转让户主。')
+    expect(tx.household.delete).not.toHaveBeenCalled()
+  })
+
+  it('transfers ownership to another current member in one transaction', async () => {
+    const tx = {
+      householdMember: {
+        findFirst: jest.fn()
+          .mockResolvedValueOnce({
+            id: 'owner-membership',
+            householdId: 'household-1',
+            role: HouseholdRole.owner
+          })
+          .mockResolvedValueOnce({ id: 'member-membership' }),
+        updateMany: jest.fn()
+          .mockResolvedValueOnce({ count: 1 })
+          .mockResolvedValueOnce({ count: 1 })
+      },
+      household: {
+        findUniqueOrThrow: jest.fn().mockResolvedValue({
+          id: 'household-1',
+          name: 'Our Home',
+          inviteCode: 'ABC123'
+        })
+      }
+    }
+    const prisma = {
+      $transaction: jest.fn(async (callback: (value: typeof tx) => Promise<unknown>) => callback(tx))
+    } as unknown as PrismaService
+    const service = new HouseholdsService(prisma, {} as CurrentSessionService)
+
+    await expect(service.transferOwnership('user-1', { targetUserId: 'user-2' })).resolves.toEqual({
+      id: 'household-1',
+      name: 'Our Home',
+      role: HouseholdRole.member,
+      inviteCode: 'ABC123'
+    })
+    expect(tx.householdMember.updateMany).toHaveBeenNthCalledWith(1, expect.objectContaining({
+      where: expect.objectContaining({ role: HouseholdRole.owner }),
+      data: { role: HouseholdRole.member }
+    }))
+    expect(tx.householdMember.updateMany).toHaveBeenNthCalledWith(2, expect.objectContaining({
+      where: expect.objectContaining({ role: HouseholdRole.member }),
+      data: { role: HouseholdRole.owner }
+    }))
+  })
 })
 
 function createExecutionContext (request: AuthenticatedRequest): ExecutionContext {
@@ -635,7 +740,9 @@ function createHouseholdMember (overrides: Record<string, unknown> = {}) {
     user: {
       id: 'user-1',
       nickname: 'Owner',
-      avatarUrl: null
+      avatarUrl: null,
+      email: null,
+      emailVerifiedAt: null
     },
     ...overrides
   }

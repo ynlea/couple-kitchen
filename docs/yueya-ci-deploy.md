@@ -89,7 +89,7 @@ git push origin stack/v1.0.0
 
 ## 版本信息
 
-- 后端 / 管理端版本以各自 `package.json` 的 `version` 为准（当前生产基线 `1.0.0`）。
+- 后端 / 管理端版本以各自 `package.json` 的 `version` 为准（当前生产基线 `1.0.1`）。
 - CI 构建会注入 `APP_VERSION` / `VITE_APP_VERSION`，以及短 git sha、构建时间。
 - 查看方式：
   - 后端：`GET /api/v1/health` 的 `version`（可选 `gitSha` / `builtAt`）

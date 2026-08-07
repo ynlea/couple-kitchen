@@ -74,6 +74,28 @@
           </view>
           <line-icon class="nav-card__arrow" name="arrow-right" size="38rpx" />
         </button>
+        <button class="nav-card journal-card" @tap="goToAnnouncements">
+          <view class="washi-strip" />
+          <view class="nav-card__icon">
+            <line-icon name="note" size="84rpx" />
+          </view>
+          <view class="nav-card__body">
+            <text class="nav-card__title">更新公告</text>
+            <text class="nav-card__desc">查看版本更新内容</text>
+          </view>
+          <line-icon class="nav-card__arrow" name="arrow-right" size="38rpx" />
+        </button>
+        <button class="nav-card journal-card" @tap="openMenuManagement">
+          <view class="washi-strip" />
+          <view class="nav-card__icon">
+            <line-icon name="menu" size="84rpx" />
+          </view>
+          <view class="nav-card__body">
+            <text class="nav-card__title">菜单管理</text>
+            <text class="nav-card__desc">在网页端设置菜单</text>
+          </view>
+          <line-icon class="nav-card__arrow" name="arrow-right" size="38rpx" />
+        </button>
         <button class="nav-card journal-card" @tap="goToKitchen">
           <view class="washi-strip" />
           <view class="nav-card__icon">
@@ -170,6 +192,7 @@
 </template>
 
 <script setup lang="ts">
+/* global __APP_VERSION__ */
 import Taro, { useDidShow } from '@tarojs/taro'
 import { computed, ref } from 'vue'
 import LineIcon from '../../components/line-icon/index.vue'
@@ -180,11 +203,14 @@ import {
   LOGIN_ROUTE,
   OUR_RECORDS_ROUTE,
   PREFERENCES_ROUTE,
+  PROFILE_ANNOUNCEMENTS_ROUTE,
   PROFILE_WEB_LOGIN_CONFIRM_ROUTE
 } from '../../constants/navigation'
+import { MENU_ADMIN_WEB_URL } from '../../constants/external-links'
 import { uploadAvatar } from '../../services/uploads'
 import { useAuthStore } from '../../stores/auth'
 import { useHouseholdSpaceStore } from '../../stores/household-space'
+import { useThemeStore } from '../../stores/theme'
 import { useVariantImage } from '../../hooks/use-variant-image'
 import type { HouseholdRole } from '../../types/auth'
 import { ensureMainPageAccess } from '../../utils/auth-routing'
@@ -198,6 +224,7 @@ const WEB_LOGIN_PREFIX = 'web-login:'
 
 const authStore = useAuthStore()
 const householdSpaceStore = useHouseholdSpaceStore()
+const themeStore = useThemeStore()
 const { getSrc: getVariantAvatarSrc, markFailed: markAvatarImageFailed } = useVariantImage('display')
 const isProfileEditorOpen = ref(false)
 const isSavingProfile = ref(false)
@@ -461,6 +488,47 @@ function goToHousehold () {
 function goToPreferences () {
   topUpSubscriptionsOnUserGesture()
   Taro.navigateTo({ url: PREFERENCES_ROUTE })
+}
+
+function goToAnnouncements () {
+  topUpSubscriptionsOnUserGesture()
+  Taro.navigateTo({ url: PROFILE_ANNOUNCEMENTS_ROUTE })
+}
+
+async function openMenuManagement () {
+  const result = await Taro.showModal({
+    title: '打开菜单管理',
+    content: '菜单管理不在小程序内完成。你可以用已绑定邮箱登录网页后台，也可以在网页左上角扫码登录。',
+    confirmText: '打开网页',
+    cancelText: '留在小程序',
+    confirmColor: themeStore.chrome.confirm
+  })
+  if (!result.confirm) return
+
+  type ExternalUrlRuntime = {
+    openUrl?: (options: { url: string }) => Promise<unknown> | unknown
+  }
+  const runtime = Taro as unknown as ExternalUrlRuntime
+  if (typeof runtime.openUrl === 'function') {
+    try {
+      await runtime.openUrl({ url: MENU_ADMIN_WEB_URL })
+      return
+    } catch {
+      // Fall back to copying the URL when the host does not expose browser launch.
+    }
+  }
+
+  try {
+    await Taro.setClipboardData({ data: MENU_ADMIN_WEB_URL })
+    Taro.showModal({
+      title: '链接已复制',
+      content: '请打开手机浏览器，粘贴链接进入菜单管理网页。',
+      confirmText: '知道了',
+      showCancel: false
+    })
+  } catch {
+    Taro.showToast({ title: '无法打开网页，请稍后重试', icon: 'none' })
+  }
 }
 
 function goToKitchen () {
