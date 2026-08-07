@@ -187,6 +187,33 @@
           </button>
         </view>
       </view>
+
+      <view v-if="isMenuManagementOpen" class="credential-overlay menu-management-overlay" @tap="closeMenuManagement">
+        <view class="menu-management-dialog journal-card" @tap.stop>
+          <view class="washi-strip" />
+          <view class="credential-sheet__head">
+            <view class="credential-sheet__heading">
+              <text class="credential-sheet__title">菜单管理</text>
+              <text class="credential-sheet__desc">复制地址后，打开手机浏览器进入管理网页。</text>
+            </view>
+            <button class="credential-sheet__close" hover-class="none" @tap="closeMenuManagement">
+              <line-icon name="close" size="34rpx" />
+            </button>
+          </view>
+
+          <text class="menu-management__hint">可使用绑定邮箱登录，也可以在网页左上角扫码登录。</text>
+          <text class="menu-management__url" user-select="true">{{ MENU_ADMIN_WEB_URL }}</text>
+
+          <button
+            class="credential-sheet__submit menu-management__copy"
+            hover-class="none"
+            @tap="copyMenuManagementUrl"
+          >
+            复制链接
+          </button>
+          <button class="menu-management__cancel" hover-class="none" @tap="closeMenuManagement">暂不打开</button>
+        </view>
+      </view>
     </template>
   </page-shell>
 </template>
@@ -210,7 +237,6 @@ import { MENU_ADMIN_WEB_URL } from '../../constants/external-links'
 import { uploadAvatar } from '../../services/uploads'
 import { useAuthStore } from '../../stores/auth'
 import { useHouseholdSpaceStore } from '../../stores/household-space'
-import { useThemeStore } from '../../stores/theme'
 import { useVariantImage } from '../../hooks/use-variant-image'
 import type { HouseholdRole } from '../../types/auth'
 import { ensureMainPageAccess } from '../../utils/auth-routing'
@@ -224,11 +250,11 @@ const WEB_LOGIN_PREFIX = 'web-login:'
 
 const authStore = useAuthStore()
 const householdSpaceStore = useHouseholdSpaceStore()
-const themeStore = useThemeStore()
 const { getSrc: getVariantAvatarSrc, markFailed: markAvatarImageFailed } = useVariantImage('display')
 const isProfileEditorOpen = ref(false)
 const isSavingProfile = ref(false)
 const isScanningWebLogin = ref(false)
+const isMenuManagementOpen = ref(false)
 const profileEditorNickname = ref('')
 const profileEditorAvatarLocalPath = ref<string | null>(null)
 const profileEditorError = ref('')
@@ -495,26 +521,21 @@ function goToAnnouncements () {
   Taro.navigateTo({ url: PROFILE_ANNOUNCEMENTS_ROUTE })
 }
 
-async function openMenuManagement () {
-  try {
-    const result = await Taro.showModal({
-      title: '打开菜单管理',
-      content: '菜单管理不在小程序内完成。你可以用已绑定邮箱登录网页后台，也可以在网页左上角扫码登录。',
-      confirmText: '复制链接',
-      cancelText: '留在小程序',
-      confirmColor: themeStore.chrome.confirm
-    })
-    if (!result.confirm) return
+function openMenuManagement () {
+  isMenuManagementOpen.value = true
+}
 
+function closeMenuManagement () {
+  isMenuManagementOpen.value = false
+}
+
+async function copyMenuManagementUrl () {
+  try {
     await Taro.setClipboardData({ data: MENU_ADMIN_WEB_URL })
-    await Taro.showModal({
-      title: '链接已复制',
-      content: '请打开手机浏览器，粘贴链接进入菜单管理网页。',
-      confirmText: '知道了',
-      showCancel: false
-    })
+    Taro.showToast({ title: '链接已复制，请打开浏览器', icon: 'none', duration: 2500 })
+    closeMenuManagement()
   } catch {
-    Taro.showToast({ title: '无法打开网页，请稍后重试', icon: 'none' })
+    Taro.showToast({ title: '复制失败，请长按地址手动复制', icon: 'none', duration: 2500 })
   }
 }
 
@@ -999,5 +1020,61 @@ function handleLogout () {
 
 .credential-sheet__submit[disabled] {
   opacity: 0.7;
+}
+
+.menu-management-overlay {
+  align-items: center;
+  padding: 48rpx;
+}
+
+.menu-management-dialog {
+  position: relative;
+  width: 100%;
+  padding: 40rpx 32rpx 32rpx;
+  border-radius: 28rpx;
+  box-sizing: border-box;
+}
+
+.menu-management__hint {
+  display: block;
+  margin-top: 4rpx;
+  color: var(--text-secondary);
+  font-size: 23rpx;
+  line-height: 1.5;
+}
+
+.menu-management__url {
+  display: block;
+  margin-top: 22rpx;
+  padding: 22rpx 20rpx;
+  border: 2rpx dashed var(--border-strong);
+  border-radius: 16rpx;
+  background: var(--paper-warm);
+  color: var(--primary);
+  font-size: 24rpx;
+  line-height: 1.45;
+  user-select: text;
+  word-break: break-all;
+}
+
+.menu-management__copy {
+  margin-top: 24rpx;
+}
+
+.menu-management__cancel {
+  display: flex;
+  width: 100%;
+  height: 68rpx;
+  align-items: center;
+  justify-content: center;
+  margin-top: 12rpx;
+  border: 0;
+  background: transparent;
+  color: var(--text-secondary);
+  font-size: 24rpx;
+}
+
+.menu-management__cancel::after {
+  border: 0;
 }
 </style>
