@@ -21,6 +21,7 @@ import { CurrentSessionService } from '../auth/current-session.service'
 import { PrismaService } from '../prisma/prisma.service'
 import { UploadedObjectResponseDto } from './dto/uploaded-object-response.dto'
 import { generateImageVariants, getVariantObjectKey } from './image-variants'
+import { MAX_UPLOAD_SIZE_BYTES } from './upload-limits'
 
 export interface UploadedReviewPhoto {
   buffer: Buffer
@@ -43,7 +44,6 @@ export interface PublicUploadedObjectStream {
 
 const DEFAULT_BUCKET = 'couple-meal'
 const DEFAULT_REGION = 'us-east-1'
-const MAX_UPLOAD_SIZE_BYTES = 5 * 1024 * 1024
 const IMMUTABLE_IMAGE_CACHE_CONTROL = 'public, max-age=31536000, immutable'
 const SUPPORTED_IMAGE_TYPES = new Set([
   'image/jpeg',
@@ -300,7 +300,7 @@ export class UploadsService {
     }
 
     if (file.size <= 0 || file.size > MAX_UPLOAD_SIZE_BYTES) {
-      throw new BadRequestException('Photo size must be between 1 byte and 5 MB.')
+      throw new BadRequestException('Photo size must be between 1 byte and 10 MB.')
     }
   }
 

@@ -4,6 +4,7 @@ import sharp from 'sharp'
 import { CurrentSessionService } from '../src/auth/current-session.service'
 import { PrismaService } from '../src/prisma/prisma.service'
 import { UploadsService, type UploadedReviewPhoto } from '../src/uploads/uploads.service'
+import { MAX_UPLOAD_SIZE_BYTES } from '../src/uploads/upload-limits'
 import { generateImageVariants, getVariantObjectKey } from '../src/uploads/image-variants'
 
 interface UploadsServiceTestOverrides {
@@ -211,6 +212,40 @@ describe('UploadsService', () => {
     expect(getVariantObjectKey('households/h1/avatars/photo.png', 'thumbnail'))
       .toBe('households/h1/avatars/photo.png.thumbnail.webp')
     expect(variants.every(item => item.buffer.subarray(0, 4).toString('ascii') === 'RIFF')).toBe(true)
+  })
+
+  it('caps thumbnail variants at 512x512', async () => {
+    const source = await sharp({
+      create: {
+        width: 1200,
+        height: 900,
+        channels: 3,
+        background: { r: 200, g: 120, b: 40 }
+      }
+    }).jpeg().toBuffer()
+
+    const variants = await generateImageVariants(source)
+    const thumbnail = variants.find(item => item.variant === 'thumbnail')
+    const metadata = await sharp(thumbnail!.buffer).metadata()
+
+    expect(metadata.width).toBeLessThanOrEqual(512)
+    expect(metadata.height).toBeLessThanOrEqual(512)
+    expect(metadata.format).toBe('webp')
+  })
+
+  it('rejects uploads larger than the 10MB limit', async () => {
+    const source = await createPngBuffer()
+    const service = new UploadsService(
+      { uploadedObject: { create: jest.fn() } } as unknown as PrismaService,
+      createSessionService()
+    )
+
+    await expect(service.uploadMedicineImage('user-1', {
+      buffer: source,
+      mimetype: 'image/png',
+      originalname: 'medicine.png',
+      size: MAX_UPLOAD_SIZE_BYTES + 1
+    })).rejects.toThrow(BadRequestException)
   })
 
   it('cleans original and variant keys when a variant upload fails', async () => {

@@ -23,6 +23,7 @@ import { CurrentUser } from '../auth/decorators/current-user.decorator'
 import { JwtAuthGuard } from '../auth/guards/jwt-auth.guard'
 import { AuthenticatedUser } from '../auth/types/authenticated-user'
 import { UploadedObjectResponseDto } from './dto/uploaded-object-response.dto'
+import { MAX_UPLOAD_SIZE_BYTES } from './upload-limits'
 import { UploadedReviewPhoto, UploadsService } from './uploads.service'
 
 interface PublicObjectRequest {
@@ -69,7 +70,7 @@ export class UploadsController {
   @UseGuards(JwtAuthGuard)
   @UseInterceptors(FileInterceptor('file', {
     limits: {
-      fileSize: 5 * 1024 * 1024
+      fileSize: MAX_UPLOAD_SIZE_BYTES
     }
   }))
   @ApiConsumes('multipart/form-data')
@@ -100,7 +101,7 @@ export class UploadsController {
   @ApiBearerAuth()
   @UseGuards(JwtAuthGuard)
   @UseInterceptors(FileInterceptor('file', {
-    limits: { fileSize: 5 * 1024 * 1024 }
+    limits: { fileSize: MAX_UPLOAD_SIZE_BYTES }
   }))
   @ApiConsumes('multipart/form-data')
   @ApiBody({
@@ -128,7 +129,7 @@ export class UploadsController {
   @UseGuards(JwtAuthGuard)
   @UseInterceptors(FileInterceptor('file', {
     limits: {
-      fileSize: 5 * 1024 * 1024
+      fileSize: MAX_UPLOAD_SIZE_BYTES
     }
   }))
   @ApiConsumes('multipart/form-data')
@@ -160,7 +161,7 @@ export class UploadsController {
   @UseGuards(JwtAuthGuard)
   @UseInterceptors(FileInterceptor('file', {
     limits: {
-      fileSize: 5 * 1024 * 1024
+      fileSize: MAX_UPLOAD_SIZE_BYTES
     }
   }))
   @ApiConsumes('multipart/form-data')

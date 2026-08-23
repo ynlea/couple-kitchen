@@ -1,0 +1,2 @@
+/** Single source of truth for the max accepted upload size (multer limit + service validation must stay in sync). */
+export const MAX_UPLOAD_SIZE_BYTES = 10 * 1024 * 1024

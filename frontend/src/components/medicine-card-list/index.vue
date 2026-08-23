@@ -65,7 +65,8 @@
             </view>
             <view v-if="openMenuId === medicine.id" class="mc-more__drop" @tap.stop>
               <view class="washi-strip" />
-              <view class="mc-more__item" @tap.stop="handleAdjust(medicine)">补药 / 校准</view>
+              <view class="mc-more__item" @tap.stop="handleRefill(medicine)">补药入库</view>
+<view class="mc-more__item" @tap.stop="handleCalibrate(medicine)">校准库存</view>
               <view class="mc-more__item" @tap.stop="handleMissedDose(medicine)">漏药登记</view>
               <view class="mc-more__item" @tap.stop="handleEdit(medicine)">编辑信息</view>
               <view class="mc-more__item mc-more__item--muted" @tap.stop="handleArchive(medicine)">停用药品</view>
@@ -93,7 +94,8 @@ const props = defineProps<{
 }>()
 
 const emit = defineEmits<{
-  adjust: [medicine: MedicineView]
+  refill: [medicine: MedicineView]
+  calibrate: [medicine: MedicineView]
   missedDose: [medicine: MedicineView]
   edit: [medicine: MedicineView]
   archive: [medicine: MedicineView]
@@ -101,6 +103,8 @@ const emit = defineEmits<{
 
 const openMenuId = ref<string | null>(null)
 const { getSrc: getVariantImageSrc, markFailed: markImageFailed } = useVariantImage('thumbnail')
+// 大图预览用 display 变体，避免把 512px 缩略图拉伸后看糊；变体缺失时 hook 自动回退原图。
+const { getSrc: getDisplayImageSrc } = useVariantImage('display')
 
 function toggleCardMenu (medicineId: string) {
   openMenuId.value = openMenuId.value === medicineId ? null : medicineId
@@ -116,17 +120,23 @@ function getImageSrc (medicine: MedicineView) {
 }
 
 function previewImage (medicine: MedicineView) {
-  const current = getImageSrc(medicine)
+  if (!medicine.imageUrl) return
+  const current = getDisplayImageSrc(medicine.imageUrl, medicine.updatedAt)
   if (!current) return
   const urls = props.medicines
-    .map(getImageSrc)
+    .map(item => item.imageUrl ? getDisplayImageSrc(item.imageUrl, item.updatedAt) : '')
     .filter(Boolean)
   Taro.previewImage({ current, urls })
 }
 
-function handleAdjust (medicine: MedicineView) {
+function handleRefill (medicine: MedicineView) {
   closeMenu()
-  emit('adjust', medicine)
+  emit('refill', medicine)
+}
+
+function handleCalibrate (medicine: MedicineView) {
+  closeMenu()
+  emit('calibrate', medicine)
 }
 
 function handleMissedDose (medicine: MedicineView) {

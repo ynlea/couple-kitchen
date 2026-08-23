@@ -41,7 +41,8 @@
         <medicine-card-list
           :medicines="medicineStore.medicineViews"
           :height="listHeight"
-          @adjust="openAdjustForm"
+          @refill="openRefillForm"
+          @calibrate="openCalibrateForm"
           @missed-dose="openMissedDoseForm"
           @edit="openEditForm"
           @archive="confirmArchive"
@@ -60,20 +61,24 @@
             <text class="mc-sheet__title">{{ formTitle }}</text>
           </view>
 
-          <template v-if="formMode === 'adjust'">
+          <template v-if="formMode === 'calibrate'">
             <text class="mc-sheet__hint">当前估算剩余 {{ selectedMedicine ? formatQuantity(selectedMedicine.estimatedRemainingQuantity) : '0' }} {{ selectedMedicine?.unitLabel }}</text>
             <view class="mc-field">
               <text class="mc-field__label">直接填写现在实际剩余</text>
-              <input v-model="adjustForm.actualRemainingQuantity" class="mc-field__input" type="digit" placeholder="例如 34" />
+              <input v-model="calibrateForm.actualRemainingQuantity" class="mc-field__input" type="digit" placeholder="例如 34" />
             </view>
+          </template>
+
+          <template v-else-if="formMode === 'refill'">
+            <text class="mc-sheet__hint">当前估算剩余 {{ selectedMedicine ? formatQuantity(selectedMedicine.estimatedRemainingQuantity) : '0' }} {{ selectedMedicine?.unitLabel }}</text>
             <view class="mc-field mc-field--split">
               <view>
                 <text class="mc-field__label">新增盒数</text>
-                <input v-model="adjustForm.addedBoxes" class="mc-field__input" type="digit" placeholder="0" />
+                <input v-model="refillForm.addedBoxes" class="mc-field__input" type="digit" placeholder="0" />
               </view>
               <view>
                 <text class="mc-field__label">新增零散{{ selectedMedicine?.unitLabel || '片' }}</text>
-                <input v-model="adjustForm.addedUnits" class="mc-field__input" type="digit" placeholder="0" />
+                <input v-model="refillForm.addedUnits" class="mc-field__input" type="digit" placeholder="0" />
               </view>
             </view>
           </template>
@@ -170,7 +175,7 @@ import { topUpSubscriptionsOnUserGesture } from '../../utils/subscription-topup'
 const medicineStore = useMedicineStore()
 const authStore = useAuthStore()
 const themeStore = useThemeStore()
-const formMode = ref<'create' | 'edit' | 'adjust' | 'missed-dose' | null>(null)
+const formMode = ref<'create' | 'edit' | 'refill' | 'calibrate' | 'missed-dose' | null>(null)
 const selectedMedicine = ref<MedicineView | null>(null)
 const formError = ref('')
 const listHeight = ref(360)
@@ -185,17 +190,20 @@ const medicineForm = reactive({
   imageObjectKey: null as string | null,
   imageLocalPath: null as string | null
 })
-const adjustForm = reactive({
-  actualRemainingQuantity: '',
+const refillForm = reactive({
   addedBoxes: '',
   addedUnits: ''
+})
+const calibrateForm = reactive({
+  actualRemainingQuantity: ''
 })
 const missedDoseForm = reactive({
   missedUnits: ''
 })
 
 const formTitle = computed(() => {
-  if (formMode.value === 'adjust') return '补药 / 校准库存'
+  if (formMode.value === 'refill') return '补药入库'
+  if (formMode.value === 'calibrate') return '校准库存'
   if (formMode.value === 'missed-dose') return '漏药登记'
   return formMode.value === 'edit' ? '编辑药品' : '添加药品'
 })
@@ -275,15 +283,21 @@ function openEditForm (medicine: MedicineView) {
   })
 }
 
-function openAdjustForm (medicine: MedicineView) {
+function openRefillForm (medicine: MedicineView) {
   selectedMedicine.value = medicine
-  formMode.value = 'adjust'
+  formMode.value = 'refill'
   formError.value = ''
-  Object.assign(adjustForm, {
-    actualRemainingQuantity: '',
+  Object.assign(refillForm, {
     addedBoxes: '',
     addedUnits: ''
   })
+}
+
+function openCalibrateForm (medicine: MedicineView) {
+  selectedMedicine.value = medicine
+  formMode.value = 'calibrate'
+  formError.value = ''
+  calibrateForm.actualRemainingQuantity = ''
 }
 
 function openMissedDoseForm (medicine: MedicineView) {
@@ -305,7 +319,8 @@ async function chooseMedicineImage () {
     const paths = await pickAndCropImages({
       count: 1,
       cropScale: '1:1',
-      sizeType: ['compressed'],
+      // 允许用户勾选原图，避免强制压缩导致上传源已经模糊。
+      sizeType: ['original', 'compressed'],
       sourceType: ['album', 'camera']
     })
     const filePath = paths[0]
@@ -325,8 +340,10 @@ async function submitForm () {
   topUpSubscriptionsOnUserGesture()
   formError.value = ''
   try {
-    if (formMode.value === 'adjust') {
-      await submitAdjustForm()
+    if (formMode.value === 'refill') {
+      await submitRefillForm()
+    } else if (formMode.value === 'calibrate') {
+      await submitCalibrateForm()
     } else if (formMode.value === 'missed-dose') {
       await submitMissedDoseForm()
     } else if (formMode.value === 'edit') {
@@ -361,18 +378,27 @@ async function submitEditForm () {
   await medicineStore.updateMedicine(selectedMedicine.value.id, await getMedicineFormData())
 }
 
-async function submitAdjustForm () {
+async function submitRefillForm () {
   if (!selectedMedicine.value) return
-  const actualRemainingQuantity = parseOptionalQuantity(adjustForm.actualRemainingQuantity)
-  const addedBoxes = parseOptionalQuantity(adjustForm.addedBoxes)
-  const addedUnits = parseOptionalQuantity(adjustForm.addedUnits)
-  if (actualRemainingQuantity === undefined && addedBoxes === undefined && addedUnits === undefined) {
-    throw new Error('请填写实际剩余，或填写新增盒数/数量')
+  const addedBoxes = parseOptionalQuantity(refillForm.addedBoxes)
+  const addedUnits = parseOptionalQuantity(refillForm.addedUnits)
+  if ((addedBoxes === undefined || addedBoxes <= 0) && (addedUnits === undefined || addedUnits <= 0)) {
+    throw new Error('请填写新增盒数或零散数量')
   }
   await medicineStore.adjustMedicineStock(selectedMedicine.value.id, {
-    actualRemainingQuantity,
     addedBoxes,
     addedUnits
+  })
+}
+
+async function submitCalibrateForm () {
+  if (!selectedMedicine.value) return
+  const actualRemainingQuantity = parseOptionalQuantity(calibrateForm.actualRemainingQuantity)
+  if (actualRemainingQuantity === undefined) {
+    throw new Error('请填写现在实际剩余')
+  }
+  await medicineStore.adjustMedicineStock(selectedMedicine.value.id, {
+    actualRemainingQuantity
   })
 }
 

@@ -17,6 +17,7 @@ import { CurrentAdmin } from '../auth/decorators/current-admin.decorator'
 import { WebAdminAuthGuard } from '../auth/guards/web-admin-auth.guard'
 import { AuthenticatedAdmin } from '../auth/types/authenticated-admin'
 import { UploadedObjectResponseDto } from '../uploads/dto/uploaded-object-response.dto'
+import { MAX_UPLOAD_SIZE_BYTES } from '../uploads/upload-limits'
 import { UploadedReviewPhoto, UploadsService } from '../uploads/uploads.service'
 
 @ApiTags('admin-uploads')
@@ -30,7 +31,7 @@ export class AdminUploadsController {
   @UseInterceptors(
     FileInterceptor('file', {
       limits: {
-        fileSize: 5 * 1024 * 1024,
+        fileSize: MAX_UPLOAD_SIZE_BYTES,
       },
     }),
   )
@@ -62,7 +63,7 @@ export class AdminUploadsController {
   @UseInterceptors(
     FileInterceptor('file', {
       limits: {
-        fileSize: 5 * 1024 * 1024,
+        fileSize: MAX_UPLOAD_SIZE_BYTES,
       },
     }),
   )

@@ -10,7 +10,7 @@ export interface GeneratedImageVariant {
 }
 
 const VARIANT_OPTIONS: Record<ImageVariant, { width: number; height: number; quality: number }> = {
-  thumbnail: { width: 320, height: 320, quality: 78 },
+  thumbnail: { width: 512, height: 512, quality: 85 },
   display: { width: 1280, height: 1280, quality: 84 }
 }
 
