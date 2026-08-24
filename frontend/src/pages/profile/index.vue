@@ -1,6 +1,40 @@
 <template>
   <page-shell current-tab="profile">
-    <view v-if="isInitialLoading" class="profile-state">
+    <view v-if="isGuestMode" class="profile-page">
+      <view class="guest-card journal-card">
+        <view class="washi-strip" />
+        <view class="guest-card__icon">
+          <line-icon name="home-family" size="96rpx" />
+        </view>
+        <text class="guest-card__title">欢迎来逛逛</text>
+        <text class="guest-card__desc">登录后创建你们的小家，一起点菜、记录每一餐和值得纪念的日子</text>
+        <button class="guest-card__action" @tap="handleGuestLogin">微信登录，开始使用</button>
+      </view>
+
+      <text class="guest-features__title">登录后可以使用</text>
+      <view class="nav-cards">
+        <button
+          v-for="feature in GUEST_FEATURES"
+          :key="feature.title"
+          class="nav-card journal-card"
+          @tap="handleGuestFeature(feature.title)"
+        >
+          <view class="washi-strip" />
+          <view class="nav-card__icon">
+            <line-icon :name="feature.icon" size="84rpx" />
+          </view>
+          <view class="nav-card__body">
+            <text class="nav-card__title">{{ feature.title }}</text>
+            <text class="nav-card__desc">{{ feature.description }}</text>
+          </view>
+          <line-icon class="nav-card__arrow" name="arrow-right" size="38rpx" />
+        </button>
+      </view>
+
+      <text class="profile-version">版本 v{{ appVersion }}</text>
+    </view>
+
+    <view v-else-if="isInitialLoading" class="profile-state">
       <line-icon class="profile-state__icon" name="profile" size="100rpx" />
       <text class="profile-state__title">家庭空间加载中</text>
       <text class="profile-state__desc">正在同步你们的小家资料</text>
@@ -224,6 +258,7 @@ import Taro, { useDidShow } from '@tarojs/taro'
 import { computed, ref } from 'vue'
 import LineIcon from '../../components/line-icon/index.vue'
 import PageShell from '../../components/page-shell/index.vue'
+import type { IconName } from '../../constants/icons'
 import {
   HOUSEHOLD_MANAGEMENT_ROUTE,
   KITCHEN_ROUTE,
@@ -240,6 +275,7 @@ import { useHouseholdSpaceStore } from '../../stores/household-space'
 import { useVariantImage } from '../../hooks/use-variant-image'
 import type { HouseholdRole } from '../../types/auth'
 import { ensureMainPageAccess } from '../../utils/auth-routing'
+import { requireLogin } from '../../utils/require-login'
 import { prefetchSubscriptionGrants, topUpSubscriptionsOnUserGesture } from '../../utils/subscription-topup'
 import { pickAndCropImages } from '../../utils/image-picker'
 import { getDisplayImageUrl } from '../../utils/image-url'
@@ -250,6 +286,22 @@ const WEB_LOGIN_PREFIX = 'web-login:'
 
 const authStore = useAuthStore()
 const householdSpaceStore = useHouseholdSpaceStore()
+// 游客态:展示登录引导卡片 + 功能清单,不请求家庭空间数据
+const isGuestMode = computed(() => !authStore.isAuthenticated)
+
+interface GuestFeature {
+  icon: IconName
+  title: string
+  description: string
+}
+
+const GUEST_FEATURES: GuestFeature[] = [
+  { icon: 'home-family', title: '家庭空间', description: '和另一半共享一个小家' },
+  { icon: 'orders', title: '点单与订单', description: '记录你们一起吃的每一餐' },
+  { icon: 'period-tracker', title: '周期记录', description: '关心彼此的健康周期' },
+  { icon: 'note-journal', title: '手账与纪念日', description: '留住值得纪念的日子' },
+  { icon: 'toolbox', title: '百宝箱工具', description: '用药计算器、小药箱等' }
+]
 const { getSrc: getVariantAvatarSrc, markFailed: markAvatarImageFailed } = useVariantImage('display')
 const isProfileEditorOpen = ref(false)
 const isSavingProfile = ref(false)
@@ -293,7 +345,9 @@ const canSaveProfile = computed(() => {
 useDidShow(() => {
   syncCustomTabBar('profile')
   void loadSpace()
-  void prefetchSubscriptionGrants()
+  if (authStore.isAuthenticated) {
+    void prefetchSubscriptionGrants()
+  }
 })
 
 function getRoleLabel (role: HouseholdRole) {
@@ -343,8 +397,10 @@ async function maybePromptProfileCompletion () {
 }
 
 async function loadSpace (force = false) {
-  const allowed = await ensureMainPageAccess()
+  const allowed = await ensureMainPageAccess({ allowGuest: true })
   if (!allowed) return
+  // 游客态不发任何鉴权请求
+  if (isGuestMode.value) return
 
   try {
     await householdSpaceStore.loadSpace({ force })
@@ -355,7 +411,16 @@ async function loadSpace (force = false) {
 }
 
 function refreshSpace () {
+  if (isGuestMode.value) return
   void loadSpace(true)
+}
+
+function handleGuestLogin () {
+  void requireLogin('开始使用')
+}
+
+function handleGuestFeature (title: string) {
+  void requireLogin(`使用「${title}」`)
 }
 
 function openProfileEditor () {
@@ -597,6 +662,59 @@ function handleLogout () {
 <style lang="scss">
 .profile-page {
   padding-bottom: 28rpx;
+}
+
+.guest-card {
+  position: relative;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 14rpx;
+  margin: 28rpx 32rpx 0;
+  padding: 44rpx 36rpx;
+  overflow: hidden;
+}
+
+.guest-card__icon {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  width: 140rpx;
+  height: 140rpx;
+  border-radius: 50%;
+  color: var(--primary);
+  background: var(--primary-bg);
+}
+
+.guest-card__title {
+  margin-top: 6rpx;
+  color: var(--text);
+  font-size: 34rpx;
+  font-weight: bold;
+}
+
+.guest-card__desc {
+  color: var(--text-secondary);
+  font-size: 24rpx;
+  line-height: 1.6;
+  text-align: center;
+}
+
+.guest-card__action {
+  margin-top: 18rpx;
+  padding: 0 48rpx;
+  border: 2rpx solid var(--primary);
+  border-radius: 999rpx;
+  color: #fff;
+  font-size: 28rpx;
+  background: var(--primary);
+}
+
+.guest-features__title {
+  display: block;
+  margin: 36rpx 32rpx 16rpx;
+  color: var(--text-muted);
+  font-size: 24rpx;
 }
 
 .profile-state {

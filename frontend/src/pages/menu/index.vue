@@ -14,6 +14,15 @@
         </view>
       </view>
 
+      <view v-if="isGuestMode" class="guest-banner">
+        <view class="guest-banner__badge">示例</view>
+        <view class="guest-banner__text">
+          <text class="guest-banner__title">这是示例菜单</text>
+          <text class="guest-banner__desc">登录后展示你们小家的真实菜单</text>
+        </view>
+        <button class="guest-banner__action" @tap="handleGuestLogin">去登录</button>
+      </view>
+
       <view v-if="isMenuLoading" class="menu-state">
         <line-icon class="menu-state__icon" name="menu" size="100rpx" />
         <text class="menu-state__title">菜单加载中</text>
@@ -184,6 +193,8 @@ import LineIcon from '../../components/line-icon/index.vue'
 import PageShell from '../../components/page-shell/index.vue'
 import type { IconName } from '../../constants/icons'
 import { buildDishDetailRoute, MENU_ROUTE, ORDERS_ROUTE } from '../../constants/navigation'
+import { SAMPLE_MENU_CATEGORIES } from '../../constants/sample-menu'
+import { useAuthStore } from '../../stores/auth'
 import { useCartStore } from '../../stores/cart'
 import { useMenuStore } from '../../stores/menu'
 import { useOrderStore } from '../../stores/orders'
@@ -191,17 +202,21 @@ import { usePageSessionStore } from '../../stores/page-session'
 import { useThemeStore } from '../../stores/theme'
 import type { Dish, DishCategory } from '../../types/dish'
 import { ensureMainPageAccess } from '../../utils/auth-routing'
+import { requireLogin } from '../../utils/require-login'
 import { prefetchSubscriptionGrants, topUpSubscriptionsOnUserGesture } from '../../utils/subscription-topup'
 import { switchPrimaryTab, syncCustomTabBar } from '../../utils/navigation'
 
 const cartStore = useCartStore()
+const authStore = useAuthStore()
 const menuStore = useMenuStore()
 const orderStore = useOrderStore()
 const themeStore = useThemeStore()
 const { getSrc: getCartImageSrc, markFailed: markCartImageFailed } = useVariantImage('thumbnail')
 const pageSessionStore = usePageSessionStore()
 const restoredPageState = pageSessionStore.get(MENU_ROUTE)
-const categories = computed(() => menuStore.categories)
+// 游客态用本地示例菜单驱动渲染,不发起任何鉴权请求
+const isGuestMode = computed(() => !authStore.isAuthenticated)
+const categories = computed(() => isGuestMode.value ? SAMPLE_MENU_CATEGORIES : menuStore.categories)
 const activeCategoryId = ref(restoredPageState.activeSection ?? categories.value[0]?.id ?? '')
 const contentScrollTargetId = ref('')
 const rpxRatio = ref(0.5)
@@ -252,7 +267,9 @@ useDidShow(() => {
   syncCustomTabBar('menu')
   updateRpxRatio()
   void loadMenu()
-  void prefetchSubscriptionGrants()
+  if (authStore.isAuthenticated) {
+    void prefetchSubscriptionGrants()
+  }
 })
 
 watch(visibleCategories, nextCategories => {
@@ -266,8 +283,11 @@ watch([searchKeyword, activeCategoryId], ([search, activeSection]) => {
 })
 
 async function loadMenu (force = false) {
-  const allowed = await ensureMainPageAccess()
+  const allowed = await ensureMainPageAccess({ allowGuest: true })
   if (!allowed) return
+
+  // 游客态:示例菜单已在 computed 中就绪,不请求真实数据
+  if (isGuestMode.value) return
 
   try {
     const loadedCategories = await menuStore.loadMenu({ force })
@@ -277,19 +297,32 @@ async function loadMenu (force = false) {
   }
 }
 
+function handleGuestLogin () {
+  void requireLogin('开始使用')
+}
+
 function refreshMenu () {
   void loadMenu(true)
 }
 
-function addDish (dishId: string) {
+async function addDish (dishId: string) {
   const dish = dishMap.value[dishId]
   if (!dish) return
+
+  const wasGuest = isGuestMode.value
+  if (wasGuest && !(await requireLogin('点单'))) return
+  // 游客登录成功后示例菜品不写入真实购物车,由真实菜单重新选择
+  if (wasGuest) return
   cartStore.addDish(dish)
 }
 
-function increaseDish (dishId: string) {
+async function increaseDish (dishId: string) {
   const dish = dishMap.value[dishId]
   if (!dish) return
+
+  const wasGuest = isGuestMode.value
+  if (wasGuest && !(await requireLogin('点单'))) return
+  if (wasGuest) return
   cartStore.addDish(dish)
 }
 
@@ -428,6 +461,12 @@ function confirmClearCart () {
 }
 
 async function submitOrder () {
+  const wasGuest = isGuestMode.value
+  if (wasGuest) {
+    await requireLogin('提交订单')
+    return
+  }
+
   if (cartStore.totalCount <= 0 || orderStore.isSubmitting) {
     Taro.showToast({
       title: '先选几道菜吧',
@@ -494,6 +533,56 @@ async function submitOrder () {
   color: var(--text);
   font-size: 24rpx;
   font-family: var(--font-body);
+}
+
+.guest-banner {
+  display: flex;
+  align-items: center;
+  gap: 16rpx;
+  margin: 12rpx 32rpx 0;
+  padding: 18rpx 22rpx;
+  border: 2rpx dashed var(--border-strong);
+  border-radius: 16rpx 28rpx 28rpx 16rpx;
+  background: var(--card);
+}
+
+.guest-banner__badge {
+  flex-shrink: 0;
+  padding: 4rpx 14rpx;
+  border-radius: 999rpx;
+  color: #fff;
+  font-size: 20rpx;
+  background: var(--primary);
+}
+
+.guest-banner__text {
+  display: flex;
+  flex: 1;
+  min-width: 0;
+  flex-direction: column;
+  gap: 2rpx;
+}
+
+.guest-banner__title {
+  color: var(--text);
+  font-size: 26rpx;
+  font-weight: bold;
+}
+
+.guest-banner__desc {
+  color: var(--text-secondary);
+  font-size: 22rpx;
+}
+
+.guest-banner__action {
+  flex-shrink: 0;
+  padding: 0 24rpx;
+  height: 56rpx;
+  line-height: 56rpx;
+  border-radius: 999rpx;
+  color: #fff;
+  font-size: 24rpx;
+  background: var(--primary);
 }
 
 .menu-page {

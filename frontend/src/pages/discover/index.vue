@@ -1,6 +1,10 @@
 <template>
   <page-shell current-tab="discover" page-title="百宝箱">
     <view class="discover-page">
+      <view v-if="isGuestMode" class="guest-banner">
+        <text class="guest-banner__text">先逛逛这些小工具，登录后就能和另一半一起用</text>
+        <button class="guest-banner__action" @tap="handleGuestLogin">去登录</button>
+      </view>
       <view class="toolbox-list">
         <button
           v-for="tool in tools"
@@ -27,32 +31,76 @@
 
 <script setup lang="ts">
 import Taro, { useDidShow } from '@tarojs/taro'
+import { computed } from 'vue'
 import LineIcon from '../../components/line-icon/index.vue'
 import PageShell from '../../components/page-shell/index.vue'
 import { TOOLBOX_TOOLS } from '../../constants/toolbox'
 import type { ToolboxTool } from '../../constants/toolbox'
+import { useAuthStore } from '../../stores/auth'
 import { ensureMainPageAccess } from '../../utils/auth-routing'
+import { requireLogin } from '../../utils/require-login'
 import { syncCustomTabBar } from '../../utils/navigation'
-import { prefetchSubscriptionGrants, topUpSubscriptionsOnUserGesture } from '../../utils/subscription-topup'
+import { topUpSubscriptionsOnUserGesture } from '../../utils/subscription-topup'
 
 const tools = TOOLBOX_TOOLS
+const authStore = useAuthStore()
+const isGuestMode = computed(() => !authStore.isAuthenticated)
 
 useDidShow(() => {
   syncCustomTabBar('discover')
-  void ensureMainPageAccess()
-  void prefetchSubscriptionGrants()
+  void ensureMainPageAccess({ allowGuest: true })
 })
 
 function openTool (tool: ToolboxTool) {
   if (!tool.route || tool.disabled) return
+  // 游客点工具:懒触发登录,登录后进入对应工具页
+  if (!authStore.isAuthenticated) {
+    void requireLogin(`使用「${tool.title}」`)
+    return
+  }
   topUpSubscriptionsOnUserGesture()
   Taro.navigateTo({ url: tool.route })
+}
+
+function handleGuestLogin () {
+  void requireLogin('使用百宝箱')
 }
 </script>
 
 <style lang="scss">
 .discover-page {
   padding: 28rpx 0;
+}
+
+.guest-banner {
+  display: flex;
+  align-items: center;
+  gap: 16rpx;
+  margin: 0 32rpx 20rpx;
+  padding: 18rpx 22rpx;
+  border: 2rpx dashed var(--border-strong);
+  border-radius: var(--radius);
+  background: var(--card);
+}
+
+.guest-banner__text {
+  flex: 1;
+  min-width: 0;
+  color: var(--text-secondary);
+  font-size: 24rpx;
+  line-height: 1.5;
+  text-align: left;
+}
+
+.guest-banner__action {
+  flex-shrink: 0;
+  height: 56rpx;
+  padding: 0 24rpx;
+  line-height: 56rpx;
+  border-radius: 999rpx;
+  color: #fff;
+  font-size: 24rpx;
+  background: var(--primary);
 }
 
 .toolbox-list {

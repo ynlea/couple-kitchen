@@ -85,6 +85,21 @@
         <text class="dish-intro__description">{{ dish.description || '还没有添加菜品介绍' }}</text>
       </view>
 
+      <view v-if="isSampleDish && sampleDetailInfo" class="sample-recipe">
+        <view class="sample-recipe__head">
+          <line-icon name="note" size="40rpx" />
+          <text class="sample-recipe__title">示例做法</text>
+        </view>
+        <view class="sample-recipe__steps">
+          <text
+            v-for="(step, index) in sampleDetailInfo.steps"
+            :key="step"
+            class="sample-recipe__step"
+          >{{ index + 1 }}. {{ step }}</text>
+        </view>
+        <text class="sample-recipe__tips">小贴士：{{ sampleDetailInfo.tips }}</text>
+      </view>
+
       <view class="review-section">
         <view class="review-section__head">
           <view class="review-section__heading-copy">
@@ -115,7 +130,11 @@
           </view>
         </view>
 
-        <view v-if="isReviewLoading" class="review-state">
+        <view v-if="isSampleDish" class="review-state review-state--empty">
+          <line-icon name="deco-cluster" size="84rpx" />
+          <text>登录后可以看到你们的真实评价</text>
+        </view>
+        <view v-else-if="isReviewLoading" class="review-state">
           <text>正在加载最近评价…</text>
         </view>
         <view v-else-if="reviewError" class="review-state">
@@ -172,17 +191,21 @@ import PageShell from '../../components/page-shell/index.vue'
 import { DISH_REVIEW_RATING_LABELS } from '../../constants/dish-reviews'
 import type { IconName } from '../../constants/icons'
 import { buildDishReviewsRoute, MENU_ROUTE } from '../../constants/navigation'
+import { SAMPLE_DISH_DETAILS, SAMPLE_MENU_CATEGORIES, type SampleDishDetailInfo } from '../../constants/sample-menu'
 import { useImageLoadFailures } from '../../hooks/use-image-load-failures'
 import { ApiError } from '../../services/http'
+import { useAuthStore } from '../../stores/auth'
 import { useCartStore } from '../../stores/cart'
 import { useDishContentStore } from '../../stores/dish-content'
 import type { DishReview, DishReviewRating, DishReviewSummary } from '../../types/dish-review'
 import type { DishDetail, DishImage } from '../../types/dish'
 import { ensureMainPageAccess } from '../../utils/auth-routing'
 import { getDisplayImageUrl, getImageCacheKey } from '../../utils/image-url'
+import { requireLogin } from '../../utils/require-login'
 import DishReviewItem from '../components/dish-review-item.vue'
 
 const cartStore = useCartStore()
+const authStore = useAuthStore()
 const dishContentStore = useDishContentStore()
 const { hasImageFailed, markImageFailed } = useImageLoadFailures()
 const dishId = getDishIdFromRoute()
@@ -193,6 +216,11 @@ const isReviewLoading = ref(Boolean(dishId) && !reviewSummary.value)
 const dishError = ref('')
 const reviewError = ref('')
 const activeImageIndex = ref(0)
+// 游客浏览示例菜品时展示内置做法/贴士
+const isSampleDish = computed(() => Boolean(dish.value?.id.startsWith('sample-')))
+const sampleDetailInfo = computed<SampleDishDetailInfo | null>(() => {
+  return isSampleDish.value && dish.value ? SAMPLE_DISH_DETAILS[dish.value.id] ?? null : null
+})
 const heroCompactThreshold = getHeroCompactThreshold()
 
 const gallery = computed<DishImage[]>(() => {
@@ -228,8 +256,13 @@ async function initializePage () {
   }
 
   try {
-    const allowed = await ensureMainPageAccess()
+    const allowed = await ensureMainPageAccess({ allowGuest: true })
     if (!allowed) return
+
+    if (!authStore.isAuthenticated) {
+      loadSampleDish()
+      return
+    }
 
     void loadDish()
     void loadReviewSummary()
@@ -271,7 +304,29 @@ async function loadReviewSummary (force = false) {
 }
 
 function retryDish () {
+  if (isSampleDish.value) {
+    loadSampleDish()
+    return
+  }
   void loadDish(true)
+}
+
+/** 游客态:从本地示例数据构建菜品详情,不发任何请求 */
+function loadSampleDish () {
+  if (!dishId) return
+  const category = SAMPLE_MENU_CATEGORIES.find(item => item.dishes.some(dishItem => dishItem.id === dishId))
+  const sampleDish = category?.dishes.find(dishItem => dishItem.id === dishId)
+  if (!sampleDish) {
+    dishError.value = '示例菜品不存在'
+    isDishLoading.value = false
+    isReviewLoading.value = false
+    return
+  }
+
+  dish.value = { ...sampleDish, images: [] }
+  reviewSummary.value = null
+  isDishLoading.value = false
+  isReviewLoading.value = false
 }
 
 function retryReviewSummary () {
@@ -327,6 +382,10 @@ function previewReviewPhoto (review: DishReview) {
 
 function openAllReviews (rating?: DishReviewRating) {
   if (!dish.value) return
+  if (isSampleDish.value) {
+    void requireLogin('查看评价')
+    return
+  }
   Taro.navigateTo({ url: buildDishReviewsRoute(dish.value.id, rating) })
 }
 
@@ -336,8 +395,14 @@ function getRatingIcon (rating: DishReviewRating): IconName {
   return 'edit'
 }
 
-function addDish () {
-  if (dish.value) cartStore.addDish(dish.value)
+async function addDish () {
+  if (!dish.value) return
+
+  const wasGuest = !authStore.isAuthenticated
+  if (wasGuest && !(await requireLogin('点单'))) return
+  // 游客登录成功后示例菜品不写入真实购物车
+  if (wasGuest) return
+  cartStore.addDish(dish.value)
 }
 
 function decreaseDish () {
@@ -350,6 +415,49 @@ function decreaseDish () {
   min-height: 100%;
   padding-bottom: calc(190rpx + env(safe-area-inset-bottom));
   background: var(--bg);
+}
+
+.sample-recipe {
+  display: flex;
+  flex-direction: column;
+  gap: 16rpx;
+  margin: 0 32rpx 24rpx;
+  padding: 28rpx 30rpx;
+  border: 2rpx solid var(--border);
+  border-radius: var(--radius);
+  background: var(--card);
+}
+
+.sample-recipe__head {
+  display: flex;
+  align-items: center;
+  gap: 12rpx;
+}
+
+.sample-recipe__title {
+  color: var(--text);
+  font-size: 28rpx;
+  font-weight: bold;
+}
+
+.sample-recipe__steps {
+  display: flex;
+  flex-direction: column;
+  gap: 10rpx;
+}
+
+.sample-recipe__step {
+  color: var(--text-secondary);
+  font-size: 24rpx;
+  line-height: 1.6;
+}
+
+.sample-recipe__tips {
+  padding-top: 12rpx;
+  border-top: 2rpx dashed var(--border);
+  color: var(--text-muted);
+  font-size: 22rpx;
+  line-height: 1.5;
 }
 
 .detail-state {

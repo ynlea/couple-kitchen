@@ -1,10 +1,11 @@
 ﻿export default defineAppConfig({
   pages: [
-    'pages/login/index',
+    // 菜单 tab 作为启动入口:游客直达主界面浏览示例菜单,登录页降级为兜底(微信审核要求)
     'pages/menu/index',
     'pages/orders/index',
     'pages/discover/index',
-    'pages/profile/index'
+    'pages/profile/index',
+    'pages/login/index'
   ],
   subPackages: [
     {

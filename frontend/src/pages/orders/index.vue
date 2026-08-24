@@ -52,7 +52,14 @@
               </button>
             </view>
 
-            <view v-if="showInitialLoading" class="orders-state">
+            <view v-if="isGuestMode" class="orders-state">
+              <line-icon name="deco-cluster" size="92rpx" />
+              <text class="orders-state__title">记录你们的每一餐</text>
+              <text class="orders-state__desc">登录后，点过的每顿饭都会自动记在这里，还能互相评价</text>
+              <button class="orders-state__action" @tap="handleGuestLogin">微信登录</button>
+            </view>
+
+            <view v-else-if="showInitialLoading" class="orders-state">
               <view class="orders-state__loader" />
               <text class="orders-state__title">正在整理订单</text>
               <text class="orders-state__desc">请稍候</text>
@@ -100,9 +107,11 @@ import {
   ORDER_LIST_TABS,
   type OrderListTabKey
 } from '../../constants/orders'
+import { useAuthStore } from '../../stores/auth'
 import { useOrderStore } from '../../stores/orders'
 import { usePageSessionStore } from '../../stores/page-session'
 import { ensureMainPageAccess } from '../../utils/auth-routing'
+import { requireLogin } from '../../utils/require-login'
 import { syncCustomTabBar } from '../../utils/navigation'
 import { prefetchSubscriptionGrants, topUpSubscriptionsOnUserGesture } from '../../utils/subscription-topup'
 import {
@@ -117,8 +126,11 @@ interface EmptyStateContent {
 }
 
 const orderStore = useOrderStore()
+const authStore = useAuthStore()
 const pageSessionStore = usePageSessionStore()
 const restoredPageState = pageSessionStore.get(ORDERS_ROUTE)
+// 游客态:不请求订单数据,展示功能介绍空态
+const isGuestMode = computed(() => !authStore.isAuthenticated)
 const searchKeyword = ref(restoredPageState.search ?? '')
 const activeView = ref<OrderListTabKey>(restoredPageState.filter === 'pending-review' ? 'pending-review' : 'all')
 const requestError = ref(false)
@@ -169,7 +181,9 @@ const emptyState = computed<EmptyStateContent | null>(() => {
 useDidShow(() => {
   syncCustomTabBar('orders')
   void loadOrders()
-  void prefetchSubscriptionGrants()
+  if (authStore.isAuthenticated) {
+    void prefetchSubscriptionGrants()
+  }
 })
 
 watch([searchKeyword, activeView], ([search, filter]) => {
@@ -183,8 +197,11 @@ async function loadOrders (force = false) {
   requestError.value = false
 
   try {
-    const allowed = await ensureMainPageAccess()
+    const allowed = await ensureMainPageAccess({ allowGuest: true })
     if (!allowed) return
+    // 游客态不发任何鉴权请求
+    if (isGuestMode.value) return
+
     await orderStore.loadOrders({ force })
   } catch {
     requestError.value = true
@@ -195,6 +212,10 @@ async function loadOrders (force = false) {
 
 function refreshOrders () {
   void loadOrders(true)
+}
+
+function handleGuestLogin () {
+  void requireLogin('开始记录每一餐')
 }
 
 function getTabCount (tab: OrderListTabKey) {

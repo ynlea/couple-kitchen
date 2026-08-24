@@ -5,11 +5,14 @@ import { useAuthStore } from '../stores/auth'
 import { useAnnouncementsStore } from '../stores/announcements'
 import { replaceAppRoute } from './navigation'
 
-export async function ensureMainPageAccess () {
+export async function ensureMainPageAccess (options: { allowGuest?: boolean } = {}) {
   const authStore = useAuthStore()
   await bootstrapWithFallback(authStore)
 
   if (!authStore.isAuthenticated) {
+    // 游客可浏览页:放行,由页面自行进入游客渲染分支(不发任何鉴权请求)
+    if (options.allowGuest) return true
+
     redirectTo(LOGIN_ROUTE)
     return false
   }
@@ -19,7 +22,9 @@ export async function ensureMainPageAccess () {
     return false
   }
 
-  void useAnnouncementsStore().checkForCurrentAnnouncement()
+  if (authStore.isAuthenticated) {
+    void useAnnouncementsStore().checkForCurrentAnnouncement()
+  }
   return true
 }
 

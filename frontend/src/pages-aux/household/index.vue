@@ -66,6 +66,9 @@
           </button>
         </view>
 
+        <button class="household-logout" @tap="handleBrowseAsGuest">
+          先随便逛逛
+        </button>
         <button class="household-logout" @tap="handleLogout">
           换个账号登录
         </button>
@@ -133,6 +136,11 @@ async function handleJoinHousehold () {
       icon: 'none'
     })
   }
+}
+
+function handleBrowseAsGuest () {
+  // 保持未登录游客态,回主界面浏览示例内容
+  void switchPrimaryTab(MENU_ROUTE)
 }
 
 function handleLogout () {
