@@ -9,7 +9,7 @@
     >
       <view class="medicine-card-list__content">
         <view
-          v-for="medicine in medicines"
+          v-for="(medicine, index) in medicines"
           :key="medicine.id"
           :class="[
             'mc-card',
@@ -17,7 +17,9 @@
             getCardToneClass(medicine),
             {
               'mc-card--low': medicine.isLowStock,
-              'mc-card--menu-open': openMenuId === medicine.id
+              'mc-card--menu-open': openMenuId === medicine.id,
+              // 列表末尾两张卡片菜单向上展开，避免被滚动容器 overflow:hidden 裁剪
+              'mc-card--menu-up': openMenuId === medicine.id && index >= medicines.length - 2
             }
           ]"
         >
@@ -85,6 +87,7 @@ import LineIcon from '../line-icon/index.vue'
 import { formatQuantity } from '../../stores/medicines'
 import type { MedicineView } from '../../stores/medicines'
 import { useVariantImage } from '../../hooks/use-variant-image'
+import { getDisplayImageUrl } from '../../utils/image-url'
 
 const CARD_TONE_COUNT = 4
 
@@ -103,8 +106,6 @@ const emit = defineEmits<{
 
 const openMenuId = ref<string | null>(null)
 const { getSrc: getVariantImageSrc, markFailed: markImageFailed } = useVariantImage('thumbnail')
-// 大图预览用 display 变体，避免把 512px 缩略图拉伸后看糊；变体缺失时 hook 自动回退原图。
-const { getSrc: getDisplayImageSrc } = useVariantImage('display')
 
 function toggleCardMenu (medicineId: string) {
   openMenuId.value = openMenuId.value === medicineId ? null : medicineId
@@ -121,10 +122,12 @@ function getImageSrc (medicine: MedicineView) {
 
 function previewImage (medicine: MedicineView) {
   if (!medicine.imageUrl) return
-  const current = getDisplayImageSrc(medicine.imageUrl, medicine.updatedAt)
+  // 预览直接用原图：display 变体仅新上传图片才有，历史图片的变体地址会 404 且
+  // previewImage 没有 @error 回退路径；原图必然存在且画质最高。
+  const current = getDisplayImageUrl(medicine.imageUrl, medicine.updatedAt)
   if (!current) return
   const urls = props.medicines
-    .map(item => item.imageUrl ? getDisplayImageSrc(item.imageUrl, item.updatedAt) : '')
+    .map(item => item.imageUrl ? getDisplayImageUrl(item.imageUrl, item.updatedAt) : '')
     .filter(Boolean)
   Taro.previewImage({ current, urls })
 }
@@ -410,6 +413,11 @@ function getUpdatedText (medicine: MedicineView) {
   border-radius: 12rpx 32rpx 32rpx 12rpx;
   background: linear-gradient(180deg, var(--card) 0%, var(--paper-warm) 100%);
   box-shadow: 5rpx 6rpx 0 var(--brand-shadow), 0 12rpx 24rpx var(--ink-shadow);
+}
+
+.medicine-card-list .mc-card--menu-up .mc-more__drop {
+  top: auto;
+  bottom: calc(100% - 30rpx);
 }
 
 .medicine-card-list .mc-more__item {
