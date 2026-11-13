@@ -9,6 +9,7 @@ import {
   openSync,
   readdirSync,
   readFileSync,
+  rmSync,
   statSync,
   writeFileSync,
 } from 'node:fs'
@@ -140,6 +141,18 @@ const commands = [
       consequence: '错误版本或构建产物会进入微信版本管理',
     },
     example: 'node scripts/ck.mjs miniapp upload -- --preview',
+  },
+  {
+    group: 'miniapp',
+    action: 'release',
+    title: '构建并通过 yueya 上传小程序',
+    risk: '高',
+    confirmation: {
+      operation: '微信小程序正式上传（经 yueya 固定出口）',
+      impact: '构建生产产物并上传新的小程序版本',
+      consequence: '错误版本或构建产物会进入微信版本管理',
+    },
+    example: 'node scripts/ck.mjs miniapp release --yes -- --version 1.0.3 --desc "..."',
   },
   {
     group: 'api',
@@ -1227,6 +1240,63 @@ function loadMiniprogramCi() {
   }
 }
 
+/**
+ * Builds the production bundle locally, ships only the artifacts to yueya, and uploads
+ * from there. The home broadband IPv4 is a dynamic China Mobile address that drops out of
+ * the WeChat CI allow-list whenever the line re-dials; yueya's IP is static.
+ */
+async function runMiniappRelease(args) {
+  const options = parseUploadArgs(args.filter(arg => !['--build', '--check'].includes(arg)))
+  const sshHost = process.env.YUEYA_SSH_HOST || 'yueya'
+  const remoteDir = process.env.YUEYA_MINIAPP_DIR || '~/miniapp-upload'
+  const remoteShell = process.env.YUEYA_MINIAPP_SHELL || 'node:22-bookworm-slim'
+  const version = options.version || readPackageVersion(join(frontendDir, 'package.json'))
+  if (!version) throw new CliError('无法确定上传版本，请传 --version。', EXIT_USAGE)
+
+  console.log('小程序发布（经 yueya 固定出口）')
+  console.log(`  版本：${version}`)
+  console.log(`  远端：${sshHost}:${remoteDir}`)
+
+  runMiniappBuildOptions({
+    typeCheck: false,
+    lint: false,
+    watch: false,
+    apiBaseUrl: DEFAULT_API_BASE_URL,
+    assetBaseUrl: process.env.TARO_APP_ASSET_BASE_URL || 'https://assets.your-domain.example/couple-meal'
+  })
+
+  const distPath = join(frontendDir, 'dist')
+  checkReleaseDist(distPath)
+
+  const archive = join(runtimeDir, 'miniapp-release.tgz')
+  mkdirSync(runtimeDir, { recursive: true })
+  runProcess('tar', ['-czf', archive, '-C', frontendDir, 'dist', 'project.config.json'])
+
+  runProcess('ssh', [sshHost, `mkdir -p ${remoteDir}`])
+  runProcess('scp', ['-q', archive, `${sshHost}:${remoteDir}/miniapp-release.tgz`])
+  runProcess('scp', ['-q', options.privateKeyPath, `${sshHost}:${remoteDir}/upload-private.key`])
+  runProcess('scp', ['-q', join(repoRoot, 'scripts', 'deploy', 'miniapp-upload.mjs'), `${sshHost}:${remoteDir}/upload.mjs`])
+
+  const desc = options.desc || `upload ${version}`
+  const remoteHome = remoteDir.startsWith('~/') ? `$HOME/${remoteDir.slice(2)}` : remoteDir
+  const remoteCommand = [
+    `cd ${remoteHome}`,
+    'rm -rf dist project.config.json',
+    'tar -xzf miniapp-release.tgz',
+    'chmod 600 upload-private.key',
+    // node_modules lives outside the upload dir so it survives artifact refreshes.
+    `docker run --rm -v ${remoteHome}:/work -v ${remoteHome}/../miniapp-ci/node_modules:/work/node_modules -w /work ${remoteShell} node upload.mjs --version ${shellQuote(version)} --desc ${shellQuote(desc)}`
+  ].join(' && ')
+
+  runProcess('ssh', [sshHost, remoteCommand])
+  rmSync(archive, { force: true })
+  console.log(`小程序版本 ${version} 已通过 yueya 上传。`)
+}
+
+function shellQuote(value) {
+  return `'${String(value).replace(/'/g, `'\\''`)}'`
+}
+
 async function runMiniappUpload(args) {
   const options = parseUploadArgs(args)
   if (options.build) runMiniappBuildOptions(parseMiniappBuildArgs([]))
@@ -1587,6 +1657,9 @@ function buildDryRunPlan(command, args) {
   if (command.group === 'miniapp' && command.action === 'check') {
     return [`检查 ${relative(repoRoot, parseMiniappCheckArgs(args).distPath)}`]
   }
+  if (command.group === 'miniapp' && command.action === 'release') {
+    return ['构建生产产物', '传到 yueya', '在 yueya（固定 IP）调用 miniprogram-ci 上传']
+  }
   if (command.group === 'miniapp' && command.action === 'upload') {
     const options = parseUploadArgs(args)
     return [options.checkOnly ? '仅执行本地发布检查' : options.preview ? '调用 miniprogram-ci 生成预览二维码' : '调用 miniprogram-ci 正式上传']
@@ -1626,6 +1699,7 @@ async function executeCommand(command, args) {
   if (command.group === 'miniapp' && command.action === 'local') return runMiniappLocal(args)
   if (command.group === 'miniapp' && command.action === 'check') return checkReleaseDist(parseMiniappCheckArgs(args).distPath)
   if (command.group === 'miniapp' && command.action === 'upload') return runMiniappUpload(args)
+  if (command.group === 'miniapp' && command.action === 'release') return runMiniappRelease(args)
   if (command.group === 'miniapp' && command.action === 'analyze') return runMiniappAnalyze(args)
   if (command.group === 'theme') return runThemeAction(command.action)
   return runApiSmoke(args)
