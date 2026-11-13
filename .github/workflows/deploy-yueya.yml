@@ -131,6 +131,10 @@ jobs:
           context: ./backend
           file: ./backend/Dockerfile
           push: true
+          # Aliyun ACR rejects the OCI artifact manifests that provenance/SBOM attestations
+          # add ("unknown manifest class"), so ship a plain image manifest instead.
+          provenance: false
+          sbom: false
           build-args: |
             APP_VERSION=${{ steps.ver.outputs.backend_version }}
             APP_GIT_SHA=${{ steps.ver.outputs.git_sha }}
@@ -147,6 +151,9 @@ jobs:
           context: ./admin-web
           file: ./admin-web/Dockerfile
           push: true
+          # See the backend build: ACR cannot store attestation manifests.
+          provenance: false
+          sbom: false
           build-args: |
             VITE_API_BASE_URL=/api/v1
             VITE_APP_VERSION=${{ steps.ver.outputs.admin_version }}
