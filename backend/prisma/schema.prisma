@@ -470,6 +470,7 @@ model HealthCycleSettings {
   averageCycleDays       Int             @default(28) @map("average_cycle_days")
   averagePeriodDays      Int             @default(5) @map("average_period_days")
   smartPredictionEnabled Boolean         @default(true) @map("smart_prediction_enabled")
+  autoFillEnabled        Boolean         @default(true) @map("auto_fill_enabled")
   reminders              Json            @default("{}")
   lastUpdatedByUserId    String?         @map("last_updated_by_user_id")
   household              Household       @relation(fields: [householdId], references: [id], onDelete: Cascade)

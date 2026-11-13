@@ -59,29 +59,29 @@
           @change="handleSwiperChange"
           @animationfinish="handleSwiperAnimationFinish"
         >
-          <swiper-item v-for="(slideMonth, slideIndex) in slideMonths" :key="slideMonth">
-            <view v-if="shouldRenderMonthSlide(slideIndex) && calendarWeeksForMonth(slideMonth).length" class="hc-month-grid">
-              <view v-for="week in calendarWeeksForMonth(slideMonth)" :key="week[0]?.date" class="hc-week-row">
+          <swiper-item v-for="slide in monthSlides" :key="slide.month">
+            <view v-if="slide.shouldRender && slide.weeks.length" class="hc-month-grid">
+              <view v-for="week in slide.weeks" :key="week.key" class="hc-week-row">
                 <button
-                  v-for="day in week"
-                  :key="day.date"
-                  :class="dayClass(day)"
-                  @tap="selectDay(day)"
+                  v-for="cell in week.cells"
+                  :key="cell.date"
+                  :class="cell.className"
+                  :data-selected="cell.date === selectedDate ? 'true' : undefined"
+                  @tap="selectDay(cell.day)"
                 >
-                  <text class="hc-day__num">{{ dayNumber(day.date) }}</text>
+                  <text class="hc-day__num">{{ cell.dayNumber }}</text>
                   <view class="hc-day__markers">
-                    <text v-if="day.isToday" class="hc-day__today">今</text>
-                    <text v-if="isPeriodStart(day) && isPeriodEnd(day)" class="hc-day__period-marker">始末</text>
-                    <template v-else>
-                      <text v-if="isPeriodStart(day)" class="hc-day__period-marker">始</text>
-                      <text v-if="isPeriodEnd(day)" class="hc-day__period-marker">末</text>
+                    <text v-if="cell.isToday" class="hc-day__today">今</text>
+                    <text v-if="cell.marker === 'both'" class="hc-day__period-marker">始末</text>
+                    <template v-else-if="cell.marker">
+                      <text class="hc-day__period-marker">{{ cell.marker === 'start' ? '始' : '末' }}</text>
                     </template>
                   </view>
-                  <health-cycle-icon v-if="day.hasDailyLog" class="hc-day__log" name="hc-logged" size="20rpx" />
+                  <health-cycle-icon v-if="cell.day.hasDailyLog" class="hc-day__log" name="hc-logged" size="20rpx" />
                 </button>
               </view>
             </view>
-            <view v-else-if="shouldRenderMonthSlide(slideIndex)" class="hc-month-grid hc-month-grid--placeholder">
+            <view v-else-if="slide.shouldRender" class="hc-month-grid hc-month-grid--placeholder">
               <view v-for="weekIndex in 6" :key="weekIndex" class="hc-week-row">
                 <view v-for="dayIndex in 7" :key="dayIndex" class="hc-day hc-day--placeholder" />
               </view>
@@ -242,6 +242,12 @@
             <text>智能预测</text>
             <text class="hc-toggle__status">{{ settingsForm.smartPredictionEnabled ? '开' : '关' }}</text>
           </button>
+          <button :class="['hc-toggle', { 'hc-toggle--on': settingsForm.autoFillEnabled }]" @tap="settingsForm.autoFillEnabled = !settingsForm.autoFillEnabled">
+            <health-cycle-icon name="hc-cycle-complete" size="28rpx" />
+            <text>预测日自动记录</text>
+            <text class="hc-toggle__status">{{ settingsForm.autoFillEnabled ? '开' : '关' }}</text>
+          </button>
+          <text class="hc-field__hint">开启后，预计经期开始当天会自动写入一条真实记录，周期结束后自动补上结束日，可随时手动修改。</text>
           <button :class="['hc-toggle', { 'hc-toggle--on': settingsForm.periodStartEnabled }]" @tap="settingsForm.periodStartEnabled = !settingsForm.periodStartEnabled">
             <health-cycle-icon name="hc-settings-period-bell" size="28rpx" />
             <text>经期提醒</text>
@@ -413,6 +419,15 @@ type SwiperChangeEvent = { detail: { current: number } }
 type MonthPickerChangeEvent = { detail: { value: string } }
 type SwitchChangeEvent = { detail: { value: boolean } }
 
+interface CalendarCell {
+  date: string
+  day: HealthCycleCalendarDay
+  dayNumber: string
+  isToday: boolean
+  marker: 'start' | 'end' | 'both' | null
+  className: string[]
+}
+
 const SWIPER_ANIMATION_DURATION = 260
 // Small window: 13 months total. Far cheaper than the old 241-page window, and more stable than 3-page circular.
 const MONTH_WINDOW_RADIUS = 6
@@ -464,6 +479,7 @@ const settingsForm = reactive({
   averageCycleDays: '28',
   averagePeriodDays: '5',
   smartPredictionEnabled: true,
+  autoFillEnabled: true,
   periodStartEnabled: true,
   dailySummaryEnabled: true
 })
@@ -493,7 +509,21 @@ const monthTitle = computed(() => {
   const date = parseDateOnly(calendarMonth.value)
   return `${date.getFullYear()}年${date.getMonth() + 1}月`
 })
-const currentCalendar = computed(() => healthStore.getCachedCalendar(getCalendarQuery(calendarMonth.value)))
+// Keyed by month only: the cache key ignores the selected day, so reading the calendar must not
+// depend on it either — otherwise every tap rebuilds the whole grid.
+const currentCalendar = computed(() => healthStore.getCachedCalendar(getCalendarQueryForMonth(calendarMonth.value)))
+const monthSlides = computed(() => {
+  const center = swiperCurrent.value
+  return slideMonths.value.map((month, index) => {
+    const shouldRender = Math.abs(index - center) <= 1
+    return {
+      month,
+      shouldRender,
+      // Only the three rendered months are materialised; the rest stay as empty slides.
+      weeks: shouldRender ? buildMonthWeeks(month) : []
+    }
+  })
+})
 const selectedDay = computed(() => currentCalendar.value?.days.find(day => day.date === selectedDate.value) ?? null)
 const selectedPrimaryAction = computed(() => selectedDay.value?.primaryAction ?? null)
 const businessToday = computed(() => currentCalendar.value?.today || healthStore.today || todayValue)
@@ -531,6 +561,7 @@ watch(() => healthStore.settings, settings => {
     averageCycleDays: String(settings.averageCycleDays),
     averagePeriodDays: String(settings.averagePeriodDays),
     smartPredictionEnabled: settings.smartPredictionEnabled,
+    autoFillEnabled: settings.autoFillEnabled,
     periodStartEnabled: settings.reminders.periodStartEnabled,
     dailySummaryEnabled: settings.reminders.dailySummaryEnabled
   })
@@ -630,6 +661,50 @@ async function jumpToMonth (month: string, selectedValue = clampSelectedDateToMo
   void prefetchAdjacentMonths(month)
 }
 
+function buildMonthWeeks (month: string) {
+  const days = healthStore.getCachedCalendar(getCalendarQueryForMonth(month))?.days ?? []
+  const weeks: Array<{ key: string; cells: CalendarCell[] }> = []
+  for (let index = 0; index < days.length; index += 7) {
+    const slice = days.slice(index, index + 7)
+    weeks.push({
+      key: slice[0]?.date ?? `${month}-${index}`,
+      cells: slice.map(day => ({
+        date: day.date,
+        day,
+        dayNumber: String(parseDateOnly(day.date).getDate()),
+        isToday: day.isToday,
+        marker: periodMarker(day),
+        // Selection is a separate reactive binding so picking a date never rebuilds the grid.
+        className: stableDayClass(day)
+      }))
+    })
+  }
+  return weeks
+}
+
+function periodMarker (day: HealthCycleCalendarDay): 'start' | 'end' | 'both' | null {
+  const start = isPeriodStart(day)
+  const end = isPeriodEnd(day)
+  if (start && end) return 'both'
+  if (start) return 'start'
+  if (end) return 'end'
+  return null
+}
+
+function stableDayClass (day: HealthCycleCalendarDay) {
+  return [
+    'hc-day',
+    `hc-day--${day.phase}`,
+    {
+      'hc-day--muted': !day.inCurrentMonth,
+      'hc-day--today': day.isToday,
+      'hc-day--period-start': isPeriodStart(day),
+      'hc-day--period-end': isPeriodEnd(day),
+      'hc-day--logged': day.hasDailyLog
+    }
+  ]
+}
+
 function selectDay (day: HealthCycleCalendarDay) {
   selectedDate.value = day.date
   if (!day.inCurrentMonth) {
@@ -651,17 +726,13 @@ async function prefetchAdjacentMonths (month: string) {
   await Promise.all([previous, next])
 }
 
-function calendarWeeksForMonth (month: string) {
-  const days = healthStore.getCachedCalendar(getCalendarQuery(month))?.days ?? []
-  const weeks: HealthCycleCalendarDay[][] = []
-  for (let index = 0; index < days.length; index += 7) {
-    weeks.push(days.slice(index, index + 7))
+function getCalendarQueryForMonth (month: string): HealthCycleCalendarQuery {
+  const range = getVisibleCalendarRange(month)
+  return {
+    startDate: range.startDate,
+    endDate: range.endDate,
+    selectedDate: month
   }
-  return weeks
-}
-
-function shouldRenderMonthSlide (slideIndex: number) {
-  return Math.abs(slideIndex - swiperCurrent.value) <= 1
 }
 
 function getCalendarQuery (month: string): HealthCycleCalendarQuery {
@@ -806,6 +877,7 @@ function serializeSettingsForm () {
     averageCycleDays: settingsForm.averageCycleDays,
     averagePeriodDays: settingsForm.averagePeriodDays,
     smartPredictionEnabled: settingsForm.smartPredictionEnabled,
+    autoFillEnabled: settingsForm.autoFillEnabled,
     periodStartEnabled: settingsForm.periodStartEnabled,
     dailySummaryEnabled: settingsForm.dailySummaryEnabled
   })
@@ -942,6 +1014,7 @@ async function submitSettings () {
       averageCycleDays: parseRequiredNumber(settingsForm.averageCycleDays, '平均周期'),
       averagePeriodDays: parseRequiredNumber(settingsForm.averagePeriodDays, '平均经期'),
       smartPredictionEnabled: settingsForm.smartPredictionEnabled,
+      autoFillEnabled: settingsForm.autoFillEnabled,
       reminders: {
         periodStartEnabled: settingsForm.periodStartEnabled,
         dailySummaryEnabled: settingsForm.dailySummaryEnabled
@@ -953,21 +1026,6 @@ async function submitSettings () {
   } catch (error) {
     formError.value = getErrorMessage(error)
   }
-}
-
-function dayClass (day: HealthCycleCalendarDay) {
-  return [
-    'hc-day',
-    `hc-day--${day.phase}`,
-    {
-      'hc-day--muted': !day.inCurrentMonth,
-      'hc-day--selected': day.date === selectedDate.value,
-      'hc-day--today': day.isToday,
-      'hc-day--period-start': isPeriodStart(day),
-      'hc-day--period-end': isPeriodEnd(day),
-      'hc-day--logged': day.hasDailyLog
-    }
-  ]
 }
 
 function isActualPeriodDay (day: HealthCycleCalendarDay) {
@@ -984,10 +1042,6 @@ function isPeriodEnd (day: HealthCycleCalendarDay) {
   return isActualPeriodDay(day) &&
     day.cyclePhase?.endDate !== null &&
     day.cyclePhase?.endDate === day.date
-}
-
-function dayNumber (value: string) {
-  return String(parseDateOnly(value).getDate())
 }
 
 function phaseLabel (value: HealthCycleCalendarPhase | undefined) {
@@ -1353,7 +1407,7 @@ function dateOnlyEpochDay (value: string) {
   background: rgba(255, 255, 255, 0.4);
 }
 
-.hc-day--selected {
+.hc-day[data-selected='true'] {
   border-color: var(--primary);
   border-style: solid;
   box-shadow: 0 0 0 4rpx var(--hc-selected-glow);
@@ -1366,7 +1420,7 @@ function dateOnlyEpochDay (value: string) {
     0 0 0 4rpx var(--hc-selected-glow);
 }
 
-.hc-day--today.hc-day--selected {
+.hc-day--today.hc-day[data-selected='true'] {
   box-shadow:
     inset 0 0 0 2rpx var(--primary-strong),
     0 0 0 4rpx var(--hc-selected-glow),
@@ -1380,8 +1434,8 @@ function dateOnlyEpochDay (value: string) {
     0 0 0 4rpx var(--primary-bg);
 }
 
-.hc-day--period-start.hc-day--selected,
-.hc-day--period-end.hc-day--selected {
+.hc-day--period-start.hc-day[data-selected='true'],
+.hc-day--period-end.hc-day[data-selected='true'] {
   box-shadow:
     inset 0 0 0 2rpx var(--primary),
     0 0 0 4rpx var(--primary-bg),
@@ -1395,8 +1449,8 @@ function dateOnlyEpochDay (value: string) {
     0 0 0 4rpx var(--hc-selected-glow);
 }
 
-.hc-day--today.hc-day--period-start.hc-day--selected,
-.hc-day--today.hc-day--period-end.hc-day--selected {
+.hc-day--today.hc-day--period-start.hc-day[data-selected='true'],
+.hc-day--today.hc-day--period-end.hc-day[data-selected='true'] {
   box-shadow:
     inset 0 0 0 2rpx var(--primary-strong),
     0 0 0 4rpx var(--hc-selected-glow),
@@ -1912,6 +1966,14 @@ function dateOnlyEpochDay (value: string) {
 .hc-sheet-empty {
   color: var(--text-secondary);
   font-size: 23rpx;
+}
+
+.hc-field__hint {
+  display: block;
+  color: var(--text-secondary);
+  font-size: 23rpx;
+  line-height: 1.5;
+  margin-top: 12rpx;
 }
 
 .hc-inline-switch {

@@ -30,6 +30,7 @@ export interface HealthCycleSettingsResponse {
   averageCycleDays: number
   averagePeriodDays: number
   smartPredictionEnabled: boolean
+  autoFillEnabled: boolean
   reminders: HealthCycleReminders
 }
 
@@ -39,6 +40,7 @@ export interface UpdateHealthCycleSettingsRequest {
   averageCycleDays?: number
   averagePeriodDays?: number
   smartPredictionEnabled?: boolean
+  autoFillEnabled?: boolean
   reminders?: Partial<HealthCycleReminders> & {
     quietHours?: Partial<HealthCycleReminders['quietHours']>
   }

@@ -204,6 +204,9 @@ export class HealthCycleSettingsResponseDto {
   @ApiProperty()
   smartPredictionEnabled: boolean
 
+  @ApiProperty()
+  autoFillEnabled: boolean
+
   @ApiProperty({ type: HealthCycleRemindersDto })
   reminders: HealthCycleRemindersDto
 }
@@ -240,6 +243,11 @@ export class UpdateHealthCycleSettingsDto {
   @IsOptional()
   @IsBoolean()
   smartPredictionEnabled?: boolean
+
+  @ApiPropertyOptional()
+  @IsOptional()
+  @IsBoolean()
+  autoFillEnabled?: boolean
 
   @ApiPropertyOptional({ type: UpdateHealthCycleRemindersDto })
   @IsOptional()
@@ -640,13 +648,14 @@ export class HealthCycleDateActionDto {
   @ApiProperty({
     enum: [
       'create_period_start',
+      'insert_period_start',
       'update_next_period_start',
       'update_previous_period_end',
       'close_open_period',
       'none'
     ]
   })
-  type: 'create_period_start' | 'update_next_period_start' | 'update_previous_period_end' | 'close_open_period' | 'none'
+  type: 'create_period_start' | 'insert_period_start' | 'update_next_period_start' | 'update_previous_period_end' | 'close_open_period' | 'none'
 
   @ApiProperty()
   label: string

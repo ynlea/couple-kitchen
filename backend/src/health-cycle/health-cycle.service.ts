@@ -45,6 +45,9 @@ const DATE_PATTERN = /^\d{4}-\d{2}-\d{2}$/
 const MILLISECONDS_PER_DAY = 86400000
 const ALGORITHM_VERSION = 'internal-v1'
 const PERIOD_END_EDIT_WINDOW_DAYS = 5
+// A gap this long after a closed period cannot be explained by extending that period,
+// so the date is treated as the start of a missed cycle that the user is backfilling.
+const MIN_BACKFILL_GAP_DAYS = 14
 const PREMENSTRUAL_WINDOW_DAYS = 6
 const FLOW_LEVEL_OPTIONS = [
   HealthCycleFlowLevel.very_light,
@@ -237,6 +240,9 @@ export class HealthCycleService {
     if (dto.smartPredictionEnabled !== undefined) {
       data.smartPredictionEnabled = dto.smartPredictionEnabled
     }
+    if (dto.autoFillEnabled !== undefined) {
+      data.autoFillEnabled = dto.autoFillEnabled
+    }
     if (dto.reminders !== undefined) {
       data.reminders = this.mergeReminderSettings(existing.reminders, dto.reminders) as unknown as Prisma.InputJsonValue
     }
@@ -283,22 +289,23 @@ export class HealthCycleService {
       throw new BadRequestException('calendar date range must not exceed 120 days.')
     }
 
-    const [periods, logs] = await Promise.all([
-      this.findPeriods(membership.householdId),
-      this.prisma.healthCycleDailyLog.findMany({
-        where: {
-          householdId: membership.householdId,
-          logDate: {
-            gte: this.toUtcDate(start),
-            lte: this.toUtcDate(end)
-          }
-        },
-        orderBy: [
-          { logDate: 'asc' },
-          { createdAt: 'asc' }
-        ]
-      })
-    ])
+    const logs = await this.prisma.healthCycleDailyLog.findMany({
+      where: {
+        householdId: membership.householdId,
+        logDate: {
+          gte: this.toUtcDate(start),
+          lte: this.toUtcDate(end)
+        }
+      },
+      orderBy: [
+        { logDate: 'asc' },
+        { createdAt: 'asc' }
+      ]
+    })
+    // Auto-fill the predicted cycle into a real record before the day loop so the calendar,
+    // the forecast and the per-day actions all agree on one state.
+    await this.syncPredictedPeriod(membership.householdId, settings, userId, today)
+    const periods = await this.findPeriods(membership.householdId)
     const ascendingPeriods = this.sortPeriodsAscending(periods)
     const logsByDate = new Map(logs.map(log => [this.formatDateOnly(log.logDate), log]))
     const forecast = this.buildHouseholdForecast(settings, periods)
@@ -343,7 +350,11 @@ export class HealthCycleService {
     const date = this.parseDateOnly(dto.date, 'date')
     const periods = this.sortPeriodsAscending(await this.findPeriods(membership.householdId))
     const action = this.buildDateAction(date, periods, settings)
-    if (action.type !== 'create_period_start' && action.type !== 'update_next_period_start') {
+    if (
+      action.type !== 'create_period_start' &&
+      action.type !== 'insert_period_start' &&
+      action.type !== 'update_next_period_start'
+    ) {
       throw new BadRequestException(action.disabledReason ?? 'Selected date cannot be used as a period start.')
     }
     if (dto.targetPeriodId && action.targetPeriodId && dto.targetPeriodId !== action.targetPeriodId) {
@@ -806,6 +817,7 @@ export class HealthCycleService {
       averageCycleDays: 28,
       averagePeriodDays: 5,
       smartPredictionEnabled: true,
+      autoFillEnabled: true,
       reminders: DEFAULT_REMINDERS as unknown as Prisma.JsonValue,
       lastUpdatedByUserId: null,
       createdAt: now,
@@ -1031,11 +1043,14 @@ export class HealthCycleService {
     settings: HealthCycleSettings,
     periods: HealthCyclePeriod[]
   ): ForecastSnapshot | null {
-    if (!periods.length) {
+    // Predicted placeholders mirror a forecast and must never feed the statistics that
+    // produce the next forecast, or the model would launder its own guesses as observations.
+    const observed = periods.filter(period => period.source !== HealthCyclePeriodSource.predicted)
+    if (!observed.length) {
       return null
     }
-    const stats = this.calculateStats(periods, settings)
-    const latest = periods[0]
+    const stats = this.calculateStats(observed, settings)
+    const latest = observed[0]
     const cycleDays = settings.smartPredictionEnabled ? stats.averageCycleDays : settings.averageCycleDays
     const periodDays = settings.smartPredictionEnabled ? stats.averagePeriodDays : settings.averagePeriodDays
     return this.buildForecastFromInputs(
@@ -1290,6 +1305,7 @@ export class HealthCycleService {
       averageCycleDays: settings.averageCycleDays,
       averagePeriodDays: settings.averagePeriodDays,
       smartPredictionEnabled: settings.smartPredictionEnabled,
+      autoFillEnabled: settings.autoFillEnabled,
       reminders: this.normalizeReminderSettings(settings.reminders)
     }
   }
@@ -1508,7 +1524,10 @@ export class HealthCycleService {
     periods: HealthCyclePeriod[],
     settings: HealthCycleSettings
   ): HealthCycleDateActionDto {
-    const openPeriod = [...periods].reverse().find(period => {
+    // Legacy `predicted` rows from earlier builds are ignored: they mirror a forecast, not an
+    // observation, and must never block the user from recording what actually happened.
+    const observedPeriods = periods.filter(period => period.source !== HealthCyclePeriodSource.predicted)
+    const openPeriod = [...observedPeriods].reverse().find(period => {
       const start = this.parseDateOnly(this.formatDateOnly(period.startDate), 'startDate')
       return period.endDate === null && start.epochDay <= day.epochDay
     })
@@ -1516,16 +1535,16 @@ export class HealthCycleService {
       return this.action('close_open_period', '月经结束', openPeriod.id)
     }
 
-    const coveringPeriod = this.findPeriodCoveringDate(periods, day, settings)
+    const coveringPeriod = this.findPeriodCoveringDate(observedPeriods, day, settings)
     if (coveringPeriod) {
       return this.action('none', '已记录', null, '该日期已属于一次经期。')
     }
 
-    const previousEnded = [...periods].reverse().find(period => {
-      const end = this.resolvePeriodEnd(period, periods, settings)
+    const previousEnded = [...observedPeriods].reverse().find(period => {
+      const end = this.resolvePeriodEnd(period, observedPeriods, settings)
       return end.epochDay < day.epochDay
     })
-    const nextPeriod = periods.find(period => {
+    const nextPeriod = observedPeriods.find(period => {
       const start = this.parseDateOnly(this.formatDateOnly(period.startDate), 'startDate')
       return start.epochDay > day.epochDay
     })
@@ -1536,7 +1555,17 @@ export class HealthCycleService {
       if (previousEnd.epochDay < day.epochDay && day.epochDay <= editWindowEnd.epochDay) {
         return this.action('update_previous_period_end', '月经结束', previousEnded.id)
       }
-      if ((!nextPeriod || day.epochDay < this.parseDateOnly(this.formatDateOnly(nextPeriod.startDate), 'startDate').epochDay) && day.epochDay > editWindowEnd.epochDay) {
+      const nextStart = nextPeriod
+        ? this.parseDateOnly(this.formatDateOnly(nextPeriod.startDate), 'startDate')
+        : null
+      const beforeNext = !nextStart || day.epochDay < nextStart.epochDay
+      if (beforeNext && day.epochDay > editWindowEnd.epochDay) {
+        // A gap long enough to be its own cycle must allow backfilling a missed period
+        // instead of silently shrinking the previous one.
+        const gapFromPreviousEnd = day.epochDay - previousEnd.epochDay
+        if (!nextPeriod && gapFromPreviousEnd >= MIN_BACKFILL_GAP_DAYS) {
+          return this.action('insert_period_start', '补录经期开始', null)
+        }
         return nextPeriod
           ? this.action('update_next_period_start', '月经来了', nextPeriod.id)
           : this.action('create_period_start', '月经来了', null)
@@ -1596,6 +1625,61 @@ export class HealthCycleService {
       })
     }))
     return this.sortPeriodsAscending(await this.findPeriods(householdId))
+  }
+
+  /**
+   * Writes the forecast into real period records so the calendar never shows an unanswered
+   * prediction once its start date has arrived.
+   *
+   * Only active when the household opts in via `autoFillEnabled`. When it is on, the predicted
+   * cycle is stored as an ordinary `manual` record the user owns: it can be edited, closed early
+   * or deleted like anything else, and nothing downstream treats it as a second-class estimate.
+   * A date the user already recorded is never overwritten.
+   */
+  private async syncPredictedPeriod (
+    householdId: string,
+    settings: HealthCycleSettings,
+    userId: string,
+    today: BusinessDate
+  ): Promise<void> {
+    if (!settings.autoFillEnabled) {
+      return
+    }
+
+    const periods = this.sortPeriodsAscending(await this.findPeriods(householdId))
+    const observed = periods.filter(period => period.source !== HealthCyclePeriodSource.predicted)
+    const forecast = this.buildHouseholdForecast(settings, observed)
+    if (!forecast) {
+      return
+    }
+
+    const predictedStart = this.parseDateOnly(forecast.nextPeriodStart, 'nextPeriodStart')
+    const predictedEnd = this.parseDateOnly(forecast.nextPeriodEnd, 'nextPeriodEnd')
+
+    // Nothing to do until the predicted start has actually arrived.
+    if (predictedStart.epochDay > today.epochDay) {
+      return
+    }
+    if (observed.some(period => this.formatDateOnly(period.startDate) === predictedStart.value)) {
+      return
+    }
+
+    const shouldClose = today.epochDay > predictedEnd.epochDay
+    const endDate = shouldClose
+      ? this.addDays(predictedStart, Math.max(settings.averagePeriodDays, 1) - 1)
+      : null
+
+    await this.prisma.healthCyclePeriod.create({
+      data: {
+        householdId,
+        startDate: this.toUtcDate(predictedStart),
+        endDate: endDate ? this.toUtcDate(endDate) : null,
+        cycleDays: Math.max(settings.averageCycleDays, 1),
+        periodDays: Math.max(settings.averagePeriodDays, 1),
+        source: HealthCyclePeriodSource.manual,
+        lastUpdatedByUserId: userId
+      }
+    })
   }
 
   private normalizeReminderSettings (value: unknown): ReminderSettings {
