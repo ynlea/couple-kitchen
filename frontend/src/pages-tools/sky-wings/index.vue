@@ -378,20 +378,11 @@
         <!-- 统一的底部操作区 -->
         <template v-if="hasSheetFooter" #footer>
           <template v-if="sheet === 'detail' && detailView">
-            <view class="sky-detail__footer">
-              <button
-                v-if="missingCount(detailView.account.id) > 0"
-                class="sky-btn sky-btn--primary sky-detail__primary-btn"
-                @tap="openRecordSheet(detailView.account.id)"
-              >
-                记一笔
-              </button>
-              <view class="sky-detail__actions">
-                <button class="sky-chip" @tap="openAccountForm(detailView.account.id)">编辑</button>
-                <button class="sky-chip" @tap="openReconcileSheet(detailView.account.id)">对账</button>
-                <button class="sky-chip" @tap="confirmResetAccount(detailView.account.id)">献祭重置</button>
-                <button class="sky-chip sky-chip--danger" @tap="confirmRemoveAccount(detailView.account.id)">删除</button>
-              </view>
+            <view class="sky-detail__actions">
+              <button class="sky-chip" @tap="openAccountForm(detailView.account.id)">编辑</button>
+              <button class="sky-chip" @tap="openReconcileSheet(detailView.account.id)">对账</button>
+              <button class="sky-chip" @tap="confirmResetAccount(detailView.account.id)">献祭重置</button>
+              <button class="sky-chip sky-chip--danger" @tap="confirmRemoveAccount(detailView.account.id)">删除</button>
             </view>
           </template>
 
@@ -1493,17 +1484,6 @@ function formatTime (timestamp: number) {
 .sky-detail__pill--done {
   background: var(--green-bg);
   color: var(--accent-strong);
-}
-
-.sky-detail__footer {
-  display: flex;
-  flex-direction: column;
-  gap: 12rpx;
-}
-
-.sky-detail__primary-btn {
-  height: 76rpx;
-  flex: 0 0 auto;
 }
 
 .sky-detail__actions {

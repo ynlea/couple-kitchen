@@ -1,6 +1,10 @@
 <template>
   <view v-if="open" class="app-bottom-sheet__mask" @tap="handleMaskTap" @touchmove.self.stop.prevent="blockBackgroundScroll">
-    <view class="app-bottom-sheet journal-card" @tap.stop @touchmove.stop>
+    <!--
+      面板上不要绑 @touchmove：微信里祖先节点的 touchmove 会抢走 scroll-view 的手势。
+      遮罩那层的 @touchmove.self 已经足够挡住空白区的穿透。
+    -->
+    <view class="app-bottom-sheet journal-card" @tap.stop>
       <view class="washi-strip" />
 
       <view class="app-bottom-sheet__header">
@@ -75,7 +79,8 @@ function handleMaskTap () {
 }
 
 function blockBackgroundScroll () {
-  // 遮罩空白区域阻止手势穿透，面板内的 scroll-view 仍可独立滚动。
+  // 遮罩空白区域阻止手势穿透。面板内部不再拦截 touchmove，
+  // 否则 scroll-view 的手势会被祖先节点抢走，弹窗内容就滑不动了。
 }
 </script>
 
@@ -92,7 +97,9 @@ function blockBackgroundScroll () {
 .app-bottom-sheet {
   display: flex;
   width: 100%;
-  max-height: 82vh;
+  /* 面板给定高度而不是只有 max-height：里面的 scroll-view 靠 flex: 1 撑高，
+     没有确定高度时它会按内容展开再被裁掉，表现就是「滑不动」。 */
+  height: 82vh;
   flex-direction: column;
   padding-bottom: env(safe-area-inset-bottom);
   border-radius: 28rpx 28rpx 0 0;
@@ -160,6 +167,7 @@ function blockBackgroundScroll () {
 }
 
 .app-bottom-sheet__body {
+  height: 0;
   min-height: 0;
   flex: 1;
   box-sizing: border-box;
