@@ -31,6 +31,11 @@ export interface SkyWingHistoryEntry {
   kind: SkyWingHistoryKind
   label: string
   createdAt: number
+  /** 受影响的账号 id 与当时名字快照，确保详情页过滤和改名后仍准确。 */
+  accountIds?: string[]
+  accountNames?: string[]
+  /** 简短补充说明（如本次记过的图名或重置后的基础翼）。 */
+  detail?: string
   /** 撤销需要把账号恢复到变更前的快照。 */
   accounts: SkyWingAccount[]
 }
@@ -95,12 +100,21 @@ function normalizeHistoryEntry (value: unknown): SkyWingHistoryEntry | null {
   const accounts = Array.isArray(raw.accounts)
     ? raw.accounts.map(normalizeAccount).filter((account): account is SkyWingAccount => account !== null)
     : []
+  const accountIds = Array.isArray(raw.accountIds)
+    ? raw.accountIds.filter((id): id is string => typeof id === 'string' && Boolean(id))
+    : undefined
+  const accountNames = Array.isArray(raw.accountNames)
+    ? raw.accountNames.filter((name): name is string => typeof name === 'string' && Boolean(name))
+    : undefined
 
   return {
     id: raw.id,
     kind,
     label: typeof raw.label === 'string' ? raw.label : '',
     createdAt: Number(raw.createdAt) || Date.now(),
+    ...(accountIds && accountIds.length > 0 ? { accountIds } : {}),
+    ...(accountNames && accountNames.length > 0 ? { accountNames } : {}),
+    ...(typeof raw.detail === 'string' && raw.detail ? { detail: raw.detail } : {}),
     accounts
   }
 }
@@ -167,17 +181,38 @@ export const useSkyWingsStore = defineStore('sky-wings', () => {
     return accounts.value.map(account => ({ ...account, collectedChildIds: [...account.collectedChildIds] }))
   }
 
-  function pushHistory (kind: SkyWingHistoryKind, label: string, snapshot: SkyWingAccount[]) {
+  function pushHistory (
+    kind: SkyWingHistoryKind,
+    label: string,
+    snapshot: SkyWingAccount[],
+    meta?: { accountIds?: string[], accountNames?: string[], detail?: string }
+  ) {
     history.value = [
       {
         id: createId('history'),
         kind,
         label,
         createdAt: Date.now(),
+        ...(meta?.accountIds?.length ? { accountIds: meta.accountIds } : {}),
+        ...(meta?.accountNames?.length ? { accountNames: meta.accountNames } : {}),
+        ...(meta?.detail ? { detail: meta.detail } : {}),
         accounts: snapshot
       },
       ...history.value
     ].slice(0, HISTORY_LIMIT)
+  }
+
+  function formatMapSummary (childIds: string[]) {
+    const labels: string[] = []
+    SKY_MAP_GROUPS.forEach(group => {
+      group.children.forEach(child => {
+        if (childIds.includes(child.id)) {
+          labels.push(`${group.name}·${child.name}`)
+        }
+      })
+    })
+    if (labels.length <= 3) return labels.join('、')
+    return `${labels.slice(0, 3).join('、')} 等 ${labels.length} 张图`
   }
 
   function getAccount (accountId: string) {
@@ -223,7 +258,8 @@ export const useSkyWingsStore = defineStore('sky-wings', () => {
     if (validChildIds.length === 0 || accountIds.length === 0) return 0
 
     const snapshot = cloneAccounts()
-    let changedAccounts = 0
+    const affectedAccounts: { id: string, name: string, delta: number }[] = []
+    const addedChildIds = new Set<string>()
     let addedWings = 0
 
     accounts.value = accounts.value.map(account => {
@@ -231,8 +267,10 @@ export const useSkyWingsStore = defineStore('sky-wings', () => {
       const known = new Set(account.collectedChildIds)
       const additions = validChildIds.filter(childId => !known.has(childId))
       if (additions.length === 0) return account
-      changedAccounts += 1
-      addedWings += sumSkyMapChildWings(additions)
+      const delta = sumSkyMapChildWings(additions)
+      addedWings += delta
+      additions.forEach(id => addedChildIds.add(id))
+      affectedAccounts.push({ id: account.id, name: account.name, delta })
       return {
         ...account,
         collectedChildIds: [...account.collectedChildIds, ...additions],
@@ -240,9 +278,19 @@ export const useSkyWingsStore = defineStore('sky-wings', () => {
       }
     })
 
-    if (changedAccounts === 0) return 0
+    if (affectedAccounts.length === 0) return 0
 
-    pushHistory('run', `记一笔 +${addedWings} 翼`, snapshot)
+    const namesLabel = affectedAccounts.map(item => item.name).join('、')
+    const mapDetail = formatMapSummary(Array.from(addedChildIds))
+    const detail = affectedAccounts.length > 1
+      ? `${affectedAccounts.map(item => `${item.name} +${item.delta}`).join(' · ')}（${mapDetail}）`
+      : mapDetail
+
+    pushHistory('run', `${namesLabel} 记一笔 +${addedWings} 翼`, snapshot, {
+      accountIds: affectedAccounts.map(item => item.id),
+      accountNames: affectedAccounts.map(item => item.name),
+      detail
+    })
     commit()
     return addedWings
   }
@@ -251,24 +299,43 @@ export const useSkyWingsStore = defineStore('sky-wings', () => {
   function resetRound (accountIds: string[], nextBaseWings?: Record<string, number>) {
     if (accountIds.length === 0) return
     const snapshot = cloneAccounts()
-    let changed = false
+    const affectedAccounts: { id: string, name: string, baseWings: number }[] = []
 
     accounts.value = accounts.value.map(account => {
       if (!accountIds.includes(account.id)) return account
-      changed = true
       const baseWings = nextBaseWings?.[account.id]
+      const normalizedBase = baseWings === undefined ? account.baseWings : normalizeBaseWings(baseWings)
+      affectedAccounts.push({ id: account.id, name: account.name, baseWings: normalizedBase })
       return {
         ...account,
-        baseWings: baseWings === undefined ? account.baseWings : normalizeBaseWings(baseWings),
+        baseWings: normalizedBase,
         collectedChildIds: [],
         updatedAt: Date.now()
       }
     })
 
-    if (!changed) return
+    if (affectedAccounts.length === 0) return
 
-    pushHistory('reset', accountIds.length > 1 ? `献祭重置（${accountIds.length} 个号）` : '献祭重置', snapshot)
+    const namesLabel = affectedAccounts.map(item => item.name).join('、')
+    const detail = affectedAccounts.map(item => `${item.name} 基础 ${item.baseWings} 翼`).join(' · ')
+    pushHistory('reset', `${namesLabel} 献祭重置`, snapshot, {
+      accountIds: affectedAccounts.map(item => item.id),
+      accountNames: affectedAccounts.map(item => item.name),
+      detail
+    })
     commit()
+  }
+
+  /** 按账号过滤操作记录，兼容早期没有记录 accountIds 的旧数据。 */
+  function getAccountHistory (accountId: string) {
+    const account = getAccount(accountId)
+    return history.value.filter(entry => {
+      if (entry.accountIds && entry.accountIds.length > 0) {
+        return entry.accountIds.includes(accountId)
+      }
+      if (account && entry.label.includes(account.name)) return true
+      return entry.accounts.length === 1 && entry.accounts[0]?.id === accountId
+    })
   }
 
   function canUndoHistory (entryId: string) {
@@ -316,6 +383,7 @@ export const useSkyWingsStore = defineStore('sky-wings', () => {
     undoHistory,
     canUndoHistory,
     getAccount,
+    getAccountHistory,
     getMissingChildIds,
     getRoundProgress
   }
