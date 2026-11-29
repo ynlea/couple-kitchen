@@ -1,5 +1,5 @@
 import type { IconName } from './icons'
-import { ANNIVERSARIES_ROUTE, COUPLE_NOTES_ROUTE, HEALTH_CYCLE_ROUTE, JOURNAL_TIMELINE_ROUTE, MEDICINE_CALCULATOR_ROUTE } from './navigation'
+import { ANNIVERSARIES_ROUTE, COUPLE_NOTES_ROUTE, HEALTH_CYCLE_ROUTE, JOURNAL_TIMELINE_ROUTE, MEDICINE_CALCULATOR_ROUTE, SKY_WINGS_ROUTE } from './navigation'
 
 export interface ToolboxTool {
   key: string
@@ -24,6 +24,13 @@ export const TOOLBOX_TOOLS: ToolboxTool[] = [
     description: '记录周期、每日状态、趋势和提醒。',
     icon: 'period-tracker',
     route: HEALTH_CYCLE_ROUTE
+  },
+  {
+    key: 'sky-wings',
+    title: '光遇光翼',
+    description: '多号跑图记翼、防漏拿。',
+    icon: 'star',
+    route: SKY_WINGS_ROUTE
   },
   {
     key: 'couple-notes',

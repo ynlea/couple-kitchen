@@ -26,7 +26,8 @@
       pages: [
         'toolbox/index',
         'medicine-calculator/index',
-        'medicine-purchase-list/index'
+        'medicine-purchase-list/index',
+        'sky-wings/index'
       ]
     },
     {
