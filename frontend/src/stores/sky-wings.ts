@@ -26,7 +26,6 @@ export interface SkyWingAccount {
 }
 
 export type SkyWingHistoryKind = 'run' | 'reset' | 'adjust'
-
 export interface SkyWingHistoryEntry {
   id: string
   kind: SkyWingHistoryKind
@@ -145,27 +144,12 @@ export const useSkyWingsStore = defineStore('sky-wings', () => {
     const collectedWings = sumSkyMapChildWings(account.collectedChildIds)
     return {
       account,
-      /** 永久翼只是展示用的推导值，不作为存储来源。 */
-      permanentWings: Math.max(0, account.baseWings - SKY_WINGS_REBIRTH_WING),
       currentWings: account.baseWings + collectedWings,
       collectedWings,
       collectedCount: account.collectedChildIds.length,
       collectedChildIds: new Set(account.collectedChildIds)
     }
   }))
-
-  /**
-   * 顶部统计：各号基础翼不同，当前翼相加没有意义，
-   * 这里只统计本轮已加的翼数（collectedWings 之和）和跑满的号数。
-   */
-  const overview = computed(() => {
-    const views = accountViews.value
-    return {
-      accountCount: views.length,
-      fullCount: views.filter(view => view.collectedWings >= SKY_WINGS_ROUND_CAPACITY).length,
-      totalCollectedWings: views.reduce((sum, view) => sum + view.collectedWings, 0)
-    }
-  })
 
   function persist (snapshot: SkyWingsSnapshot) {
     try {
@@ -263,20 +247,6 @@ export const useSkyWingsStore = defineStore('sky-wings', () => {
     return addedWings
   }
 
-  /** 被冥龙撞掉翼之类的手动微调，允许负数。 */
-  function adjustWings (accountId: string, delta: number) {
-    const account = getAccount(accountId)
-    if (!account || !Number.isFinite(delta) || delta === 0) return
-    const snapshot = cloneAccounts()
-    const currentWings = account.baseWings + sumSkyMapChildWings(account.collectedChildIds)
-    const nextWings = Math.max(0, currentWings + Math.round(delta))
-    // 微调落在基础翼上，收集记录保持不变。
-    account.baseWings = Math.max(0, account.baseWings + (nextWings - currentWings))
-    account.updatedAt = Date.now()
-    pushHistory('adjust', `${account.name} ${delta > 0 ? `+${delta}` : delta} 翼`, snapshot)
-    commit()
-  }
-
   /** 献祭重置：回到基础翼，清空本轮已跑记录，可顺手更新基础翼。 */
   function resetRound (accountIds: string[], nextBaseWings?: Record<string, number>) {
     if (accountIds.length === 0) return
@@ -338,12 +308,10 @@ export const useSkyWingsStore = defineStore('sky-wings', () => {
     history,
     hasAccounts,
     accountViews,
-    overview,
     addAccount,
     updateAccount,
     removeAccount,
     recordRun,
-    adjustWings,
     resetRound,
     undoHistory,
     canUndoHistory,

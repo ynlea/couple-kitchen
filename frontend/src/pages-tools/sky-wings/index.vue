@@ -1,37 +1,18 @@
 <template>
   <page-shell show-back back-title="光遇光翼" :back-fallback-url="DISCOVER_ROUTE" :scrollable="false">
     <template #headerAction>
-      <button class="sw-header-add" aria-label="添加账号" @tap="openAccountForm()">
-        <line-icon name="plus" size="46rpx" />
-      </button>
+      <view class="sw-header-actions">
+        <button class="sw-header-add sw-header-add--muted" aria-label="操作记录" @tap="openHistorySheet">
+          <line-icon name="journal-timeline" size="42rpx" />
+        </button>
+        <button class="sw-header-add" aria-label="添加账号" @tap="openAccountForm()">
+          <line-icon name="plus" size="46rpx" />
+        </button>
+      </view>
     </template>
 
     <view class="sky-page">
       <scroll-view scroll-y class="sky-body">
-        <!-- 多账号小结：各个号基础翼不同，所以只看本轮已加的翼数 -->
-        <view v-if="store.hasAccounts" class="sky-hero journal-card">
-          <view class="washi-strip" />
-          <view class="sky-hero__body">
-            <text class="sky-hero__title">
-              {{ store.overview.accountCount }} 个号 · 跑满 {{ store.overview.fullCount }} 个 · 本轮合计已加
-              {{ store.overview.totalCollectedWings }} 翼
-            </text>
-            <text class="sky-hero__desc">本轮可加 {{ SKY_WINGS_ROUND_CAPACITY }} 翼/号 · 数据只存本机</text>
-          </view>
-          <view class="sky-hero__mini">
-            <view v-for="view in store.accountViews" :key="view.account.id" class="sky-mini">
-              <view class="sky-mini__head">
-                <text class="sky-mini__name">{{ view.account.name }}</text>
-                <text class="sky-mini__num">{{ view.collectedWings }}/{{ SKY_WINGS_ROUND_CAPACITY }}</text>
-              </view>
-              <view class="sky-mini__bar">
-                <view class="sky-mini__bar-fill" :style="{ width: `${roundPercent(view.collectedWings)}%` }" />
-              </view>
-            </view>
-          </view>
-          <button class="sky-hero__reset" @tap="confirmResetAll">全部献祭重置</button>
-        </view>
-
         <view v-if="!store.hasAccounts" class="sky-empty journal-card">
           <line-icon name="star" size="84rpx" />
           <text class="sky-empty__title">先添加一个光遇号</text>
@@ -50,7 +31,7 @@
           <view class="sky-card__head">
             <view class="sky-card__title-wrap">
               <text class="sky-card__name">{{ view.account.name }}</text>
-              <text class="sky-card__meta">基础 {{ view.account.baseWings }} 翼 · 永久 {{ view.permanentWings }} 翼</text>
+              <text class="sky-card__meta">基础 {{ view.account.baseWings }} 翼</text>
             </view>
             <text class="sky-card__wings">{{ view.currentWings }}<text class="sky-card__wings-unit">翼</text></text>
           </view>
@@ -67,17 +48,8 @@
           </text>
         </view>
 
-        <view v-if="store.history.length > 0" class="sky-history journal-card">
-          <view class="washi-strip" />
-          <text class="sky-history__title">操作记录</text>
-          <view v-for="entry in store.history" :key="entry.id" class="sky-history__row">
-            <view class="sky-history__body">
-              <text class="sky-history__label">{{ entry.label }}</text>
-              <text class="sky-history__time">{{ formatTime(entry.createdAt) }}</text>
-            </view>
-            <button class="sky-history__undo" @tap.stop="undoHistory(entry.id)">撤销</button>
-          </view>
-        </view>
+        <!-- 全部献祭重置：不抢眼的小字入口 -->
+        <button v-if="store.hasAccounts" class="sky-reset-all" @tap="confirmResetAll">全部献祭重置</button>
       </scroll-view>
 
       <view v-if="store.hasAccounts" class="sky-foot">
@@ -100,19 +72,11 @@
             </view>
             <view class="sky-sheet__scroll">
               <view class="sky-detail">
-                <view class="sky-detail__stats">
-                  <view class="sky-detail__stat">
-                    <text class="sky-detail__num">{{ detailView.currentWings }}</text>
-                    <text class="sky-detail__label">当前翼</text>
-                  </view>
-                  <view class="sky-detail__stat">
-                    <text class="sky-detail__num">{{ detailView.account.baseWings }}</text>
-                    <text class="sky-detail__label">基础翼</text>
-                  </view>
-                  <view class="sky-detail__stat">
-                    <text class="sky-detail__num">{{ detailView.permanentWings }}</text>
-                    <text class="sky-detail__label">永久翼</text>
-                  </view>
+                <!-- 当前翼是主角，基础翼作副标题 -->
+                <view class="sky-detail__hero">
+                  <text class="sky-detail__hero-num">{{ detailView.currentWings }}</text>
+                  <text class="sky-detail__hero-unit">翼</text>
+                  <text class="sky-detail__hero-sub">基础 {{ detailView.account.baseWings }} 翼</text>
                 </view>
 
                 <view class="sky-detail__row">
@@ -122,13 +86,6 @@
                 <view class="sky-card__bar">
                   <view class="sky-card__bar-fill" :style="{ width: `${roundPercent(detailView.collectedWings)}%` }" />
                 </view>
-
-                <view class="sky-adjust">
-                  <button class="sky-adjust__btn" @tap="submitAdjust(-1)">-1 翼</button>
-                  <text class="sky-adjust__value">{{ detailView.currentWings }} 翼</text>
-                  <button class="sky-adjust__btn" @tap="submitAdjust(1)">+1 翼</button>
-                </view>
-                <text class="sky-sheet__hint">被冥龙撞掉翼时先减掉，保证工具里的数跟游戏一致。</text>
 
                 <text class="sky-detail__section">已跑的图</text>
                 <text v-if="collectedGroups.length === 0" class="sky-detail__empty">这一轮还没记过图</text>
@@ -257,6 +214,23 @@
             <button class="sky-sheet__submit" @tap="closeSheet">知道了</button>
           </template>
 
+          <!-- 全部号的操作记录 -->
+          <template v-else-if="sheet === 'history'">
+            <view class="sky-sheet__head">
+              <text class="sky-sheet__title">操作记录</text>
+            </view>
+            <view class="sky-sheet__scroll">
+              <text v-if="store.history.length === 0" class="sky-detail__empty">还没有操作记录</text>
+              <view v-for="entry in store.history" :key="entry.id" class="sky-history__row">
+                <view class="sky-history__body">
+                  <text class="sky-history__label">{{ entry.label }}</text>
+                  <text class="sky-history__time">{{ formatTime(entry.createdAt) }}</text>
+                </view>
+                <button class="sky-history__undo" @tap.stop="undoHistory(entry.id)">撤销</button>
+              </view>
+            </view>
+          </template>
+
           <!-- 献祭重置 -->
           <template v-else-if="sheet === 'reset'">
             <view class="sky-sheet__head">
@@ -299,7 +273,7 @@ import type { SkyWingAccount, SkyWingHistoryEntry } from '../../stores/sky-wings
 import { useThemeStore } from '../../stores/theme'
 import { topUpSubscriptionsOnUserGesture } from '../../utils/subscription-topup'
 
-type SheetName = 'detail' | 'account' | 'record' | 'reconcile' | 'reset' | null
+type SheetName = 'detail' | 'account' | 'record' | 'reconcile' | 'reset' | 'history' | null
 
 const store = useSkyWingsStore()
 const themeStore = useThemeStore()
@@ -395,7 +369,7 @@ const reconcileDiffText = computed(() => {
   if (reconcileDiff.value === null) return '填上游戏里的数，这里显示差值'
   if (reconcileDiff.value === 0) return '对上了，没有差异'
   if (reconcileDiff.value > 0) {
-    return `工具比游戏多 ${reconcileDiff.value} 翼：可能漏记了撞掉的翼，用详情里的 ±1 微调减掉。`
+    return `工具比游戏多 ${reconcileDiff.value} 翼：可能漏记了撞掉的翼，点卡片进去按实际改基础翼。`
   }
   return `游戏比工具多 ${Math.abs(reconcileDiff.value)} 翼：可能有图没记上，先去「记一笔」补。`
 })
@@ -557,10 +531,10 @@ function openReconcileSheet (accountId: string) {
   sheet.value = 'reconcile'
 }
 
-function submitAdjust (delta: number) {
-  if (!detailAccountId.value) return
-  store.adjustWings(detailAccountId.value, delta)
-  Taro.showToast({ title: delta > 0 ? '+1 翼' : '-1 翼', icon: 'none' })
+function openHistorySheet () {
+  topUpSubscriptionsOnUserGesture()
+  sheetError.value = ''
+  sheet.value = 'history'
 }
 
 function confirmResetAccount (accountId: string) {
@@ -668,6 +642,13 @@ function formatTime (timestamp: number) {
   box-sizing: border-box;
 }
 
+.sw-header-actions {
+  display: flex;
+  flex-shrink: 0;
+  align-items: center;
+  gap: 4rpx;
+}
+
 .sw-header-add {
   display: flex;
   width: 76rpx;
@@ -688,102 +669,16 @@ function formatTime (timestamp: number) {
   border: 0;
 }
 
-.sky-hero,
-.sky-empty,
-.sky-card,
-.sky-history {
-  position: relative;
-  overflow: hidden;
-}
-
-.sky-hero {
-  padding: 30rpx 28rpx;
-}
-
-.sky-hero__body {
-  position: relative;
-  z-index: 2;
-}
-
-.sky-hero__title {
-  display: block;
-  color: var(--primary);
-  font-size: 34rpx;
-  font-weight: 900;
-  line-height: 1.3;
-}
-
-.sky-hero__desc {
-  display: block;
-  margin-top: 8rpx;
-  color: var(--text-secondary);
-  font-size: 22rpx;
-  line-height: 1.45;
-}
-
-.sky-hero__mini {
-  position: relative;
-  z-index: 2;
-  display: flex;
-  flex-direction: column;
-  gap: 12rpx;
-  margin-top: 18rpx;
-}
-
-.sky-mini__head {
-  display: flex;
-  align-items: baseline;
-  justify-content: space-between;
-  gap: 12rpx;
-  margin-bottom: 6rpx;
-}
-
-.sky-mini__name {
-  min-width: 0;
-  overflow: hidden;
-  color: var(--text);
-  font-size: 22rpx;
-  font-weight: 700;
-  text-overflow: ellipsis;
-  white-space: nowrap;
-}
-
-.sky-mini__num {
-  flex-shrink: 0;
-  color: var(--text-secondary);
-  font-size: 20rpx;
-}
-
-.sky-mini__bar {
-  height: 10rpx;
-  overflow: hidden;
-  border-radius: 999rpx;
+.sw-header-add--muted {
+  margin-right: 0;
   background: var(--gray-bg);
-}
-
-.sky-mini__bar-fill {
-  height: 100%;
-  border-radius: 999rpx;
-  background: var(--primary);
-}
-
-.sky-hero__reset {
-  position: relative;
-  z-index: 2;
-  height: 60rpx;
-  margin: 18rpx 0 0;
-  padding: 0 22rpx;
-  border: 2rpx solid var(--border-strong);
-  border-radius: 12rpx 22rpx 22rpx 12rpx;
-  background: var(--card);
   color: var(--text-secondary);
-  font-size: 21rpx;
-  font-weight: 700;
-  line-height: 56rpx;
 }
 
-.sky-hero__reset::after {
-  border: 0;
+.sky-empty,
+.sky-card {
+  position: relative;
+  overflow: hidden;
 }
 
 .sky-btn {
@@ -938,10 +833,20 @@ function formatTime (timestamp: number) {
   font-size: 28rpx;
 }
 
-.sky-history {
-  margin-top: 24rpx;
-  margin-bottom: 8rpx;
-  padding: 26rpx;
+.sky-reset-all {
+  display: block;
+  margin: 28rpx auto 8rpx;
+  padding: 8rpx 24rpx;
+  border: 0;
+  background: transparent;
+  color: var(--text-muted);
+  font-size: 21rpx;
+  line-height: 1.4;
+  text-align: center;
+}
+
+.sky-reset-all::after {
+  border: 0;
 }
 
 .sky-history__title {
@@ -1123,36 +1028,37 @@ function formatTime (timestamp: number) {
   box-sizing: border-box;
 }
 
-.sky-detail__stats {
+.sky-detail__hero {
   position: relative;
   z-index: 2;
-  display: grid;
-  grid-template-columns: repeat(3, minmax(0, 1fr));
-  gap: 12rpx;
-  margin-bottom: 18rpx;
-}
-
-.sky-detail__stat {
   display: flex;
-  flex-direction: column;
-  align-items: center;
-  gap: 4rpx;
-  padding: 16rpx 8rpx;
+  flex-wrap: wrap;
+  align-items: baseline;
+  gap: 10rpx;
+  margin-bottom: 20rpx;
+  padding: 18rpx 22rpx;
   border: 2rpx dashed var(--border-strong);
-  border-radius: 12rpx 22rpx 22rpx 12rpx;
+  border-radius: 14rpx 26rpx 26rpx 14rpx;
   background: var(--paper-warm);
 }
 
-.sky-detail__num {
+.sky-detail__hero-num {
   color: var(--primary);
-  font-size: 38rpx;
+  font-size: 72rpx;
   font-weight: 900;
   line-height: 1;
 }
 
-.sky-detail__label {
-  color: var(--text-secondary);
-  font-size: 20rpx;
+.sky-detail__hero-unit {
+  color: var(--primary);
+  font-size: 26rpx;
+  font-weight: 800;
+}
+
+.sky-detail__hero-sub {
+  margin-left: auto;
+  color: var(--text-muted);
+  font-size: 21rpx;
 }
 
 .sky-detail__row {
@@ -1416,32 +1322,4 @@ function formatTime (timestamp: number) {
   color: var(--green);
 }
 
-.sky-adjust {
-  position: relative;
-  z-index: 2;
-  display: flex;
-  align-items: center;
-  gap: 20rpx;
-  margin: 16rpx 0 10rpx;
-}
-
-.sky-adjust__btn {
-  height: 84rpx;
-  flex: 1;
-  margin: 0;
-  border: 2rpx solid var(--primary);
-  border-radius: 16rpx 28rpx 28rpx 16rpx;
-  background: var(--primary-bg);
-  color: var(--primary);
-  font-size: 26rpx;
-  font-weight: 800;
-  line-height: 80rpx;
-}
-
-.sky-adjust__value {
-  flex-shrink: 0;
-  color: var(--primary);
-  font-size: 40rpx;
-  font-weight: 900;
-}
 </style>
