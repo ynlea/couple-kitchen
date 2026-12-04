@@ -187,6 +187,7 @@ model User {
   notificationDeliveries      NotificationDelivery[]
   requestedMemoryExports      MemoryExport[]
   updatedMedicines            Medicine[]                @relation("MedicineLastUpdatedBy")
+  updatedSkyWingsStates       SkyWingsState[]           @relation("SkyWingsStateLastUpdatedBy")
   updatedHealthCycleSettings  HealthCycleSettings[]     @relation("HealthCycleSettingsLastUpdatedBy")
   updatedHealthCyclePeriods   HealthCyclePeriod[]       @relation("HealthCyclePeriodLastUpdatedBy")
   updatedHealthCycleDailyLogs HealthCycleDailyLog[]     @relation("HealthCycleDailyLogLastUpdatedBy")
@@ -278,6 +279,7 @@ model Household {
   notificationDeliveries   NotificationDelivery[]
   memoryExports            MemoryExport[]
   medicines                Medicine[]
+  skyWingsState            SkyWingsState?
   healthCycleSettings      HealthCycleSettings?
   healthCyclePeriods       HealthCyclePeriod[]
   healthCycleDailyLogs     HealthCycleDailyLog[]
@@ -873,4 +875,19 @@ model OpenApiCallLog {
   @@index([keyId, calledAt])
   @@index([householdId, calledAt])
   @@map("open_api_call_logs")
+}
+
+model SkyWingsState {
+  id                  String    @id @default(cuid())
+  householdId         String    @unique @map("household_id")
+  accounts            Json      @default("[]")
+  history             Json      @default("[]")
+  version             Int       @default(1)
+  lastUpdatedByUserId String?   @map("last_updated_by_user_id")
+  household           Household @relation(fields: [householdId], references: [id], onDelete: Cascade)
+  lastUpdatedByUser   User?     @relation("SkyWingsStateLastUpdatedBy", fields: [lastUpdatedByUserId], references: [id], onDelete: SetNull)
+  createdAt           DateTime  @default(now()) @map("created_at")
+  updatedAt           DateTime  @updatedAt @map("updated_at")
+
+  @@map("sky_wings_states")
 }
