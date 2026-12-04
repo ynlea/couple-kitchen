@@ -263,15 +263,15 @@ function previewReviewPhoto (review: DishReview) {
 .reviews-page {
   min-height: 100%;
   padding: 10rpx 28rpx calc(54rpx + env(safe-area-inset-bottom));
-  background: var(--bg);
+  background: transparent;
 }
 
 .reviews-heading {
   position: relative;
-  min-height: 142rpx;
+  min-height: 120rpx;
   overflow: hidden;
-  padding: 24rpx 112rpx 32rpx 10rpx;
-  border-bottom: 2rpx dashed var(--border-strong);
+  padding: 20rpx 96rpx 26rpx 8rpx;
+  border-bottom: 2rpx dashed var(--border-soft);
 }
 
 .reviews-heading__copy {
@@ -281,19 +281,14 @@ function previewReviewPhoto (review: DishReview) {
 
 .reviews-heading__flower {
   position: absolute;
-  top: 8rpx;
-  right: -8rpx;
-  opacity: 0.3;
+  top: 14rpx;
+  right: 6rpx;
+  opacity: 0.56;
   pointer-events: none;
-  transform: rotate(7deg);
 }
 
 .reviews-heading__divider {
-  position: absolute;
-  left: 6rpx;
-  bottom: 4rpx;
-  opacity: 0.54;
-  pointer-events: none;
+  display: none;
 }
 
 .reviews-heading__title,
@@ -303,60 +298,64 @@ function previewReviewPhoto (review: DishReview) {
 
 .reviews-heading__title {
   color: var(--text);
-  font-size: 38rpx;
-  font-weight: 800;
+  font-size: 36rpx;
+  font-weight: 600;
   line-height: 1.3;
 }
 
 .reviews-heading__count {
   margin-top: 8rpx;
   color: var(--text-muted);
+  font-family: var(--font-num);
   font-size: 23rpx;
 }
 
 .review-filters {
   width: 100%;
-  padding: 18rpx 0 24rpx;
+  padding: 18rpx 0 22rpx;
   white-space: nowrap;
 }
 
 .review-filters__row {
   display: inline-flex;
-  gap: 6rpx;
+  gap: 12rpx;
 }
 
 .review-filter {
   position: relative;
   display: flex;
-  min-width: 148rpx;
-  height: 78rpx;
+  min-width: 128rpx;
+  height: 62rpx;
   align-items: center;
   justify-content: center;
   gap: 8rpx;
-  padding: 0 16rpx 10rpx;
-  border: 0;
-  background: transparent;
+  padding: 0 22rpx;
+  border: 2rpx solid var(--border-soft);
+  border-radius: var(--radius-pill);
+  background: var(--card);
   color: var(--text-secondary);
-  font-size: 24rpx;
+  font-size: 23rpx;
 }
 
 .review-filter--active {
+  border-color: transparent;
+  background: var(--primary-bg);
   color: var(--primary-strong);
-  font-weight: 700;
+  font-weight: 600;
 }
 
 .review-filter__active-line {
-  position: absolute;
-  bottom: -2rpx;
-  left: 50%;
-  opacity: 0.68;
-  pointer-events: none;
-  transform: translateX(-50%);
+  display: none;
 }
 
 .review-filter__count {
   color: var(--text-muted);
+  font-family: var(--font-num);
   font-size: 20rpx;
+}
+
+.review-filter--active .review-filter__count {
+  color: var(--primary-strong);
 }
 
 .reviews-list {
@@ -395,12 +394,13 @@ function previewReviewPhoto (review: DishReview) {
 .reviews-state__action,
 .reviews-more__action {
   margin-top: 10rpx;
-  padding: 14rpx 32rpx;
-  border: 2rpx solid var(--primary);
-  border-radius: 8rpx;
+  padding: 14rpx 34rpx;
+  border: 2rpx solid var(--border);
+  border-radius: var(--radius-pill);
   background: var(--card);
   color: var(--primary-strong);
   font-size: 23rpx;
+  font-weight: 600;
 }
 
 .reviews-more {

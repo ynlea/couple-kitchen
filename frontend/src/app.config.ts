@@ -71,9 +71,9 @@
   ],
   tabBar: {
     custom: true,
-    color: '#8b6b73',
-    selectedColor: '#df6f91',
-    backgroundColor: '#fefaf7',
+    color: '#8b6875',
+    selectedColor: '#ec759c',
+    backgroundColor: '#fff9fb',
     borderStyle: 'white',
     list: [
       { pagePath: 'pages/menu/index', text: '菜单' },
@@ -85,8 +85,8 @@
   window: {
     navigationStyle: 'custom',
     backgroundTextStyle: 'light',
-    backgroundColor: '#fff9fa',
-    navigationBarBackgroundColor: '#fff9fa',
+    backgroundColor: '#fff5f8',
+    navigationBarBackgroundColor: '#fff5f8',
     navigationBarTitleText: '\u60c5\u4fa3\u70b9\u83dc',
     navigationBarTextStyle: 'black'
   }

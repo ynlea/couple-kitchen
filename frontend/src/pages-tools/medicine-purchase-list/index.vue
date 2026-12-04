@@ -417,7 +417,7 @@ function measureTextWidth (ctx: Taro.CanvasContext, value: string, fontSize: num
   display: block;
   color: var(--text);
   font-size: 30rpx;
-  font-weight: 800;
+  font-weight: 600;
 }
 
 .purchase-header__desc {
@@ -430,23 +430,24 @@ function measureTextWidth (ctx: Taro.CanvasContext, value: string, fontSize: num
 
 .purchase-header__save {
   display: flex;
-  min-width: 144rpx;
-  height: 62rpx;
+  min-width: 148rpx;
+  height: 64rpx;
   flex-shrink: 0;
   align-items: center;
   justify-content: center;
-  border: 2rpx solid var(--primary);
-  border-radius: 16rpx 26rpx 26rpx 16rpx;
-  background: var(--primary);
+  border: 0;
+  border-radius: var(--radius-pill);
+  background: linear-gradient(135deg, var(--cta-from), var(--cta-to));
   color: #fff;
   font-size: 23rpx;
-  font-weight: 800;
+  font-weight: 600;
   font-family: var(--font-body);
-  box-shadow: 3rpx 3rpx 0 var(--brand-shadow);
+  box-shadow: var(--cta-shadow);
 }
 
 .purchase-header__save[disabled] {
-  opacity: 0.68;
+  opacity: 0.62;
+  box-shadow: none;
 }
 
 .purchase-header__target {
@@ -457,26 +458,27 @@ function measureTextWidth (ctx: Taro.CanvasContext, value: string, fontSize: num
   gap: 10rpx;
   margin-top: 18rpx;
   padding: 14rpx 18rpx;
-  border: 2rpx dashed var(--border);
-  border-radius: 12rpx 24rpx 24rpx 12rpx;
+  border: 2rpx dashed var(--border-soft);
+  border-radius: var(--radius-control);
   background: var(--primary-bg);
 }
 
 .purchase-header__target-label {
   color: var(--text);
   font-size: 23rpx;
-  font-weight: 700;
+  font-weight: 500;
 }
 
 .purchase-header__target-input {
   width: 100rpx;
   height: 58rpx;
-  border: 2rpx solid var(--border);
-  border-radius: 12rpx;
-  background: var(--paper-warm);
-  color: var(--primary);
-  font-size: 26rpx;
-  font-weight: 800;
+  border: 2rpx solid var(--border-soft);
+  border-radius: 14rpx;
+  background: var(--card);
+  color: var(--primary-strong);
+  font-family: var(--font-num);
+  font-size: 28rpx;
+  font-weight: 600;
   text-align: center;
 }
 
@@ -493,11 +495,12 @@ function measureTextWidth (ctx: Taro.CanvasContext, value: string, fontSize: num
   gap: 16rpx;
   margin-top: 16rpx;
   padding: 18rpx 20rpx;
-  border: 2rpx solid var(--border);
-  border-radius: 12rpx 24rpx 24rpx 12rpx;
+  border: 0;
+  border-radius: var(--radius-control);
+  background: var(--paper-warm);
   color: var(--text);
   font-size: 23rpx;
-  font-weight: 700;
+  font-weight: 600;
 }
 
 .purchase-empty {
@@ -548,15 +551,15 @@ function measureTextWidth (ctx: Taro.CanvasContext, value: string, fontSize: num
 
 .purchase-item__image {
   display: flex;
-  width: 132rpx;
-  height: 132rpx;
+  width: 126rpx;
+  height: 126rpx;
   flex-shrink: 0;
   align-items: center;
   justify-content: center;
   overflow: hidden;
-  border: 2rpx solid var(--border);
-  border-radius: 14rpx 22rpx 18rpx 12rpx;
-  background: var(--primary-bg);
+  border: 0;
+  border-radius: 18rpx;
+  background: var(--paper-warm);
 }
 
 .purchase-item__photo {
@@ -573,7 +576,7 @@ function measureTextWidth (ctx: Taro.CanvasContext, value: string, fontSize: num
   display: block;
   color: var(--text);
   font-size: 28rpx;
-  font-weight: 800;
+  font-weight: 600;
 }
 
 .purchase-item__meta {
@@ -592,9 +595,11 @@ function measureTextWidth (ctx: Taro.CanvasContext, value: string, fontSize: num
 
 .purchase-item__boxes {
   display: inline-block;
-  color: var(--primary);
-  font-size: 36rpx;
-  font-weight: 900;
+  color: var(--primary-strong);
+  font-family: var(--font-num);
+  font-size: 38rpx;
+  font-weight: 600;
+  font-variant-numeric: tabular-nums;
   line-height: 1.1;
   white-space: nowrap;
 }

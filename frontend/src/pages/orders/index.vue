@@ -3,7 +3,7 @@
     <view class="orders-page">
       <view class="orders-toolbar">
         <view class="orders-search">
-          <line-icon class="orders-search__icon" name="search" size="36rpx" />
+          <line-icon class="orders-search__icon" name="search" size="32rpx" />
           <input
             v-model="searchKeyword"
             class="orders-search__input"
@@ -11,6 +11,15 @@
             maxlength="30"
             placeholder="搜索订单号、菜品或日期"
           />
+          <view
+            v-if="searchKeyword"
+            class="orders-search__clear"
+            aria-label="清空搜索"
+            role="button"
+            @tap="clearSearch"
+          >
+            <line-icon name="close" size="22rpx" />
+          </view>
         </view>
 
         <view class="orders-tabs" role="tablist" aria-label="订单筛选">
@@ -21,16 +30,11 @@
             :class="{ 'orders-tab--active': activeView === tab.key }"
             role="tab"
             :aria-selected="activeView === tab.key"
-            @tap="activeView = tab.key"
+            @tap="selectTab(tab.key)"
           >
             <text>{{ tab.label }}</text>
             <text class="orders-tab__count">{{ getTabCount(tab.key) }}</text>
-            <line-icon
-              v-if="activeView === tab.key"
-              class="orders-tab__divider"
-              name="deco-divider"
-              size="82rpx"
-            />
+            <view v-if="activeView === tab.key" class="orders-tab__indicator" />
           </view>
         </view>
       </view>
@@ -39,7 +43,11 @@
         <scroll-view
           :scroll-y="true"
           :enable-flex="true"
+          :refresher-enabled="!isGuestMode"
+          :refresher-triggered="isPullRefreshing"
+          refresher-background="transparent"
           class="orders-list"
+          @refresherrefresh="handlePullRefresh"
         >
           <view class="orders-list__content">
             <view v-if="requestError && orderList.length > 0" class="orders-refresh-error">
@@ -59,10 +67,16 @@
               <button class="orders-state__action" @tap="handleGuestLogin">微信登录</button>
             </view>
 
-            <view v-else-if="showInitialLoading" class="orders-state">
-              <view class="orders-state__loader" />
-              <text class="orders-state__title">正在整理订单</text>
-              <text class="orders-state__desc">请稍候</text>
+            <view v-else-if="showInitialLoading" class="orders-skeleton">
+              <view v-for="idx in 3" :key="idx" class="orders-skeleton__card journal-card">
+                <view class="skeleton-block orders-skeleton__media" />
+                <view class="orders-skeleton__body">
+                  <view class="skeleton-block orders-skeleton__line orders-skeleton__line--head" />
+                  <view class="skeleton-block orders-skeleton__line orders-skeleton__line--date" />
+                  <view class="skeleton-block orders-skeleton__line orders-skeleton__line--dishes" />
+                  <view class="skeleton-block orders-skeleton__line orders-skeleton__line--foot" />
+                </view>
+              </view>
             </view>
 
             <view v-else-if="showBlockingError" class="orders-state">
@@ -114,6 +128,7 @@ import { ensureMainPageAccess } from '../../utils/auth-routing'
 import { requireLogin } from '../../utils/require-login'
 import { syncCustomTabBar } from '../../utils/navigation'
 import { prefetchSubscriptionGrants, topUpSubscriptionsOnUserGesture } from '../../utils/subscription-topup'
+import { triggerLightHaptic } from '../../utils/haptics'
 import {
   getOrderSearchText,
   getPendingReviewItemCount,
@@ -135,6 +150,7 @@ const searchKeyword = ref(restoredPageState.search ?? '')
 const activeView = ref<OrderListTabKey>(restoredPageState.filter === 'pending-review' ? 'pending-review' : 'all')
 const requestError = ref(false)
 const isRefreshing = ref(false)
+const isPullRefreshing = ref(false)
 
 const orderList = computed(() => orderStore.runtimeOrders)
 const pendingOrders = computed(() => orderList.value.filter(isOrderPendingReview))
@@ -214,6 +230,28 @@ function refreshOrders () {
   void loadOrders(true)
 }
 
+async function handlePullRefresh () {
+  if (isGuestMode.value || isPullRefreshing.value) return
+  isPullRefreshing.value = true
+  triggerLightHaptic()
+  try {
+    await loadOrders(true)
+  } finally {
+    isPullRefreshing.value = false
+  }
+}
+
+function clearSearch () {
+  triggerLightHaptic()
+  searchKeyword.value = ''
+}
+
+function selectTab (tabKey: OrderListTabKey) {
+  if (activeView.value === tabKey) return
+  triggerLightHaptic()
+  activeView.value = tabKey
+}
+
 function handleGuestLogin () {
   void requireLogin('开始记录每一餐')
 }
@@ -240,21 +278,20 @@ function openOrderDetail (orderId: string) {
   position: relative;
   z-index: 3;
   flex-shrink: 0;
-  padding: 24rpx 32rpx 0;
-  background: var(--bg);
-  border-bottom: 2rpx solid var(--border);
+  padding: 20rpx 28rpx 0;
+  background: transparent;
 }
 
 .orders-search {
   display: flex;
-  height: 76rpx;
+  height: 72rpx;
   align-items: center;
-  gap: 14rpx;
-  padding: 0 22rpx;
-  border: 2rpx solid var(--border);
-  border-radius: 12rpx;
+  gap: 12rpx;
+  padding: 0 20rpx 0 24rpx;
+  border: 1rpx solid var(--border-soft);
+  border-radius: var(--radius-pill);
   background: var(--card);
-  box-shadow: var(--shadow-sm);
+  box-shadow: var(--card-shadow-sm);
 }
 
 .orders-search__icon {
@@ -270,23 +307,36 @@ function openOrderDetail (orderId: string) {
   font-size: 25rpx;
 }
 
+.orders-search__clear {
+  display: flex;
+  width: 40rpx;
+  height: 40rpx;
+  flex-shrink: 0;
+  align-items: center;
+  justify-content: center;
+  border-radius: 50%;
+  background: var(--primary-bg);
+  color: var(--primary-strong);
+}
+
 .orders-tabs {
   display: grid;
   grid-template-columns: repeat(2, minmax(0, 1fr));
   margin-top: 12rpx;
+  border-bottom: 1rpx solid var(--border-soft);
 }
 
 .orders-tab {
   position: relative;
   display: flex;
   min-width: 0;
-  height: 82rpx;
+  height: 78rpx;
   align-items: center;
   justify-content: center;
   gap: 8rpx;
   color: var(--text-secondary);
   font-size: 25rpx;
-  font-weight: 600;
+  font-weight: 500;
 }
 
 .orders-tab::after {
@@ -295,24 +345,34 @@ function openOrderDetail (orderId: string) {
 
 .orders-tab--active {
   color: var(--text);
-  font-weight: 750;
-}
-
-.orders-tab__count {
-  color: var(--text-muted);
-  font-size: 20rpx;
   font-weight: 600;
 }
 
-.orders-tab--active .orders-tab__count {
-  color: var(--primary-strong);
+.orders-tab__count {
+  padding: 2rpx 12rpx;
+  border-radius: var(--radius-pill);
+  background: var(--paper-warm);
+  color: var(--text-muted);
+  font-family: var(--font-num);
+  font-size: 20rpx;
+  font-weight: 500;
+  font-variant-numeric: tabular-nums;
 }
 
-.orders-tab__divider {
+.orders-tab--active .orders-tab__count {
+  background: var(--primary-bg);
+  color: var(--primary-strong);
+  font-weight: 600;
+}
+
+.orders-tab__indicator {
   position: absolute;
-  bottom: -4rpx;
+  bottom: 0;
   left: 50%;
-  opacity: 0.72;
+  width: 48rpx;
+  height: 6rpx;
+  border-radius: 999rpx;
+  background: var(--primary);
   pointer-events: none;
   transform: translateX(-50%);
 }
@@ -330,8 +390,8 @@ function openOrderDetail (orderId: string) {
 .orders-list__content {
   display: flex;
   flex-direction: column;
-  gap: 16rpx;
-  padding: 24rpx 32rpx 40rpx;
+  gap: 18rpx;
+  padding: 24rpx 28rpx 40rpx;
 }
 
 .orders-refresh-error {
@@ -340,9 +400,9 @@ function openOrderDetail (orderId: string) {
   align-items: center;
   justify-content: space-between;
   gap: 20rpx;
-  padding: 14rpx 18rpx;
-  border: 2rpx solid var(--border-strong);
-  border-radius: 10rpx;
+  padding: 16rpx 20rpx;
+  border: 1rpx solid var(--border);
+  border-radius: var(--radius-control);
   background: var(--primary-bg);
 }
 
@@ -354,7 +414,7 @@ function openOrderDetail (orderId: string) {
 .orders-refresh-error__title {
   color: var(--text);
   font-size: 23rpx;
-  font-weight: 700;
+  font-weight: 600;
 }
 
 .orders-refresh-error__desc {
@@ -363,26 +423,88 @@ function openOrderDetail (orderId: string) {
   font-size: 20rpx;
 }
 
-.orders-refresh-error__action,
-.orders-state__action {
+.orders-refresh-error__action {
   flex-shrink: 0;
-  border: 2rpx solid var(--border-strong);
-  border-radius: 10rpx;
+  min-width: 108rpx;
+  height: 56rpx;
+  border: 1rpx solid var(--border);
+  border-radius: var(--radius-pill);
   background: var(--card);
   color: var(--primary-strong);
-  font-size: 23rpx;
-  font-weight: 700;
+  font-size: 22rpx;
+  font-weight: 600;
+  line-height: 54rpx;
 }
 
-.orders-refresh-error__action {
-  min-width: 100rpx;
-  height: 56rpx;
-  line-height: 54rpx;
+.orders-skeleton {
+  display: flex;
+  flex-direction: column;
+  gap: 18rpx;
+}
+
+.orders-skeleton__card {
+  display: flex;
+  gap: 22rpx;
+  padding: 22rpx;
+}
+
+.orders-skeleton__media {
+  width: 148rpx;
+  height: 148rpx;
+  flex-shrink: 0;
+  border-radius: 18rpx;
+}
+
+.orders-skeleton__body {
+  display: flex;
+  flex: 1;
+  min-width: 0;
+  flex-direction: column;
+  gap: 12rpx;
+  padding-top: 4rpx;
+}
+
+.orders-skeleton__line {
+  height: 22rpx;
+}
+
+.orders-skeleton__line--head {
+  width: 60%;
+  height: 28rpx;
+}
+
+.orders-skeleton__line--date {
+  width: 42%;
+}
+
+.orders-skeleton__line--dishes {
+  width: 88%;
+}
+
+.orders-skeleton__line--foot {
+  width: 50%;
+  margin-top: 6rpx;
+}
+
+.orders-state__action {
+  flex-shrink: 0;
+  min-width: 210rpx;
+  height: 76rpx;
+  margin-top: 28rpx;
+  padding: 0 38rpx;
+  border: 0;
+  border-radius: var(--radius-pill);
+  background: linear-gradient(135deg, var(--cta-from), var(--cta-to));
+  color: #fff;
+  font-size: 25rpx;
+  font-weight: 600;
+  line-height: 76rpx;
+  box-shadow: var(--cta-shadow);
 }
 
 .orders-state {
   display: flex;
-  min-height: 420rpx;
+  min-height: 440rpx;
   align-items: center;
   justify-content: center;
   flex-direction: column;
@@ -392,9 +514,9 @@ function openOrderDetail (orderId: string) {
 }
 
 .orders-state__loader {
-  width: 58rpx;
-  height: 58rpx;
-  border: 5rpx solid var(--border);
+  width: 56rpx;
+  height: 56rpx;
+  border: 4rpx solid var(--border);
   border-top-color: var(--primary);
   border-radius: 50%;
   animation: orders-loading 780ms linear infinite;
@@ -409,7 +531,7 @@ function openOrderDetail (orderId: string) {
   margin-top: 24rpx;
   color: var(--text);
   font-size: 29rpx;
-  font-weight: 750;
+  font-weight: 600;
 }
 
 .orders-state__desc {
@@ -417,14 +539,7 @@ function openOrderDetail (orderId: string) {
   margin-top: 12rpx;
   color: var(--text-secondary);
   font-size: 23rpx;
-  line-height: 1.55;
-}
-
-.orders-state__action {
-  min-width: 192rpx;
-  height: 72rpx;
-  margin-top: 28rpx;
-  line-height: 70rpx;
+  line-height: 1.6;
 }
 
 .orders-refresh-error__action[disabled],

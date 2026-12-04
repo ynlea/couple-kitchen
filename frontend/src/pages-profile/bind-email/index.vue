@@ -6,7 +6,6 @@
           <line-icon name="email-bind" size="86rpx" />
         </view>
         <view class="bind-heading__copy">
-          <text class="bind-heading__eyebrow">WEB ACCOUNT</text>
           <text class="bind-heading__title">{{ headingTitle }}</text>
           <text class="bind-heading__desc">{{ headingDesc }}</text>
         </view>
@@ -501,13 +500,13 @@ onUnmounted(() => {
 
 .bind-heading__icon {
   display: flex;
-  width: 124rpx;
-  height: 124rpx;
+  width: 112rpx;
+  height: 112rpx;
   flex-shrink: 0;
   align-items: center;
   justify-content: center;
-  border: 2rpx solid var(--border);
-  border-radius: 36rpx 14rpx 36rpx 14rpx;
+  border: 0;
+  border-radius: 26rpx;
   background: var(--primary-bg);
   color: var(--primary);
 }
@@ -520,17 +519,11 @@ onUnmounted(() => {
   gap: 6rpx;
 }
 
-.bind-heading__eyebrow {
-  color: var(--primary);
-  font-size: 20rpx;
-  font-weight: 800;
-}
-
 .bind-heading__title {
   color: var(--text);
-  font-size: 40rpx;
-  font-weight: 800;
-  line-height: 1.2;
+  font-size: 36rpx;
+  font-weight: 600;
+  line-height: 1.25;
 }
 
 .bind-heading__desc {
@@ -609,10 +602,10 @@ onUnmounted(() => {
   gap: 8rpx;
   padding: 8rpx 16rpx;
   border-radius: 999rpx;
-  background: rgba(86, 156, 112, 0.12);
-  color: var(--green);
+  background: var(--green-bg);
+  color: var(--accent-strong);
   font-size: 22rpx;
-  font-weight: 700;
+  font-weight: 600;
 }
 
 .bind-status__label {
@@ -651,11 +644,11 @@ onUnmounted(() => {
 .bind-input {
   height: 84rpx;
   padding: 0 22rpx;
-  border-radius: 18rpx;
-  background: rgba(255, 248, 244, 0.9);
-  border: 2rpx solid var(--border);
+  border-radius: var(--radius-control);
+  background: var(--paper-warm);
+  border: 2rpx solid var(--border-soft);
   color: var(--text);
-  font-size: 28rpx;
+  font-size: 27rpx;
 }
 
 .bind-code-row,
@@ -725,10 +718,9 @@ onUnmounted(() => {
   flex-shrink: 0;
   align-items: center;
   justify-content: center;
-  border: 0;
+  border: 2rpx solid var(--border-soft);
   border-radius: 16rpx;
-  background: rgba(255, 248, 244, 0.95);
-  border: 2rpx solid var(--border);
+  background: var(--card);
   color: var(--text-secondary);
 }
 

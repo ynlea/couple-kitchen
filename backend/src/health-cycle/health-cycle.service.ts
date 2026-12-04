@@ -20,6 +20,7 @@ import {
   ForecastQueryDto,
   HealthCycleCalendarQueryDto,
   HealthCycleCalendarResponseDto,
+  HealthCycleCalendarSummaryDto,
   HealthCycleDailyLogResponseDto,
   HealthCycleDateActionDto,
   HealthCycleForecastResponseDto,
@@ -43,11 +44,15 @@ import {
 const BUSINESS_TIMEZONE = 'Asia/Shanghai'
 const DATE_PATTERN = /^\d{4}-\d{2}-\d{2}$/
 const MILLISECONDS_PER_DAY = 86400000
-const ALGORITHM_VERSION = 'internal-v1'
+const ALGORITHM_VERSION = 'internal-v2'
 const PERIOD_END_EDIT_WINDOW_DAYS = 5
-// A gap this long after a closed period cannot be explained by extending that period,
-// so the date is treated as the start of a missed cycle that the user is backfilling.
-const MIN_BACKFILL_GAP_DAYS = 14
+// 两次经期之间至少保留 5 天安全间隔，避免错误叠加或重叠。
+const MIN_INTER_PERIOD_GAP_DAYS = 5
+// 美柚规则：距下次经期开始日在「默认经期天数 + 4 天」内视为将开始日提前，更早则视为独立补录历史经期。
+const EARLY_START_BUFFER_DAYS = 4
+// 美柚排卵期窗口：排卵日前 5 天 + 排卵日 + 后 4 天（共 10 天）。
+const FERTILE_WINDOW_DAYS_BEFORE_OVULATION = 5
+const FERTILE_WINDOW_DAYS_AFTER_OVULATION = 4
 const PREMENSTRUAL_WINDOW_DAYS = 6
 const FLOW_LEVEL_OPTIONS = [
   HealthCycleFlowLevel.very_light,
@@ -302,40 +307,41 @@ export class HealthCycleService {
         { createdAt: 'asc' }
       ]
     })
-    // Auto-fill the predicted cycle into a real record before the day loop so the calendar,
-    // the forecast and the per-day actions all agree on one state.
-    await this.syncPredictedPeriod(membership.householdId, settings, userId, today)
+    // GET 只读不写：预测永远保持预测态，不再静默写入真实经期，避免污染周期统计。
     const periods = await this.findPeriods(membership.householdId)
     const ascendingPeriods = this.sortPeriodsAscending(periods)
+    const observedAscending = this.filterObservedPeriods(ascendingPeriods)
     const logsByDate = new Map(logs.map(log => [this.formatDateOnly(log.logDate), log]))
     const forecast = this.buildHouseholdForecast(settings, periods)
     const days: HealthCycleCalendarResponseDto['days'] = []
 
     for (let offset = 0; offset <= end.epochDay - start.epochDay; offset += 1) {
       const day = this.addDays(start, offset)
-      const period = this.findPeriodCoveringDate(ascendingPeriods, day, settings)
+      const period = this.findPeriodCoveringDate(observedAscending, day, settings)
+      const resolved = this.resolveDayCycleInfo(day, today, period, observedAscending, forecast, settings)
       const log = logsByDate.get(day.value) ?? null
       days.push({
         date: day.value,
         inCurrentMonth: day.year === selected.year && day.month === selected.month,
-        phase: this.resolveCalendarPhase(day, period, forecast),
-        cyclePhase: this.resolveCyclePhase(day, period, forecast),
+        phase: resolved.phase,
+        cyclePhase: resolved.cyclePhase,
         isToday: day.value === today.value,
         isSelectedDefault: day.value === selected.value,
         hasDailyLog: log !== null,
         periodId: period?.id ?? null,
         dailyLog: log ? this.toDailyLogResponse(log) : null,
-        primaryAction: this.buildDateAction(day, ascendingPeriods, settings)
+        primaryAction: this.buildDateAction(day, observedAscending, settings, today)
       })
     }
 
-    const openPeriod = [...ascendingPeriods].reverse().find(period => period.endDate === null) ?? null
+    const openPeriod = [...observedAscending].reverse().find(period => period.endDate === null) ?? null
     return {
       startDate: start.value,
       endDate: end.value,
       today: today.value,
       selectedDateDefault: selected.value,
       currentOpenPeriodId: openPeriod?.id ?? null,
+      summary: this.buildCalendarSummary(today, observedAscending, forecast, settings),
       days,
       legend: CALENDAR_LEGEND
     }
@@ -347,15 +353,17 @@ export class HealthCycleService {
   ): Promise<HealthCyclePeriodEventResponseDto> {
     const membership = await this.getCurrentMembershipOrThrow(userId)
     const settings = await this.getOrCreateSettings(membership.householdId, userId)
+    const today = this.getBusinessDate(undefined, settings.timezone)
     const date = this.parseDateOnly(dto.date, 'date')
-    const periods = this.sortPeriodsAscending(await this.findPeriods(membership.householdId))
-    const action = this.buildDateAction(date, periods, settings)
+    const allPeriods = await this.findPeriods(membership.householdId)
+    const periods = this.filterObservedPeriods(this.sortPeriodsAscending(allPeriods))
+    const action = this.buildDateAction(date, periods, settings, today)
     if (
       action.type !== 'create_period_start' &&
       action.type !== 'insert_period_start' &&
       action.type !== 'update_next_period_start'
     ) {
-      throw new BadRequestException(action.disabledReason ?? 'Selected date cannot be used as a period start.')
+      throw new BadRequestException(action.disabledReason ?? '该日期暂不支持标记经期开始。')
     }
     if (dto.targetPeriodId && action.targetPeriodId && dto.targetPeriodId !== action.targetPeriodId) {
       throw new BadRequestException('targetPeriodId does not match the calendar action.')
@@ -363,53 +371,54 @@ export class HealthCycleService {
 
     let targetId = action.targetPeriodId ?? dto.targetPeriodId ?? null
     const affectedIds = new Set<string>()
-    const overlappingPrevious = [...periods].reverse().find(period => {
-      const start = this.parseDateOnly(this.formatDateOnly(period.startDate), 'startDate')
-      if (start.epochDay >= date.epochDay) return false
-      const end = this.resolvePeriodEnd(period, periods, settings)
-      return end.epochDay >= date.epochDay
-    })
-
-    if (overlappingPrevious) {
-      const newEnd = this.addDays(date, -1)
-      await this.prisma.healthCyclePeriod.update({
-        where: { id: overlappingPrevious.id },
-        data: {
-          endDate: this.toUtcDate(newEnd),
-          periodDays: this.calculateInclusiveDays(
-            this.parseDateOnly(this.formatDateOnly(overlappingPrevious.startDate), 'startDate'),
-            newEnd
-          ),
-          lastUpdatedByUserId: userId
-        }
-      })
-      affectedIds.add(overlappingPrevious.id)
-    }
+    const stats = this.calculateStats(periods, settings)
+    const defaultPeriodDays = Math.max(
+      settings.smartPredictionEnabled && periods.length > 0 ? stats.averagePeriodDays : settings.averagePeriodDays,
+      1
+    )
 
     if (action.type === 'update_next_period_start') {
       if (!targetId) {
         throw new BadRequestException('targetPeriodId is required for this calendar action.')
       }
       const target = await this.getScopedPeriodOrThrow(membership.householdId, targetId)
-      const existingEnd = target.endDate ? this.parseDateOnly(this.formatDateOnly(target.endDate), 'endDate') : null
-      const nextEnd = existingEnd && existingEnd.epochDay >= date.epochDay ? existingEnd : null
+      const existingEnd = target.endDate
+        ? this.parseDateOnly(this.formatDateOnly(target.endDate), 'endDate')
+        : this.addDays(date, defaultPeriodDays - 1)
+      const nextEnd = existingEnd.epochDay >= date.epochDay
+        ? existingEnd
+        : this.addDays(date, defaultPeriodDays - 1)
       await this.prisma.healthCyclePeriod.update({
         where: { id: target.id },
         data: {
           startDate: this.toUtcDate(date),
-          endDate: nextEnd ? this.toUtcDate(nextEnd) : null,
+          endDate: this.toUtcDate(nextEnd),
+          periodDays: this.calculateInclusiveDays(date, nextEnd),
           lastUpdatedByUserId: userId
         }
       })
       affectedIds.add(target.id)
     } else {
+      // 新建经期时按平均经期自动生成闭合结束日，避免产生永远未关闭的半开放记录锁死后续日期。
+      const nextPeriod = periods.find(period => {
+        const start = this.parseDateOnly(this.formatDateOnly(period.startDate), 'startDate')
+        return start.epochDay > date.epochDay
+      })
+      let computedEnd = this.addDays(date, defaultPeriodDays - 1)
+      if (nextPeriod) {
+        const nextStart = this.parseDateOnly(this.formatDateOnly(nextPeriod.startDate), 'startDate')
+        const latestAllowedEnd = this.addDays(nextStart, -1)
+        if (computedEnd.epochDay > latestAllowedEnd.epochDay) {
+          computedEnd = latestAllowedEnd.epochDay >= date.epochDay ? latestAllowedEnd : date
+        }
+      }
       const period = await this.prisma.healthCyclePeriod.create({
         data: {
           householdId: membership.householdId,
           startDate: this.toUtcDate(date),
-          endDate: null,
-          cycleDays: settings.averageCycleDays,
-          periodDays: settings.averagePeriodDays,
+          endDate: this.toUtcDate(computedEnd),
+          cycleDays: Math.max(settings.averageCycleDays, 1),
+          periodDays: this.calculateInclusiveDays(date, computedEnd),
           source: HealthCyclePeriodSource.manual,
           lastUpdatedByUserId: userId
         }
@@ -436,11 +445,17 @@ export class HealthCycleService {
   ): Promise<HealthCyclePeriodEventResponseDto> {
     const membership = await this.getCurrentMembershipOrThrow(userId)
     const settings = await this.getOrCreateSettings(membership.householdId, userId)
+    const today = this.getBusinessDate(undefined, settings.timezone)
     const date = this.parseDateOnly(dto.date, 'date')
-    const periods = this.sortPeriodsAscending(await this.findPeriods(membership.householdId))
-    const action = this.buildDateAction(date, periods, settings)
-    if (action.type !== 'update_previous_period_end' && action.type !== 'close_open_period') {
-      throw new BadRequestException(action.disabledReason ?? 'Selected date cannot be used as a period end.')
+    const allPeriods = await this.findPeriods(membership.householdId)
+    const periods = this.filterObservedPeriods(this.sortPeriodsAscending(allPeriods))
+    const action = this.buildDateAction(date, periods, settings, today)
+    if (
+      action.type !== 'update_period_end' &&
+      action.type !== 'update_previous_period_end' &&
+      action.type !== 'close_open_period'
+    ) {
+      throw new BadRequestException(action.disabledReason ?? '该日期暂不支持设为经期结束日。')
     }
     if (!action.targetPeriodId) {
       throw new BadRequestException('targetPeriodId is required for this calendar action.')
@@ -472,6 +487,23 @@ export class HealthCycleService {
       action,
       period: this.toPeriodResponse(targetPeriod),
       affectedPeriods: [this.toPeriodResponse(targetPeriod)]
+    }
+  }
+
+  async deletePeriodEvent (
+    userId: string,
+    periodId: string
+  ): Promise<DeletePeriodResponseDto> {
+    const membership = await this.getCurrentMembershipOrThrow(userId)
+    const settings = await this.getOrCreateSettings(membership.householdId, userId)
+    await this.getScopedPeriodOrThrow(membership.householdId, periodId)
+    await this.prisma.healthCyclePeriod.delete({
+      where: { id: periodId }
+    })
+    await this.recomputePeriodCaches(membership.householdId, settings, userId)
+    return {
+      id: periodId,
+      deleted: true
     }
   }
 
@@ -729,7 +761,9 @@ export class HealthCycleService {
     const trends = await this.getTrendsForHousehold(householdId, today, settings)
     const weightSummary = await this.getWeightSummaryForHousehold(householdId, today)
     const primaryReminder = this.selectPrimaryReminder(remindersToday)
-    const cyclePhase = this.resolveCyclePhase(today, null, forecast)
+    const observedAscending = this.filterObservedPeriods(this.sortPeriodsAscending(periods))
+    const coveringPeriod = this.findPeriodCoveringDate(observedAscending, today, settings)
+    const cyclePhase = this.resolveDayCycleInfo(today, today, coveringPeriod, observedAscending, forecast, settings).cyclePhase
     const cycleDay = cyclePhase?.cycleDay ?? null
 
     return {
@@ -792,6 +826,7 @@ export class HealthCycleService {
     return this.prisma.healthCycleSettings.create({
       data: {
         householdId,
+        autoFillEnabled: false,
         reminders: DEFAULT_REMINDERS as unknown as Prisma.InputJsonValue,
         lastUpdatedByUserId: userId
       }
@@ -817,7 +852,7 @@ export class HealthCycleService {
       averageCycleDays: 28,
       averagePeriodDays: 5,
       smartPredictionEnabled: true,
-      autoFillEnabled: true,
+      autoFillEnabled: false,
       reminders: DEFAULT_REMINDERS as unknown as Prisma.JsonValue,
       lastUpdatedByUserId: null,
       createdAt: now,
@@ -985,7 +1020,8 @@ export class HealthCycleService {
         take: 180
       })
     ])
-    const stats = this.calculateStats(periods, settings)
+    const observedPeriods = this.filterObservedPeriods(periods)
+    const stats = this.calculateStats(observedPeriods, settings)
     const symptomCounter = new Map<string, number>()
     const moodCounter = new Map<string, number>()
     const painCounter = new Map<string, number>()
@@ -1035,7 +1071,8 @@ export class HealthCycleService {
         last30Days: logs.filter(log => today.epochDay - this.parseDateOnly(this.formatDateOnly(log.logDate), 'logDate').epochDay <= 30).length,
         totalLogDays: logs.length,
         lastLoggedAt: logs[0] ? this.formatDateOnly(logs[0].logDate) : null
-      }
+      },
+      recentPeriods: observedPeriods.slice(0, 24).map(period => this.toPeriodResponse(period))
     }
   }
 
@@ -1072,12 +1109,16 @@ export class HealthCycleService {
     stats?: Partial<ForecastStats>
   ): ForecastSnapshot {
     const start = this.parseDateOnly(startDateInput, 'startDate')
-    const periodEnd = this.addDays(start, periodDays - 1)
-    const nextPeriodStart = this.addDays(start, cycleDays)
-    const nextPeriodEnd = this.addDays(nextPeriodStart, periodDays - 1)
+    const periodEnd = this.addDays(start, Math.max(periodDays, 1) - 1)
+    const nextPeriodStart = this.addDays(start, Math.max(cycleDays, 1))
+    const nextPeriodEnd = this.addDays(nextPeriodStart, Math.max(periodDays, 1) - 1)
     const ovulation = this.addDays(nextPeriodStart, -14)
-    const fertileStart = this.addDays(ovulation, -5)
-    const fertileEnd = this.addDays(ovulation, 1)
+    const rawFertileStart = this.addDays(ovulation, -FERTILE_WINDOW_DAYS_BEFORE_OVULATION)
+    const rawFertileEnd = this.addDays(ovulation, FERTILE_WINDOW_DAYS_AFTER_OVULATION)
+    const minFertileStart = this.addDays(periodEnd, 1)
+    const maxFertileEnd = this.addDays(nextPeriodStart, -1)
+    const fertileStart = rawFertileStart.epochDay < minFertileStart.epochDay ? minFertileStart : rawFertileStart
+    const fertileEnd = rawFertileEnd.epochDay > maxFertileEnd.epochDay ? maxFertileEnd : rawFertileEnd
     const follicularStart = this.addDays(periodEnd, 1)
     const follicularEnd = this.addDays(fertileStart, -1)
     const lutealStart = this.addDays(fertileEnd, 1)
@@ -1363,6 +1404,10 @@ export class HealthCycleService {
     return [...periods].sort((left, right) => left.startDate.getTime() - right.startDate.getTime() || left.createdAt.getTime() - right.createdAt.getTime())
   }
 
+  private filterObservedPeriods (periods: HealthCyclePeriod[]) {
+    return periods.filter(period => period.source !== HealthCyclePeriodSource.predicted)
+  }
+
   private findPeriodCoveringDate (
     periods: HealthCyclePeriod[],
     day: BusinessDate,
@@ -1385,79 +1430,295 @@ export class HealthCycleService {
     }
     const start = this.parseDateOnly(this.formatDateOnly(period.startDate), 'startDate')
     const next = periods.find(candidate => candidate.startDate.getTime() > period.startDate.getTime())
+    const defaultEnd = this.addDays(start, Math.max(settings.averagePeriodDays, 1) - 1)
     if (next) {
-      return this.addDays(this.parseDateOnly(this.formatDateOnly(next.startDate), 'startDate'), -1)
+      const latestAllowed = this.addDays(this.parseDateOnly(this.formatDateOnly(next.startDate), 'startDate'), -1)
+      return defaultEnd.epochDay <= latestAllowed.epochDay ? defaultEnd : latestAllowed
     }
-    return this.addDays(start, Math.max(settings.averagePeriodDays, 1) - 1)
+    return defaultEnd
   }
 
-  private resolveCyclePhase (
+  /**
+   * 统一计算某一天在日历上的阶段标签与周期详情：
+   * - 真实经期内：直接归为月经期；
+   * - 首次记录之前：返回空（不虚构卵泡期第 1 天）；
+   * - 历史两次真实经期之间：按该次真实周期独立反推排卵日与易孕期；
+   * - 最近一次经期之后：到期未记且在今天及以前显示推迟观察，未来日期按多周期循环投射。
+   */
+  private resolveDayCycleInfo (
     day: BusinessDate,
-    period: HealthCyclePeriod | null,
-    forecast: ForecastSnapshot | null
-  ): HealthCyclePhaseDto | null {
-    if (period) {
-      const start = this.parseDateOnly(this.formatDateOnly(period.startDate), 'startDate')
-      const end = period.endDate
-        ? this.parseDateOnly(this.formatDateOnly(period.endDate), 'endDate')
-        : this.addDays(start, Math.max(period.periodDays, 1) - 1)
-      return this.cyclePhase(
-        'menstrual',
-        Math.max(day.epochDay - start.epochDay + 1, 1),
-        start,
-        end
-      )
+    today: BusinessDate,
+    coveringPeriod: HealthCyclePeriod | null,
+    observedAscending: HealthCyclePeriod[],
+    forecast: ForecastSnapshot | null,
+    settings: HealthCycleSettings
+  ): { phase: CalendarPhase; cyclePhase: HealthCyclePhaseDto | null } {
+    if (coveringPeriod) {
+      const start = this.parseDateOnly(this.formatDateOnly(coveringPeriod.startDate), 'startDate')
+      const end = this.resolvePeriodEnd(coveringPeriod, observedAscending, settings)
+      return {
+        phase: 'period',
+        cyclePhase: this.cyclePhase(
+          'menstrual',
+          Math.max(day.epochDay - start.epochDay + 1, 1),
+          start,
+          end
+        )
+      }
     }
 
-    if (!forecast) {
-      return null
+    if (!forecast || !observedAscending.length) {
+      return {
+        phase: 'ordinary_reference',
+        cyclePhase: null
+      }
     }
 
-    const currentStart = this.parseDateOnly(forecast.currentPeriodStart, 'currentPeriodStart')
-    const currentPeriodEnd = this.parseDateOnly(forecast.currentPeriodEnd, 'currentPeriodEnd')
+    const firstStart = this.parseDateOnly(this.formatDateOnly(observedAscending[0].startDate), 'startDate')
+    if (day.epochDay < firstStart.epochDay) {
+      return {
+        phase: 'ordinary_reference',
+        cyclePhase: null
+      }
+    }
+
+    // 检查是否落在两次真实历史经期之间
+    for (let index = 0; index < observedAscending.length - 1; index += 1) {
+      const current = observedAscending[index]
+      const next = observedAscending[index + 1]
+      const currentStart = this.parseDateOnly(this.formatDateOnly(current.startDate), 'startDate')
+      const currentEnd = this.resolvePeriodEnd(current, observedAscending, settings)
+      const nextStart = this.parseDateOnly(this.formatDateOnly(next.startDate), 'startDate')
+      if (day.epochDay > currentEnd.epochDay && day.epochDay < nextStart.epochDay) {
+        return this.resolveNonMenstrualCyclePhase(day, currentStart, currentEnd, nextStart)
+      }
+    }
+
+    const latest = observedAscending[observedAscending.length - 1]
+    const latestStart = this.parseDateOnly(this.formatDateOnly(latest.startDate), 'startDate')
+    const latestEnd = this.resolvePeriodEnd(latest, observedAscending, settings)
+    const firstNextStart = this.parseDateOnly(forecast.nextPeriodStart, 'nextPeriodStart')
+    const cycleDays = Math.max(forecast.cycleDays, 15)
+    const periodDays = Math.max(forecast.periodDays, 1)
+
+    // 处于当前真实周期的经期后半段（未到下次预计经期）
+    if (day.epochDay > latestEnd.epochDay && day.epochDay < firstNextStart.epochDay) {
+      return this.resolveNonMenstrualCyclePhase(day, latestStart, latestEnd, firstNextStart)
+    }
+
+    // 已经到达或超过下次预计经期开始日
+    if (day.epochDay >= firstNextStart.epochDay) {
+      const cycleIndex = Math.floor((day.epochDay - firstNextStart.epochDay) / cycleDays)
+      const projectedStart = this.addDays(firstNextStart, cycleIndex * cycleDays)
+      const projectedPeriodEnd = this.addDays(projectedStart, periodDays - 1)
+      const projectedNextStart = this.addDays(projectedStart, cycleDays)
+      const inPredictedPeriod = day.epochDay >= projectedStart.epochDay && day.epochDay <= projectedPeriodEnd.epochDay
+
+      // 今天及以前：预计经期开始当天显示预计经期，次日起未记录则进入推迟观察
+      if (day.epochDay <= today.epochDay) {
+        if (day.epochDay === firstNextStart.epochDay) {
+          return {
+            phase: 'predicted_period',
+            cyclePhase: this.cyclePhase('predicted_period', 1, projectedStart, projectedPeriodEnd)
+          }
+        }
+        const delayedDays = day.epochDay - firstNextStart.epochDay
+        return {
+          phase: inPredictedPeriod && cycleIndex === 0 ? 'predicted_period' : 'ordinary_reference',
+          cyclePhase: this.cyclePhase(
+            'delayed',
+            null,
+            firstNextStart,
+            null,
+            `预计经期已推迟 ${delayedDays} 天，如果来了记得记录哦。`
+          )
+        }
+      }
+
+      // 未来日期：支持多周期循环投射，绝不标记为推迟
+      if (inPredictedPeriod) {
+        return {
+          phase: 'predicted_period',
+          cyclePhase: this.cyclePhase(
+            'predicted_period',
+            day.epochDay - projectedStart.epochDay + 1,
+            projectedStart,
+            projectedPeriodEnd
+          )
+        }
+      }
+
+      return this.resolveNonMenstrualCyclePhase(day, projectedStart, projectedPeriodEnd, projectedNextStart)
+    }
+
+    return {
+      phase: 'ordinary_reference',
+      cyclePhase: null
+    }
+  }
+
+  private resolveNonMenstrualCyclePhase (
+    day: BusinessDate,
+    cycleStart: BusinessDate,
+    periodEnd: BusinessDate,
+    nextCycleStart: BusinessDate
+  ): { phase: CalendarPhase; cyclePhase: HealthCyclePhaseDto } {
+    const cycleDay = Math.max(day.epochDay - cycleStart.epochDay + 1, 1)
+    const ovulation = this.addDays(nextCycleStart, -14)
+    const minFertileStart = this.addDays(periodEnd, 1)
+    const maxFertileEnd = this.addDays(nextCycleStart, -1)
+    const rawFertileStart = this.addDays(ovulation, -FERTILE_WINDOW_DAYS_BEFORE_OVULATION)
+    const rawFertileEnd = this.addDays(ovulation, FERTILE_WINDOW_DAYS_AFTER_OVULATION)
+    const fertileStart = rawFertileStart.epochDay < minFertileStart.epochDay ? minFertileStart : rawFertileStart
+    const fertileEnd = rawFertileEnd.epochDay > maxFertileEnd.epochDay ? maxFertileEnd : rawFertileEnd
+    const premenstrualStart = this.addDays(nextCycleStart, -PREMENSTRUAL_WINDOW_DAYS)
+
+    if (ovulation.epochDay > periodEnd.epochDay && ovulation.epochDay < nextCycleStart.epochDay && day.epochDay === ovulation.epochDay) {
+      return {
+        phase: 'ovulation',
+        cyclePhase: this.cyclePhase('ovulation', cycleDay, ovulation, ovulation)
+      }
+    }
+
+    if (fertileStart.epochDay <= fertileEnd.epochDay && day.epochDay >= fertileStart.epochDay && day.epochDay <= fertileEnd.epochDay) {
+      return {
+        phase: 'fertile_window',
+        cyclePhase: this.cyclePhase('fertile_window', cycleDay, fertileStart, fertileEnd)
+      }
+    }
+
+    if (day.epochDay < fertileStart.epochDay) {
+      const follicularEnd = this.addDays(fertileStart, -1)
+      return {
+        phase: 'ordinary_reference',
+        cyclePhase: this.cyclePhase('follicular', cycleDay, minFertileStart, follicularEnd.epochDay >= minFertileStart.epochDay ? follicularEnd : minFertileStart)
+      }
+    }
+
+    if (day.epochDay >= premenstrualStart.epochDay && day.epochDay < nextCycleStart.epochDay) {
+      return {
+        phase: 'ordinary_reference',
+        cyclePhase: this.cyclePhase('premenstrual', cycleDay, premenstrualStart, maxFertileEnd)
+      }
+    }
+
+    const lutealStart = this.addDays(fertileEnd, 1)
+    const lutealEnd = this.addDays(premenstrualStart, -1)
+    return {
+      phase: 'ordinary_reference',
+      cyclePhase: this.cyclePhase('luteal', cycleDay, lutealStart, lutealEnd.epochDay >= lutealStart.epochDay ? lutealEnd : lutealStart)
+    }
+  }
+
+  private buildCalendarSummary (
+    today: BusinessDate,
+    observedAscending: HealthCyclePeriod[],
+    forecast: ForecastSnapshot | null,
+    settings: HealthCycleSettings
+  ): HealthCycleCalendarSummaryDto {
+    const averageCycleDays = forecast?.cycleDays ?? settings.averageCycleDays
+    const averagePeriodDays = forecast?.periodDays ?? settings.averagePeriodDays
+
+    if (!forecast || !observedAscending.length) {
+      return {
+        statusKey: 'empty',
+        headline: '记录第一次经期，开启周期预测',
+        subtext: '在日历上选中日期，点「大姨妈来了」即可开始记录',
+        nextPeriodStart: null,
+        daysUntilNextPeriod: null,
+        delayedDays: null,
+        currentPeriodDay: null,
+        averageCycleDays,
+        averagePeriodDays
+      }
+    }
+
+    const coveringPeriod = this.findPeriodCoveringDate(observedAscending, today, settings)
     const nextPeriodStart = this.parseDateOnly(forecast.nextPeriodStart, 'nextPeriodStart')
-    const nextPeriodEnd = this.parseDateOnly(forecast.nextPeriodEnd, 'nextPeriodEnd')
-    const ovulation = this.parseDateOnly(forecast.ovulationDate, 'ovulationDate')
-    const fertileStart = this.parseDateOnly(forecast.fertileWindowStart, 'fertileWindowStart')
-    const fertileEnd = this.parseDateOnly(forecast.fertileWindowEnd, 'fertileWindowEnd')
-    const follicularStart = this.parseDateOnly(forecast.follicularPhaseStart, 'follicularPhaseStart')
-    const follicularEnd = this.parseDateOnly(forecast.follicularPhaseEnd, 'follicularPhaseEnd')
-    const lutealStart = this.parseDateOnly(forecast.lutealPhaseStart, 'lutealPhaseStart')
-    const premenstrualStart = this.addDays(nextPeriodStart, -PREMENSTRUAL_WINDOW_DAYS)
-    const currentCycleDay = Math.max(day.epochDay - currentStart.epochDay + 1, 1)
 
-    if (currentStart.epochDay <= day.epochDay && day.epochDay <= currentPeriodEnd.epochDay) {
-      return this.cyclePhase('menstrual', currentCycleDay, currentStart, currentPeriodEnd)
+    if (coveringPeriod) {
+      const start = this.parseDateOnly(this.formatDateOnly(coveringPeriod.startDate), 'startDate')
+      const currentPeriodDay = Math.max(today.epochDay - start.epochDay + 1, 1)
+      return {
+        statusKey: 'menstrual',
+        headline: `经期第 ${currentPeriodDay} 天`,
+        subtext: `始于 ${this.formatMonthDay(start)} · 平均经期 ${averagePeriodDays} 天`,
+        nextPeriodStart: nextPeriodStart.value,
+        daysUntilNextPeriod: Math.max(nextPeriodStart.epochDay - today.epochDay, 0),
+        delayedDays: null,
+        currentPeriodDay,
+        averageCycleDays,
+        averagePeriodDays
+      }
     }
-    if (nextPeriodStart.epochDay <= day.epochDay && day.epochDay <= nextPeriodEnd.epochDay) {
-      return this.cyclePhase('predicted_period', day.epochDay - nextPeriodStart.epochDay + 1, nextPeriodStart, nextPeriodEnd)
+
+    if (today.epochDay > nextPeriodStart.epochDay) {
+      const delayedDays = today.epochDay - nextPeriodStart.epochDay
+      return {
+        statusKey: 'delayed',
+        headline: `预计经期已推迟 ${delayedDays} 天`,
+        subtext: `原预计 ${this.formatMonthDay(nextPeriodStart)} 开始 · 来了记得补记一笔`,
+        nextPeriodStart: nextPeriodStart.value,
+        daysUntilNextPeriod: 0,
+        delayedDays,
+        currentPeriodDay: null,
+        averageCycleDays,
+        averagePeriodDays
+      }
     }
-    if (day.epochDay > nextPeriodEnd.epochDay) {
-      return this.cyclePhase('delayed', null, nextPeriodStart, null)
+
+    if (today.epochDay === nextPeriodStart.epochDay) {
+      return {
+        statusKey: 'predicted_period',
+        headline: '预计今天开始经期',
+        subtext: `平均周期 ${averageCycleDays} 天 · 记得提前准备`,
+        nextPeriodStart: nextPeriodStart.value,
+        daysUntilNextPeriod: 0,
+        delayedDays: null,
+        currentPeriodDay: null,
+        averageCycleDays,
+        averagePeriodDays
+      }
     }
-    if (day.epochDay === ovulation.epochDay) {
-      return this.cyclePhase('ovulation', currentCycleDay, ovulation, ovulation)
+
+    const daysUntilNextPeriod = nextPeriodStart.epochDay - today.epochDay
+    const resolvedToday = this.resolveDayCycleInfo(today, today, null, observedAscending, forecast, settings)
+    const statusKey = resolvedToday.cyclePhase?.key ?? 'follicular'
+
+    if (statusKey === 'ovulation') {
+      return {
+        statusKey,
+        headline: '今天是预计排卵日',
+        subtext: `距下次经期还有 ${daysUntilNextPeriod} 天 · 预计 ${this.formatMonthDay(nextPeriodStart)}`,
+        nextPeriodStart: nextPeriodStart.value,
+        daysUntilNextPeriod,
+        delayedDays: null,
+        currentPeriodDay: null,
+        averageCycleDays,
+        averagePeriodDays
+      }
     }
-    if (fertileStart.epochDay <= day.epochDay && day.epochDay <= fertileEnd.epochDay) {
-      return this.cyclePhase('fertile_window', currentCycleDay, fertileStart, fertileEnd)
+
+    const phaseText = resolvedToday.cyclePhase?.label ? `当前处于${resolvedToday.cyclePhase.label}` : `平均周期 ${averageCycleDays} 天`
+    return {
+      statusKey,
+      headline: `距离下次经期还有 ${daysUntilNextPeriod} 天`,
+      subtext: `${phaseText} · 预计 ${this.formatMonthDay(nextPeriodStart)} 开始`,
+      nextPeriodStart: nextPeriodStart.value,
+      daysUntilNextPeriod,
+      delayedDays: null,
+      currentPeriodDay: null,
+      averageCycleDays,
+      averagePeriodDays
     }
-    if (follicularStart.epochDay <= day.epochDay && day.epochDay <= follicularEnd.epochDay) {
-      return this.cyclePhase('follicular', currentCycleDay, follicularStart, follicularEnd)
-    }
-    if (premenstrualStart.epochDay <= day.epochDay && day.epochDay < nextPeriodStart.epochDay) {
-      return this.cyclePhase('premenstrual', currentCycleDay, premenstrualStart, this.addDays(nextPeriodStart, -1))
-    }
-    if (lutealStart.epochDay <= day.epochDay && day.epochDay < premenstrualStart.epochDay) {
-      return this.cyclePhase('luteal', currentCycleDay, lutealStart, this.addDays(premenstrualStart, -1))
-    }
-    return this.cyclePhase('follicular', currentCycleDay, follicularStart, follicularEnd)
   }
 
   private cyclePhase (
     key: HealthCyclePhaseKey,
     cycleDay: number | null,
     start: BusinessDate | null,
-    end: BusinessDate | null
+    end: BusinessDate | null,
+    customDescription?: string
   ): HealthCyclePhaseDto {
     const labels: Record<HealthCyclePhaseKey, string> = {
       menstrual: '月经期',
@@ -1484,60 +1745,97 @@ export class HealthCycleService {
       key,
       label: labels[key],
       cycleDay,
-      description: descriptions[key],
+      description: customDescription ?? descriptions[key],
       startDate: start?.value ?? null,
       endDate: end?.value ?? null
     }
   }
 
-  private resolveCalendarPhase (
-    day: BusinessDate,
-    period: HealthCyclePeriod | null,
-    forecast: ForecastSnapshot | null
-  ): CalendarPhase {
-    if (period) {
-      return 'period'
-    }
-    if (!forecast) {
-      return 'ordinary_reference'
-    }
-    const predictedStart = this.parseDateOnly(forecast.nextPeriodStart, 'nextPeriodStart')
-    const predictedEnd = this.parseDateOnly(forecast.nextPeriodEnd, 'nextPeriodEnd')
-    const ovulation = this.parseDateOnly(forecast.ovulationDate, 'ovulationDate')
-    const fertileStart = this.parseDateOnly(forecast.fertileWindowStart, 'fertileWindowStart')
-    const fertileEnd = this.parseDateOnly(forecast.fertileWindowEnd, 'fertileWindowEnd')
-
-    if (predictedStart.epochDay <= day.epochDay && day.epochDay <= predictedEnd.epochDay) {
-      return 'predicted_period'
-    }
-    if (day.epochDay === ovulation.epochDay) {
-      return 'ovulation'
-    }
-    if (fertileStart.epochDay <= day.epochDay && day.epochDay <= fertileEnd.epochDay) {
-      return 'fertile_window'
-    }
-    return 'ordinary_reference'
-  }
-
+  /**
+   * 参照美柚经期交互状态机，为日历上的任意一天返回唯一权威操作与二次确认文案：
+   * 1. 未来日期禁止记录经期；
+   * 2. 经期第一天 -> 取消本次经期（删除）；经期中间日 -> 提前结束；经期最后一天 -> 只读提示；
+   * 3. 上次经期结束后 1~5 天 -> 延长结束日；
+   * 4. 下次经期开始前 1~(Y+4) 天 -> 提前开始日；
+   * 5. 其余历史/当天空白日期 -> 新建独立经期，绝不拉长误改相邻周期。
+   */
   private buildDateAction (
     day: BusinessDate,
     periods: HealthCyclePeriod[],
-    settings: HealthCycleSettings
+    settings: HealthCycleSettings,
+    today: BusinessDate
   ): HealthCycleDateActionDto {
-    // Legacy `predicted` rows from earlier builds are ignored: they mirror a forecast, not an
-    // observation, and must never block the user from recording what actually happened.
-    const observedPeriods = periods.filter(period => period.source !== HealthCyclePeriodSource.predicted)
-    const openPeriod = [...observedPeriods].reverse().find(period => {
+    if (day.epochDay > today.epochDay) {
+      return this.action('none', '未到该日期', null, '不能记录未来的经期哦', null)
+    }
+
+    const observedPeriods = this.filterObservedPeriods(periods)
+    const defaultPeriodDays = Math.max(settings.averagePeriodDays, 1)
+    const defaultCycleDays = Math.max(settings.averageCycleDays, 15)
+    const maxSinglePeriodDays = Math.max(defaultCycleDays - MIN_INTER_PERIOD_GAP_DAYS, 15)
+    const earlyStartWindowDays = defaultPeriodDays + EARLY_START_BUFFER_DAYS
+
+    // 兼容历史遗留的未闭合经期（endDate === null）
+    const legacyOpenPeriod = [...observedPeriods].reverse().find(period => {
+      if (period.endDate !== null) return false
       const start = this.parseDateOnly(this.formatDateOnly(period.startDate), 'startDate')
-      return period.endDate === null && start.epochDay <= day.epochDay
+      if (start.epochDay > day.epochDay) return false
+      const nextAfterOpen = observedPeriods.find(candidate => candidate.startDate.getTime() > period.startDate.getTime())
+      if (nextAfterOpen) {
+        const nextStart = this.parseDateOnly(this.formatDateOnly(nextAfterOpen.startDate), 'startDate')
+        if (day.epochDay >= nextStart.epochDay) return false
+      }
+      return true
     })
-    if (openPeriod) {
-      return this.action('close_open_period', '月经结束', openPeriod.id)
+    if (legacyOpenPeriod) {
+      const openStart = this.parseDateOnly(this.formatDateOnly(legacyOpenPeriod.startDate), 'startDate')
+      if (day.epochDay === openStart.epochDay) {
+        return this.action(
+          'delete_period',
+          '取消本次经期',
+          legacyOpenPeriod.id,
+          null,
+          `确定取消 ${this.formatMonthDay(openStart)} 开始的经期记录吗？`
+        )
+      }
+      return this.action(
+        'close_open_period',
+        '大姨妈走了',
+        legacyOpenPeriod.id,
+        null,
+        `确定将本次经期结束日设为 ${this.formatMonthDay(day)} 吗？`
+      )
     }
 
     const coveringPeriod = this.findPeriodCoveringDate(observedPeriods, day, settings)
     if (coveringPeriod) {
-      return this.action('none', '已记录', null, '该日期已属于一次经期。')
+      const pStart = this.parseDateOnly(this.formatDateOnly(coveringPeriod.startDate), 'startDate')
+      const pEnd = this.resolvePeriodEnd(coveringPeriod, observedPeriods, settings)
+      if (day.epochDay === pStart.epochDay) {
+        return this.action(
+          'delete_period',
+          '取消本次经期',
+          coveringPeriod.id,
+          null,
+          `确定取消 ${this.formatMonthDay(pStart)} 开始的经期记录吗？`
+        )
+      }
+      if (day.epochDay < pEnd.epochDay) {
+        return this.action(
+          'update_period_end',
+          '大姨妈走了',
+          coveringPeriod.id,
+          null,
+          `确定将本次经期结束日提前至 ${this.formatMonthDay(day)} 吗？`
+        )
+      }
+      return this.action(
+        'none',
+        '已是经期最后一天',
+        coveringPeriod.id,
+        '已是本次经期最后一天，点经期中其他日期可提前结束，点第一天可取消记录',
+        null
+      )
     }
 
     const previousEnded = [...observedPeriods].reverse().find(period => {
@@ -1548,51 +1846,72 @@ export class HealthCycleService {
       const start = this.parseDateOnly(this.formatDateOnly(period.startDate), 'startDate')
       return start.epochDay > day.epochDay
     })
+    const prevStart = previousEnded ? this.parseDateOnly(this.formatDateOnly(previousEnded.startDate), 'startDate') : null
+    const prevEnd = previousEnded ? this.resolvePeriodEnd(previousEnded, observedPeriods, settings) : null
+    const nextStart = nextPeriod ? this.parseDateOnly(this.formatDateOnly(nextPeriod.startDate), 'startDate') : null
+    const nextEnd = nextPeriod ? this.resolvePeriodEnd(nextPeriod, observedPeriods, settings) : null
 
-    if (previousEnded) {
-      const previousEnd = this.resolvePeriodEnd(previousEnded, periods, settings)
-      const editWindowEnd = this.addDays(previousEnd, PERIOD_END_EDIT_WINDOW_DAYS)
-      if (previousEnd.epochDay < day.epochDay && day.epochDay <= editWindowEnd.epochDay) {
-        return this.action('update_previous_period_end', '月经结束', previousEnded.id)
+    // 上次经期结束后 1~5 天内：延长上次经期结束日
+    if (previousEnded && prevStart && prevEnd && day.epochDay <= prevEnd.epochDay + PERIOD_END_EDIT_WINDOW_DAYS) {
+      const extendedDays = day.epochDay - prevStart.epochDay + 1
+      if (extendedDays > maxSinglePeriodDays) {
+        return this.action('none', '经期天数过长', null, '单次经期天数过长，请确认日期是否记错', null)
       }
-      const nextStart = nextPeriod
-        ? this.parseDateOnly(this.formatDateOnly(nextPeriod.startDate), 'startDate')
-        : null
-      const beforeNext = !nextStart || day.epochDay < nextStart.epochDay
-      if (beforeNext && day.epochDay > editWindowEnd.epochDay) {
-        // A gap long enough to be its own cycle must allow backfilling a missed period
-        // instead of silently shrinking the previous one.
-        const gapFromPreviousEnd = day.epochDay - previousEnd.epochDay
-        if (!nextPeriod && gapFromPreviousEnd >= MIN_BACKFILL_GAP_DAYS) {
-          return this.action('insert_period_start', '补录经期开始', null)
-        }
-        return nextPeriod
-          ? this.action('update_next_period_start', '月经来了', nextPeriod.id)
-          : this.action('create_period_start', '月经来了', null)
+      if (nextStart && nextStart.epochDay - day.epochDay - 1 < MIN_INTER_PERIOD_GAP_DAYS) {
+        return this.action('none', '距下次经期过近', null, '两次经期距离过近，请先调整临近的经期记录', null)
       }
+      return this.action(
+        'update_previous_period_end',
+        '大姨妈走了',
+        previousEnded.id,
+        null,
+        `确定将经期结束日延长至 ${this.formatMonthDay(day)} 吗？`
+      )
     }
 
-    if (!previousEnded && nextPeriod) {
-      return this.action('update_next_period_start', '月经来了', nextPeriod.id)
+    // 距离下次经期开始日在 (Y + 4) 天内：提前下次经期开始日
+    if (nextPeriod && nextStart && nextEnd && nextStart.epochDay - day.epochDay <= earlyStartWindowDays) {
+      const advancedDays = nextEnd.epochDay - day.epochDay + 1
+      if (advancedDays > maxSinglePeriodDays) {
+        return this.action('none', '经期天数过长', null, '单次经期天数过长，请确认日期是否记错', null)
+      }
+      if (prevEnd && day.epochDay - prevEnd.epochDay - 1 < MIN_INTER_PERIOD_GAP_DAYS) {
+        return this.action('none', '距上次经期过近', null, '两次经期距离过近，请先调整临近的经期记录', null)
+      }
+      return this.action(
+        'update_next_period_start',
+        '大姨妈来了',
+        nextPeriod.id,
+        null,
+        `你已在 ${this.formatMonthDay(nextStart)} 记过经期开始，确定提前到 ${this.formatMonthDay(day)} 吗？`
+      )
     }
-    if (!previousEnded && !nextPeriod) {
-      return this.action('create_period_start', '月经来了', null)
+
+    // 其余安全空档：新建独立经期（若晚于它还存在已记录经期，则标为历史补录 insert_period_start）
+    if (nextPeriod) {
+      return this.action('insert_period_start', '大姨妈来了', null, null, null)
     }
-    return this.action('none', '已记录', null, '该日期暂不需要经期开始或结束操作。')
+    return this.action('create_period_start', '大姨妈来了', null, null, null)
   }
 
   private action (
     type: HealthCycleDateActionDto['type'],
     label: string,
     targetPeriodId: string | null,
-    disabledReason: string | null = null
+    disabledReason: string | null = null,
+    confirmMessage: string | null = null
   ): HealthCycleDateActionDto {
     return {
       type,
       label,
       targetPeriodId,
-      disabledReason
+      disabledReason,
+      confirmMessage
     }
+  }
+
+  private formatMonthDay (date: BusinessDate) {
+    return `${date.month}月${date.day}日`
   }
 
   private async recomputePeriodCaches (
@@ -1625,61 +1944,6 @@ export class HealthCycleService {
       })
     }))
     return this.sortPeriodsAscending(await this.findPeriods(householdId))
-  }
-
-  /**
-   * Writes the forecast into real period records so the calendar never shows an unanswered
-   * prediction once its start date has arrived.
-   *
-   * Only active when the household opts in via `autoFillEnabled`. When it is on, the predicted
-   * cycle is stored as an ordinary `manual` record the user owns: it can be edited, closed early
-   * or deleted like anything else, and nothing downstream treats it as a second-class estimate.
-   * A date the user already recorded is never overwritten.
-   */
-  private async syncPredictedPeriod (
-    householdId: string,
-    settings: HealthCycleSettings,
-    userId: string,
-    today: BusinessDate
-  ): Promise<void> {
-    if (!settings.autoFillEnabled) {
-      return
-    }
-
-    const periods = this.sortPeriodsAscending(await this.findPeriods(householdId))
-    const observed = periods.filter(period => period.source !== HealthCyclePeriodSource.predicted)
-    const forecast = this.buildHouseholdForecast(settings, observed)
-    if (!forecast) {
-      return
-    }
-
-    const predictedStart = this.parseDateOnly(forecast.nextPeriodStart, 'nextPeriodStart')
-    const predictedEnd = this.parseDateOnly(forecast.nextPeriodEnd, 'nextPeriodEnd')
-
-    // Nothing to do until the predicted start has actually arrived.
-    if (predictedStart.epochDay > today.epochDay) {
-      return
-    }
-    if (observed.some(period => this.formatDateOnly(period.startDate) === predictedStart.value)) {
-      return
-    }
-
-    const shouldClose = today.epochDay > predictedEnd.epochDay
-    const endDate = shouldClose
-      ? this.addDays(predictedStart, Math.max(settings.averagePeriodDays, 1) - 1)
-      : null
-
-    await this.prisma.healthCyclePeriod.create({
-      data: {
-        householdId,
-        startDate: this.toUtcDate(predictedStart),
-        endDate: endDate ? this.toUtcDate(endDate) : null,
-        cycleDays: Math.max(settings.averageCycleDays, 1),
-        periodDays: Math.max(settings.averagePeriodDays, 1),
-        source: HealthCyclePeriodSource.manual,
-        lastUpdatedByUserId: userId
-      }
-    })
   }
 
   private normalizeReminderSettings (value: unknown): ReminderSettings {

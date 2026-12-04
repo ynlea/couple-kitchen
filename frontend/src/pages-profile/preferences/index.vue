@@ -6,7 +6,6 @@
           <line-icon name="settings" size="92rpx" />
         </view>
         <view class="pref-hub-heading__copy">
-          <text class="pref-hub-heading__eyebrow">PREFERENCES</text>
           <text class="pref-hub-heading__title">小家偏好簿</text>
           <text class="pref-hub-heading__desc">把主题、提醒和 Web 账号分开放好</text>
         </view>
@@ -115,13 +114,13 @@ useDidShow(() => {
 
 .pref-hub-heading__icon {
   display: flex;
-  width: 124rpx;
-  height: 124rpx;
+  width: 112rpx;
+  height: 112rpx;
   flex-shrink: 0;
   align-items: center;
   justify-content: center;
-  border: 2rpx solid var(--border);
-  border-radius: 36rpx 14rpx 36rpx 14rpx;
+  border: 0;
+  border-radius: 28rpx;
   background: var(--primary-bg);
   color: var(--primary);
 }
@@ -134,18 +133,11 @@ useDidShow(() => {
   gap: 6rpx;
 }
 
-.pref-hub-heading__eyebrow {
-  color: var(--primary);
-  font-size: 20rpx;
-  font-weight: 800;
-  letter-spacing: 0;
-}
-
 .pref-hub-heading__title {
   color: var(--text);
-  font-size: 40rpx;
-  font-weight: 800;
-  line-height: 1.2;
+  font-size: 36rpx;
+  font-weight: 600;
+  line-height: 1.25;
 }
 
 .pref-hub-heading__desc {
@@ -176,10 +168,10 @@ useDidShow(() => {
   align-items: center;
   gap: 20rpx;
   margin: 0;
-  padding: 28rpx 24rpx;
+  padding: 26rpx 24rpx;
   overflow: hidden;
-  border: 0;
-  border-radius: 6rpx 26rpx 26rpx 6rpx;
+  border: 2rpx solid var(--border-soft);
+  border-radius: var(--radius-card);
   background: var(--card);
   color: var(--text);
   line-height: 1;
@@ -194,13 +186,13 @@ useDidShow(() => {
   position: relative;
   z-index: 2;
   display: flex;
-  width: 92rpx;
-  height: 92rpx;
+  width: 84rpx;
+  height: 84rpx;
   flex-shrink: 0;
   align-items: center;
   justify-content: center;
-  border: 2rpx solid var(--border);
-  border-radius: 28rpx 10rpx 28rpx 10rpx;
+  border: 0;
+  border-radius: 22rpx;
   color: var(--primary);
 }
 

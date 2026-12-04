@@ -18,10 +18,9 @@
       <template v-else>
         <view class="cover journal-card">
           <view class="washi-strip" />
-          <line-icon class="cover__corner" name="deco-corner" size="110rpx" />
           <view class="cover__head">
             <view>
-              <text class="cover__eyebrow">{{ detail.status === 'current' ? 'WEEK IN PROGRESS' : 'BOUND WEEK' }}</text>
+              <text class="cover__eyebrow">{{ detail.status === 'current' ? '本周手帐' : '往期周报' }}</text>
               <text class="cover__title">{{ displayRange(detail.weekStart, detail.weekEnd) }}</text>
             </view>
             <text :class="['cover__badge', detail.status === 'current' ? 'cover__badge--live' : '']">
@@ -29,10 +28,10 @@
             </text>
           </view>
           <view class="stats">
-            <view><strong>{{ detail.stats.orders }}</strong><text>一起吃饭</text></view>
-            <view><strong>{{ detail.stats.reviews }}</strong><text>菜品评价</text></view>
-            <view><strong>{{ detail.stats.photos }}</strong><text>补充照片</text></view>
-            <view><strong>{{ detail.stats.wishes }}</strong><text>完成愿望</text></view>
+            <view><text class="stats__num">{{ detail.stats.orders }}</text><text class="stats__label">一起吃饭</text></view>
+            <view><text class="stats__num">{{ detail.stats.reviews }}</text><text class="stats__label">菜品评价</text></view>
+            <view><text class="stats__num">{{ detail.stats.photos }}</text><text class="stats__label">补充照片</text></view>
+            <view><text class="stats__num">{{ detail.stats.wishes }}</text><text class="stats__label">完成愿望</text></view>
           </view>
           <text v-if="detail.status === 'current'" class="cover__note">这一页还会继续变化，下周一才会装订保存。</text>
         </view>
@@ -105,13 +104,11 @@
               :class="[
                 'event-card',
                 'journal-card',
-                card.coverUrl ? 'event-card--polaroid' : 'event-card--note',
-                card.tilt ? 'event-card--tilt' : ''
+                card.coverUrl ? 'event-card--polaroid' : 'event-card--note'
               ]"
               @tap="openEvent(card.id)"
             >
               <view class="washi-strip" />
-              <line-icon class="event-card__deco" :name="card.decoIcon" size="32rpx" />
 
               <view v-if="getCardImageSrc(card)" class="polaroid">
                 <view class="polaroid__stage">
@@ -194,11 +191,9 @@ interface EventCardView {
   summary: string | null
   kindLabel: string
   icon: IconName
-  decoIcon: IconName
   timeLabel: string
   coverUrl: string
   extraCount: number
-  tilt: boolean
   dayKey: string
   dayLabel: string
 }
@@ -245,8 +240,8 @@ const daySections = computed<DaySectionView[]>(() => {
   const sections: DaySectionView[] = []
   const indexByKey = new Map<string, number>()
 
-  events.value.forEach((event, index) => {
-    const card = toCardView(event, index)
+  events.value.forEach(event => {
+    const card = toCardView(event)
     const existing = indexByKey.get(card.dayKey)
     if (existing === undefined) {
       indexByKey.set(card.dayKey, sections.length)
@@ -415,7 +410,7 @@ function markCardImageFailed (card: EventCardView) {
   markImageFailed(card.coverUrl, card.id)
 }
 
-function toCardView (event: JournalEvent, index: number): EventCardView {
+function toCardView (event: JournalEvent): EventCardView {
   const previewUrls = getPreviewImages(event)
   const day = getDayMeta(event.occurredAt, detail.value?.timezone)
   return {
@@ -424,11 +419,9 @@ function toCardView (event: JournalEvent, index: number): EventCardView {
     summary: event.summary,
     kindLabel: getKindLabel(event.kind),
     icon: getEventIcon(event.kind),
-    decoIcon: index % 2 === 0 ? 'deco-petal' : 'heart',
     timeLabel: formatTime(event.occurredAt),
     coverUrl: previewUrls[0] ?? '',
     extraCount: Math.max(0, previewUrls.length - 1),
-    tilt: index % 2 === 1,
     dayKey: day.key,
     dayLabel: day.label
   }
@@ -559,7 +552,7 @@ function message (reason: unknown) {
 .state__title {
   color: var(--text);
   font-size: 28rpx;
-  font-weight: 800;
+  font-weight: 700;
 }
 
 .state__desc {
@@ -572,23 +565,26 @@ function message (reason: unknown) {
   border: 0;
 }
 
+.state__action::after,
+.save::after,
+.load-more::after,
+.moods button::after,
+.event-card::after {
+  border: 0;
+}
+
 .state__action {
   margin-top: 8rpx;
-  padding: 12rpx 30rpx;
+  padding: 14rpx 36rpx;
+  border-radius: 999rpx;
   background: var(--primary);
   color: #fff;
+  font-weight: 600;
+  box-shadow: var(--cta-shadow);
 }
 
 .cover {
-  padding: 38rpx 24rpx 24rpx;
-}
-
-.cover__corner {
-  position: absolute;
-  right: -16rpx;
-  bottom: -18rpx;
-  opacity: 0.3;
-  pointer-events: none;
+  padding: 28rpx 24rpx 24rpx;
 }
 
 .cover__head {
@@ -603,30 +599,32 @@ function message (reason: unknown) {
 .cover__eyebrow {
   display: block;
   color: var(--primary);
-  font-size: 19rpx;
-  font-weight: 700;
+  font-size: 20rpx;
+  font-weight: 600;
 }
 
 .cover__title {
   display: block;
   margin-top: 6rpx;
   color: var(--text);
-  font-size: 36rpx;
-  font-weight: 800;
+  font-size: 34rpx;
+  font-weight: 700;
+  font-family: var(--font-num);
 }
 
 .cover__badge {
   flex-shrink: 0;
-  padding: 8rpx 14rpx;
+  padding: 8rpx 16rpx;
   border-radius: 999rpx;
   background: var(--primary-bg);
   color: var(--primary);
   font-size: 20rpx;
-  font-weight: 700;
+  font-weight: 600;
 }
 
 .cover__badge--live {
   background: var(--danger-bg);
+  color: var(--danger);
 }
 
 .stats {
@@ -634,8 +632,8 @@ function message (reason: unknown) {
   z-index: 1;
   display: grid;
   grid-template-columns: repeat(4, 1fr);
-  gap: 8rpx;
-  margin-top: 22rpx;
+  gap: 10rpx;
+  margin-top: 20rpx;
 }
 
 .stats view {
@@ -644,18 +642,20 @@ function message (reason: unknown) {
   flex-direction: column;
   align-items: center;
   padding: 18rpx 4rpx;
-  border-radius: 8rpx 18rpx 14rpx 10rpx;
+  border-radius: 16rpx;
   background: var(--paper-warm);
 }
 
-.stats strong {
+.stats__num {
   color: var(--primary);
   font-size: 34rpx;
+  font-weight: 700;
+  font-family: var(--font-num);
 }
 
-.stats text {
+.stats__label {
   color: var(--text-secondary);
-  font-size: 18rpx;
+  font-size: 19rpx;
   white-space: nowrap;
 }
 
@@ -671,18 +671,19 @@ function message (reason: unknown) {
   justify-content: space-between;
   margin: 28rpx 6rpx 14rpx;
   color: var(--text);
-  font-size: 28rpx;
-  font-weight: 800;
+  font-size: 27rpx;
+  font-weight: 700;
 }
 
 .section-head text:last-child {
   color: var(--text-tertiary);
   font-size: 21rpx;
   font-weight: 400;
+  font-family: var(--font-num);
 }
 
 .reflections {
-  padding: 36rpx 24rpx 24rpx;
+  padding: 26rpx 24rpx 24rpx;
 }
 
 .moods {
@@ -698,16 +699,18 @@ function message (reason: unknown) {
   align-items: center;
   gap: 4rpx;
   padding: 12rpx 2rpx;
-  border: 2rpx dashed var(--border);
-  background: var(--paper);
+  border: 2rpx solid var(--border-soft);
+  border-radius: 16rpx;
+  background: var(--paper-warm);
   color: var(--text-secondary);
   font-size: 18rpx;
 }
 
 .moods button.active {
-  border-color: var(--primary);
+  border-color: var(--border-strong);
   background: var(--primary-bg);
   color: var(--primary);
+  font-weight: 600;
 }
 
 .reflections textarea {
@@ -715,8 +718,8 @@ function message (reason: unknown) {
   min-height: 140rpx;
   margin-top: 18rpx;
   padding: 18rpx;
-  border: 2rpx solid var(--border);
-  border-radius: 8rpx 18rpx 14rpx 10rpx;
+  border: 2rpx solid var(--border-soft);
+  border-radius: 16rpx;
   background: var(--paper-warm);
   box-sizing: border-box;
   color: var(--text);
@@ -732,13 +735,14 @@ function message (reason: unknown) {
 
 .save {
   width: 100%;
-  height: 76rpx;
+  height: 80rpx;
   margin-top: 18rpx;
-  border-radius: 8rpx 20rpx 16rpx 10rpx;
+  border-radius: 999rpx;
   background: var(--primary);
   color: #fff;
-  font-size: 24rpx;
-  font-weight: 700;
+  font-size: 25rpx;
+  font-weight: 600;
+  box-shadow: var(--cta-shadow);
 }
 
 .reflection-empty {
@@ -758,7 +762,7 @@ function message (reason: unknown) {
 
 .reflection-other {
   padding: 16rpx 18rpx;
-  border-radius: 8rpx 16rpx 14rpx 10rpx;
+  border-radius: 16rpx;
   background: var(--paper-warm);
 }
 
@@ -789,27 +793,16 @@ function message (reason: unknown) {
   margin: 18rpx 4rpx 12rpx;
   color: var(--text);
   font-size: 24rpx;
-  font-weight: 800;
+  font-weight: 700;
+  font-family: var(--font-num);
 }
 
 .event-card {
   width: 100%;
   margin-bottom: 16rpx;
-  padding: 34rpx 22rpx 20rpx;
+  padding: 24rpx 22rpx 20rpx;
   color: var(--text);
   text-align: left;
-}
-
-.event-card--tilt {
-  transform: rotate(0.2deg);
-}
-
-.event-card__deco {
-  position: absolute;
-  right: 18rpx;
-  top: 18rpx;
-  opacity: 0.55;
-  pointer-events: none;
 }
 
 .polaroid__stage {
@@ -817,7 +810,7 @@ function message (reason: unknown) {
   overflow: hidden;
   width: 100%;
   height: 320rpx;
-  border-radius: 8rpx 16rpx 12rpx 10rpx;
+  border-radius: 16rpx;
   background: var(--paper-warm);
 }
 
@@ -835,11 +828,16 @@ function message (reason: unknown) {
   background: var(--overlay);
   color: #fff;
   font-size: 18rpx;
+  font-family: var(--font-num);
 }
 
 .polaroid__body,
 .note-body {
-  margin-top: 16rpx;
+  margin-top: 14rpx;
+}
+
+.note-body {
+  margin-top: 0;
 }
 
 .event-card__meta {
@@ -855,12 +853,13 @@ function message (reason: unknown) {
   gap: 8rpx;
   color: var(--primary);
   font-size: 20rpx;
-  font-weight: 700;
+  font-weight: 600;
 }
 
 .event-card__time {
   color: var(--text-tertiary);
   font-size: 20rpx;
+  font-family: var(--font-num);
 }
 
 .event-card__title {
@@ -868,7 +867,7 @@ function message (reason: unknown) {
   margin-top: 10rpx;
   color: var(--text);
   font-size: 28rpx;
-  font-weight: 800;
+  font-weight: 700;
 }
 
 .event-card__summary {
@@ -889,9 +888,11 @@ function message (reason: unknown) {
 .load-more {
   width: 100%;
   padding: 16rpx;
-  border: 2rpx dashed var(--border);
-  background: var(--paper);
+  border: 2rpx dashed var(--border-soft);
+  border-radius: 999rpx;
+  background: var(--card);
   color: var(--primary);
   font-size: 22rpx;
+  font-weight: 600;
 }
 </style>

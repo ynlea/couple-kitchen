@@ -393,6 +393,11 @@ export default defineConfig<'vite'>(async (merge) => {
 
           }
         },
+        // Mini-program renders native <button>/<input>/<textarea> without @tarojs/plugin-html;
+        // keeping htmltransform enabled rewrites those selectors to unreachable .h5-* classes.
+        htmltransform: {
+          enable: false
+        },
         cssModules: {
           enable: false, // 默认为 false，如需使用 css modules 功能，则设为 true
           config: {

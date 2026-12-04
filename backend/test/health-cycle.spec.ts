@@ -142,7 +142,7 @@ describe('HealthCycleService vNext', () => {
     }))
   })
 
-  it('returns calendar days with backend-owned actions and log state', async () => {
+  it('returns calendar days with backend-owned Meiyou actions, fertile window [-5, +4], summary and log state', async () => {
     jest.useFakeTimers().setSystemTime(new Date('2026-07-09T02:30:00.000Z'))
     const prisma = {
       healthCycleSettings: {
@@ -169,23 +169,54 @@ describe('HealthCycleService vNext', () => {
 
     const result = await service.getCalendar('user-1', {
       startDate: '2026-07-01',
-      endDate: '2026-07-14',
+      endDate: '2026-07-25',
       selectedDate: '2026-07-09'
     })
 
     expect(result.today).toBe('2026-07-09')
+    expect(result.summary).toEqual(expect.objectContaining({
+      statusKey: 'follicular',
+      nextPeriodStart: '2026-07-31',
+      daysUntilNextPeriod: 22,
+      delayedDays: null
+    }))
+    // 经期第一天允许取消本次经期
+    expect(result.days.find(day => day.date === '2026-07-01')).toEqual(expect.objectContaining({
+      phase: 'period',
+      primaryAction: expect.objectContaining({
+        type: 'delete_period',
+        label: '取消本次经期',
+        targetPeriodId: 'period-1',
+        confirmMessage: expect.stringContaining('7月1日')
+      })
+    }))
+    // 经期中间日允许提前结束
     expect(result.days.find(day => day.date === '2026-07-02')).toEqual(expect.objectContaining({
       phase: 'period',
-      primaryAction: expect.objectContaining({ type: 'none' })
+      primaryAction: expect.objectContaining({
+        type: 'update_period_end',
+        label: '大姨妈走了',
+        targetPeriodId: 'period-1',
+        confirmMessage: expect.stringContaining('7月2日')
+      })
     }))
+    // 经期最后一天仅提示，不提供重复结束
+    expect(result.days.find(day => day.date === '2026-07-05')?.primaryAction).toEqual(expect.objectContaining({
+      type: 'none',
+      label: '已是经期最后一天'
+    }))
+    // 经期结束后 5 天内（且不晚于今天）允许延长经期结束日
     expect(result.days.find(day => day.date === '2026-07-06')?.primaryAction).toEqual(expect.objectContaining({
       type: 'update_previous_period_end',
-      label: '月经结束',
-      targetPeriodId: 'period-1'
+      label: '大姨妈走了',
+      targetPeriodId: 'period-1',
+      confirmMessage: expect.stringContaining('7月6日')
     }))
+    // 未来日期禁止记录经期
     expect(result.days.find(day => day.date === '2026-07-11')?.primaryAction).toEqual(expect.objectContaining({
-      type: 'create_period_start',
-      label: '月经来了'
+      type: 'none',
+      label: '未到该日期',
+      disabledReason: '不能记录未来的经期哦'
     }))
     expect(result.days.find(day => day.date === '2026-07-09')).toEqual(expect.objectContaining({
       cyclePhase: expect.objectContaining({
@@ -196,16 +227,28 @@ describe('HealthCycleService vNext', () => {
       hasDailyLog: true,
       dailyLog: expect.objectContaining({ logDate: '2026-07-09' })
     }))
+    // 周期 30 天 -> 排卵日 7月17日 -> 美柚排卵期窗口 [-5, +4] 为 7月12日 ~ 7月21日
     expect(result.days.find(day => day.date === '2026-07-12')).toEqual(expect.objectContaining({
+      phase: 'fertile_window',
       cyclePhase: expect.objectContaining({
         key: 'fertile_window',
         label: '易孕期',
         cycleDay: 12
       })
     }))
+    expect(result.days.find(day => day.date === '2026-07-17')).toEqual(expect.objectContaining({
+      phase: 'ovulation',
+      cyclePhase: expect.objectContaining({ key: 'ovulation', label: '排卵日', cycleDay: 17 })
+    }))
+    expect(result.days.find(day => day.date === '2026-07-21')).toEqual(expect.objectContaining({
+      phase: 'fertile_window',
+      cyclePhase: expect.objectContaining({ key: 'fertile_window', cycleDay: 21 })
+    }))
+    expect(result.days.find(day => day.date === '2026-07-22')?.phase).toBe('ordinary_reference')
   })
 
   it('updates a previous period end through the period-events end action', async () => {
+    jest.useFakeTimers().setSystemTime(new Date('2026-07-09T02:30:00.000Z'))
     const updatedPeriod = createPeriod({
       id: 'period-1',
       endDate: new Date('2026-07-06T00:00:00.000Z'),
@@ -250,27 +293,134 @@ describe('HealthCycleService vNext', () => {
     }))
   })
 
-  it('offers a backfill start for a missed cycle instead of editing the previous period end', async () => {
-    jest.useFakeTimers().setSystemTime(new Date('2026-10-25T02:30:00.000Z'))
+  it('shortens an existing period when marking end on an inner day', async () => {
+    jest.useFakeTimers().setSystemTime(new Date('2026-07-09T02:30:00.000Z'))
+    const shortened = createPeriod({
+      id: 'period-1',
+      startDate: new Date('2026-07-01T00:00:00.000Z'),
+      endDate: new Date('2026-07-03T00:00:00.000Z'),
+      periodDays: 3
+    })
     const prisma = {
       healthCycleSettings: {
         findUnique: jest.fn().mockResolvedValue(createSettings())
       },
       healthCyclePeriod: {
+        findMany: jest.fn()
+          .mockResolvedValueOnce([createPeriod()])
+          .mockResolvedValueOnce([shortened])
+          .mockResolvedValueOnce([shortened]),
+        findFirst: jest.fn().mockResolvedValue(createPeriod()),
+        update: jest.fn().mockResolvedValue(shortened)
+      }
+    } as unknown as PrismaService
+    const service = new HealthCycleService(prisma, createSessionService('owner'))
+
+    const result = await service.endPeriodEvent('user-1', {
+      date: '2026-07-03',
+      targetPeriodId: 'period-1'
+    })
+
+    expect(result.action.type).toBe('update_period_end')
+    expect(result.period.endDate).toBe('2026-07-03')
+    expect(result.period.periodDays).toBe(3)
+  })
+
+  it('creates a closed period automatically and rejects future period starts', async () => {
+    jest.useFakeTimers().setSystemTime(new Date('2026-07-10T02:30:00.000Z'))
+    const created = createPeriod({
+      id: 'period-new',
+      startDate: new Date('2026-07-10T00:00:00.000Z'),
+      endDate: new Date('2026-07-14T00:00:00.000Z'),
+      cycleDays: 28,
+      periodDays: 5
+    })
+    const create = jest.fn().mockResolvedValue(created)
+    const prisma = {
+      healthCycleSettings: {
+        findUnique: jest.fn().mockResolvedValue(createSettings())
+      },
+      healthCyclePeriod: {
+        findMany: jest.fn()
+          .mockResolvedValueOnce([])
+          .mockResolvedValueOnce([created])
+          .mockResolvedValueOnce([created])
+          .mockResolvedValueOnce([created]),
+        create,
+        update: jest.fn()
+      }
+    } as unknown as PrismaService
+    const service = new HealthCycleService(prisma, createSessionService('owner'))
+
+    const result = await service.startPeriodEvent('user-1', { date: '2026-07-10' })
+    expect(create).toHaveBeenCalledWith(expect.objectContaining({
+      data: expect.objectContaining({
+        startDate: new Date('2026-07-10T00:00:00.000Z'),
+        endDate: new Date('2026-07-14T00:00:00.000Z'),
+        periodDays: 5
+      })
+    }))
+    expect(result.period.endDate).toBe('2026-07-14')
+
+    await expect(service.startPeriodEvent('user-1', { date: '2026-07-18' }))
+      .rejects.toBeInstanceOf(BadRequestException)
+  })
+
+  it('deletes a period event and recomputes adjacent cycle caches', async () => {
+    const remaining = createPeriod({
+      id: 'period-1',
+      startDate: new Date('2026-07-01T00:00:00.000Z'),
+      endDate: new Date('2026-07-05T00:00:00.000Z'),
+      cycleDays: 30,
+      periodDays: 5
+    })
+    const deleteMock = jest.fn().mockResolvedValue({ id: 'period-2' })
+    const updateMock = jest.fn().mockResolvedValue({ ...remaining, cycleDays: 28 })
+    const prisma = {
+      healthCycleSettings: {
+        findUnique: jest.fn().mockResolvedValue(createSettings())
+      },
+      healthCyclePeriod: {
+        findFirst: jest.fn().mockResolvedValue(createPeriod({ id: 'period-2' })),
+        delete: deleteMock,
+        findMany: jest.fn()
+          .mockResolvedValueOnce([remaining])
+          .mockResolvedValueOnce([{ ...remaining, cycleDays: 28 }]),
+        update: updateMock
+      }
+    } as unknown as PrismaService
+    const service = new HealthCycleService(prisma, createSessionService('owner'))
+
+    const result = await service.deletePeriodEvent('user-1', 'period-2')
+    expect(result).toEqual({ id: 'period-2', deleted: true })
+    expect(deleteMock).toHaveBeenCalledWith({ where: { id: 'period-2' } })
+    expect(updateMock).toHaveBeenCalledWith(expect.objectContaining({
+      where: { id: 'period-1' },
+      data: expect.objectContaining({ cycleDays: 28 })
+    }))
+  })
+
+  it('distinguishes historical backfill from advancing next period start and enforces 5-day gap', async () => {
+    jest.useFakeTimers().setSystemTime(new Date('2026-10-25T02:30:00.000Z'))
+    const prisma = {
+      healthCycleSettings: {
+        findUnique: jest.fn().mockResolvedValue(createSettings({ averagePeriodDays: 5, averageCycleDays: 28 }))
+      },
+      healthCyclePeriod: {
         findMany: jest.fn().mockResolvedValue([
           createPeriod({
-            id: 'september',
-            startDate: new Date('2026-09-21T00:00:00.000Z'),
-            endDate: new Date('2026-09-27T00:00:00.000Z'),
-            cycleDays: 27,
-            periodDays: 7
+            id: 'october',
+            startDate: new Date('2026-10-10T00:00:00.000Z'),
+            endDate: new Date('2026-10-14T00:00:00.000Z'),
+            cycleDays: 28,
+            periodDays: 5
           }),
           createPeriod({
-            id: 'august',
-            startDate: new Date('2026-08-25T00:00:00.000Z'),
-            endDate: new Date('2026-08-31T00:00:00.000Z'),
-            cycleDays: 27,
-            periodDays: 7
+            id: 'september',
+            startDate: new Date('2026-09-26T00:00:00.000Z'),
+            endDate: new Date('2026-09-30T00:00:00.000Z'),
+            cycleDays: 14,
+            periodDays: 5
           })
         ])
       },
@@ -281,74 +431,140 @@ describe('HealthCycleService vNext', () => {
     const service = new HealthCycleService(prisma, createSessionService('owner'))
 
     const result = await service.getCalendar('user-1', {
-      startDate: '2026-09-01',
-      endDate: '2026-10-31',
+      startDate: '2026-08-20',
+      endDate: '2026-10-25',
       selectedDate: '2026-10-18'
     })
 
-    // Well past the 5-day edit window and far from the previous period: this is a new cycle.
-    expect(result.days.find(day => day.date === '2026-10-18')?.primaryAction).toEqual(
-      expect.objectContaining({ type: 'insert_period_start', label: '补录经期开始' })
+    // 远早于 9月26日 (> Y+4 = 9 天)：独立补录历史经期，绝不把 9月26日 拉长
+    expect(result.days.find(day => day.date === '2026-09-01')?.primaryAction).toEqual(
+      expect.objectContaining({ type: 'insert_period_start', label: '大姨妈来了', targetPeriodId: null })
     )
-    // A date inside the edit window still closes the previous period.
-    expect(result.days.find(day => day.date === '2026-09-29')?.primaryAction).toEqual(
-      expect.objectContaining({ type: 'update_previous_period_end', targetPeriodId: 'september' })
-    )
-  })
-
-  it('auto-fills the predicted cycle as a real record once its start date arrives', async () => {
-    // Forecast start 2026-07-31 (30d cycle from 2026-07-01); window 2026-07-31..08-04.
-    jest.useFakeTimers().setSystemTime(new Date('2026-08-10T02:30:00.000Z'))
-    const create = jest.fn().mockResolvedValue(createPeriod({ id: 'autofill-1' }))
-    const prisma = {
-      healthCycleSettings: {
-        findUnique: jest.fn().mockResolvedValue(createSettings())
-      },
-      healthCyclePeriod: {
-        findMany: jest.fn().mockResolvedValue([createPeriod()]),
-        create,
-        update: jest.fn(),
-        delete: jest.fn()
-      },
-      healthCycleDailyLog: {
-        findMany: jest.fn().mockResolvedValue([])
-      }
-    } as unknown as PrismaService
-    const service = new HealthCycleService(prisma, createSessionService('owner'))
-
-    await service.getCalendar('user-1', {
-      startDate: '2026-07-01',
-      endDate: '2026-08-10',
-      selectedDate: '2026-08-10'
-    })
-
-    expect(create).toHaveBeenCalledWith(expect.objectContaining({
-      data: expect.objectContaining({
-        startDate: new Date('2026-07-31T00:00:00.000Z'),
-        // Window already passed: written closed so it cannot block the next cycle.
-        endDate: new Date('2026-08-04T00:00:00.000Z'),
-        source: HealthCyclePeriodSource.manual,
-        lastUpdatedByUserId: 'user-1'
+    // 距离 9月26日 仅 3 天 (<= 9 天)：提前下次经期开始日并带确认提示
+    expect(result.days.find(day => day.date === '2026-09-23')?.primaryAction).toEqual(
+      expect.objectContaining({
+        type: 'update_next_period_start',
+        label: '大姨妈来了',
+        targetPeriodId: 'september',
+        confirmMessage: expect.stringContaining('9月26日')
       })
+    )
+    // 9月30日 与 10月10日 之间只隔 9 天，10月5日 会导致距 10月10日 不足 5 天 -> 拦截提示
+    expect(result.days.find(day => day.date === '2026-10-05')?.primaryAction).toEqual(
+      expect.objectContaining({ type: 'none', disabledReason: expect.stringContaining('过近') })
+    )
+    // 10月22日 距 10月14日 超过 5 天且无后续经期 -> 新建下一轮经期
+    expect(result.days.find(day => day.date === '2026-10-22')?.primaryAction).toEqual(
+      expect.objectContaining({ type: 'create_period_start', label: '大姨妈来了' })
+    )
+  })
+
+  it('never silently auto-fills predicted periods on GET /calendar and reports delayed state when overdue', async () => {
+    // Forecast start 2026-07-31 (30d cycle from 2026-07-01); today is 2026-08-05 (delayed 5 days).
+    jest.useFakeTimers().setSystemTime(new Date('2026-08-05T02:30:00.000Z'))
+    const create = jest.fn()
+    const prisma = {
+      healthCycleSettings: {
+        findUnique: jest.fn().mockResolvedValue(createSettings({ autoFillEnabled: true }))
+      },
+      healthCyclePeriod: {
+        findMany: jest.fn().mockResolvedValue([createPeriod()]),
+        create,
+        update: jest.fn(),
+        delete: jest.fn()
+      },
+      healthCycleDailyLog: {
+        findMany: jest.fn().mockResolvedValue([])
+      }
+    } as unknown as PrismaService
+    const service = new HealthCycleService(prisma, createSessionService('owner'))
+
+    const result = await service.getCalendar('user-1', {
+      startDate: '2026-07-25',
+      endDate: '2026-09-25',
+      selectedDate: '2026-08-05'
+    })
+
+    expect(create).not.toHaveBeenCalled()
+    expect(result.summary).toEqual(expect.objectContaining({
+      statusKey: 'delayed',
+      delayedDays: 5,
+      headline: '预计经期已推迟 5 天'
     }))
-    // No placeholder source survives.
-    expect(create).not.toHaveBeenCalledWith(expect.objectContaining({
-      data: expect.objectContaining({ source: HealthCyclePeriodSource.predicted })
+    expect(result.days.find(day => day.date === '2026-08-05')?.cyclePhase).toEqual(expect.objectContaining({
+      key: 'delayed',
+      label: '推迟观察'
+    }))
+    // 未来第 2 个预测周期（2026-08-30 ~ 2026-09-03）依然连续投射，不会误标为推迟
+    expect(result.days.find(day => day.date === '2026-08-30')).toEqual(expect.objectContaining({
+      phase: 'predicted_period',
+      cyclePhase: expect.objectContaining({ key: 'predicted_period', cycleDay: 1 })
+    }))
+    expect(result.days.find(day => day.date === '2026-09-15')).toEqual(expect.objectContaining({
+      phase: 'ovulation',
+      cyclePhase: expect.objectContaining({ key: 'ovulation' })
     }))
   })
 
-  it('does not auto-fill while the start date is still ahead', async () => {
-    jest.useFakeTimers().setSystemTime(new Date('2026-07-09T02:30:00.000Z'))
-    const create = jest.fn()
+  it('computes historical cycle phases independently and leaves dates before first record empty', async () => {
+    jest.useFakeTimers().setSystemTime(new Date('2026-08-10T02:30:00.000Z'))
+    const prisma = {
+      healthCycleSettings: {
+        findUnique: jest.fn().mockResolvedValue(createSettings({ averageCycleDays: 28, averagePeriodDays: 5 }))
+      },
+      healthCyclePeriod: {
+        findMany: jest.fn().mockResolvedValue([
+          createPeriod({
+            id: 'aug',
+            startDate: new Date('2026-08-01T00:00:00.000Z'),
+            endDate: new Date('2026-08-05T00:00:00.000Z'),
+            cycleDays: 31,
+            periodDays: 5
+          }),
+          createPeriod({
+            id: 'jul',
+            startDate: new Date('2026-07-01T00:00:00.000Z'),
+            endDate: new Date('2026-07-05T00:00:00.000Z'),
+            cycleDays: 31,
+            periodDays: 5
+          })
+        ])
+      },
+      healthCycleDailyLog: {
+        findMany: jest.fn().mockResolvedValue([])
+      }
+    } as unknown as PrismaService
+    const service = new HealthCycleService(prisma, createSessionService('owner'))
+
+    const result = await service.getCalendar('user-1', {
+      startDate: '2026-06-25',
+      endDate: '2026-08-15',
+      selectedDate: '2026-08-10'
+    })
+
+    // 首次记录（7月1日）之前不再伪造卵泡期第 1 天
+    expect(result.days.find(day => day.date === '2026-06-28')).toEqual(expect.objectContaining({
+      phase: 'ordinary_reference',
+      cyclePhase: null
+    }))
+    // 历史周期 7月1日 -> 8月1日（实际 31 天）：排卵日反推为 8月1日 - 14 = 7月18日
+    expect(result.days.find(day => day.date === '2026-07-18')).toEqual(expect.objectContaining({
+      phase: 'ovulation',
+      cyclePhase: expect.objectContaining({ key: 'ovulation', cycleDay: 18 })
+    }))
+  })
+
+  it('includes recentPeriods in trends response', async () => {
+    jest.useFakeTimers().setSystemTime(new Date('2026-08-10T02:30:00.000Z'))
     const prisma = {
       healthCycleSettings: {
         findUnique: jest.fn().mockResolvedValue(createSettings())
       },
       healthCyclePeriod: {
-        findMany: jest.fn().mockResolvedValue([createPeriod()]),
-        create,
-        update: jest.fn(),
-        delete: jest.fn()
+        findMany: jest.fn().mockResolvedValue([
+          createPeriod({ id: 'p-2', startDate: new Date('2026-08-01T00:00:00.000Z'), endDate: new Date('2026-08-05T00:00:00.000Z') }),
+          createPeriod({ id: 'p-1', startDate: new Date('2026-07-01T00:00:00.000Z'), endDate: new Date('2026-07-05T00:00:00.000Z') })
+        ])
       },
       healthCycleDailyLog: {
         findMany: jest.fn().mockResolvedValue([])
@@ -356,44 +572,17 @@ describe('HealthCycleService vNext', () => {
     } as unknown as PrismaService
     const service = new HealthCycleService(prisma, createSessionService('owner'))
 
-    await service.getCalendar('user-1', {
-      startDate: '2026-07-01',
-      endDate: '2026-07-31',
-      selectedDate: '2026-07-09'
-    })
-
-    expect(create).not.toHaveBeenCalled()
-  })
-
-  it('skips auto-fill entirely when the household disabled it', async () => {
-    jest.useFakeTimers().setSystemTime(new Date('2026-08-10T02:30:00.000Z'))
-    const create = jest.fn()
-    const prisma = {
-      healthCycleSettings: {
-        findUnique: jest.fn().mockResolvedValue(createSettings({ autoFillEnabled: false }))
-      },
-      healthCyclePeriod: {
-        findMany: jest.fn().mockResolvedValue([createPeriod()]),
-        create,
-        update: jest.fn(),
-        delete: jest.fn()
-      },
-      healthCycleDailyLog: {
-        findMany: jest.fn().mockResolvedValue([])
-      }
-    } as unknown as PrismaService
-    const service = new HealthCycleService(prisma, createSessionService('owner'))
-
-    await service.getCalendar('user-1', {
-      startDate: '2026-07-01',
-      endDate: '2026-08-10',
-      selectedDate: '2026-08-10'
-    })
-
-    expect(create).not.toHaveBeenCalled()
+    const trends = await service.getTrends('user-1')
+    expect(trends.recentPeriods).toHaveLength(2)
+    expect(trends.recentPeriods[0]).toEqual(expect.objectContaining({
+      id: 'p-2',
+      startDate: '2026-08-01',
+      endDate: '2026-08-05'
+    }))
   })
 
   it('rejects mismatched period-event targets', async () => {
+    jest.useFakeTimers().setSystemTime(new Date('2026-07-09T02:30:00.000Z'))
     const prisma = {
       healthCycleSettings: {
         findUnique: jest.fn().mockResolvedValue(createSettings())

@@ -26,16 +26,13 @@
             <line-icon name="home-family" size="92rpx" />
           </view>
           <view class="hm-heading__copy">
-            <text class="hm-heading__eyebrow">OUR LITTLE HOME</text>
             <text class="hm-heading__title">小家成员册</text>
             <text class="hm-heading__desc">把邀请码和家人资料收在这一页</text>
           </view>
-          <line-icon class="hm-heading__petal" name="deco-petal" size="42rpx" />
         </view>
 
         <view class="hm-house-card journal-card">
           <view class="washi-strip" />
-          <line-icon class="hm-house-card__corner" name="deco-corner" size="116rpx" />
           <view class="card-header">
             <view class="card-header__stamp">
               <line-icon name="home-family" size="48rpx" />
@@ -74,13 +71,12 @@
 
         <view class="hm-members-card journal-card">
           <view class="washi-strip" />
-          <line-icon class="hm-members-card__deco" name="gift" size="76rpx" />
           <view class="card-header">
             <view class="card-header__stamp card-header__stamp--members">
               <line-icon name="user-family" size="48rpx" />
             </view>
             <view class="card-header__copy">
-              <text class="card-header__caption">MEMBERS</text>
+              <text class="card-header__caption">家庭成员</text>
               <text class="card-header__title">住在这里的人</text>
             </view>
             <text class="card-header__count">{{ space.members.length }} 人</text>
@@ -315,7 +311,7 @@ if (!space.value) {
   flex-direction: column;
   align-items: center;
   gap: 12rpx;
-  padding: 76rpx 32rpx 44rpx;
+  padding: 56rpx 32rpx 44rpx;
   overflow: hidden;
 }
 
@@ -339,16 +335,22 @@ if (!space.value) {
   margin-top: 12rpx;
   padding: 16rpx 48rpx;
   border: none;
-  border-radius: 12rpx 28rpx 28rpx 12rpx;
+  border-radius: 999rpx;
   background: var(--primary);
   color: #fff;
   font-size: 26rpx;
+  font-weight: 600;
+  box-shadow: var(--cta-shadow);
+}
+
+.hm-state__action::after {
+  border: 0;
 }
 
 .hm-content {
   display: flex;
   flex-direction: column;
-  gap: 28rpx;
+  gap: 24rpx;
 }
 
 .hm-heading {
@@ -357,17 +359,16 @@ if (!space.value) {
   min-width: 0;
   align-items: center;
   gap: 20rpx;
-  padding: 4rpx 12rpx 12rpx;
+  padding: 4rpx 8rpx 8rpx;
 }
 
 .hm-heading__icon {
   display: flex;
-  width: 104rpx;
-  height: 104rpx;
+  width: 96rpx;
+  height: 96rpx;
   flex-shrink: 0;
   align-items: center;
   justify-content: center;
-  transform: rotate(-3deg);
 }
 
 .hm-heading__copy,
@@ -376,35 +377,25 @@ if (!space.value) {
   flex: 1;
 }
 
-.hm-heading__eyebrow,
 .card-header__caption {
   display: block;
-  color: var(--primary);
-  font-size: 19rpx;
-  font-weight: 700;
+  color: var(--text-tertiary);
+  font-size: 20rpx;
+  font-weight: 600;
 }
 
 .hm-heading__title {
   display: block;
-  margin-top: 2rpx;
   color: var(--text);
-  font-size: 38rpx;
-  font-weight: 800;
+  font-size: 36rpx;
+  font-weight: 700;
 }
 
 .hm-heading__desc {
   display: block;
-  margin-top: 5rpx;
+  margin-top: 6rpx;
   color: var(--text-secondary);
-  font-size: 22rpx;
-}
-
-.hm-heading__petal {
-  position: absolute;
-  right: 4rpx;
-  top: -2rpx;
-  transform: rotate(18deg);
-  pointer-events: none;
+  font-size: 23rpx;
 }
 
 .hm-house-card,
@@ -413,64 +404,31 @@ if (!space.value) {
   overflow: hidden;
 }
 
-.hm-house-card {
-  transform: rotate(-0.35deg);
-}
-
-.hm-members-card {
-  transform: rotate(0.25deg);
-}
-
-.hm-house-card__corner,
-.hm-members-card__deco {
-  position: absolute;
-  z-index: 0;
-  pointer-events: none;
-}
-
-.hm-house-card__corner {
-  right: -18rpx;
-  bottom: -18rpx;
-  opacity: 0.38;
-}
-
-.hm-members-card__deco {
-  right: 18rpx;
-  top: 10rpx;
-  opacity: 0.22;
-  transform: rotate(10deg);
-}
-
 .card-header {
   position: relative;
   z-index: 1;
   display: flex;
   align-items: center;
   gap: 16rpx;
-  padding: 34rpx 30rpx 0;
+  padding: 30rpx 28rpx 0;
   color: var(--text);
 }
 
 .card-header__stamp {
   display: flex;
-  width: 66rpx;
-  height: 66rpx;
+  width: 64rpx;
+  height: 64rpx;
   flex-shrink: 0;
   align-items: center;
   justify-content: center;
-  border: 2rpx dashed var(--border-strong);
-  border-radius: 18rpx 12rpx 20rpx 14rpx;
+  border: 2rpx solid var(--border-soft);
+  border-radius: 18rpx;
   background: var(--primary-bg);
-  transform: rotate(-3deg);
-}
-
-.card-header__stamp--members {
-  transform: rotate(3deg);
 }
 
 .card-header__title {
   font-size: 30rpx;
-  font-weight: 600;
+  font-weight: 700;
   display: block;
   overflow: hidden;
   text-overflow: ellipsis;
@@ -479,28 +437,28 @@ if (!space.value) {
 
 .card-header__badge {
   padding: 6rpx 18rpx;
-  border: 2rpx dashed var(--border-strong);
-  border-radius: 8rpx 18rpx 18rpx 8rpx;
+  border: 2rpx solid var(--border-soft);
+  border-radius: 999rpx;
   background: var(--primary-bg);
   color: var(--primary);
   font-size: 22rpx;
-  font-weight: 500;
+  font-weight: 600;
 }
 
 .card-header__count {
   color: var(--text-secondary);
   font-size: 24rpx;
+  font-family: var(--font-num);
 }
 
 .invite-section {
   position: relative;
   z-index: 1;
-  margin: 24rpx 28rpx 30rpx;
-  padding: 26rpx 24rpx;
-  border: 2rpx dashed rgba(194, 142, 114, 0.4);
-  border-radius: 8rpx 24rpx 18rpx 12rpx;
+  margin: 22rpx 28rpx 28rpx;
+  padding: 24rpx;
+  border: 2rpx dashed var(--border-soft);
+  border-radius: 20rpx;
   background: var(--paper-warm);
-  box-shadow: 3rpx 4rpx 0 var(--brand-shadow);
 }
 
 .invite-section__head {
@@ -513,7 +471,7 @@ if (!space.value) {
 
 .invite-section__label {
   display: block;
-  color: var(--text-secondary);
+  color: var(--text);
   font-size: 26rpx;
   font-weight: 700;
 }
@@ -526,8 +484,7 @@ if (!space.value) {
 }
 
 .invite-section__gift {
-  opacity: 0.8;
-  transform: rotate(6deg);
+  opacity: 0.85;
   pointer-events: none;
 }
 
@@ -544,7 +501,7 @@ if (!space.value) {
   font-weight: 700;
   letter-spacing: 4rpx;
   color: var(--primary);
-  font-family: monospace;
+  font-family: var(--font-num);
 }
 
 .invite-row__actions {
@@ -555,24 +512,29 @@ if (!space.value) {
 
 .invite-row__btn {
   padding: 12rpx 28rpx;
-  border: none;
-  border: 2rpx solid var(--border);
-  border-radius: 8rpx 20rpx 20rpx 8rpx;
-  background: var(--gray-bg);
+  border: 2rpx solid var(--border-soft);
+  border-radius: 999rpx;
+  background: var(--card);
   color: var(--text);
   font-size: 24rpx;
+  font-weight: 600;
+}
+
+.invite-row__btn::after {
+  border: 0;
 }
 
 .invite-row__btn--primary {
   border-color: var(--primary);
   background: var(--primary);
   color: #fff;
+  box-shadow: var(--cta-shadow);
 }
 
 .member-list {
   position: relative;
   z-index: 1;
-  padding: 18rpx 26rpx 28rpx;
+  padding: 16rpx 26rpx 24rpx;
 }
 
 .member-row {
@@ -580,16 +542,12 @@ if (!space.value) {
   align-items: center;
   gap: 20rpx;
   min-width: 0;
-  padding: 22rpx 6rpx;
-  border-bottom: 2rpx dashed rgba(194, 142, 114, 0.34);
+  padding: 20rpx 6rpx;
+  border-bottom: 2rpx dashed var(--border-soft);
 }
 
 .member-row:last-child {
   border-bottom: 0;
-}
-
-.member-row:nth-child(even) {
-  transform: translateX(4rpx);
 }
 
 .member-row__photo-frame {
@@ -597,10 +555,10 @@ if (!space.value) {
   height: 78rpx;
   flex-shrink: 0;
   padding: 4rpx;
-  border: 2rpx solid var(--border-strong);
+  border: 2rpx solid var(--border-soft);
   border-radius: 50%;
   background: var(--paper);
-  box-shadow: 2rpx 3rpx 0 var(--brand-shadow);
+  box-shadow: var(--card-shadow-sm);
 }
 
 .member-row__avatar {
@@ -625,7 +583,7 @@ if (!space.value) {
   display: block;
   font-size: 28rpx;
   color: var(--text);
-  font-weight: 500;
+  font-weight: 600;
   overflow: hidden;
   text-overflow: ellipsis;
   white-space: nowrap;
@@ -636,13 +594,15 @@ if (!space.value) {
   margin-top: 4rpx;
   font-size: 22rpx;
   color: var(--text-secondary);
+  font-family: var(--font-num);
 }
 
 .member-row__role {
-  padding: 6rpx 14rpx;
-  border-radius: 8rpx 16rpx 16rpx 8rpx;
+  padding: 6rpx 16rpx;
+  border-radius: 999rpx;
   background: var(--primary-bg);
-  font-size: 24rpx;
+  font-size: 22rpx;
+  font-weight: 600;
   color: var(--primary);
   flex-shrink: 0;
 }
@@ -674,20 +634,20 @@ if (!space.value) {
 .hm-exit-section__desc {
   margin-top: 4rpx;
   color: var(--text-tertiary);
-  font-size: 19rpx;
-  line-height: 1.4;
+  font-size: 20rpx;
+  line-height: 1.45;
 }
 
 .hm-exit-section__button {
   flex-shrink: 0;
   margin: 0;
-  padding: 13rpx 22rpx;
-  border: 2rpx solid rgba(193, 72, 93, .48);
-  border-radius: 10rpx 22rpx 18rpx 12rpx;
+  padding: 14rpx 24rpx;
+  border: 2rpx solid var(--danger);
+  border-radius: 999rpx;
   background: transparent;
   color: var(--danger);
-  font-size: 21rpx;
-  font-weight: 700;
+  font-size: 22rpx;
+  font-weight: 600;
   line-height: 1.2;
 }
 

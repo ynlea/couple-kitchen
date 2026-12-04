@@ -33,9 +33,7 @@
       </view>
 
       <view class="status-summary journal-card">
-        <view class="washi-strip" />
-        <view class="petal-corner" />
-        <line-icon class="status-summary__flower" name="deco-dish" size="84rpx" />
+        <line-icon class="status-summary__flower" name="deco-petal" size="46rpx" />
         <view class="status-summary__top">
           <view class="status-summary__badge" :class="`status-summary__badge--${order.status}`">
             <line-icon :name="statusIcon" size="36rpx" />
@@ -904,22 +902,22 @@ function formatAmount (value: number) {
 
 .continue-action__button {
   min-width: 250rpx;
-  height: 74rpx;
+  height: 76rpx;
   flex-shrink: 0;
-  padding: 0 22rpx;
+  padding: 0 28rpx;
   border: 0;
-  border-radius: 8rpx 24rpx 24rpx 8rpx;
+  border-radius: 999rpx;
   background: var(--primary);
   color: #fff;
   font-size: 25rpx;
-  font-weight: 700;
-  line-height: 74rpx;
-  box-shadow: 3rpx 4rpx 0 var(--primary-strong);
+  font-weight: 600;
+  line-height: 76rpx;
+  box-shadow: var(--cta-shadow);
 }
 
 /* Keep the detail page in the same loose journal language as menu/profile. */
 .order-detail {
-  padding: 18rpx 30rpx calc(54rpx + env(safe-area-inset-bottom));
+  padding: 18rpx 28rpx calc(54rpx + env(safe-area-inset-bottom));
 }
 
 .order-detail.order-detail--with-action {
@@ -929,10 +927,10 @@ function formatAmount (value: number) {
 .status-summary {
   position: relative;
   overflow: hidden;
-  padding: 34rpx 32rpx 32rpx;
-  border-radius: 12rpx 40rpx 34rpx 14rpx;
-  background: var(--surface);
-  box-shadow: 5rpx 6rpx 0 var(--brand-shadow);
+  padding: 30rpx 28rpx;
+  border-radius: var(--radius-card);
+  background: var(--card);
+  box-shadow: var(--card-shadow);
 }
 
 .status-summary__top,
@@ -942,25 +940,30 @@ function formatAmount (value: number) {
   z-index: 2;
 }
 
+.status-summary__time {
+  font-family: var(--font-num);
+  font-variant-numeric: tabular-nums;
+}
+
 .status-summary__flower {
   position: absolute;
-  right: 18rpx;
-  bottom: 6rpx;
+  top: 22rpx;
+  right: 24rpx;
   z-index: 1;
-  opacity: 0.18;
-  transform: rotate(8deg);
+  opacity: 0.7;
+  pointer-events: none;
 }
 
 .status-summary__badge {
-  border-radius: 8rpx 22rpx 22rpx 8rpx;
-  background: rgba(255, 255, 255, 0.68);
+  border-radius: var(--radius-pill);
+  background: var(--primary-bg);
 }
 
 .detail-section {
-  margin-top: 24rpx;
+  margin-top: 22rpx;
   padding: 26rpx 4rpx 6rpx;
   border: 0;
-  border-top: 2rpx dashed var(--border);
+  border-top: 2rpx dashed var(--border-soft);
   border-radius: 0;
   background: transparent;
 }
@@ -981,62 +984,78 @@ function formatAmount (value: number) {
 }
 
 .section-heading__pending {
-  padding: 7rpx 15rpx;
-  border: 2rpx solid var(--border);
-  border-radius: 6rpx 18rpx 18rpx 6rpx;
+  padding: 6rpx 16rpx;
+  border: 0;
+  border-radius: var(--radius-pill);
   background: var(--primary-bg);
 }
 
 .order-items {
-  margin-top: 18rpx;
-  border-top: 2rpx dashed var(--border);
+  margin-top: 16rpx;
+  border-top: 2rpx dashed var(--border-soft);
 }
 
 .order-item {
-  padding: 28rpx 2rpx;
-  border-bottom: 2rpx dashed var(--border);
+  padding: 24rpx 2rpx;
+  border-bottom: 2rpx dashed var(--border-soft);
+}
+
+.order-item__name {
+  font-weight: 600;
+}
+
+.order-item__amount {
+  font-family: var(--font-num);
+  font-variant-numeric: tabular-nums;
 }
 
 .order-item__image-wrap,
 .order-item__image,
 .order-item__image-empty {
-  border-radius: 8rpx 28rpx 24rpx 8rpx;
+  border-radius: 16rpx;
 }
 
 .order-item__image-wrap {
-  border: 2rpx solid var(--border);
-  box-shadow: 3rpx 3rpx 0 var(--brand-shadow);
+  border: 0;
+  box-shadow: none;
+  background: var(--paper-warm);
 }
 
 .item-review {
   padding: 16rpx 18rpx;
-  border: 2rpx dashed var(--green);
+  border: 0;
   border-left: 6rpx solid var(--green);
-  border-radius: 8rpx 24rpx 20rpx 8rpx;
+  border-radius: 16rpx;
   background: var(--green-bg);
 }
 
 .item-review--empty {
-  border-color: var(--border);
   border-left-color: var(--border-strong);
   background: var(--paper-warm);
 }
 
+.item-review__photo {
+  border-radius: 12rpx;
+}
+
 .item-review__action {
-  border-radius: 8rpx 20rpx 20rpx 8rpx;
-  box-shadow: 2rpx 2rpx 0 var(--brand-shadow);
+  border: 2rpx solid var(--border);
+  border-radius: var(--radius-pill);
+  background: var(--card);
+  box-shadow: none;
+  font-weight: 600;
 }
 
 .order-note {
   margin-top: 14rpx;
   padding: 20rpx 22rpx;
   border-left: 6rpx solid var(--primary-light);
-  border-radius: 6rpx 24rpx 24rpx 6rpx;
+  border-radius: 16rpx;
   background: var(--paper-warm);
 }
 
 .order-info__row {
-  border-bottom: 2rpx dotted var(--border);
+  border-bottom: 2rpx dashed var(--border-soft);
 }
 
 .order-info__row:last-child {
@@ -1046,10 +1065,10 @@ function formatAmount (value: number) {
 .amount-summary {
   position: relative;
   overflow: hidden;
-  margin-top: 32rpx;
-  padding: 30rpx 30rpx 26rpx;
-  border-radius: 12rpx 38rpx 34rpx 12rpx;
-  box-shadow: 5rpx 5rpx 0 var(--brand-shadow);
+  margin-top: 28rpx;
+  padding: 26rpx 28rpx;
+  border-radius: var(--radius-card);
+  box-shadow: var(--card-shadow);
 }
 
 .amount-summary__row {
@@ -1059,11 +1078,19 @@ function formatAmount (value: number) {
 
 .amount-summary__row--total {
   border-top-style: dashed;
+  border-top-color: var(--border-soft);
+  font-family: var(--font-num);
+  font-weight: 600;
 }
 
 .continue-action {
+  border-top-color: var(--border-soft);
   background: var(--surface);
-  box-shadow: 0 -6rpx 20rpx var(--ink-shadow);
+  box-shadow: 0 -6rpx 24rpx var(--ink-shadow);
+}
+
+.continue-action__title {
+  font-weight: 600;
 }
 
 .continue-action__button {
@@ -1071,7 +1098,10 @@ function formatAmount (value: number) {
   align-items: center;
   justify-content: center;
   gap: 8rpx;
-  border-radius: 10rpx 28rpx 28rpx 10rpx;
+  border-radius: var(--radius-pill);
+  background: linear-gradient(135deg, var(--cta-from), var(--cta-to));
+  font-weight: 600;
+  box-shadow: var(--cta-shadow);
 }
 
 @media (max-width: 340px) {

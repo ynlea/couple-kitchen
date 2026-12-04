@@ -28,64 +28,27 @@ button::after {
 }
 
 // ── 手帐纸张主体 ──
-//   暖白纸底 + 极浅横线纹理 + 氛围柔光
+//   暖白纸底 + 极淡横线纹理 + 柔光纸温
 .app-shell {
   position: relative;
   --status-safe-top: 0px;
   min-height: 100vh;
   overflow: hidden;
   background:
-    /* 横线纹理 */
+    /* 极淡横线纸纹 */
     repeating-linear-gradient(
       0deg,
       transparent,
-      transparent 38rpx,
-      var(--journal-line) 38rpx,
-      var(--journal-line) 40rpx
+      transparent 42rpx,
+      var(--journal-line) 42rpx,
+      var(--journal-line) 44rpx
     ),
-    /* 氛围光晕 */
-    radial-gradient(ellipse at 15% 10%, var(--deco-petal-soft), transparent 38%),
-    radial-gradient(ellipse at 85% 12%, var(--paper-warm), transparent 32%),
-    radial-gradient(ellipse at 50% 96%, var(--deco-petal), transparent 28%),
-    /* 纸色基底 */
-    linear-gradient(180deg, var(--bg) 0%, var(--paper) 40%, var(--paper-warm) 100%);
-}
-
-// ── 左上：手绘花簇 ──
-.app-shell::before {
-  content: '';
-  position: absolute;
-  top: 16rpx;
-  left: 14rpx;
-  width: 80rpx;
-  height: 56rpx;
-  border-top: 4rpx solid var(--deco-line);
-  border-left: 4rpx solid var(--deco-line-soft);
-  border-radius: 50% 10rpx 50% 10rpx;
-  box-shadow:
-    18rpx 10rpx 0 -6rpx var(--deco-petal),
-    42rpx 20rpx 0 -8rpx var(--deco-petal-soft);
-  opacity: 0.50;
-  pointer-events: none;
-  z-index: 1;
-}
-
-// ── 右下：花瓣聚落 ──
-.app-shell::after {
-  content: '';
-  position: absolute;
-  right: 16rpx;
-  bottom: calc(var(--tab-height) + 10rpx);
-  width: 100rpx;
-  height: 100rpx;
-  border-radius: 54% 46% 56% 44%;
-  background:
-    radial-gradient(circle at 34% 30%, var(--deco-petal) 0 10rpx, transparent 11rpx),
-    radial-gradient(circle at 64% 56%, var(--deco-petal-soft) 0 9rpx, transparent 10rpx),
-    radial-gradient(circle at 46% 70%, var(--deco-line-soft) 0 7rpx, transparent 8rpx);
-  opacity: 0.42;
-  pointer-events: none;
-  z-index: 1;
+    /* 柔雾光晕：左上花雾 + 右下暖霞 */
+    radial-gradient(ellipse at 12% 4%, var(--deco-petal-soft), transparent 46%),
+    radial-gradient(ellipse at 88% 14%, var(--primary-bg), transparent 40%),
+    radial-gradient(ellipse at 50% 96%, var(--deco-petal-soft), transparent 48%),
+    /* 梦幻纸色基底 */
+    linear-gradient(180deg, var(--bg) 0%, var(--paper) 48%, var(--paper-warm) 100%);
 }
 
 // ── 页面滚动容器 ──
@@ -95,6 +58,7 @@ button::after {
   min-height: 100vh;
   padding-top: var(--status-safe-top);
   padding-bottom: calc(var(--tab-height) + env(safe-area-inset-bottom));
+  background: transparent;
 }
 
 .page-scroll--fixed {
@@ -116,109 +80,154 @@ button::after {
 // ── 通用标题 ──
 .section-title {
   padding: 32rpx 32rpx 20rpx;
-  font-size: 36rpx;
-  font-weight: 700;
+  font-size: 34rpx;
+  font-weight: 600;
   color: var(--text);
 }
 
 // ==========================================
-// 手帐卡片体系
-//   .journal-card  → 基础手帐卡片
-//   .journal-mount → 纸胶带装饰
-//   .journal-petal → 花瓣点缀
+// 轻手帐卡片体系
+//   .journal-card       → 温润对称便签纸卡
+//   .journal-card--warm → 浅暖内衬便签纸卡
+//   .journal-cta        → 圆润胶囊主操作按钮
 // ==========================================
 
-// ── 基础手帐卡片 ──
-//    去除径向渐变遮罩，还原纸感本色
 .journal-card {
   position: relative;
   overflow: hidden;
   background: var(--card);
-  border-radius: 12rpx 36rpx 36rpx 12rpx;
-  box-shadow: 4rpx 4rpx 0 var(--brand-shadow);
-  border: 2rpx solid var(--border);
+  border-radius: var(--radius-card);
+  box-shadow: var(--card-shadow);
+  border: 1rpx solid var(--border-soft);
 }
 
 .journal-card--warm {
   background: var(--paper-warm);
 }
 
-// ── 和纸胶带装饰 ──
-//    卡片顶部的一条半透明装饰带
-.washi-strip {
-  position: absolute;
-  top: -2rpx;
-  left: 24rpx;
-  right: 24rpx;
-  height: 18rpx;
-  border-radius: 2rpx;
-  background: var(--washi-strip);
-  backdrop-filter: blur(2rpx);
-  transform: rotate(-0.6deg);
-  pointer-events: none;
-  z-index: 1;
-
-  &::after {
-    content: '';
-    position: absolute;
-    top: 100%;
-    left: 6rpx;
-    right: 6rpx;
-    height: 6rpx;
-    background: inherit;
-    border-radius: 0 0 2rpx 2rpx;
-    opacity: 0.48;
-  }
+.journal-cta {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 10rpx;
+  border: 0;
+  border-radius: var(--radius-pill);
+  background: linear-gradient(135deg, var(--cta-from), var(--cta-to));
+  color: #fff;
+  font-weight: 600;
+  font-family: var(--font-body);
+  box-shadow: var(--cta-shadow);
 }
 
-// ── 角落花瓣 ──
-.petal-corner {
-  position: absolute;
-  right: 12rpx;
-  bottom: 8rpx;
-  width: 52rpx;
-  height: 40rpx;
-  border-radius: 48% 52% 44% 56%;
-  background:
-    radial-gradient(circle at 30% 44%, var(--deco-petal) 0 8rpx, transparent 9rpx),
-    radial-gradient(circle at 58% 32%, var(--deco-petal-soft) 0 9rpx, transparent 10rpx);
-  opacity: 0.58;
-  pointer-events: none;
+.journal-cta::after {
+  border: 0;
 }
 
-// ── 樱花花瓣（单个 小） ──
+// ── 历史纯色胶带与几何伪花瓣已退场，仅保留语义占位避免未改造分包出错 ──
+.washi-strip,
+.petal-corner,
 .sakura-speck {
-  position: absolute;
-  pointer-events: none;
-  border-radius: 50%;
-  background: var(--deco-petal);
-
-  &--tl { top: 8rpx; left: 10rpx; width: 16rpx; height: 16rpx; }
-  &--tr { top: 6rpx; right: 16rpx; width: 12rpx; height: 12rpx; opacity: 0.34; }
-  &--bl { bottom: 10rpx; left: 14rpx; width: 13rpx; height: 13rpx; opacity: 0.30; }
+  display: none;
 }
 
 // ── 空态容器 ──
 .sakura-empty-card {
   position: relative;
   overflow: hidden;
-  border: 2rpx solid var(--border);
-  border-radius: 12rpx 36rpx 36rpx 12rpx;
+  border: 1rpx solid var(--border-soft);
+  border-radius: var(--radius-card);
   background: var(--card);
-  box-shadow: 4rpx 4rpx 0 var(--brand-shadow);
+  box-shadow: var(--card-shadow);
 }
 
-.sakura-empty-card::after {
-  content: '';
-  position: absolute;
-  right: 14rpx;
-  bottom: 10rpx;
-  width: 54rpx;
-  height: 38rpx;
-  border-radius: 50% 50% 44% 56%;
-  background:
-    radial-gradient(circle at 30% 46%, var(--deco-petal) 0 8rpx, transparent 9rpx),
-    radial-gradient(circle at 58% 32%, var(--deco-petal-soft) 0 9rpx, transparent 10rpx);
-  opacity: 0.54;
-  pointer-events: none;
+// ── 纸感骨架屏流光块 ──
+.skeleton-block {
+  border-radius: 14rpx;
+  background: linear-gradient(
+    90deg,
+    var(--paper-warm) 0%,
+    var(--primary-bg) 50%,
+    var(--paper-warm) 100%
+  );
+  background-size: 200% 100%;
+  animation: skeleton-shimmer 1.5s ease-in-out infinite;
+}
+
+// ── 衬线数字质感（日期、天数、金额、统计刻度） ──
+.font-num {
+  font-family: var(--font-num);
+  font-variant-numeric: tabular-nums;
+}
+
+// ── 克制柔顺微动效 ──
+@keyframes sheet-fade-in {
+  from {
+    opacity: 0;
+  }
+  to {
+    opacity: 1;
+  }
+}
+
+@keyframes sheet-slide-up {
+  from {
+    opacity: 0.4;
+    transform: translateY(44rpx);
+  }
+  to {
+    opacity: 1;
+    transform: translateY(0);
+  }
+}
+
+@keyframes cart-pop-in {
+  from {
+    opacity: 0;
+    transform: translateY(24rpx) scale(0.96);
+  }
+  to {
+    opacity: 1;
+    transform: translateY(0) scale(1);
+  }
+}
+
+@keyframes dialog-pop-in {
+  from {
+    opacity: 0;
+    transform: scale(0.95) translateY(12rpx);
+  }
+  to {
+    opacity: 1;
+    transform: scale(1) translateY(0);
+  }
+}
+
+@keyframes skeleton-shimmer {
+  0% {
+    background-position: 100% 0;
+  }
+  100% {
+    background-position: -100% 0;
+  }
+}
+
+@keyframes badge-bump {
+  0% {
+    transform: scale(1);
+  }
+  40% {
+    transform: scale(1.22);
+  }
+  100% {
+    transform: scale(1);
+  }
+}
+
+@keyframes img-fade-in {
+  from {
+    opacity: 0;
+  }
+  to {
+    opacity: 1;
+  }
 }

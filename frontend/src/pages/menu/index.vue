@@ -1,17 +1,39 @@
 <template>
   <page-shell current-tab="menu" :scrollable="false">
     <view class="menu-page">
+      <view class="menu-greeting">
+        <text class="menu-greeting__title">{{ mealGreeting }}</text>
+        <text class="menu-greeting__date">{{ todayStamp }}</text>
+      </view>
       <view class="menu-header">
         <view class="menu-header-search">
-          <line-icon class="menu-header-search__icon" name="search" size="38rpx" />
+          <line-icon class="menu-header-search__icon" name="search" size="32rpx" />
           <input
             v-model="searchKeyword"
             class="menu-header-search__input"
             confirm-type="search"
             maxlength="30"
-            placeholder="搜菜"
+            placeholder="搜想吃的菜"
           />
+          <view
+            v-if="searchKeyword"
+            class="menu-header-search__clear"
+            aria-label="清空搜索"
+            role="button"
+            @tap="clearSearch"
+          >
+            <line-icon name="close" size="22rpx" />
+          </view>
         </view>
+        <button
+          v-if="allDishes.length > 0"
+          class="menu-random-pill"
+          hover-class="menu-random-pill--pressed"
+          @tap="openRandomPicker"
+        >
+          <line-icon name="star" size="30rpx" />
+          <text>今天吃啥</text>
+        </button>
       </view>
 
       <view v-if="isGuestMode" class="guest-banner">
@@ -23,10 +45,21 @@
         <button class="guest-banner__action" @tap="handleGuestLogin">去登录</button>
       </view>
 
-      <view v-if="isMenuLoading" class="menu-state">
-        <line-icon class="menu-state__icon" name="menu" size="100rpx" />
-        <text class="menu-state__title">菜单加载中</text>
-        <text class="menu-state__desc">正在从你们的小家同步今天的菜品</text>
+      <view v-if="isMenuLoading" class="menu-skeleton">
+        <view class="menu-skeleton__sidebar">
+          <view v-for="idx in 5" :key="idx" class="skeleton-block menu-skeleton__cat" />
+        </view>
+        <view class="menu-skeleton__content">
+          <view class="skeleton-block menu-skeleton__heading" />
+          <view v-for="idx in 4" :key="idx" class="menu-skeleton__card journal-card">
+            <view class="skeleton-block menu-skeleton__thumb" />
+            <view class="menu-skeleton__lines">
+              <view class="skeleton-block menu-skeleton__line menu-skeleton__line--title" />
+              <view class="skeleton-block menu-skeleton__line menu-skeleton__line--tag" />
+              <view class="skeleton-block menu-skeleton__line menu-skeleton__line--desc" />
+            </view>
+          </view>
+        </view>
       </view>
 
       <view v-else-if="isMenuError" class="menu-state">
@@ -72,7 +105,10 @@
               :class="{ 'sidebar-item--active': category.id === activeCategoryId }"
               @tap="selectCategory(category.id)"
             >
-              {{ category.name }}
+              <text class="sidebar-item__label">{{ category.name }}</text>
+              <text v-if="categorySelectedCountMap[category.id]" class="sidebar-item__badge">
+                {{ categorySelectedCountMap[category.id] }}
+              </text>
             </button>
           </scroll-view>
         </view>
@@ -81,9 +117,14 @@
           :scroll-y="true"
           :scroll-with-animation="true"
           :enable-flex="true"
+          :refresher-enabled="!isGuestMode"
+          :refresher-triggered="isPullRefreshing"
+          refresher-background="transparent"
           class="menu-content"
+          :class="{ 'menu-content--with-cart': hasCartItems }"
           :scroll-into-view="contentScrollTargetId"
           @scroll="syncCategoryFromContentScroll"
+          @refresherrefresh="handlePullRefresh"
         >
           <view
             v-for="category in visibleCategories"
@@ -107,7 +148,7 @@
             />
           </view>
           <view v-if="visibleCategories.length === 0" class="menu-search-empty">
-            <line-icon name="search" size="72rpx" />
+            <line-icon name="deco-cluster" size="88rpx" />
             <text class="menu-search-empty__title">没有找到这道菜</text>
             <text class="menu-search-empty__desc">换个关键词试试看</text>
           </view>
@@ -116,15 +157,18 @@
     </view>
 
     <template #floating>
-      <view v-if="isCartOpen" class="cart-dismiss-layer" @tap.stop="closeCart" />
+      <view v-if="isCartOpen && hasCartItems" class="cart-dismiss-layer" @tap.stop="closeCart" />
 
-      <view class="cart-zone">
+      <view v-if="hasCartItems" class="cart-zone">
         <view class="cart-bar">
           <view class="cart-icon" @tap.stop="toggleCart">
-            <line-icon class="cart-icon__glyph" name="cart" size="62rpx" />
-            <text class="cart-count">{{ cartStore.totalCount }}</text>
+            <line-icon class="cart-icon__glyph" name="cart" size="52rpx" />
+            <text class="cart-count" :class="{ 'cart-count--bump': isCartBumping }">{{ cartStore.totalCount }}</text>
           </view>
-          <text class="cart-total">已选择 {{ cartStore.totalCount }} 道菜</text>
+          <view class="cart-summary" @tap.stop="toggleCart">
+            <text class="cart-total">已选 {{ cartStore.totalCount }} 道菜</text>
+            <text class="cart-hint">点开查看清单</text>
+          </view>
           <button
             class="btn-submit"
             :class="{ 'btn-submit--disabled': cartStore.totalCount <= 0 || orderStore.isSubmitting }"
@@ -135,48 +179,84 @@
         </view>
 
         <view v-if="isCartOpen" class="cart-panel journal-card">
-          <view class="washi-strip" />
-          <view v-if="cartStore.cartItems.length > 0">
-            <view class="panel-header">
-              <text class="panel-header__title">已选菜品</text>
-              <button class="clear-btn" @tap="confirmClearCart">清空</button>
-            </view>
-            <view class="cart-list">
-              <view v-for="item in cartStore.cartItems" :key="item.id" class="cart-item">
-                <image
-                  v-if="getCartImageSrc(item.imageUrl, item.id)"
-                  class="cart-item__thumb"
-                  :src="getCartImageSrc(item.imageUrl, item.id)"
-                  mode="aspectFill"
-                  :lazy-load="true"
-                  @error="markCartImageFailed(item.imageUrl, item.id)"
-                />
-                <view v-else class="cart-item__thumb cart-item__thumb--empty">
-                  <line-icon name="note" size="42rpx" />
+          <view class="cart-panel__handle" />
+          <view class="panel-header">
+            <text class="panel-header__title">已选菜品</text>
+            <button class="clear-btn" @tap="confirmClearCart">清空</button>
+          </view>
+          <view class="cart-list">
+            <view v-for="item in cartStore.cartItems" :key="item.id" class="cart-item">
+              <image
+                v-if="getCartImageSrc(item.imageUrl, item.id)"
+                class="cart-item__thumb"
+                :src="getCartImageSrc(item.imageUrl, item.id)"
+                mode="aspectFill"
+                :lazy-load="true"
+                @error="markCartImageFailed(item.imageUrl, item.id)"
+              />
+              <view v-else class="cart-item__thumb cart-item__thumb--empty">
+                <line-icon name="hot-dish" size="42rpx" />
+              </view>
+              <view class="cart-item__info">
+                <text class="cart-item__name">{{ item.name }}</text>
+              </view>
+              <view class="cart-item__actions">
+                <view class="qty-btn" @tap.stop="changeCartItemQuantity(item.id, -1)">
+                  <line-icon name="quantity-minus-deco" size="44rpx" />
                 </view>
-                <view class="cart-item__info">
-                  <text class="cart-item__name">{{ item.name }}</text>
-                </view>
-                <view class="cart-item__actions">
-                  <view class="qty-btn" @tap.stop="cartStore.changeQuantity(item.id, -1)">
-                    <line-icon name="quantity-minus-deco" size="54rpx" />
-                  </view>
-                  <text class="qty-num">{{ item.quantity }}</text>
-                  <view class="qty-btn" @tap.stop="cartStore.changeQuantity(item.id, 1)">
-                    <line-icon name="quantity-add-deco" size="54rpx" />
-                  </view>
+                <text class="qty-num">{{ item.quantity }}</text>
+                <view class="qty-btn" @tap.stop="changeCartItemQuantity(item.id, 1)">
+                  <line-icon name="quantity-add-deco" size="44rpx" />
                 </view>
               </view>
             </view>
-            <view class="panel-footer">
-              <text class="panel-footer__label">共 {{ cartStore.totalCount }} 道菜</text>
-              <text class="panel-footer__price">约 ¥{{ cartStore.estimatedTotalPrice }}</text>
-            </view>
           </view>
-          <view v-else class="empty-state">
-            <line-icon class="empty-state__icon" name="cart" size="96rpx" />
-            <text class="empty-state__title">购物车空空如也</text>
-            <text class="empty-state__desc">快去选几道菜吧</text>
+          <view class="panel-footer">
+            <text class="panel-footer__label">共 {{ cartStore.totalCount }} 道菜</text>
+            <text class="panel-footer__price">约 ¥{{ cartStore.estimatedTotalPrice }}</text>
+          </view>
+        </view>
+      </view>
+
+      <view v-if="isRandomPickerOpen" class="random-overlay" @tap="closeRandomPicker">
+        <view class="random-dialog journal-card" @tap.stop>
+          <view class="random-dialog__head">
+            <view class="random-dialog__eyebrow">
+              <line-icon name="star" size="30rpx" />
+              <text>今天吃什么</text>
+            </view>
+            <button class="random-dialog__close" aria-label="关闭" @tap="closeRandomPicker">
+              <line-icon name="close" size="28rpx" />
+            </button>
+          </view>
+
+          <view v-if="randomPickedDish" class="random-dish" :class="{ 'random-dish--rolling': isRollingRandom }">
+            <view class="random-dish__media">
+              <image
+                v-if="getRandomDishImageSrc(randomPickedDish)"
+                class="random-dish__img"
+                :src="getRandomDishImageSrc(randomPickedDish)"
+                mode="aspectFill"
+                @error="markCartImageFailed(randomPickedDish.imageUrl, randomPickedDish.id)"
+              />
+              <view v-else class="random-dish__empty">
+                <line-icon name="hot-dish" size="76rpx" />
+              </view>
+            </view>
+            <text class="random-dish__name">{{ randomPickedDish.name }}</text>
+            <view v-if="randomPickedDish.tags.length > 0" class="random-dish__tags">
+              <text v-for="tag in randomPickedDish.tags.slice(0, 2)" :key="tag" class="random-dish__tag">{{ tag }}</text>
+            </view>
+            <text v-if="randomPickedDish.description" class="random-dish__desc">{{ randomPickedDish.description }}</text>
+          </view>
+
+          <view class="random-dialog__actions">
+            <button class="random-dialog__reroll" :disabled="isRollingRandom" @tap="rollRandomDish">
+              换一道
+            </button>
+            <button class="random-dialog__pick" :disabled="isRollingRandom || !randomPickedDish" @tap="pickRandomDishToCart">
+              加入今晚菜单
+            </button>
           </view>
         </view>
       </view>
@@ -186,7 +266,7 @@
 
 <script setup lang="ts">
 import Taro, { useDidShow } from '@tarojs/taro'
-import { computed, nextTick, ref, watch } from 'vue'
+import { computed, nextTick, onUnmounted, ref, watch } from 'vue'
 import DishCard from '../../components/dish-card/index.vue'
 import { useVariantImage } from '../../hooks/use-variant-image'
 import LineIcon from '../../components/line-icon/index.vue'
@@ -205,6 +285,7 @@ import { ensureMainPageAccess } from '../../utils/auth-routing'
 import { requireLogin } from '../../utils/require-login'
 import { prefetchSubscriptionGrants, topUpSubscriptionsOnUserGesture } from '../../utils/subscription-topup'
 import { switchPrimaryTab, syncCustomTabBar } from '../../utils/navigation'
+import { triggerLightHaptic, triggerMediumHaptic } from '../../utils/haptics'
 
 const cartStore = useCartStore()
 const authStore = useAuthStore()
@@ -222,6 +303,13 @@ const contentScrollTargetId = ref('')
 const rpxRatio = ref(0.5)
 const isCartOpen = ref(false)
 const searchKeyword = ref(restoredPageState.search ?? '')
+const isPullRefreshing = ref(false)
+const isCartBumping = ref(false)
+const isRandomPickerOpen = ref(false)
+const isRollingRandom = ref(false)
+const randomPickedDish = ref<Dish | null>(null)
+let cartBumpTimer: ReturnType<typeof setTimeout> | null = null
+let randomRollTimer: ReturnType<typeof setTimeout> | null = null
 
 const activeSidebarItemId = computed(() => {
   return activeCategoryId.value ? `sidebar-category-${activeCategoryId.value}` : ''
@@ -250,14 +338,26 @@ const visibleCategories = computed<DishCategory[]>(() => {
   }, [])
 })
 
+const allDishes = computed(() => categories.value.flatMap(category => category.dishes))
+
 const dishMap = computed(() => {
-  return categories.value.flatMap(category => category.dishes).reduce<Record<string, Dish>>((map, dish) => {
+  return allDishes.value.reduce<Record<string, Dish>>((map, dish) => {
     map[dish.id] = dish
     return map
   }, {})
 })
 
 const countMap = computed(() => cartStore.countMap)
+const categorySelectedCountMap = computed(() => {
+  return categories.value.reduce<Record<string, number>>((map, category) => {
+    const total = category.dishes.reduce((sum, dish) => sum + (countMap.value[dish.id] ?? 0), 0)
+    if (total > 0) map[category.id] = total
+    return map
+  }, {})
+})
+const hasCartItems = computed(() => cartStore.totalCount > 0)
+const mealGreeting = ref(getMealGreeting())
+const todayStamp = ref(getTodayStamp())
 const isMenuLoading = computed(() => menuStore.isLoading && categories.value.length === 0)
 const isMenuError = computed(() => Boolean(menuStore.lastError))
 const isMenuEmpty = computed(() => !menuStore.isLoading && !menuStore.lastError && categories.value.length === 0)
@@ -265,12 +365,30 @@ const menuErrorMessage = computed(() => menuStore.lastError ?? '请稍后再试'
 
 useDidShow(() => {
   syncCustomTabBar('menu')
+  mealGreeting.value = getMealGreeting()
+  todayStamp.value = getTodayStamp()
   updateRpxRatio()
   void loadMenu()
   if (authStore.isAuthenticated) {
     void prefetchSubscriptionGrants()
   }
 })
+
+function getMealGreeting () {
+  const hour = new Date().getHours()
+  if (hour < 10) return '早安，今天想吃什么'
+  if (hour < 14) return '午安，今天想吃什么'
+  if (hour < 17) return '下午好，来点喜欢的吧'
+  if (hour < 21) return '晚上好，今晚吃点什么'
+  return '夜深了，想加顿夜宵吗'
+}
+
+function getTodayStamp () {
+  const now = new Date()
+  const month = String(now.getMonth() + 1).padStart(2, '0')
+  const day = String(now.getDate()).padStart(2, '0')
+  return `${month}.${day}`
+}
 
 watch(visibleCategories, nextCategories => {
   if (nextCategories.some(category => category.id === activeCategoryId.value)) return
@@ -280,6 +398,26 @@ watch(visibleCategories, nextCategories => {
 
 watch([searchKeyword, activeCategoryId], ([search, activeSection]) => {
   pageSessionStore.patch(MENU_ROUTE, { search, activeSection })
+})
+
+watch(hasCartItems, next => {
+  if (!next) isCartOpen.value = false
+})
+
+watch(() => cartStore.totalCount, (next, prev) => {
+  if (next > (prev ?? 0)) {
+    isCartBumping.value = true
+    if (cartBumpTimer) clearTimeout(cartBumpTimer)
+    cartBumpTimer = setTimeout(() => {
+      isCartBumping.value = false
+      cartBumpTimer = null
+    }, 240)
+  }
+})
+
+onUnmounted(() => {
+  if (cartBumpTimer) clearTimeout(cartBumpTimer)
+  if (randomRollTimer) clearTimeout(randomRollTimer)
 })
 
 async function loadMenu (force = false) {
@@ -303,6 +441,93 @@ function handleGuestLogin () {
 
 function refreshMenu () {
   void loadMenu(true)
+}
+
+async function handlePullRefresh () {
+  if (isGuestMode.value || isPullRefreshing.value) return
+  isPullRefreshing.value = true
+  triggerLightHaptic()
+  try {
+    await loadMenu(true)
+  } finally {
+    isPullRefreshing.value = false
+  }
+}
+
+function clearSearch () {
+  triggerLightHaptic()
+  searchKeyword.value = ''
+}
+
+function changeCartItemQuantity (dishId: string, delta: number) {
+  triggerLightHaptic()
+  cartStore.changeQuantity(dishId, delta)
+}
+
+function getRandomDishImageSrc (dish: Dish) {
+  return getCartImageSrc(dish.imageUrl, dish.id)
+}
+
+function openRandomPicker () {
+  if (allDishes.value.length === 0) return
+  isRandomPickerOpen.value = true
+  rollRandomDish()
+}
+
+function closeRandomPicker () {
+  if (randomRollTimer) {
+    clearTimeout(randomRollTimer)
+    randomRollTimer = null
+  }
+  isRollingRandom.value = false
+  isRandomPickerOpen.value = false
+}
+
+function pickRandomCandidate (excludeId?: string) {
+  const list = allDishes.value
+  if (list.length <= 1) return list[0] ?? null
+  const filtered = excludeId ? list.filter(dish => dish.id !== excludeId) : list
+  const pool = filtered.length > 0 ? filtered : list
+  return pool[Math.floor(Math.random() * pool.length)] ?? null
+}
+
+function rollRandomDish () {
+  if (allDishes.value.length === 0) return
+  if (randomRollTimer) clearTimeout(randomRollTimer)
+  triggerLightHaptic()
+  isRollingRandom.value = true
+  const previousId = randomPickedDish.value?.id
+  let step = 0
+  const totalSteps = allDishes.value.length > 1 ? 5 : 1
+
+  const tick = () => {
+    step += 1
+    const isFinal = step >= totalSteps
+    randomPickedDish.value = pickRandomCandidate(isFinal ? previousId : randomPickedDish.value?.id)
+    if (isFinal) {
+      isRollingRandom.value = false
+      randomRollTimer = null
+      return
+    }
+    randomRollTimer = setTimeout(tick, 68)
+  }
+
+  tick()
+}
+
+async function pickRandomDishToCart () {
+  const dish = randomPickedDish.value
+  if (!dish || isRollingRandom.value) return
+  const wasGuest = isGuestMode.value
+  if (wasGuest && !(await requireLogin('点单'))) return
+  if (wasGuest) {
+    closeRandomPicker()
+    return
+  }
+  triggerMediumHaptic()
+  cartStore.addDish(dish)
+  closeRandomPicker()
+  Taro.showToast({ title: `已加入「${dish.name}」`, icon: 'none' })
 }
 
 async function addDish (dishId: string) {
@@ -355,6 +580,9 @@ function openDishDetail (dishId: string) {
 }
 
 function selectCategory (categoryId: string) {
+  if (activeCategoryId.value !== categoryId) {
+    triggerLightHaptic()
+  }
   activeCategoryId.value = categoryId
   scrollContentToCategory(categoryId)
 }
@@ -439,6 +667,7 @@ function updateRpxRatio () {
 }
 
 function toggleCart () {
+  triggerLightHaptic()
   isCartOpen.value = !isCartOpen.value
 }
 
@@ -483,8 +712,9 @@ async function submitOrder () {
 
     cartStore.clearCart()
     isCartOpen.value = false
+    triggerMediumHaptic()
     Taro.showToast({
-      title: '订单已提交',
+      title: '点好啦，等开饭',
       icon: 'success'
     })
     await switchPrimaryTab(ORDERS_ROUTE)
@@ -499,31 +729,65 @@ async function submitOrder () {
 </script>
 
 <style lang="scss">
-.menu-header {
+.menu-greeting {
   display: flex;
-  height: 88rpx;
+  min-height: 68rpx;
   flex-shrink: 0;
   align-items: center;
-  padding: 10rpx 32rpx 0;
+  gap: 12rpx;
+  padding: 10rpx var(--capsule-safe-right) 0 28rpx;
+}
+
+.menu-greeting__title {
+  min-width: 0;
+  overflow: hidden;
+  color: var(--text);
+  font-size: 32rpx;
+  font-weight: 600;
+  line-height: 1.3;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.menu-greeting__date {
+  flex-shrink: 0;
+  padding: 4rpx 14rpx;
+  border-radius: var(--radius-pill);
+  background: var(--primary-bg);
+  color: var(--primary-strong);
+  font-family: var(--font-num);
+  font-size: 21rpx;
+  font-weight: 600;
+  font-variant-numeric: tabular-nums;
+  line-height: 1.2;
+}
+
+.menu-header {
+  display: flex;
+  height: 82rpx;
+  flex-shrink: 0;
+  align-items: center;
+  gap: 14rpx;
+  padding: 8rpx 28rpx 6rpx;
 }
 
 .menu-header-search {
   display: flex;
-  width: 500rpx;
-  max-width: 100%;
-  height: 64rpx;
+  flex: 1;
+  min-width: 0;
+  height: 68rpx;
   align-items: center;
-  gap: 10rpx;
-  padding: 0 18rpx;
-  border: 2rpx solid var(--border-strong);
-  border-radius: 12rpx 28rpx 28rpx 12rpx;
+  gap: 12rpx;
+  padding: 0 20rpx 0 24rpx;
+  border: 1rpx solid var(--border-soft);
+  border-radius: var(--radius-pill);
   background: var(--card);
-  box-shadow: 2rpx 2rpx 0 var(--brand-shadow);
+  box-shadow: var(--card-shadow-sm);
 }
 
 .menu-header-search__icon {
   flex-shrink: 0;
-  color: var(--text-secondary);
+  color: var(--text-muted);
 }
 
 .menu-header-search__input {
@@ -531,28 +795,65 @@ async function submitOrder () {
   min-width: 0;
   height: 100%;
   color: var(--text);
-  font-size: 24rpx;
+  font-size: 25rpx;
   font-family: var(--font-body);
+}
+
+.menu-header-search__clear {
+  display: flex;
+  width: 40rpx;
+  height: 40rpx;
+  flex-shrink: 0;
+  align-items: center;
+  justify-content: center;
+  border-radius: 50%;
+  background: var(--primary-bg);
+  color: var(--primary-strong);
+}
+
+.menu-random-pill {
+  display: flex;
+  height: 68rpx;
+  flex-shrink: 0;
+  align-items: center;
+  justify-content: center;
+  gap: 6rpx;
+  padding: 0 22rpx;
+  border: 1rpx solid var(--border);
+  border-radius: var(--radius-pill);
+  background: var(--primary-bg);
+  color: var(--primary-strong);
+  font-size: 23rpx;
+  font-weight: 600;
+  box-shadow: var(--card-shadow-sm);
+  transition: transform 120ms ease, background-color 120ms ease;
+}
+
+.menu-random-pill--pressed {
+  transform: scale(0.96);
+  background: var(--paper-warm);
 }
 
 .guest-banner {
   display: flex;
   align-items: center;
   gap: 16rpx;
-  margin: 12rpx 32rpx 0;
+  margin: 12rpx 28rpx 4rpx;
   padding: 18rpx 22rpx;
-  border: 2rpx dashed var(--border-strong);
-  border-radius: 16rpx 28rpx 28rpx 16rpx;
+  border: 1rpx solid var(--border-soft);
+  border-radius: var(--radius-card);
   background: var(--card);
+  box-shadow: var(--card-shadow-sm);
 }
 
 .guest-banner__badge {
   flex-shrink: 0;
   padding: 4rpx 14rpx;
-  border-radius: 999rpx;
-  color: #fff;
+  border-radius: var(--radius-pill);
+  color: var(--primary-strong);
   font-size: 20rpx;
-  background: var(--primary);
+  font-weight: 600;
+  background: var(--primary-bg);
 }
 
 .guest-banner__text {
@@ -560,35 +861,37 @@ async function submitOrder () {
   flex: 1;
   min-width: 0;
   flex-direction: column;
-  gap: 2rpx;
+  gap: 4rpx;
 }
 
 .guest-banner__title {
   color: var(--text);
-  font-size: 26rpx;
-  font-weight: bold;
+  font-size: 25rpx;
+  font-weight: 600;
 }
 
 .guest-banner__desc {
   color: var(--text-secondary);
-  font-size: 22rpx;
+  font-size: 21rpx;
 }
 
 .guest-banner__action {
   flex-shrink: 0;
-  padding: 0 24rpx;
-  height: 56rpx;
-  line-height: 56rpx;
-  border-radius: 999rpx;
+  padding: 0 26rpx;
+  height: 58rpx;
+  line-height: 58rpx;
+  border-radius: var(--radius-pill);
   color: #fff;
-  font-size: 24rpx;
-  background: var(--primary);
+  font-size: 23rpx;
+  font-weight: 600;
+  background: linear-gradient(135deg, var(--cta-from), var(--cta-to));
+  box-shadow: var(--cta-shadow);
 }
 
 .menu-page {
   display: flex;
   flex-direction: column;
-  height: calc(100% - var(--cart-height));
+  height: 100%;
   min-height: 0;
   overflow: hidden;
 }
@@ -622,48 +925,47 @@ async function submitOrder () {
 }
 
 .menu-state__title {
-  margin-top: 18rpx;
+  margin-top: 20rpx;
   color: var(--text);
   font-size: 30rpx;
-  font-weight: 700;
+  font-weight: 600;
 }
 
 .menu-state__desc {
   margin-top: 10rpx;
   color: var(--text-secondary);
   font-size: 24rpx;
-  line-height: 1.5;
+  line-height: 1.55;
 }
 
 .menu-state__action {
   margin-top: 28rpx;
-  padding: 14rpx 30rpx;
-  border: 2rpx solid var(--primary);
-  border-radius: 16rpx;
-  background: var(--card);
-  color: var(--primary);
+  padding: 16rpx 38rpx;
+  border: 0;
+  border-radius: var(--radius-pill);
+  background: linear-gradient(135deg, var(--cta-from), var(--cta-to));
+  color: #fff;
   font-size: 24rpx;
-  font-weight: 700;
+  font-weight: 600;
   font-family: var(--font-body);
-  box-shadow: 3rpx 3rpx 0 var(--brand-shadow);
+  box-shadow: var(--cta-shadow);
 }
 
 .menu-state__action[disabled] {
-  border-color: var(--gray);
+  background: var(--gray-bg);
   color: var(--text-muted);
   box-shadow: none;
 }
 
 .sidebar {
   display: flex;
-  width: 166rpx;
+  width: 164rpx;
   height: 100%;
   min-height: 0;
   flex-shrink: 0;
   flex-direction: column;
-  padding: 16rpx 10rpx 18rpx 12rpx;
-  background: var(--surface);
-  border-right: 2rpx solid var(--border);
+  padding: 16rpx 10rpx 24rpx 14rpx;
+  background: rgba(255, 255, 255, 0.34);
 }
 
 .sidebar-list {
@@ -672,51 +974,176 @@ async function submitOrder () {
 }
 
 .sidebar-item {
+  position: relative;
+  display: flex;
   width: 100%;
   min-height: 76rpx;
-  padding: 16rpx 10rpx;
+  align-items: center;
+  justify-content: center;
+  padding: 16rpx 12rpx;
   margin-bottom: 10rpx;
-  border: 2rpx solid transparent;
-  border-radius: 12rpx 24rpx 24rpx 12rpx;
+  border: 0;
+  border-radius: 20rpx;
+  background: transparent;
   color: var(--text-secondary);
   text-align: center;
   font-size: 24rpx;
+  font-weight: 500;
   font-family: var(--font-body);
-  line-height: 1.25;
+  line-height: 1.3;
+  transition: background-color 160ms ease, color 160ms ease;
+}
+
+.sidebar-item__label {
+  display: block;
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.sidebar-item__badge {
+  position: absolute;
+  top: 6rpx;
+  right: 6rpx;
+  min-width: 28rpx;
+  height: 28rpx;
+  padding: 0 7rpx;
+  border-radius: 999rpx;
+  background: var(--primary);
+  color: #fff;
+  font-family: var(--font-num);
+  font-size: 18rpx;
+  font-weight: 600;
+  font-variant-numeric: tabular-nums;
+  line-height: 28rpx;
+  text-align: center;
+}
+
+.menu-skeleton {
+  display: flex;
+  flex: 1;
+  min-height: 0;
+  margin-top: 8rpx;
+  overflow: hidden;
+}
+
+.menu-skeleton__sidebar {
+  display: flex;
+  width: 164rpx;
+  flex-shrink: 0;
+  flex-direction: column;
+  gap: 14rpx;
+  padding: 20rpx 14rpx;
+}
+
+.menu-skeleton__cat {
+  width: 100%;
+  height: 60rpx;
+  border-radius: 18rpx;
+}
+
+.menu-skeleton__content {
+  flex: 1;
+  min-width: 0;
+  padding: 18rpx 24rpx 24rpx 18rpx;
+}
+
+.menu-skeleton__heading {
+  width: 140rpx;
+  height: 30rpx;
+  margin-bottom: 18rpx;
+}
+
+.menu-skeleton__card {
+  display: flex;
+  gap: 20rpx;
+  padding: 20rpx;
+  margin-bottom: 20rpx;
+}
+
+.menu-skeleton__thumb {
+  width: 156rpx;
+  height: 156rpx;
+  flex-shrink: 0;
+  border-radius: 18rpx;
+}
+
+.menu-skeleton__lines {
+  display: flex;
+  flex: 1;
+  min-width: 0;
+  flex-direction: column;
+  gap: 14rpx;
+  padding-top: 8rpx;
+}
+
+.menu-skeleton__line {
+  height: 24rpx;
+}
+
+.menu-skeleton__line--title {
+  width: 72%;
+  height: 28rpx;
+}
+
+.menu-skeleton__line--tag {
+  width: 44%;
+  height: 22rpx;
+  border-radius: 999rpx;
+}
+
+.menu-skeleton__line--desc {
+  width: 90%;
+  height: 22rpx;
 }
 
 .sidebar-item--active {
-  border-color: var(--border-strong);
-  background: var(--primary-bg);
+  background: var(--card);
   color: var(--primary);
-  font-weight: 700;
-  box-shadow: 2rpx 2rpx 0 var(--brand-shadow);
+  font-weight: 600;
+  box-shadow: var(--card-shadow-sm);
+}
+
+.sidebar-item--active::before {
+  content: '';
+  position: absolute;
+  left: 6rpx;
+  top: 50%;
+  width: 6rpx;
+  height: 26rpx;
+  border-radius: 999rpx;
+  background: var(--primary);
+  transform: translateY(-50%);
 }
 
 .menu-content {
   flex: 1;
-  width: calc(100% - 166rpx);
+  width: calc(100% - 164rpx);
   height: 100%;
   min-width: 0;
   min-height: 0;
   box-sizing: border-box;
-  padding: 16rpx 24rpx 32rpx;
+  padding: 12rpx 24rpx 36rpx 18rpx;
+}
+
+.menu-content--with-cart {
+  padding-bottom: 168rpx;
 }
 
 .category-section {
   display: block;
   width: 100%;
-  margin-bottom: 8rpx;
+  margin-bottom: 10rpx;
 }
 
 .category-title {
   display: flex;
   align-items: center;
   gap: 8rpx;
-  padding: 14rpx 0 14rpx;
-  font-size: 30rpx;
-  font-weight: 700;
-  color: var(--text);
+  padding: 12rpx 4rpx 14rpx;
+  font-size: 27rpx;
+  font-weight: 600;
+  color: var(--text-secondary);
 }
 
 .menu-search-empty {
@@ -737,33 +1164,31 @@ async function submitOrder () {
 }
 
 .menu-search-empty__title {
-  color: var(--text-secondary);
+  color: var(--text);
   font-size: 28rpx;
-  font-weight: 700;
+  font-weight: 600;
 }
 
 .menu-search-empty__desc {
   font-size: 22rpx;
 }
 
-// ── Cart zone ──
+// ── Floating capsule cart zone ──
 .cart-dismiss-layer {
   position: fixed;
-  inset: 0 0 calc(var(--tab-height) + env(safe-area-inset-bottom) + var(--cart-height)) 0;
+  inset: 0;
   z-index: 99;
-  background: transparent;
+  background: var(--overlay);
+  animation: sheet-fade-in 160ms ease-out;
 }
 
 .cart-zone {
   position: fixed;
-  right: 0;
-  bottom: calc(var(--tab-height) + env(safe-area-inset-bottom));
-  left: 0;
+  right: 28rpx;
+  bottom: calc(var(--tab-height) + env(safe-area-inset-bottom) + 18rpx);
+  left: 28rpx;
   z-index: 100;
-  height: var(--cart-height);
-  background: var(--card);
-  border-top: 2rpx solid var(--border);
-  box-shadow: 0 -6rpx 20rpx var(--ink-shadow);
+  animation: cart-pop-in 220ms cubic-bezier(0.22, 1, 0.36, 1);
 }
 
 .cart-bar {
@@ -772,45 +1197,64 @@ async function submitOrder () {
   display: flex;
   align-items: center;
   justify-content: flex-start;
-  gap: 18rpx;
-  height: 100%;
-  padding: 0 32rpx;
+  gap: 16rpx;
+  height: 104rpx;
+  padding: 0 18rpx 0 24rpx;
+  border: 1rpx solid var(--border-soft);
+  border-radius: var(--radius-pill);
+  background: var(--card);
+  box-shadow: 0 12rpx 32rpx var(--ink-shadow);
 }
 
 .cart-icon {
   position: relative;
   display: flex;
   align-items: center;
-  width: 80rpx;
-  height: 78rpx;
+  width: 68rpx;
+  height: 68rpx;
   justify-content: center;
-  color: var(--text-secondary);
+  border-radius: 50%;
+  background: var(--primary-bg);
   overflow: visible;
 }
 
-// 购物车图标去除了遮罩背景，用纯色wreath代替
 .cart-icon__glyph {
   position: relative;
   z-index: 1;
-  color: var(--text-secondary);
   overflow: visible;
 }
 
 .cart-count {
   position: absolute;
-  top: 0rpx;
-  right: -4rpx;
+  top: -6rpx;
+  right: -8rpx;
   z-index: 2;
-  width: 38rpx;
-  height: 38rpx;
+  min-width: 34rpx;
+  height: 34rpx;
+  padding: 0 8rpx;
   border: 2rpx solid var(--card);
-  border-radius: 50%;
+  border-radius: 999rpx;
   background: var(--primary);
   color: #fff;
+  font-family: var(--font-num);
   font-size: 20rpx;
+  font-weight: 600;
+  font-variant-numeric: tabular-nums;
   display: flex;
   align-items: center;
   justify-content: center;
+}
+
+.cart-count--bump {
+  animation: badge-bump 220ms cubic-bezier(0.22, 1, 0.36, 1);
+}
+
+.cart-summary {
+  display: flex;
+  flex-direction: column;
+  gap: 2rpx;
+  min-width: 0;
+  flex: 1;
 }
 
 .cart-total {
@@ -819,23 +1263,29 @@ async function submitOrder () {
   color: var(--text);
 }
 
+.cart-hint {
+  font-size: 20rpx;
+  color: var(--text-muted);
+}
+
 .btn-submit {
   margin-left: auto;
   margin-right: 0;
   flex-shrink: 0;
-  padding: 16rpx 32rpx;
-  border: 2rpx solid var(--primary);
-  border-radius: 14rpx 26rpx 26rpx 14rpx;
-  background: var(--primary);
+  height: 74rpx;
+  padding: 0 34rpx;
+  border: 0;
+  border-radius: var(--radius-pill);
+  background: linear-gradient(135deg, var(--cta-from), var(--cta-to));
   color: #fff;
-  font-size: 24rpx;
-  font-weight: 700;
+  font-size: 25rpx;
+  font-weight: 600;
   font-family: var(--font-body);
-  box-shadow: 3rpx 3rpx 0 var(--brand-shadow);
+  line-height: 74rpx;
+  box-shadow: var(--cta-shadow);
 }
 
 .btn-submit--disabled {
-  border-color: var(--gray);
   background: var(--gray-bg);
   color: var(--text-muted);
   box-shadow: none;
@@ -844,17 +1294,26 @@ async function submitOrder () {
 .cart-panel {
   position: absolute;
   right: 0;
-  bottom: 100%;
+  bottom: calc(100% + 16rpx);
   left: 0;
-  max-height: 760rpx;
+  max-height: 720rpx;
   overflow-y: auto;
-  border-radius: 24rpx 24rpx 0 0;
+  border-radius: 28rpx;
+  box-shadow: var(--shadow-lg);
+  animation: sheet-slide-up 200ms cubic-bezier(0.22, 1, 0.36, 1);
+}
+
+.cart-panel__handle {
+  width: 60rpx;
+  height: 8rpx;
+  margin: 16rpx auto 0;
+  border-radius: 999rpx;
+  background: var(--border);
 }
 
 .panel-header,
 .cart-list,
-.panel-footer,
-.empty-state {
+.panel-footer {
   position: relative;
   z-index: 2;
 }
@@ -863,13 +1322,13 @@ async function submitOrder () {
   display: flex;
   justify-content: flex-start;
   align-items: center;
-  padding: 28rpx 32rpx 20rpx;
-  border-bottom: 2rpx solid var(--border);
+  padding: 20rpx 28rpx 18rpx;
+  border-bottom: 1rpx dashed var(--border-soft);
 }
 
 .panel-header__title {
-  font-size: 30rpx;
-  font-weight: 700;
+  font-size: 28rpx;
+  font-weight: 600;
   color: var(--text);
 }
 
@@ -882,15 +1341,15 @@ async function submitOrder () {
 }
 
 .cart-list {
-  padding: 8rpx 32rpx;
+  padding: 6rpx 28rpx;
 }
 
 .cart-item {
   display: flex;
   align-items: center;
-  gap: 20rpx;
-  padding: 20rpx 0;
-  border-bottom: 2rpx solid var(--border);
+  gap: 18rpx;
+  padding: 18rpx 0;
+  border-bottom: 1rpx dashed var(--border-soft);
 }
 
 .cart-item:last-child {
@@ -898,10 +1357,9 @@ async function submitOrder () {
 }
 
 .cart-item__thumb {
-  width: 88rpx;
-  height: 88rpx;
-  border: 2rpx solid var(--border);
-  border-radius: 8rpx 22rpx 22rpx 8rpx;
+  width: 82rpx;
+  height: 82rpx;
+  border-radius: 16rpx;
   background: var(--paper-warm);
   flex-shrink: 0;
 }
@@ -919,33 +1377,39 @@ async function submitOrder () {
 }
 
 .cart-item__name {
+  display: block;
+  overflow: hidden;
   font-size: 26rpx;
-  font-weight: 600;
+  font-weight: 500;
   color: var(--text);
+  text-overflow: ellipsis;
+  white-space: nowrap;
 }
 
 .cart-item__actions {
   display: flex;
   align-items: center;
-  gap: 4rpx;
+  gap: 6rpx;
   flex-shrink: 0;
 }
 
 .qty-btn {
   display: flex;
-  width: 54rpx;
-  height: 54rpx;
+  width: 48rpx;
+  height: 48rpx;
   align-items: center;
   justify-content: center;
   line-height: 1;
 }
 
 .qty-num {
-  width: 38rpx;
-  color: var(--primary);
-  font-size: 28rpx;
+  min-width: 34rpx;
+  color: var(--text);
+  font-family: var(--font-num);
+  font-size: 27rpx;
   font-weight: 600;
-  line-height: 54rpx;
+  font-variant-numeric: tabular-nums;
+  line-height: 48rpx;
   text-align: center;
 }
 
@@ -953,47 +1417,182 @@ async function submitOrder () {
   display: flex;
   justify-content: space-between;
   align-items: center;
-  padding: 24rpx 32rpx 28rpx;
-  border-top: 2rpx solid var(--border);
+  padding: 20rpx 28rpx 24rpx;
+  border-top: 1rpx solid var(--border-soft);
   background: var(--paper-warm);
 }
 
 .panel-footer__label {
-  font-size: 24rpx;
+  font-size: 23rpx;
   color: var(--text-secondary);
 }
 
 .panel-footer__price {
-  font-size: 32rpx;
-  font-weight: 700;
+  font-family: var(--font-num);
+  font-size: 31rpx;
+  font-weight: 600;
+  font-variant-numeric: tabular-nums;
   color: var(--primary);
 }
 
-.empty-state {
-  padding: 80rpx 32rpx;
-  text-align: center;
+// ── 「今天吃什么」随机抽菜签 ──
+.random-overlay {
+  position: fixed;
+  inset: 0;
+  z-index: 120;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  padding: 0 44rpx;
+  background: var(--overlay);
+  animation: sheet-fade-in 180ms ease-out;
 }
 
-.empty-state__icon,
-.empty-state__title,
-.empty-state__desc {
-  display: block;
+.random-dialog {
+  width: 100%;
+  padding: 28rpx 28rpx 30rpx;
+  border-radius: 32rpx;
+  box-shadow: var(--shadow-lg);
+  animation: dialog-pop-in 220ms cubic-bezier(0.22, 1, 0.36, 1);
 }
 
-.empty-state__icon {
-  margin: 0 auto;
-  color: var(--text-muted);
+.random-dialog__head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  margin-bottom: 22rpx;
 }
 
-.empty-state__title {
-  margin-top: 12rpx;
-  font-size: 26rpx;
-  color: var(--text-muted);
-}
-
-.empty-state__desc {
-  margin-top: 8rpx;
+.random-dialog__eyebrow {
+  display: inline-flex;
+  align-items: center;
+  gap: 8rpx;
+  padding: 6rpx 16rpx;
+  border-radius: var(--radius-pill);
+  background: var(--primary-bg);
+  color: var(--primary-strong);
   font-size: 22rpx;
+  font-weight: 600;
+}
+
+.random-dialog__close {
+  display: flex;
+  width: 56rpx;
+  height: 56rpx;
+  align-items: center;
+  justify-content: center;
+  border-radius: 50%;
+  background: var(--paper-warm);
+  color: var(--text-secondary);
+}
+
+.random-dish {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  text-align: center;
+  transition: opacity 120ms ease, transform 120ms ease;
+}
+
+.random-dish--rolling {
+  opacity: 0.72;
+  transform: scale(0.97);
+}
+
+.random-dish__media {
+  width: 240rpx;
+  height: 240rpx;
+  overflow: hidden;
+  border: 1rpx solid var(--border-soft);
+  border-radius: 28rpx;
+  background: var(--paper-warm);
+  box-shadow: var(--card-shadow-sm);
+}
+
+.random-dish__img {
+  display: block;
+  width: 100%;
+  height: 100%;
+}
+
+.random-dish__empty {
+  display: flex;
+  width: 100%;
+  height: 100%;
+  align-items: center;
+  justify-content: center;
   color: var(--text-muted);
+}
+
+.random-dish__name {
+  display: block;
+  margin-top: 22rpx;
+  color: var(--text);
+  font-size: 34rpx;
+  font-weight: 600;
+  line-height: 1.3;
+}
+
+.random-dish__tags {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: center;
+  gap: 10rpx;
+  margin-top: 12rpx;
+}
+
+.random-dish__tag {
+  padding: 4rpx 16rpx;
+  border-radius: var(--radius-pill);
+  background: var(--primary-bg);
+  color: var(--primary-strong);
+  font-size: 20rpx;
+  font-weight: 500;
+}
+
+.random-dish__desc {
+  display: -webkit-box;
+  max-width: 480rpx;
+  margin-top: 12rpx;
+  overflow: hidden;
+  color: var(--text-secondary);
+  font-size: 23rpx;
+  line-height: 1.5;
+  -webkit-box-orient: vertical;
+  -webkit-line-clamp: 2;
+}
+
+.random-dialog__actions {
+  display: flex;
+  gap: 16rpx;
+  margin-top: 28rpx;
+}
+
+.random-dialog__reroll,
+.random-dialog__pick {
+  height: 78rpx;
+  border-radius: var(--radius-pill);
+  font-size: 25rpx;
+  font-weight: 600;
+  line-height: 78rpx;
+}
+
+.random-dialog__reroll {
+  flex: 1;
+  border: 1rpx solid var(--border);
+  background: var(--paper-warm);
+  color: var(--text);
+}
+
+.random-dialog__pick {
+  flex: 1.4;
+  background: linear-gradient(135deg, var(--cta-from), var(--cta-to));
+  color: #fff;
+  box-shadow: var(--cta-shadow);
+}
+
+.random-dialog__reroll[disabled],
+.random-dialog__pick[disabled] {
+  opacity: 0.6;
 }
 </style>

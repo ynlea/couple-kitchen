@@ -56,13 +56,15 @@ const activeOption = THEME_OPTIONS.find(option => option.name === DEFAULT_THEME)
   display: flex;
   align-items: flex-end;
   justify-content: center;
-  background: var(--ink-shadow);
+  background: var(--overlay);
+  animation: sheet-fade-in 0.2s ease-out;
 }
 
 .theme-sheet {
   width: 100%;
-  padding: 40rpx 32rpx calc(40rpx + env(safe-area-inset-bottom));
-  border-radius: 24rpx 24rpx 0 0;
+  padding: 32rpx 32rpx calc(40rpx + env(safe-area-inset-bottom));
+  border-radius: 32rpx 32rpx 0 0;
+  animation: sheet-slide-up 0.24s cubic-bezier(0.22, 1, 0.36, 1);
 }
 
 .theme-sheet__head {
@@ -111,7 +113,7 @@ const activeOption = THEME_OPTIONS.find(option => option.name === DEFAULT_THEME)
   gap: 24rpx;
   width: 100%;
   padding: 28rpx 24rpx;
-  border-radius: 12rpx 32rpx 32rpx 12rpx;
+  border-radius: 22rpx;
   background: var(--paper-warm);
   text-align: left;
 }
@@ -120,14 +122,14 @@ const activeOption = THEME_OPTIONS.find(option => option.name === DEFAULT_THEME)
   content: '';
   position: absolute;
   inset: 0;
-  border: 2rpx solid var(--border);
-  border-radius: 12rpx 32rpx 32rpx 12rpx;
+  border: 2rpx solid var(--border-soft);
+  border-radius: 22rpx;
   pointer-events: none;
 }
 
 .theme-opt--active::before {
-  border-color: var(--primary);
-  box-shadow: 4rpx 4rpx 0 var(--brand-shadow);
+  border-color: var(--border-strong);
+  box-shadow: var(--card-shadow-sm);
 }
 
 .theme-opt__preview {
@@ -176,8 +178,8 @@ const activeOption = THEME_OPTIONS.find(option => option.name === DEFAULT_THEME)
   gap: 14rpx;
   margin-top: 20rpx;
   padding: 18rpx 20rpx;
-  border: 2rpx dashed var(--border);
-  border-radius: 14rpx 28rpx 28rpx 14rpx;
+  border: 2rpx dashed var(--border-soft);
+  border-radius: 18rpx;
   background: var(--gray-bg);
   color: var(--text-secondary);
   font-size: 23rpx;

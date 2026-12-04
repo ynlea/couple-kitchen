@@ -1004,12 +1004,12 @@ function formatTime (timestamp: number) {
   flex: 1;
   align-items: center;
   justify-content: center;
-  border: 2rpx solid var(--primary);
-  border-radius: 16rpx 28rpx 28rpx 16rpx;
+  border: 2rpx solid var(--border);
+  border-radius: var(--radius-pill);
   background: var(--card);
-  color: var(--primary);
+  color: var(--primary-strong);
   font-size: 26rpx;
-  font-weight: 800;
+  font-weight: 600;
   font-family: var(--font-body);
 }
 
@@ -1021,7 +1021,7 @@ function formatTime (timestamp: number) {
   border-color: transparent;
   background: linear-gradient(135deg, var(--cta-from), var(--cta-to));
   color: #fff;
-  box-shadow: 3rpx 4rpx 0 var(--brand-shadow);
+  box-shadow: var(--cta-shadow);
 }
 
 .sky-btn--primary[disabled] {
@@ -1129,18 +1129,18 @@ function formatTime (timestamp: number) {
 
 .sky-card__name {
   color: var(--text);
-  font-size: 31rpx;
-  font-weight: 800;
+  font-size: 30rpx;
+  font-weight: 600;
 }
 
 .sky-card__base-pill {
   padding: 4rpx 14rpx;
-  border: 2rpx solid var(--border);
+  border: 0;
   border-radius: 999rpx;
   background: var(--paper-warm);
   color: var(--text-secondary);
   font-size: 20rpx;
-  font-weight: 700;
+  font-weight: 500;
 }
 
 .sky-card__meta {
@@ -1158,8 +1158,10 @@ function formatTime (timestamp: number) {
 
 .sky-card__wings {
   color: var(--primary-strong);
-  font-size: 50rpx;
-  font-weight: 900;
+  font-family: var(--font-num);
+  font-size: 52rpx;
+  font-weight: 600;
+  font-variant-numeric: tabular-nums;
   line-height: 1;
 }
 
@@ -1276,7 +1278,7 @@ function formatTime (timestamp: number) {
 .sky-foot {
   flex-shrink: 0;
   padding: 16rpx 0 calc(20rpx + env(safe-area-inset-bottom));
-  background: var(--bg);
+  background: transparent;
 }
 
 .sky-foot__record {
@@ -1320,9 +1322,9 @@ function formatTime (timestamp: number) {
 .sky-field__input {
   width: 100%;
   height: 78rpx;
-  padding: 0 20rpx;
-  border: 2rpx solid var(--border);
-  border-radius: 16rpx 26rpx 26rpx 16rpx;
+  padding: 0 22rpx;
+  border: 2rpx solid var(--border-soft);
+  border-radius: var(--radius-control);
   background: var(--paper-warm);
   color: var(--text);
   font-size: 26rpx;
@@ -1331,9 +1333,9 @@ function formatTime (timestamp: number) {
 
 .sky-detail__hero {
   margin-bottom: 22rpx;
-  padding: 20rpx 22rpx;
-  border: 2rpx dashed var(--border-strong);
-  border-radius: 16rpx 28rpx 28rpx 16rpx;
+  padding: 22rpx 24rpx;
+  border: 2rpx dashed var(--border);
+  border-radius: var(--radius-card);
   background: var(--paper-warm);
 }
 
@@ -1345,8 +1347,10 @@ function formatTime (timestamp: number) {
 
 .sky-detail__hero-num {
   color: var(--primary-strong);
+  font-family: var(--font-num);
   font-size: 68rpx;
-  font-weight: 900;
+  font-weight: 600;
+  font-variant-numeric: tabular-nums;
   line-height: 1;
 }
 
@@ -1421,14 +1425,14 @@ function formatTime (timestamp: number) {
   align-items: center;
   gap: 10rpx;
   padding: 16rpx 20rpx;
-  border-radius: 14rpx 22rpx 22rpx 14rpx;
+  border-radius: var(--radius-control);
   background: var(--green-bg);
 }
 
 .sky-detail__done-text {
   color: var(--accent-strong);
   font-size: 23rpx;
-  font-weight: 700;
+  font-weight: 600;
 }
 
 .sky-detail__groups {
@@ -1438,9 +1442,9 @@ function formatTime (timestamp: number) {
 }
 
 .sky-detail__group-card {
-  padding: 14rpx 16rpx;
-  border: 2rpx solid var(--border);
-  border-radius: 14rpx 22rpx 22rpx 14rpx;
+  padding: 16rpx 18rpx;
+  border: 2rpx solid var(--border-soft);
+  border-radius: var(--radius-control);
   background: var(--paper-warm);
 }
 
@@ -1497,12 +1501,12 @@ function formatTime (timestamp: number) {
   height: 62rpx;
   margin: 0;
   padding: 0 12rpx;
-  border: 2rpx solid var(--border-strong);
-  border-radius: 12rpx 20rpx 20rpx 12rpx;
+  border: 2rpx solid var(--border-soft);
+  border-radius: var(--radius-pill);
   background: var(--paper-warm);
   color: var(--text);
   font-size: 22rpx;
-  font-weight: 700;
+  font-weight: 600;
   line-height: 58rpx;
   text-align: center;
 }
@@ -1513,8 +1517,8 @@ function formatTime (timestamp: number) {
 
 .sky-chip--danger {
   flex: 0 0 auto;
-  padding: 0 20rpx;
-  border-color: var(--border);
+  padding: 0 22rpx;
+  border-color: transparent;
   background: var(--danger-bg);
   color: var(--danger);
 }
@@ -1529,8 +1533,8 @@ function formatTime (timestamp: number) {
 .sky-account-pick {
   min-width: 160rpx;
   padding: 12rpx 18rpx;
-  border: 2rpx solid var(--border);
-  border-radius: 14rpx 22rpx 22rpx 14rpx;
+  border: 2rpx solid var(--border-soft);
+  border-radius: var(--radius-control);
   background: var(--paper-warm);
 }
 
@@ -1543,7 +1547,7 @@ function formatTime (timestamp: number) {
   display: block;
   color: var(--text);
   font-size: 23rpx;
-  font-weight: 800;
+  font-weight: 600;
 }
 
 .sky-account-pick__hint {
@@ -1560,7 +1564,7 @@ function formatTime (timestamp: number) {
   gap: 12rpx;
   padding: 44rpx 24rpx;
   border: 2rpx dashed var(--border);
-  border-radius: 16rpx 26rpx 26rpx 16rpx;
+  border-radius: var(--radius-card);
   background: var(--paper-warm);
   text-align: center;
 }
@@ -1573,7 +1577,7 @@ function formatTime (timestamp: number) {
 .sky-sheet-empty__text {
   color: var(--text-secondary);
   font-size: 23rpx;
-  font-weight: 700;
+  font-weight: 600;
 }
 
 .sky-map-groups {
@@ -1584,8 +1588,8 @@ function formatTime (timestamp: number) {
 
 .sky-map-group {
   padding: 16rpx 18rpx;
-  border: 2rpx solid var(--border);
-  border-radius: 16rpx 26rpx 26rpx 16rpx;
+  border: 2rpx solid var(--border-soft);
+  border-radius: var(--radius-control);
   background: var(--paper-warm);
 }
 
@@ -1640,9 +1644,9 @@ function formatTime (timestamp: number) {
   display: flex;
   align-items: center;
   gap: 8rpx;
-  padding: 11rpx 18rpx;
-  border: 2rpx solid var(--border);
-  border-radius: 14rpx 22rpx 22rpx 14rpx;
+  padding: 10rpx 18rpx;
+  border: 2rpx solid var(--border-soft);
+  border-radius: var(--radius-pill);
   background: var(--card);
 }
 
@@ -1654,13 +1658,14 @@ function formatTime (timestamp: number) {
 .sky-map-pick__name {
   color: var(--text);
   font-size: 23rpx;
-  font-weight: 700;
+  font-weight: 600;
 }
 
 .sky-map-pick__wings {
   color: var(--primary-strong);
-  font-size: 21rpx;
-  font-weight: 800;
+  font-family: var(--font-num);
+  font-size: 22rpx;
+  font-weight: 600;
 }
 
 .sky-map-pick__partial {
@@ -1674,8 +1679,8 @@ function formatTime (timestamp: number) {
 .sky-record-summary {
   margin-bottom: 12rpx;
   padding: 12rpx 16rpx;
-  border: 2rpx dashed var(--border-strong);
-  border-radius: 12rpx 22rpx 22rpx 12rpx;
+  border: 2rpx dashed var(--border);
+  border-radius: var(--radius-control);
   background: var(--primary-bg);
 }
 
@@ -1683,7 +1688,7 @@ function formatTime (timestamp: number) {
   display: block;
   color: var(--primary-strong);
   font-size: 24rpx;
-  font-weight: 800;
+  font-weight: 600;
 }
 
 .sky-record-summary__line {
@@ -1701,8 +1706,8 @@ function formatTime (timestamp: number) {
 
 .sky-history__card {
   padding: 16rpx 18rpx;
-  border: 2rpx solid var(--border);
-  border-radius: 14rpx 24rpx 24rpx 14rpx;
+  border: 2rpx solid var(--border-soft);
+  border-radius: var(--radius-control);
   background: var(--paper-warm);
 }
 
@@ -1719,7 +1724,7 @@ function formatTime (timestamp: number) {
   background: var(--primary-bg);
   color: var(--primary-strong);
   font-size: 19rpx;
-  font-weight: 800;
+  font-weight: 600;
 }
 
 .sky-history__badge--reset {
@@ -1729,6 +1734,7 @@ function formatTime (timestamp: number) {
 
 .sky-history__time {
   color: var(--text-muted);
+  font-family: var(--font-num);
   font-size: 20rpx;
 }
 
@@ -1747,7 +1753,7 @@ function formatTime (timestamp: number) {
   display: block;
   color: var(--text);
   font-size: 24rpx;
-  font-weight: 800;
+  font-weight: 600;
 }
 
 .sky-history__detail {
@@ -1763,12 +1769,12 @@ function formatTime (timestamp: number) {
   height: 54rpx;
   margin: 0;
   padding: 0 20rpx;
-  border: 2rpx solid var(--border-strong);
-  border-radius: 12rpx 20rpx 20rpx 12rpx;
+  border: 2rpx solid var(--border);
+  border-radius: var(--radius-pill);
   background: var(--card);
   color: var(--text-secondary);
   font-size: 21rpx;
-  font-weight: 700;
+  font-weight: 600;
   line-height: 50rpx;
 }
 
@@ -1785,8 +1791,8 @@ function formatTime (timestamp: number) {
 
 .sky-reconcile__stat {
   padding: 16rpx 18rpx;
-  border: 2rpx solid var(--border);
-  border-radius: 14rpx 22rpx 22rpx 14rpx;
+  border: 2rpx solid var(--border-soft);
+  border-radius: var(--radius-control);
   background: var(--paper-warm);
 }
 
@@ -1800,14 +1806,16 @@ function formatTime (timestamp: number) {
   display: block;
   margin-top: 6rpx;
   color: var(--primary-strong);
-  font-size: 32rpx;
-  font-weight: 900;
+  font-family: var(--font-num);
+  font-size: 34rpx;
+  font-weight: 600;
+  font-variant-numeric: tabular-nums;
 }
 
 .sky-reconcile__result {
   padding: 16rpx 18rpx;
   border: 2rpx dashed var(--border);
-  border-radius: 14rpx 22rpx 22rpx 14rpx;
+  border-radius: var(--radius-control);
   background: var(--paper-warm);
 }
 

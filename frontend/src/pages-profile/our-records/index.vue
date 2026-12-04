@@ -26,7 +26,6 @@
             <line-icon name="note-journal" size="94rpx" />
           </view>
           <view class="records-heading__copy">
-            <text class="records-heading__eyebrow">OUR MEMORIES</text>
             <text class="records-heading__title">我们的记录簿</text>
             <text class="records-heading__desc">把每一次点餐和喜欢都留在这里</text>
           </view>
@@ -41,7 +40,6 @@
               <line-icon name="heart-like" size="50rpx" />
             </view>
             <view class="card-header__copy">
-              <text class="card-header__caption">TOGETHER</text>
               <text class="card-header__title">一起留下的生活刻度</text>
             </view>
           </view>
@@ -160,16 +158,18 @@ if (!householdSpaceStore.space) {
   margin-top: 12rpx;
   padding: 16rpx 48rpx;
   border: none;
-  border-radius: 12rpx 28rpx 28rpx 12rpx;
-  background: var(--primary);
+  border-radius: var(--radius-pill);
+  background: linear-gradient(135deg, var(--cta-from), var(--cta-to));
   color: #fff;
   font-size: 26rpx;
+  font-weight: 600;
+  box-shadow: var(--cta-shadow);
 }
 
 .records-content {
   display: flex;
   flex-direction: column;
-  gap: 28rpx;
+  gap: 24rpx;
 }
 
 .records-heading {
@@ -183,12 +183,11 @@ if (!householdSpaceStore.space) {
 
 .records-heading__icon {
   display: flex;
-  width: 104rpx;
-  height: 104rpx;
+  width: 96rpx;
+  height: 96rpx;
   flex-shrink: 0;
   align-items: center;
   justify-content: center;
-  transform: rotate(-4deg);
 }
 
 .records-heading__copy,
@@ -197,49 +196,36 @@ if (!householdSpaceStore.space) {
   flex: 1;
 }
 
-.records-heading__eyebrow,
-.card-header__caption {
-  display: block;
-  color: var(--primary);
-  font-size: 19rpx;
-  font-weight: 700;
-}
-
 .records-heading__title {
   display: block;
   margin-top: 2rpx;
   color: var(--text);
-  font-size: 38rpx;
-  font-weight: 800;
+  font-size: 36rpx;
+  font-weight: 600;
 }
 
 .records-heading__desc {
   display: block;
-  margin-top: 5rpx;
+  margin-top: 6rpx;
   color: var(--text-secondary);
   font-size: 22rpx;
 }
 
 .records-heading__heart {
   position: absolute;
-  right: 0;
-  top: -4rpx;
-  transform: rotate(12deg);
+  right: 4rpx;
+  top: 4rpx;
+  opacity: 0.72;
   pointer-events: none;
 }
 
 .records-book {
   position: relative;
   overflow: hidden;
-  transform: rotate(-0.2deg);
 }
 
 .records-book__corner {
-  position: absolute;
-  right: -20rpx;
-  bottom: -18rpx;
-  opacity: 0.32;
-  pointer-events: none;
+  display: none;
 }
 
 .card-header {
@@ -248,37 +234,29 @@ if (!householdSpaceStore.space) {
   display: flex;
   align-items: center;
   gap: 16rpx;
-  padding: 36rpx 30rpx 0;
+  padding: 32rpx 28rpx 0;
   color: var(--text);
 }
 
 .card-header__stamp {
   display: flex;
-  width: 68rpx;
-  height: 68rpx;
+  width: 66rpx;
+  height: 66rpx;
   flex-shrink: 0;
   align-items: center;
   justify-content: center;
-  border: 2rpx dashed var(--border-strong);
-  border-radius: 18rpx 12rpx 20rpx 14rpx;
+  border: 0;
+  border-radius: 18rpx;
   background: var(--primary-bg);
-  transform: rotate(-3deg);
 }
 
 .card-header__title {
-  font-size: 30rpx;
+  font-size: 29rpx;
   font-weight: 600;
 }
 
 .records-divider {
-  position: relative;
-  z-index: 1;
-  display: block;
-  width: 360rpx;
-  height: 36rpx;
-  margin: 18rpx auto 0;
-  opacity: 0.66;
-  pointer-events: none;
+  display: none;
 }
 
 .stats-grid {
@@ -286,67 +264,49 @@ if (!householdSpaceStore.space) {
   z-index: 1;
   display: grid;
   grid-template-columns: 1fr 1fr;
-  gap: 22rpx 18rpx;
-  padding: 20rpx 28rpx 28rpx;
+  gap: 18rpx;
+  padding: 26rpx 28rpx 28rpx;
 }
 
 .stat-item {
   position: relative;
   display: flex;
   min-width: 0;
-  min-height: 214rpx;
+  min-height: 204rpx;
   box-sizing: border-box;
   flex-direction: column;
   align-items: flex-start;
   justify-content: flex-end;
-  padding: 20rpx 20rpx 18rpx;
-  border: 2rpx solid rgba(194, 142, 114, 0.2);
+  padding: 20rpx;
+  border: 2rpx solid var(--border-soft);
+  border-radius: var(--radius-control);
   background: var(--paper-warm);
-  box-shadow: 3rpx 4rpx 0 var(--brand-shadow);
-}
-
-.stat-item--orders {
-  border-radius: 10rpx 26rpx 18rpx 14rpx;
-  transform: rotate(-1.2deg);
-}
-
-.stat-item--done {
-  border-radius: 24rpx 10rpx 20rpx 14rpx;
-  transform: rotate(1deg) translateY(5rpx);
-}
-
-.stat-item--reviews {
-  border-radius: 18rpx 24rpx 10rpx 16rpx;
-  transform: rotate(0.8deg);
-}
-
-.stat-item--photos {
-  border-radius: 12rpx 18rpx 24rpx 10rpx;
-  transform: rotate(-0.8deg) translateY(5rpx);
 }
 
 .stat-item__icon {
   position: absolute;
-  right: 14rpx;
-  top: 12rpx;
+  right: 16rpx;
+  top: 14rpx;
   opacity: 0.84;
-  transform: rotate(4deg);
   pointer-events: none;
 }
 
 .stat-item__num {
   max-width: 100%;
-  font-size: 52rpx;
-  font-weight: 800;
-  color: var(--primary);
+  font-family: var(--font-num);
+  font-size: 54rpx;
+  font-weight: 600;
+  font-variant-numeric: tabular-nums;
+  color: var(--primary-strong);
+  line-height: 1.1;
   overflow-wrap: anywhere;
 }
 
 .stat-item__label {
   display: block;
-  margin-top: 2rpx;
+  margin-top: 6rpx;
   font-size: 24rpx;
-  font-weight: 700;
+  font-weight: 600;
   color: var(--text);
 }
 

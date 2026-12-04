@@ -6,7 +6,6 @@
           <line-icon name="web-login-confirm" size="86rpx" />
         </view>
         <view class="web-login-heading__copy">
-          <text class="web-login-heading__eyebrow">WEB LOGIN</text>
           <text class="web-login-heading__title">确认网页登录</text>
           <text class="web-login-heading__desc">确认后将登录「月牙的厨房日记」Web 后台</text>
         </view>
@@ -145,13 +144,13 @@ void ensureMainPageAccess()
 
 .web-login-heading__icon {
   display: flex;
-  width: 124rpx;
-  height: 124rpx;
+  width: 112rpx;
+  height: 112rpx;
   flex-shrink: 0;
   align-items: center;
   justify-content: center;
-  border: 2rpx solid var(--border);
-  border-radius: 36rpx 14rpx 36rpx 14rpx;
+  border: 0;
+  border-radius: 26rpx;
   background: var(--primary-bg);
   color: var(--primary);
 }
@@ -164,16 +163,10 @@ void ensureMainPageAccess()
   gap: 6rpx;
 }
 
-.web-login-heading__eyebrow {
-  color: var(--primary);
-  font-size: 20rpx;
-  font-weight: 800;
-}
-
 .web-login-heading__title {
   color: var(--text);
-  font-size: 40rpx;
-  font-weight: 800;
+  font-size: 36rpx;
+  font-weight: 600;
 }
 
 .web-login-heading__desc {
@@ -219,24 +212,25 @@ void ensureMainPageAccess()
 .web-login-submit,
 .web-login-cancel {
   margin: 0;
-  height: 88rpx;
+  height: 86rpx;
   border: 0;
-  border-radius: 22rpx;
-  font-size: 30rpx;
-  font-weight: 700;
-  line-height: 88rpx;
+  border-radius: var(--radius-pill);
+  font-size: 28rpx;
+  font-weight: 600;
+  line-height: 86rpx;
 }
 
 .web-login-submit {
   margin-top: 8rpx;
   background: linear-gradient(135deg, var(--cta-from), var(--cta-to));
   color: #fff;
+  box-shadow: var(--cta-shadow);
 }
 
 .web-login-cancel {
-  background: rgba(255, 248, 244, 0.95);
+  background: var(--paper-warm);
   color: var(--text-secondary);
-  border: 2rpx solid var(--border);
+  border: 2rpx solid var(--border-soft);
 }
 
 .web-login-submit::after,

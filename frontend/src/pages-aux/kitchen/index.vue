@@ -116,19 +116,19 @@ async function advanceOrder (orderId: string) {
 .kitchen-tab {
   flex: 1;
   min-width: 0;
-  padding: 18rpx 0;
-  border-radius: 14rpx 28rpx 28rpx 14rpx;
+  padding: 16rpx 0;
+  border-radius: var(--radius-pill);
   color: var(--text-secondary);
   font-size: 24rpx;
   text-align: center;
-  transition: all 0.2s;
+  transition: background-color 180ms ease, color 180ms ease;
 }
 
 .kitchen-tab--active {
-  background: var(--primary);
+  background: linear-gradient(135deg, var(--cta-from), var(--cta-to));
   color: #fff;
-  font-weight: 700;
-  box-shadow: 3rpx 3rpx 0 var(--brand-shadow);
+  font-weight: 600;
+  box-shadow: var(--cta-shadow);
 }
 
 .kitchen-list {

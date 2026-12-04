@@ -7,13 +7,11 @@
     </template>
     <view class="ann-page">
       <view class="ann-heading">
-        <line-icon name="calendar-date" size="96rpx" />
+        <line-icon name="calendar-date" size="92rpx" />
         <view class="ann-heading__copy">
-          <text class="ann-heading__eyebrow">SPECIAL DAYS</text>
           <text class="ann-heading__title">我们的纪念日</text>
           <text class="ann-heading__desc">把想一起记住的日子收成一页手帐</text>
         </view>
-        <line-icon class="ann-heading__petal" name="deco-petal" size="42rpx" />
       </view>
 
       <view v-if="loading" class="state journal-card"><view class="washi-strip" /><line-icon name="calendar-date" size="72rpx" /><text>正在翻纪念日</text></view>
@@ -27,8 +25,7 @@
           @tap="openEditor(featuredItem)"
         >
           <view class="washi-strip" />
-          <line-icon class="ann-featured__tape" name="deco-journal-tape" size="108rpx" />
-          <line-icon class="ann-featured__deco" name="deco-corner" size="118rpx" />
+          <line-icon class="ann-featured__tape" name="deco-journal-tape" size="104rpx" />
           <text class="ann-featured__eyebrow">{{ featuredEyebrow(featuredItem) }}</text>
           <view class="ann-featured__body">
             <view class="ann-featured__main">
@@ -43,18 +40,13 @@
         </button>
 
         <button
-          v-for="(item, index) in items"
+          v-for="item in items"
           :key="item.id"
           class="ann-ticket journal-card"
-          :class="[rowStateClass(item), { 'ann-ticket--tilt': index % 2 === 1 }]"
+          :class="rowStateClass(item)"
           @tap="openEditor(item)"
         >
           <view class="washi-strip" />
-          <line-icon
-            class="ann-ticket__deco"
-            :name="index % 2 === 0 ? 'deco-petal' : 'heart'"
-            size="42rpx"
-          />
           <view class="ann-ticket__stamp">
             <text class="ann-ticket__month">{{ dateStamp(item).month }}</text>
             <text class="ann-ticket__day">{{ dateStamp(item).day }}</text>
@@ -73,7 +65,7 @@
         </button>
       </view>
     </view>
-    <template #floating><view v-if="editorOpen" class="overlay" @tap="closeEditor"><view class="editor" @tap.stop><view class="editor-paper"><view class="washi-strip" /><line-icon class="editor-deco" name="deco-corner" size="122rpx" /><view class="editor-head"><view><text class="editor-eyebrow">SPECIAL DAY</text><text class="editor-title">{{ editing ? '编辑纪念日' : '收藏新日子' }}</text></view><view class="editor-close" role="button" aria-label="关闭" @tap="closeEditor"><line-icon name="close" size="48rpx" /></view></view><view class="editor-divider"><line-icon name="deco-petal" size="30rpx" /></view><text class="field-label">名称</text><input v-model="form.title" class="field-input" maxlength="80" placeholder="例如：我们在一起" /><text class="field-label">日期</text><picker mode="date" :value="form.eventDate" @change="changeDate"><view :class="['field-input', { placeholder: !form.eventDate }]">{{ form.eventDate || '选择日期' }}</view></picker><view class="field-grid"><view><text class="field-label">分类</text><input v-model="form.category" class="field-input" maxlength="32" placeholder="例如：我们" /></view><view><text class="field-label">重复</text><view class="segmented"><view :class="{ active: form.recurrence === 'yearly' }" role="button" @tap="form.recurrence = 'yearly'">每年</view><view :class="{ active: form.recurrence === 'once' }" role="button" @tap="form.recurrence = 'once'">一次</view></view></view></view><text class="field-label">说明</text><textarea v-model="form.description" class="field-textarea" maxlength="500" placeholder="写下一点属于这天的故事" /><text v-if="editorError" class="editor-error">{{ editorError }}</text><view class="editor-actions"><view v-if="editing" class="delete" role="button" @tap="remove">删除</view><view class="save" role="button" @tap="save">{{ editing ? '保存修改' : '收藏这一天' }}</view></view></view></view></view></template>
+    <template #floating><view v-if="editorOpen" class="overlay" @tap="closeEditor"><view class="editor" @tap.stop><view class="editor-paper"><view class="washi-strip" /><view class="editor-head"><view><text class="editor-title">{{ editing ? '编辑纪念日' : '收藏新日子' }}</text></view><view class="editor-close" role="button" aria-label="关闭" @tap="closeEditor"><line-icon name="close" size="42rpx" /></view></view><view class="editor-divider" /><text class="field-label">名称</text><input v-model="form.title" class="field-input" maxlength="80" placeholder="例如：我们在一起" /><text class="field-label">日期</text><picker mode="date" :value="form.eventDate" @change="changeDate"><view :class="['field-input', { placeholder: !form.eventDate }]">{{ form.eventDate || '选择日期' }}</view></picker><view class="field-grid"><view><text class="field-label">分类</text><input v-model="form.category" class="field-input" maxlength="32" placeholder="例如：我们" /></view><view><text class="field-label">重复</text><view class="segmented"><view :class="{ active: form.recurrence === 'yearly' }" role="button" @tap="form.recurrence = 'yearly'">每年</view><view :class="{ active: form.recurrence === 'once' }" role="button" @tap="form.recurrence = 'once'">一次</view></view></view></view><text class="field-label">说明</text><textarea v-model="form.description" class="field-textarea" maxlength="500" placeholder="写下一点属于这天的故事" /><text v-if="editorError" class="editor-error">{{ editorError }}</text><view class="editor-actions"><view v-if="editing" class="delete" role="button" @tap="remove">删除</view><view class="save" role="button" @tap="save">{{ editing ? '保存修改' : '收藏这一天' }}</view></view></view></view></view></template>
   </page-shell>
 </template>
 
@@ -273,41 +265,24 @@ function message (reason: unknown) {
   flex: 1;
 }
 
-.ann-heading__eyebrow {
-  display: block;
-  color: var(--primary);
-  font-size: 19rpx;
-  font-weight: 700;
-  letter-spacing: 0.08em;
-}
-
 .ann-heading__title {
   display: block;
-  margin-top: 2rpx;
   color: var(--text);
-  font-size: 38rpx;
-  font-weight: 800;
+  font-size: 36rpx;
+  font-weight: 700;
 }
 
 .ann-heading__desc {
   display: block;
-  margin-top: 4rpx;
+  margin-top: 6rpx;
   color: var(--text-secondary);
-  font-size: 22rpx;
-}
-
-.ann-heading__petal {
-  position: absolute;
-  right: 0;
-  top: -4rpx;
-  opacity: 0.72;
-  pointer-events: none;
+  font-size: 23rpx;
 }
 
 .ann-header-add {
   display: flex;
-  width: 76rpx;
-  height: 76rpx;
+  width: 72rpx;
+  height: 72rpx;
   flex-shrink: 0;
   align-items: center;
   justify-content: center;
@@ -322,15 +297,9 @@ function message (reason: unknown) {
 
 .ann-header-add::after,
 .ann-featured::after,
-.ann-ticket::after {
+.ann-ticket::after,
+.state button::after {
   border: 0;
-}
-
-.editor-eyebrow {
-  display: block;
-  color: var(--primary);
-  font-size: 19rpx;
-  font-weight: 700;
 }
 
 .state {
@@ -339,16 +308,19 @@ function message (reason: unknown) {
   flex-direction: column;
   align-items: center;
   gap: 12rpx;
-  padding: 68rpx 24rpx 42rpx;
+  padding: 60rpx 24rpx 42rpx;
   color: var(--text-secondary);
   text-align: center;
 }
 
 .state button {
-  padding: 12rpx 30rpx;
+  padding: 14rpx 34rpx;
   border: 0;
+  border-radius: 999rpx;
   background: var(--primary);
   color: #fff;
+  font-weight: 600;
+  box-shadow: var(--cta-shadow);
 }
 
 .state-title {
@@ -371,8 +343,8 @@ function message (reason: unknown) {
   position: relative;
   width: 100%;
   overflow: hidden;
-  padding: 34rpx 28rpx 28rpx;
-  border: 2rpx solid var(--primary);
+  padding: 36rpx 28rpx 28rpx;
+  border: 2rpx solid var(--border-strong);
   background: var(--primary-bg);
   color: var(--text);
   text-align: left;
@@ -380,23 +352,15 @@ function message (reason: unknown) {
 }
 
 .ann-featured.is-today {
-  box-shadow: 0 8rpx 22rpx var(--brand-shadow);
+  box-shadow: var(--card-shadow);
 }
 
 .ann-featured__tape {
   position: absolute;
   left: 24rpx;
   top: -10rpx;
-  opacity: 0.78;
-  transform: rotate(-8deg);
-  pointer-events: none;
-}
-
-.ann-featured__deco {
-  position: absolute;
-  right: -10rpx;
-  top: 8rpx;
-  opacity: 0.28;
+  opacity: 0.72;
+  transform: rotate(-6deg);
   pointer-events: none;
 }
 
@@ -405,16 +369,16 @@ function message (reason: unknown) {
   z-index: 1;
   display: block;
   color: var(--primary);
-  font-size: 20rpx;
-  font-weight: 800;
-  letter-spacing: 0.08em;
+  font-size: 21rpx;
+  font-weight: 700;
+  letter-spacing: 0.06em;
 }
 
 .ann-featured__body {
   position: relative;
   z-index: 1;
   display: block;
-  margin-top: 12rpx;
+  margin-top: 10rpx;
 }
 
 .ann-featured__main {
@@ -425,8 +389,8 @@ function message (reason: unknown) {
   display: block;
   overflow: hidden;
   color: var(--text);
-  font-size: 34rpx;
-  font-weight: 800;
+  font-size: 32rpx;
+  font-weight: 700;
   line-height: 1.3;
   text-overflow: ellipsis;
   white-space: nowrap;
@@ -437,7 +401,8 @@ function message (reason: unknown) {
   margin-top: 10rpx;
   overflow: hidden;
   color: var(--text-secondary);
-  font-size: 20rpx;
+  font-size: 21rpx;
+  font-family: var(--font-num);
   line-height: 1.4;
   text-overflow: ellipsis;
   white-space: nowrap;
@@ -448,9 +413,9 @@ function message (reason: unknown) {
   margin-top: 14rpx;
   color: var(--primary);
   font-size: 30rpx;
-  font-weight: 900;
+  font-weight: 700;
+  font-family: var(--font-num);
   line-height: 1.35;
-  letter-spacing: 0.01em;
 }
 
 .ann-featured.is-today .ann-featured__countdown {
@@ -462,7 +427,7 @@ function message (reason: unknown) {
   margin-top: 10rpx;
   overflow: hidden;
   color: var(--text-tertiary);
-  font-size: 20rpx;
+  font-size: 21rpx;
   line-height: 1.45;
   -webkit-box-orient: vertical;
   -webkit-line-clamp: 1;
@@ -475,35 +440,23 @@ function message (reason: unknown) {
   align-items: stretch;
   gap: 18rpx;
   overflow: hidden;
-  padding: 22rpx 22rpx 20rpx;
+  padding: 22rpx;
   color: var(--text);
   text-align: left;
   box-sizing: border-box;
 }
 
-.ann-ticket--tilt {
-  transform: rotate(0.2deg);
-}
-
 .ann-ticket.is-today {
-  border: 2rpx solid var(--primary);
+  border: 2rpx solid var(--border-strong);
   background: var(--primary-bg);
 }
 
 .ann-ticket.is-soon {
-  border: 2rpx dashed var(--primary);
+  border: 2rpx dashed var(--border-strong);
 }
 
 .ann-ticket.is-past {
   opacity: 0.78;
-}
-
-.ann-ticket__deco {
-  position: absolute;
-  right: 14rpx;
-  top: 14rpx;
-  opacity: 0.28;
-  pointer-events: none;
 }
 
 .ann-ticket__stamp {
@@ -517,35 +470,37 @@ function message (reason: unknown) {
   justify-content: center;
   gap: 2rpx;
   padding: 12rpx 8rpx;
-  border: 2rpx dashed var(--border);
-  border-radius: 12rpx 18rpx 14rpx 10rpx;
+  border: 2rpx dashed var(--border-soft);
+  border-radius: 16rpx;
   background: var(--paper-warm);
   box-sizing: border-box;
 }
 
 .ann-ticket.is-today .ann-ticket__stamp,
 .ann-ticket.is-soon .ann-ticket__stamp {
-  border-color: var(--primary);
+  border-color: var(--border-strong);
   background: var(--primary-bg);
 }
 
 .ann-ticket.is-past .ann-ticket__stamp {
-  border-color: var(--border);
+  border-color: var(--border-soft);
   background: var(--gray-bg);
 }
 
 .ann-ticket__month {
   color: var(--text-secondary);
-  font-size: 18rpx;
-  font-weight: 700;
+  font-size: 19rpx;
+  font-weight: 600;
+  font-family: var(--font-num);
   line-height: 1;
 }
 
 .ann-ticket__day {
   color: var(--primary);
   font-size: 34rpx;
-  font-weight: 900;
-  line-height: 1.1;
+  font-weight: 700;
+  font-family: var(--font-num);
+  line-height: 1.15;
 }
 
 .ann-ticket.is-past .ann-ticket__day {
@@ -561,7 +516,6 @@ function message (reason: unknown) {
   flex-direction: column;
   justify-content: center;
   gap: 6rpx;
-  padding-right: 36rpx;
 }
 
 .ann-ticket__row {
@@ -581,7 +535,7 @@ function message (reason: unknown) {
   overflow: hidden;
   color: var(--text);
   font-size: 28rpx;
-  font-weight: 800;
+  font-weight: 700;
   line-height: 1.3;
   text-overflow: ellipsis;
   white-space: nowrap;
@@ -591,7 +545,8 @@ function message (reason: unknown) {
   display: block;
   color: var(--primary);
   font-size: 24rpx;
-  font-weight: 800;
+  font-weight: 700;
+  font-family: var(--font-num);
   line-height: 1.35;
 }
 
@@ -601,14 +556,14 @@ function message (reason: unknown) {
 
 .ann-ticket.is-past .ann-ticket__countdown {
   color: var(--text-secondary);
-  font-weight: 700;
+  font-weight: 600;
 }
 
 .ann-ticket__tags,
 .ann-ticket__since {
   min-width: 0;
   color: var(--text-secondary);
-  font-size: 19rpx;
+  font-size: 20rpx;
   line-height: 1.3;
 }
 
@@ -621,13 +576,14 @@ function message (reason: unknown) {
 
 .ann-ticket__since {
   flex-shrink: 0;
+  font-family: var(--font-num);
 }
 
 .ann-ticket__desc {
   display: -webkit-box;
   overflow: hidden;
   color: var(--text-tertiary);
-  font-size: 19rpx;
+  font-size: 20rpx;
   line-height: 1.45;
   -webkit-box-orient: vertical;
   -webkit-line-clamp: 2;
@@ -640,6 +596,7 @@ function message (reason: unknown) {
   display: flex;
   align-items: flex-end;
   background: var(--overlay);
+  animation: sheet-fade-in 0.2s ease-out;
 }
 
 .editor {
@@ -647,52 +604,40 @@ function message (reason: unknown) {
   max-height: 91vh;
   overflow-y: auto;
   box-sizing: border-box;
+  animation: sheet-slide-up 0.24s cubic-bezier(0.22, 1, 0.36, 1);
 }
 
 .editor-paper {
   position: relative;
   width: 100%;
-  padding: 42rpx 30rpx calc(30rpx + env(safe-area-inset-bottom));
+  padding: 32rpx 30rpx calc(30rpx + env(safe-area-inset-bottom));
   overflow: hidden;
-  border-radius: 22rpx 22rpx 0 0;
-  background: var(--paper);
-  box-shadow: 0 -10rpx 30rpx var(--overlay);
+  border-radius: 32rpx 32rpx 0 0;
+  background: var(--card);
+  box-shadow: var(--card-shadow);
   box-sizing: border-box;
-}
-
-.editor-deco {
-  position: absolute;
-  right: -18rpx;
-  top: 10rpx;
-  opacity: 0.22;
-  pointer-events: none;
 }
 
 .editor-head {
   position: relative;
   z-index: 1;
   display: flex;
-  min-height: 76rpx;
-  align-items: flex-start;
+  min-height: 60rpx;
+  align-items: center;
   justify-content: space-between;
 }
 
 .editor-title {
   display: block;
-  margin-top: 3rpx;
   color: var(--text);
-  font-size: 32rpx;
-  font-weight: 800;
+  font-size: 30rpx;
+  font-weight: 700;
 }
 
 .editor-close {
-  position: absolute;
-  z-index: 3;
-  right: -12rpx;
-  top: -16rpx;
   display: flex;
-  width: 82rpx;
-  height: 82rpx;
+  width: 68rpx;
+  height: 68rpx;
   align-items: center;
   justify-content: center;
   padding: 0;
@@ -702,22 +647,9 @@ function message (reason: unknown) {
 }
 
 .editor-divider {
-  position: relative;
-  display: flex;
-  align-items: center;
-  justify-content: center;
-  margin: 6rpx 0 4rpx;
-}
-
-.editor-divider::before,
-.editor-divider::after {
-  content: '';
-  flex: 1;
-  border-top: 2rpx dashed var(--border);
-}
-
-.editor-divider image {
-  margin: 0 10rpx;
+  height: 0;
+  margin: 14rpx 0 4rpx;
+  border-top: 2rpx dashed var(--border-soft);
 }
 
 .field-label {
@@ -725,15 +657,15 @@ function message (reason: unknown) {
   margin: 18rpx 0 8rpx;
   color: var(--text-secondary);
   font-size: 22rpx;
-  font-weight: 700;
+  font-weight: 600;
   line-height: 1.4;
 }
 
 .field-input,
 .field-textarea {
   width: 100%;
-  border: 2rpx solid var(--border);
-  border-radius: 10rpx 24rpx 18rpx 12rpx;
+  border: 2rpx solid var(--border-soft);
+  border-radius: 16rpx;
   background: var(--paper-warm);
   box-sizing: border-box;
   color: var(--text);
@@ -772,8 +704,8 @@ input.field-input {
   height: 82rpx;
   grid-template-columns: 1fr 1fr;
   overflow: hidden;
-  border: 2rpx solid var(--border);
-  border-radius: 10rpx 24rpx 18rpx 12rpx;
+  border: 2rpx solid var(--border-soft);
+  border-radius: 16rpx;
   box-sizing: border-box;
 }
 
@@ -786,13 +718,13 @@ input.field-input {
   padding: 0 8rpx;
   background: var(--paper-warm);
   color: var(--text-secondary);
-  font-size: 21rpx;
+  font-size: 22rpx;
   line-height: 1;
   box-sizing: border-box;
 }
 
 .segmented > view + view {
-  border-left: 2rpx dashed var(--border);
+  border-left: 2rpx solid var(--border-soft);
 }
 
 .segmented > view.active,
@@ -810,12 +742,12 @@ input.field-input {
 
 .offsets > view {
   height: 68rpx;
-  border: 2rpx dashed var(--border);
-  border-radius: 12rpx 20rpx 16rpx 10rpx;
+  border: 2rpx solid var(--border-soft);
+  border-radius: 999rpx;
 }
 
 .offsets > view.active {
-  border-color: var(--primary);
+  border-color: var(--border-strong);
 }
 
 .editor-error {
@@ -833,11 +765,12 @@ input.field-input {
 
 .editor-actions > view {
   display: flex;
-  height: 78rpx;
+  height: 80rpx;
   align-items: center;
   justify-content: center;
-  border-radius: 10rpx 24rpx 18rpx 12rpx;
-  font-size: 23rpx;
+  border-radius: 999rpx;
+  font-size: 25rpx;
+  font-weight: 600;
   line-height: 1;
   box-sizing: border-box;
 }
@@ -851,9 +784,8 @@ input.field-input {
 .editor-actions .save {
   flex: 2;
   background: var(--primary);
-  box-shadow: 3rpx 5rpx 0 var(--brand-shadow);
+  box-shadow: var(--cta-shadow);
   color: #fff;
-  font-weight: 700;
 }
 
 @media (max-width: 360px) {

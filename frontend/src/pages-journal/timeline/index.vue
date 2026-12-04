@@ -4,11 +4,9 @@
       <view class="timeline-heading">
         <line-icon name="journal-timeline" size="96rpx" />
         <view class="timeline-heading__copy">
-          <text class="timeline-heading__eyebrow">OUR DAYS</text>
           <text class="timeline-heading__title">一起生活的痕迹</text>
           <text class="timeline-heading__desc">真实发生的小事，会慢慢长成回忆</text>
         </view>
-        <line-icon class="timeline-heading__flower" name="deco-cluster" size="54rpx" />
       </view>
 
       <view v-if="onThisDayCards.length" class="memory-strip journal-card">
@@ -90,17 +88,11 @@
             :class="[
               'timeline-card',
               'journal-card',
-              card.coverUrl ? 'timeline-card--polaroid' : 'timeline-card--note',
-              card.tilt ? 'timeline-card--tilt' : ''
+              card.coverUrl ? 'timeline-card--polaroid' : 'timeline-card--note'
             ]"
             @tap="openEvent(card.id)"
           >
             <view class="washi-strip" />
-            <line-icon
-              class="timeline-card__deco"
-              :name="card.decoIcon"
-              size="34rpx"
-            />
 
             <view v-if="getCardImageSrc(card)" class="polaroid">
               <view class="polaroid__stage">
@@ -184,14 +176,12 @@ interface TimelineCardView {
   summary: string | null
   kindLabel: string
   icon: IconName
-  decoIcon: IconName
   dateLabel: string
   yearLabel: string
   coverUrl: string
   extraCount: number
   supplementCount: number
   reactionCount: number
-  tilt: boolean
 }
 
 interface MonthSectionView {
@@ -211,7 +201,7 @@ const monthSections = computed<MonthSectionView[]>(() => {
   for (const item of journalStore.items) {
     const month = getMonthMeta(item.occurredAt)
     const existing = indexByKey.get(month.key)
-    const card = toCardView(item, existing === undefined ? 0 : sections[existing].cards.length)
+    const card = toCardView(item)
 
     if (existing === undefined) {
       indexByKey.set(month.key, sections.length)
@@ -229,7 +219,7 @@ const monthSections = computed<MonthSectionView[]>(() => {
   return sections
 })
 
-const onThisDayCards = computed(() => onThisDay.value.map((item, index) => toCardView(item, index)))
+const onThisDayCards = computed(() => onThisDay.value.map(item => toCardView(item)))
 
 useDidShow(() => {
   void loadPage()
@@ -271,7 +261,7 @@ function markCardImageFailed (card: TimelineCardView) {
   markImageFailed(card.coverUrl, card.id)
 }
 
-function toCardView (event: JournalEvent, index: number): TimelineCardView {
+function toCardView (event: JournalEvent): TimelineCardView {
   const previewUrls = getPreviewImages(event)
   return {
     id: event.id,
@@ -279,14 +269,12 @@ function toCardView (event: JournalEvent, index: number): TimelineCardView {
     summary: event.summary,
     kindLabel: getKindLabel(event.kind),
     icon: getEventIcon(event.kind),
-    decoIcon: index % 2 === 0 ? 'deco-petal' : 'heart',
     dateLabel: formatDate(event.occurredAt),
     yearLabel: getYear(event.occurredAt),
     coverUrl: previewUrls[0] ?? '',
     extraCount: Math.max(0, previewUrls.length - 1),
     supplementCount: event.supplements.length,
-    reactionCount: getReactionCount(event),
-    tilt: index % 2 === 1
+    reactionCount: getReactionCount(event)
   }
 }
 
@@ -390,38 +378,24 @@ function getYear (value: string) {
   flex: 1;
 }
 
-.timeline-heading__eyebrow {
-  display: block;
-  color: var(--primary);
-  font-size: 19rpx;
-  font-weight: 700;
-}
-
 .timeline-heading__title {
   display: block;
   color: var(--text);
-  font-size: 38rpx;
-  font-weight: 800;
+  font-size: 36rpx;
+  font-weight: 700;
 }
 
 .timeline-heading__desc {
   display: block;
-  margin-top: 4rpx;
+  margin-top: 6rpx;
   color: var(--text-secondary);
-  font-size: 22rpx;
-}
-
-.timeline-heading__flower {
-  position: absolute;
-  right: 0;
-  top: -8rpx;
-  pointer-events: none;
+  font-size: 23rpx;
 }
 
 .memory-strip {
   position: relative;
   margin-bottom: 22rpx;
-  padding: 30rpx 0 18rpx;
+  padding: 24rpx 0 18rpx;
   overflow: hidden;
 }
 
@@ -429,7 +403,7 @@ function getYear (value: string) {
   display: flex;
   align-items: center;
   gap: 10rpx;
-  padding: 0 24rpx 12rpx;
+  padding: 0 24rpx 14rpx;
   color: var(--text);
   font-size: 25rpx;
   font-weight: 700;
@@ -449,11 +423,18 @@ function getYear (value: string) {
 .memory-chip {
   width: 196rpx;
   padding: 12rpx 12rpx 14rpx;
-  border: 2rpx solid var(--border);
-  border-radius: 8rpx 20rpx 16rpx 10rpx;
+  border: 2rpx solid var(--border-soft);
+  border-radius: 18rpx;
   background: var(--paper);
-  box-shadow: 2rpx 3rpx 0 var(--brand-shadow);
+  box-shadow: var(--card-shadow-sm);
   text-align: left;
+}
+
+.memory-chip::after,
+.timeline-filter::after,
+.timeline-card::after,
+.timeline-state__action::after {
+  border: 0;
 }
 
 .memory-chip--polaroid {
@@ -469,7 +450,7 @@ function getYear (value: string) {
   width: 100%;
   height: 132rpx;
   overflow: hidden;
-  border-radius: 6rpx;
+  border-radius: 12rpx;
   background: var(--gray-bg);
 }
 
@@ -485,7 +466,7 @@ function getYear (value: string) {
   height: 72rpx;
   align-items: center;
   justify-content: center;
-  border-radius: 6rpx;
+  border-radius: 12rpx;
   background: var(--primary-bg);
 }
 
@@ -499,6 +480,7 @@ function getYear (value: string) {
   color: var(--primary);
   font-size: 20rpx;
   font-weight: 700;
+  font-family: var(--font-num);
 }
 
 .memory-chip__title {
@@ -524,16 +506,16 @@ function getYear (value: string) {
 
 .timeline-filter {
   padding: 12rpx 24rpx;
-  border: 2rpx solid var(--border);
+  border: 2rpx solid var(--border-soft);
   border-radius: 999rpx;
-  background: var(--paper);
+  background: var(--card);
   color: var(--text-secondary);
   font-size: 24rpx;
-  box-shadow: 1rpx 2rpx 0 var(--brand-shadow);
+  box-shadow: var(--card-shadow-sm);
 }
 
 .timeline-filter--active {
-  border-color: var(--primary);
+  border-color: var(--border-strong);
   background: var(--primary-bg);
   color: var(--primary);
   font-weight: 700;
@@ -545,7 +527,7 @@ function getYear (value: string) {
   flex-direction: column;
   align-items: center;
   gap: 12rpx;
-  padding: 72rpx 32rpx 44rpx;
+  padding: 60rpx 32rpx 44rpx;
   color: var(--text-secondary);
   text-align: center;
 }
@@ -566,10 +548,12 @@ function getYear (value: string) {
   margin-top: 10rpx;
   padding: 14rpx 36rpx;
   border: 0;
-  border-radius: 8rpx 20rpx 18rpx 10rpx;
+  border-radius: 999rpx;
   background: var(--primary);
   color: #fff;
   font-size: 24rpx;
+  font-weight: 600;
+  box-shadow: var(--cta-shadow);
 }
 
 .timeline-list {
@@ -593,7 +577,8 @@ function getYear (value: string) {
   padding: 4rpx 8rpx;
   color: var(--text);
   font-size: 26rpx;
-  font-weight: 800;
+  font-weight: 700;
+  font-family: var(--font-num);
 }
 
 .timeline-card {
@@ -606,23 +591,12 @@ function getYear (value: string) {
 }
 
 .timeline-card--polaroid {
-  padding: 28rpx 18rpx 16rpx;
-  background: var(--paper);
+  padding: 20rpx 18rpx 18rpx;
+  background: var(--card);
 }
 
 .timeline-card--note {
-  padding: 28rpx 20rpx 16rpx;
-}
-
-.timeline-card--tilt {
-  transform: rotate(0.2deg);
-}
-
-.timeline-card__deco {
-  position: absolute;
-  right: 16rpx;
-  top: 14rpx;
-  pointer-events: none;
+  padding: 24rpx 22rpx 20rpx;
 }
 
 .polaroid__stage {
@@ -630,10 +604,10 @@ function getYear (value: string) {
   width: 100%;
   height: 360rpx;
   overflow: hidden;
-  border: 2rpx solid var(--border);
-  border-radius: 8rpx 18rpx 12rpx 10rpx;
+  border: 2rpx solid var(--border-soft);
+  border-radius: 16rpx;
   background: var(--gray-bg);
-  box-shadow: inset 0 0 0 10rpx rgba(255, 255, 255, 0.55);
+  box-shadow: inset 0 0 0 8rpx rgba(255, 255, 255, 0.55);
 }
 
 .polaroid__photo {
@@ -653,11 +627,12 @@ function getYear (value: string) {
   background: var(--overlay);
   color: #fff;
   font-size: 20rpx;
-  font-weight: 700;
+  font-weight: 600;
+  font-family: var(--font-num);
 }
 
 .polaroid__body {
-  padding: 14rpx 6rpx 2rpx;
+  padding: 16rpx 6rpx 2rpx;
 }
 
 .note-card {
@@ -673,7 +648,7 @@ function getYear (value: string) {
   flex-shrink: 0;
   align-items: center;
   justify-content: center;
-  border-radius: 12rpx 22rpx 16rpx 10rpx;
+  border-radius: 18rpx;
   background: var(--primary-bg);
 }
 
@@ -689,6 +664,7 @@ function getYear (value: string) {
   gap: 12rpx;
   color: var(--text-tertiary);
   font-size: 21rpx;
+  font-family: var(--font-num);
 }
 
 .timeline-card__kind {
@@ -696,14 +672,14 @@ function getYear (value: string) {
   align-items: center;
   gap: 8rpx;
   color: var(--primary);
-  font-weight: 700;
+  font-weight: 600;
 }
 
 .timeline-card__title {
   display: block;
   margin-top: 10rpx;
   font-size: 29rpx;
-  font-weight: 800;
+  font-weight: 700;
 }
 
 .timeline-card__summary {

@@ -517,18 +517,18 @@ function confirmArchive (medicine: MedicineView) {
   flex-shrink: 0;
   align-items: center;
   gap: 12rpx;
-  padding: 22rpx 24rpx;
-  border: 2rpx solid var(--border);
-  border-radius: 18rpx 28rpx 28rpx 18rpx;
+  padding: 20rpx 24rpx;
+  border: 2rpx solid var(--border-soft);
+  border-radius: var(--radius-card);
   background: var(--card);
-  box-shadow: 3rpx 3rpx 0 var(--brand-shadow);
+  box-shadow: var(--card-shadow);
 }
 
 .mc-purchase-bar__bg {
   position: absolute;
   inset: 0;
-  background: linear-gradient(135deg, var(--primary-bg) 0%, transparent 60%);
-  opacity: 0.5;
+  background: linear-gradient(135deg, var(--primary-bg) 0%, transparent 62%);
+  opacity: 0.55;
 }
 
 .mc-purchase-bar :deep(.line-icon) {
@@ -543,13 +543,15 @@ function confirmArchive (medicine: MedicineView) {
   flex: 1;
   color: var(--text);
   font-size: 24rpx;
-  font-weight: 600;
+  font-weight: 500;
 }
 
 .mc-purchase-bar__num {
-  color: var(--primary);
-  font-size: 28rpx;
-  font-weight: 900;
+  color: var(--primary-strong);
+  font-family: var(--font-num);
+  font-size: 30rpx;
+  font-weight: 600;
+  font-variant-numeric: tabular-nums;
 }
 
 .mc-purchase-bar__action {
@@ -559,13 +561,14 @@ function confirmArchive (medicine: MedicineView) {
   flex-shrink: 0;
   align-items: center;
   gap: 6rpx;
-  padding: 10rpx 18rpx;
-  border-radius: 999rpx;
-  background: var(--primary);
+  padding: 10rpx 20rpx;
+  border-radius: var(--radius-pill);
+  background: linear-gradient(135deg, var(--cta-from), var(--cta-to));
   color: #fff;
   font-size: 22rpx;
-  font-weight: 800;
+  font-weight: 600;
   font-family: var(--font-body);
+  box-shadow: var(--cta-shadow);
 }
 
 .mc-state {
@@ -584,12 +587,14 @@ function confirmArchive (medicine: MedicineView) {
 }
 
 .mc-state__action {
-  padding: 14rpx 28rpx;
-  border: 2rpx solid var(--primary);
-  border-radius: 18rpx;
-  color: var(--primary);
+  padding: 14rpx 34rpx;
+  border: 0;
+  border-radius: var(--radius-pill);
+  background: linear-gradient(135deg, var(--cta-from), var(--cta-to));
+  color: #fff;
   font-size: 24rpx;
-  font-weight: 700;
+  font-weight: 600;
+  box-shadow: var(--cta-shadow);
 }
 
 .mc-list-panel {
@@ -605,14 +610,18 @@ function confirmArchive (medicine: MedicineView) {
   display: flex;
   align-items: flex-end;
   justify-content: center;
-  background: var(--ink-shadow);
+  background: var(--overlay);
+  animation: sheet-fade-in 180ms ease-out;
 }
 
 .mc-sheet {
   position: relative;
   width: 100%;
-  padding: 38rpx 32rpx calc(42rpx + env(safe-area-inset-bottom));
-  border-radius: 24rpx 24rpx 0 0;
+  padding: 36rpx 32rpx calc(42rpx + env(safe-area-inset-bottom));
+  border: 0;
+  border-radius: 32rpx 32rpx 0 0;
+  box-shadow: var(--shadow-lg);
+  animation: sheet-slide-up 220ms cubic-bezier(0.22, 1, 0.36, 1);
 }
 
 .mc-sheet__head {
@@ -620,28 +629,30 @@ function confirmArchive (medicine: MedicineView) {
   z-index: 2;
   display: flex;
   align-items: center;
-  margin-bottom: 26rpx;
-  padding-right: 92rpx;
+  margin-bottom: 24rpx;
+  padding-right: 84rpx;
 }
 
 .mc-sheet__title {
   color: var(--text);
   font-size: 32rpx;
-  font-weight: 800;
+  font-weight: 600;
 }
 
 .mc-sheet__close {
   position: absolute;
-  top: 12rpx;
-  right: 14rpx;
+  top: 22rpx;
+  right: 22rpx;
   z-index: 10;
   display: flex;
-  width: 92rpx;
-  height: 92rpx;
+  width: 60rpx;
+  height: 60rpx;
   flex-shrink: 0;
   align-items: center;
   justify-content: center;
-  color: var(--primary);
+  border-radius: 50%;
+  background: var(--paper-warm);
+  color: var(--text-secondary);
 }
 
 .mc-sheet__hint,
@@ -675,15 +686,15 @@ function confirmArchive (medicine: MedicineView) {
   margin-bottom: 8rpx;
   color: var(--text);
   font-size: 23rpx;
-  font-weight: 700;
+  font-weight: 500;
 }
 
 .mc-field__input {
   width: 100%;
   height: 78rpx;
-  padding: 0 20rpx;
-  border: 2rpx solid var(--border);
-  border-radius: 16rpx 26rpx 26rpx 16rpx;
+  padding: 0 22rpx;
+  border: 2rpx solid var(--border-soft);
+  border-radius: var(--radius-control);
   background: var(--paper-warm);
   color: var(--text);
   font-size: 26rpx;
@@ -703,8 +714,8 @@ function confirmArchive (medicine: MedicineView) {
   height: 78rpx;
   align-items: center;
   padding: 0 18rpx;
-  border: 2rpx solid var(--border);
-  border-radius: 16rpx 26rpx 26rpx 16rpx;
+  border: 2rpx solid var(--border-soft);
+  border-radius: var(--radius-control);
   background: var(--paper-warm);
   box-sizing: border-box;
 }
@@ -728,8 +739,8 @@ function confirmArchive (medicine: MedicineView) {
 
 .mc-remaining-plus {
   color: var(--primary);
-  font-size: 30rpx;
-  font-weight: 800;
+  font-size: 28rpx;
+  font-weight: 600;
   text-align: center;
 }
 
@@ -742,13 +753,13 @@ function confirmArchive (medicine: MedicineView) {
 .mc-image-picker__preview,
 .mc-image-picker__empty {
   display: flex;
-  width: 136rpx;
-  height: 136rpx;
+  width: 132rpx;
+  height: 132rpx;
   flex-shrink: 0;
   align-items: center;
   justify-content: center;
   border: 2rpx dashed var(--border);
-  border-radius: 14rpx 26rpx 26rpx 14rpx;
+  border-radius: var(--radius-control);
   background: var(--paper-warm);
   color: var(--primary);
 }
@@ -766,19 +777,19 @@ function confirmArchive (medicine: MedicineView) {
 }
 
 .mc-image-picker__action {
-  height: 64rpx;
+  height: 62rpx;
   margin: 0;
-  padding: 0 22rpx;
-  border: 2rpx solid var(--primary);
-  border-radius: 12rpx 20rpx 20rpx 12rpx;
+  padding: 0 24rpx;
+  border: 0;
+  border-radius: var(--radius-pill);
   background: var(--primary-bg);
-  color: var(--primary);
+  color: var(--primary-strong);
   font-size: 22rpx;
-  line-height: 60rpx;
+  font-weight: 600;
+  line-height: 62rpx;
 }
 
 .mc-image-picker__action--muted {
-  border-color: var(--border);
   background: var(--gray-bg);
   color: var(--text-secondary);
 }
@@ -792,12 +803,13 @@ function confirmArchive (medicine: MedicineView) {
   align-items: center;
   justify-content: center;
   margin-top: 22rpx;
-  border: 2rpx solid var(--primary);
-  border-radius: 18rpx 30rpx 30rpx 18rpx;
-  background: var(--primary);
+  border: 0;
+  border-radius: var(--radius-pill);
+  background: linear-gradient(135deg, var(--cta-from), var(--cta-to));
   color: #fff;
-  font-size: 28rpx;
-  font-weight: 800;
+  font-size: 27rpx;
+  font-weight: 600;
+  box-shadow: var(--cta-shadow);
 }
 
 .mc-sheet__submit[disabled] {

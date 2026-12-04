@@ -8,18 +8,15 @@
 
     <view class="notes-page">
       <view class="notes-heading">
-        <line-icon name="note" size="96rpx" />
+        <line-icon name="note" size="92rpx" />
         <view class="notes-heading__copy">
-          <text class="notes-heading__eyebrow">LITTLE THINGS</text>
           <text class="notes-heading__title">记住关于你的事</text>
           <text class="notes-heading__desc">喜欢的味道、重要尺寸，也可以藏一份惊喜</text>
         </view>
-        <line-icon class="notes-heading__petal" name="deco-petal" size="42rpx" />
       </view>
 
       <view class="notes-toolbar journal-card">
         <view class="washi-strip" />
-        <line-icon class="notes-toolbar__tape" name="deco-journal-tape" size="96rpx" />
         <view class="notes-search">
           <line-icon name="search" size="34rpx" />
           <input
@@ -29,6 +26,15 @@
             confirm-type="search"
             @confirm="load"
           />
+          <view
+            v-if="search"
+            class="notes-search__clear"
+            aria-label="清空搜索"
+            role="button"
+            @tap="clearSearch"
+          >
+            <line-icon name="close" size="22rpx" />
+          </view>
         </view>
         <scroll-view class="notes-filters" :scroll-x="true">
           <view class="notes-filters__row">
@@ -77,12 +83,11 @@
           <button
             v-for="(note, index) in pinnedNotes"
             :key="note.id"
-            :class="['note-card', 'journal-card', paperTone(index), { overdue: isOverdue(note), tilt: index % 2 === 1 }]"
+            :class="['note-card', 'journal-card', paperTone(index), { overdue: isOverdue(note) }]"
             @tap="openEditor(note)"
           >
             <view class="washi-strip" />
-            <line-icon class="note-card__tape" name="deco-journal-tape" size="92rpx" />
-            <line-icon class="note-card__deco" name="deco-corner" size="96rpx" />
+            <line-icon v-if="index === 0" class="note-card__tape" name="deco-journal-tape" size="92rpx" />
             <view class="note-meta">
               <text class="note-tag">{{ categoryLabel(note.category) }}</text>
               <view class="visibility">
@@ -111,15 +116,10 @@
           <button
             v-for="(note, index) in regularNotes"
             :key="note.id"
-            :class="['note-card', 'journal-card', paperTone(index + pinnedNotes.length), { overdue: isOverdue(note), tilt: index % 2 === 1 }]"
+            :class="['note-card', 'journal-card', paperTone(index + pinnedNotes.length), { overdue: isOverdue(note) }]"
             @tap="openEditor(note)"
           >
             <view class="washi-strip" />
-            <line-icon
-              class="note-card__deco"
-              :name="index % 2 === 0 ? 'deco-petal' : 'heart'"
-              size="42rpx"
-            />
             <view class="note-meta">
               <text class="note-tag">{{ categoryLabel(note.category) }}</text>
               <view class="visibility">
@@ -147,22 +147,18 @@
         <view class="editor" @tap.stop>
           <view class="editor-paper">
             <view class="washi-strip" />
-            <line-icon class="editor-deco" name="deco-corner" size="122rpx" />
 
             <view class="editor-head">
               <view>
-                <text class="editor-eyebrow">STICKY NOTE</text>
                 <text class="editor-title">
                   {{ isPartnerReadonly ? '查看小事' : (editing ? '编辑小事' : '新备忘') }}
                 </text>
               </view>
               <view class="editor-close" role="button" aria-label="关闭" @tap="closeEditor">
-                <line-icon name="close" size="48rpx" />
+                <line-icon name="close" size="42rpx" />
               </view>
             </view>
-            <view class="editor-divider">
-              <line-icon name="deco-petal" size="30rpx" />
-            </view>
+            <view class="editor-divider" />
 
             <text class="field-label">标题</text>
             <input
@@ -343,6 +339,7 @@ import { useSessionQueryStore } from '../../stores/session-queries'
 import type { CoupleNote, CoupleNoteCategory, CoupleNoteInput, CoupleNoteRemindAudience } from '../../types/couple-note'
 import { COUPLE_NOTE_CATEGORIES } from '../../types/couple-note'
 import { ensureMainPageAccess } from '../../utils/auth-routing'
+import { triggerLightHaptic } from '../../utils/haptics'
 import { topUpSubscriptionsOnUserGesture } from '../../utils/subscription-topup'
 
 const category = ref<CoupleNoteCategory | null>(null)
@@ -409,7 +406,14 @@ function refresh () {
 }
 
 function selectCategory (value: CoupleNoteCategory | null) {
+  triggerLightHaptic()
   category.value = value
+  void load()
+}
+
+function clearSearch () {
+  triggerLightHaptic()
+  search.value = ''
   void load()
 }
 
@@ -594,7 +598,9 @@ function message (reason: unknown) {
   line-height: 1;
 }
 
-.notes-header-add::after {
+.notes-header-add::after,
+.notes-filter::after,
+.note-card::after {
   border: 0;
 }
 
@@ -603,7 +609,7 @@ function message (reason: unknown) {
   display: flex;
   align-items: center;
   gap: 18rpx;
-  padding: 4rpx 10rpx 20rpx;
+  padding: 4rpx 8rpx 20rpx;
 }
 
 .notes-heading__copy {
@@ -611,49 +617,25 @@ function message (reason: unknown) {
   flex: 1;
 }
 
-.notes-heading__eyebrow {
-  display: block;
-  color: var(--primary);
-  font-size: 19rpx;
-  font-weight: 700;
-  letter-spacing: 0.08em;
-}
-
 .notes-heading__title {
   display: block;
-  margin-top: 2rpx;
   color: var(--text);
-  font-size: 38rpx;
-  font-weight: 800;
+  font-size: 36rpx;
+  font-weight: 700;
 }
 
 .notes-heading__desc {
   display: block;
-  margin-top: 4rpx;
+  margin-top: 6rpx;
   color: var(--text-secondary);
-  font-size: 22rpx;
-}
-
-.notes-heading__petal {
-  position: absolute;
-  right: 0;
-  top: -4rpx;
-  pointer-events: none;
+  font-size: 23rpx;
 }
 
 .notes-toolbar {
   position: relative;
-  padding: 34rpx 20rpx 18rpx;
+  padding: 20rpx 20rpx 18rpx;
   margin-bottom: 22rpx;
   overflow: hidden;
-}
-
-.notes-toolbar__tape {
-  position: absolute;
-  right: 10rpx;
-  top: 8rpx;
-  opacity: 0.34;
-  pointer-events: none;
 }
 
 .notes-search {
@@ -661,9 +643,9 @@ function message (reason: unknown) {
   align-items: center;
   gap: 12rpx;
   min-height: 76rpx;
-  padding: 0 18rpx;
-  border: 2rpx dashed var(--border);
-  border-radius: 10rpx 24rpx 18rpx 12rpx;
+  padding: 0 20rpx 0 22rpx;
+  border: 1rpx solid var(--border-soft);
+  border-radius: 999rpx;
   background: var(--paper-warm);
   box-sizing: border-box;
 }
@@ -673,6 +655,18 @@ function message (reason: unknown) {
   flex: 1;
   height: 72rpx;
   font-size: 24rpx;
+}
+
+.notes-search__clear {
+  display: flex;
+  width: 40rpx;
+  height: 40rpx;
+  flex-shrink: 0;
+  align-items: center;
+  justify-content: center;
+  border-radius: 50%;
+  background: var(--primary-bg);
+  color: var(--primary-strong);
 }
 
 .notes-filters {
@@ -691,13 +685,12 @@ function message (reason: unknown) {
   min-width: 0;
   height: 60rpx;
   padding: 0 22rpx;
-  border: 2rpx solid transparent;
+  border: 1rpx solid var(--border-soft);
   border-radius: 999rpx;
-  background: rgba(255, 255, 255, 0.55);
+  background: var(--paper-warm);
   color: var(--text-secondary);
   font-size: 22rpx;
-  line-height: 56rpx;
-  box-shadow: 0 4rpx 0 var(--brand-shadow);
+  line-height: 58rpx;
 }
 
 .notes-filter--active {
@@ -713,7 +706,7 @@ function message (reason: unknown) {
   flex-direction: column;
   align-items: center;
   gap: 12rpx;
-  padding: 68rpx 26rpx 42rpx;
+  padding: 60rpx 26rpx 42rpx;
   color: var(--text-secondary);
   text-align: center;
 }
@@ -732,25 +725,25 @@ function message (reason: unknown) {
 
 .state-action {
   margin-top: 8rpx;
-  padding: 14rpx 34rpx;
-  border-radius: 10rpx 24rpx 18rpx 12rpx;
+  padding: 14rpx 36rpx;
+  border-radius: 999rpx;
   background: var(--primary);
-  box-shadow: 3rpx 5rpx 0 var(--brand-shadow);
+  box-shadow: var(--cta-shadow);
   color: #fff;
-  font-size: 23rpx;
-  font-weight: 700;
+  font-size: 24rpx;
+  font-weight: 600;
 }
 
 .notes-wall {
   display: flex;
   flex-direction: column;
-  gap: 28rpx;
+  gap: 24rpx;
 }
 
 .wall-section {
   display: flex;
   flex-direction: column;
-  gap: 18rpx;
+  gap: 16rpx;
 }
 
 .section-head {
@@ -760,26 +753,25 @@ function message (reason: unknown) {
   padding: 0 8rpx;
   color: var(--text);
   font-size: 24rpx;
-  font-weight: 800;
+  font-weight: 700;
 }
 
 .section-head.muted {
   color: var(--text-secondary);
-  font-weight: 700;
+  font-weight: 600;
 }
 
 .note-card {
   position: relative;
   width: 100%;
-  padding: 34rpx 22rpx 18rpx;
+  padding: 26rpx 24rpx 22rpx;
   overflow: hidden;
   color: var(--text);
   text-align: left;
-  box-shadow: 4rpx 8rpx 0 var(--brand-shadow);
 }
 
 .note-card.tone-a {
-  background: var(--paper);
+  background: var(--card);
 }
 
 .note-card.tone-b {
@@ -790,14 +782,8 @@ function message (reason: unknown) {
   background: var(--primary-bg);
 }
 
-.note-card.tilt {
-  transform: rotate(0.35deg);
-}
-
 .note-card.overdue {
-  box-shadow:
-    inset 0 0 0 2rpx var(--danger-bg),
-    4rpx 8rpx 0 var(--brand-shadow);
+  border-color: var(--danger);
 }
 
 .note-card__tape {
@@ -805,16 +791,8 @@ function message (reason: unknown) {
   left: 50%;
   top: -10rpx;
   z-index: 2;
-  transform: translateX(-50%) rotate(-4deg);
+  transform: translateX(-50%) rotate(-3deg);
   opacity: 0.72;
-  pointer-events: none;
-}
-
-.note-card__deco {
-  position: absolute;
-  right: 10rpx;
-  top: 10rpx;
-  opacity: 0.28;
   pointer-events: none;
 }
 
@@ -842,9 +820,9 @@ function message (reason: unknown) {
 
 .note-title {
   display: block;
-  margin-top: 12rpx;
-  font-size: 30rpx;
-  font-weight: 800;
+  margin-top: 10rpx;
+  font-size: 29rpx;
+  font-weight: 700;
   line-height: 1.3;
 }
 
@@ -875,12 +853,13 @@ function message (reason: unknown) {
   align-items: center;
   gap: 6rpx;
   padding: 6rpx 14rpx;
-  border: 2rpx solid var(--border);
+  border: 2rpx solid var(--border-soft);
   border-radius: 999rpx;
-  background: rgba(255, 255, 255, 0.7);
+  background: var(--card);
   color: var(--primary);
   font-size: 20rpx;
-  font-weight: 700;
+  font-weight: 600;
+  font-family: var(--font-num);
 }
 
 .remind-chip.overdue {
@@ -896,6 +875,7 @@ function message (reason: unknown) {
   display: flex;
   align-items: flex-end;
   background: var(--overlay);
+  animation: sheet-fade-in 0.2s ease-out;
 }
 
 .editor {
@@ -903,60 +883,40 @@ function message (reason: unknown) {
   max-height: 91vh;
   overflow-y: auto;
   box-sizing: border-box;
+  animation: sheet-slide-up 0.24s cubic-bezier(0.22, 1, 0.36, 1);
 }
 
 .editor-paper {
   position: relative;
   width: 100%;
-  padding: 42rpx 30rpx calc(30rpx + env(safe-area-inset-bottom));
+  padding: 32rpx 30rpx calc(30rpx + env(safe-area-inset-bottom));
   overflow: hidden;
-  border-radius: 22rpx 22rpx 0 0;
-  background: var(--paper);
-  box-shadow: 0 -10rpx 30rpx var(--overlay);
+  border-radius: 32rpx 32rpx 0 0;
+  background: var(--card);
+  box-shadow: var(--card-shadow);
   box-sizing: border-box;
-}
-
-.editor-deco {
-  position: absolute;
-  right: -18rpx;
-  top: 10rpx;
-  opacity: 0.22;
-  pointer-events: none;
 }
 
 .editor-head {
   position: relative;
   z-index: 1;
   display: flex;
-  min-height: 76rpx;
-  align-items: flex-start;
+  min-height: 60rpx;
+  align-items: center;
   justify-content: space-between;
-}
-
-.editor-eyebrow {
-  display: block;
-  color: var(--primary);
-  font-size: 18rpx;
-  font-weight: 700;
-  letter-spacing: 0.08em;
 }
 
 .editor-title {
   display: block;
-  margin-top: 3rpx;
   color: var(--text);
-  font-size: 32rpx;
-  font-weight: 800;
+  font-size: 30rpx;
+  font-weight: 700;
 }
 
 .editor-close {
-  position: absolute;
-  z-index: 3;
-  right: -12rpx;
-  top: -16rpx;
   display: flex;
-  width: 82rpx;
-  height: 82rpx;
+  width: 68rpx;
+  height: 68rpx;
   align-items: center;
   justify-content: center;
   padding: 0;
@@ -966,22 +926,9 @@ function message (reason: unknown) {
 }
 
 .editor-divider {
-  position: relative;
-  display: flex;
-  align-items: center;
-  justify-content: center;
-  margin: 6rpx 0 4rpx;
-}
-
-.editor-divider::before,
-.editor-divider::after {
-  content: '';
-  flex: 1;
-  border-top: 2rpx dashed var(--border);
-}
-
-.editor-divider image {
-  margin: 0 10rpx;
+  height: 0;
+  margin: 14rpx 0 4rpx;
+  border-top: 2rpx dashed var(--border-soft);
 }
 
 .field-label {
@@ -989,15 +936,15 @@ function message (reason: unknown) {
   margin: 18rpx 0 8rpx;
   color: var(--text-secondary);
   font-size: 22rpx;
-  font-weight: 700;
+  font-weight: 600;
   line-height: 1.4;
 }
 
 .field-input,
 .field-textarea {
   width: 100%;
-  border: 2rpx solid var(--border);
-  border-radius: 10rpx 24rpx 18rpx 12rpx;
+  border: 2rpx solid var(--border-soft);
+  border-radius: 16rpx;
   background: var(--paper-warm);
   box-sizing: border-box;
   color: var(--text);
@@ -1044,15 +991,14 @@ input.field-input {
   align-items: flex-start;
   gap: 4rpx;
   padding: 18rpx;
-  border: 2rpx dashed var(--border);
-  border-radius: 10rpx 24rpx 18rpx 12rpx;
+  border: 2rpx solid var(--border-soft);
+  border-radius: 18rpx;
   background: var(--paper-warm);
   color: var(--text);
 }
 
 .choice-card.active {
-  border-style: solid;
-  border-color: var(--primary);
+  border-color: var(--border-strong);
   background: var(--primary-bg);
 }
 
@@ -1081,22 +1027,22 @@ input.field-input {
   height: 38rpx;
   align-items: center;
   justify-content: center;
-  border: 2rpx solid var(--border);
+  border: 2rpx solid var(--border-soft);
   border-radius: 10rpx;
   background: var(--paper-warm);
   box-sizing: border-box;
 }
 
 .pin-check.active {
-  border-color: var(--primary);
+  border-color: var(--border-strong);
   background: var(--primary-bg);
 }
 
 .remind-block {
   margin-top: 22rpx;
   padding: 18rpx;
-  border: 2rpx dashed var(--border);
-  border-radius: 12rpx 24rpx 18rpx 14rpx;
+  border: 2rpx dashed var(--border-soft);
+  border-radius: 18rpx;
   background: var(--paper);
 }
 
@@ -1111,7 +1057,7 @@ input.field-input {
   display: block;
   color: var(--text);
   font-size: 24rpx;
-  font-weight: 800;
+  font-weight: 700;
 }
 
 .remind-hint {
@@ -1134,7 +1080,7 @@ input.field-input {
   margin-top: 12rpx;
   color: var(--primary);
   font-size: 21rpx;
-  font-weight: 700;
+  font-weight: 600;
 }
 
 .audience-block {
@@ -1146,8 +1092,8 @@ input.field-input {
   height: 82rpx;
   grid-template-columns: 1fr 1fr;
   overflow: hidden;
-  border: 2rpx solid var(--border);
-  border-radius: 10rpx 24rpx 18rpx 12rpx;
+  border: 2rpx solid var(--border-soft);
+  border-radius: 16rpx;
   box-sizing: border-box;
 }
 
@@ -1165,7 +1111,7 @@ input.field-input {
 }
 
 .segmented > view + view {
-  border-left: 2rpx dashed var(--border);
+  border-left: 2rpx solid var(--border-soft);
 }
 
 .segmented > view.active {
@@ -1189,11 +1135,12 @@ input.field-input {
 
 .editor-actions > view {
   display: flex;
-  height: 78rpx;
+  height: 80rpx;
   align-items: center;
   justify-content: center;
-  border-radius: 10rpx 24rpx 18rpx 12rpx;
-  font-size: 23rpx;
+  border-radius: 999rpx;
+  font-size: 25rpx;
+  font-weight: 600;
   line-height: 1;
   box-sizing: border-box;
 }
@@ -1207,9 +1154,8 @@ input.field-input {
 .editor-actions .save {
   flex: 2;
   background: var(--primary);
-  box-shadow: 3rpx 5rpx 0 var(--brand-shadow);
+  box-shadow: var(--cta-shadow);
   color: #fff;
-  font-weight: 700;
 }
 
 .editor-actions .save.disabled {

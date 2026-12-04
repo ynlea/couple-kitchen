@@ -6,11 +6,9 @@
           <line-icon name="wechat-reminder-bell" size="86rpx" />
         </view>
         <view class="reminder-heading__copy">
-          <text class="reminder-heading__eyebrow">REMINDERS</text>
           <text class="reminder-heading__title">微信提醒</text>
           <text class="reminder-heading__desc">纪念日、经期、补药和小事备忘提醒统一保管</text>
         </view>
-        <line-icon class="reminder-heading__petal" name="deco-petal" size="46rpx" />
       </view>
 
       <view v-if="isLoading && !preference" class="reminder-state journal-card">
@@ -29,7 +27,6 @@
       <view v-else-if="preference" class="reminder-content">
         <view class="reminder-master journal-card">
           <view class="washi-strip" />
-          <line-icon class="reminder-master__deco" name="deco-corner" size="116rpx" />
           <view class="reminder-master__row">
             <view class="reminder-master__copy">
               <text class="reminder-master__title">微信提醒</text>
@@ -450,13 +447,13 @@ void loadPreferences()
 
 .reminder-heading__icon {
   display: flex;
-  width: 116rpx;
-  height: 116rpx;
+  width: 108rpx;
+  height: 108rpx;
   flex-shrink: 0;
   align-items: center;
   justify-content: center;
-  border: 2rpx solid var(--border);
-  border-radius: 34rpx 12rpx 34rpx 12rpx;
+  border: 2rpx solid var(--border-soft);
+  border-radius: 28rpx;
   background: var(--primary-bg);
   color: var(--primary);
 }
@@ -469,17 +466,10 @@ void loadPreferences()
   gap: 6rpx;
 }
 
-.reminder-heading__eyebrow {
-  color: var(--primary);
-  font-size: 20rpx;
-  font-weight: 800;
-  letter-spacing: 0;
-}
-
 .reminder-heading__title {
   color: var(--text);
-  font-size: 38rpx;
-  font-weight: 800;
+  font-size: 36rpx;
+  font-weight: 700;
   line-height: 1.2;
 }
 
@@ -487,14 +477,6 @@ void loadPreferences()
   color: var(--text-secondary);
   font-size: 24rpx;
   line-height: 1.45;
-}
-
-.reminder-heading__petal {
-  position: absolute;
-  right: 12rpx;
-  top: 10rpx;
-  opacity: 0.58;
-  pointer-events: none;
 }
 
 .reminder-state {
@@ -510,13 +492,15 @@ void loadPreferences()
 .reminder-state__action {
   height: 72rpx;
   margin-top: 8rpx;
-  padding: 0 28rpx;
+  padding: 0 32rpx;
   border: 0;
-  border-radius: 6rpx 22rpx 22rpx 6rpx;
+  border-radius: 999rpx;
   background: var(--primary);
   color: #fff;
   font-size: 24rpx;
+  font-weight: 600;
   line-height: 72rpx;
+  box-shadow: var(--cta-shadow);
 }
 
 .reminder-state__action::after {
@@ -538,16 +522,7 @@ void loadPreferences()
 }
 
 .reminder-master {
-  padding: 32rpx 28rpx;
-}
-
-.reminder-master__deco {
-  position: absolute;
-  right: -18rpx;
-  bottom: -22rpx;
-  z-index: 1;
-  opacity: 0.16;
-  pointer-events: none;
+  padding: 28rpx;
 }
 
 .reminder-master__row {
@@ -564,13 +539,13 @@ void loadPreferences()
   display: flex;
   flex: 1;
   flex-direction: column;
-  gap: 10rpx;
+  gap: 8rpx;
 }
 
 .reminder-master__title {
   color: var(--text);
-  font-size: 32rpx;
-  font-weight: 800;
+  font-size: 30rpx;
+  font-weight: 700;
 }
 
 .reminder-master__hint {
@@ -580,7 +555,7 @@ void loadPreferences()
 }
 
 .reminder-rules {
-  padding: 30rpx 26rpx;
+  padding: 28rpx 26rpx;
 }
 
 .rule-group {
@@ -594,7 +569,7 @@ void loadPreferences()
   gap: 10rpx;
   color: var(--text);
   font-size: 26rpx;
-  font-weight: 800;
+  font-weight: 700;
 }
 
 .rule-chips {
@@ -607,18 +582,19 @@ void loadPreferences()
 .rule-chip {
   min-width: 104rpx;
   box-sizing: border-box;
-  padding: 16rpx 18rpx;
-  border: 2rpx dashed var(--border-strong);
-  border-radius: 6rpx 22rpx 22rpx 6rpx;
-  background: rgba(255, 247, 250, 0.72);
+  padding: 14rpx 20rpx;
+  border: 2rpx solid var(--border-soft);
+  border-radius: 999rpx;
+  background: var(--paper-warm);
   color: var(--text-secondary);
   font-size: 23rpx;
-  font-weight: 700;
+  font-weight: 600;
+  font-family: var(--font-num);
   text-align: center;
 }
 
 .rule-chip--active {
-  border-style: solid;
+  border-color: var(--border-strong);
   background: var(--primary-bg);
   color: var(--primary);
 }
@@ -626,13 +602,13 @@ void loadPreferences()
 .rule-divider {
   position: relative;
   z-index: 2;
-  height: 2rpx;
-  margin: 26rpx 0;
-  background: linear-gradient(90deg, transparent, var(--brand-shadow), transparent);
+  height: 0;
+  margin: 24rpx 0;
+  border-top: 2rpx dashed var(--border-soft);
 }
 
 .quiet-card {
-  padding: 30rpx 26rpx;
+  padding: 28rpx 26rpx;
 }
 
 .quiet-card__head {
@@ -648,12 +624,12 @@ void loadPreferences()
   display: block;
   color: var(--text);
   font-size: 28rpx;
-  font-weight: 800;
+  font-weight: 700;
 }
 
 .quiet-card__desc {
   display: block;
-  margin-top: 8rpx;
+  margin-top: 6rpx;
   color: var(--text-secondary);
   font-size: 22rpx;
   line-height: 1.45;
@@ -665,7 +641,7 @@ void loadPreferences()
   display: flex;
   align-items: center;
   gap: 14rpx;
-  margin-top: 24rpx;
+  margin-top: 22rpx;
 }
 
 .quiet-time-row picker {
@@ -675,15 +651,15 @@ void loadPreferences()
 .quiet-time-box {
   display: flex;
   min-width: 0;
-  height: 86rpx;
+  height: 84rpx;
   box-sizing: border-box;
   align-items: center;
   justify-content: space-between;
   gap: 12rpx;
-  padding: 0 20rpx;
-  border: 2rpx solid var(--border);
-  border-radius: 6rpx 22rpx 22rpx 6rpx;
-  background: #fff;
+  padding: 0 22rpx;
+  border: 2rpx solid var(--border-soft);
+  border-radius: 20rpx;
+  background: var(--paper-warm);
 }
 
 .quiet-time-box text:first-child {
@@ -694,7 +670,8 @@ void loadPreferences()
 .quiet-time-box text:last-child {
   color: var(--text);
   font-size: 27rpx;
-  font-weight: 800;
+  font-weight: 700;
+  font-family: var(--font-num);
 }
 
 .quiet-time-row__arrow {

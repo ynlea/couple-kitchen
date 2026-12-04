@@ -111,7 +111,14 @@ Component({
         return
       }
 
-      // Real user gesture: top up the 3 lowest-count templates first.
+      // Real user gesture: subtle tactile tick and subscription top-up.
+      try {
+        if (typeof wx !== 'undefined' && typeof wx.vibrateShort === 'function') {
+          wx.vibrateShort({ type: 'light' })
+        }
+      } catch {
+        // Ignore unsupported environments.
+      }
       topUpSubscriptionsOnTabSwitch()
 
       writePendingTab(item.key)

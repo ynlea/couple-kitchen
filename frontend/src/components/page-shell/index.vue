@@ -1,11 +1,8 @@
 <template>
   <view :class="['app-shell', themeClass, hasHeader ? 'app-shell--with-header' : '', props.showBack ? 'app-shell--with-back' : '', props.currentTab ? '' : 'app-shell--without-tab', props.immersive ? 'app-shell--immersive' : '']" :style="shellStyle">
-    <!-- 和纸胶带装饰条 -->
-    <view class="washi-strip" />
-
-    <view v-if="hasHeader" :class="['app-shell__header', { 'app-shell__header--title-only': !props.showBack, 'app-shell__header--immersive': props.immersive, 'app-shell__header--compact': props.immersive && isCompactHeaderVisible }]">
+    <view v-if="hasHeader" :class="['app-shell__header', { 'app-shell__header--title-only': !props.showBack, 'app-shell__header--scrolled': !props.immersive && isScrolled, 'app-shell__header--immersive': props.immersive, 'app-shell__header--compact': props.immersive && isCompactHeaderVisible }]">
       <view v-if="props.showBack" class="app-shell__back" aria-label="返回" role="button" @tap="handleBack">
-        <line-icon name="arrow-left" size="54rpx" />
+        <line-icon name="arrow-left" size="42rpx" />
       </view>
       <text v-if="headerTitle && (!props.immersive || isCompactHeaderVisible)" class="app-shell__back-title">{{ headerTitle }}</text>
       <slot name="headerAction" />
@@ -72,6 +69,7 @@ const shellStyle = computed(() => ({
   '--capsule-safe-right': `${capsuleRightInset}px`
 }))
 const isCompactHeaderVisible = ref(false)
+const isScrolled = ref(false)
 
 function getStatusBarHeight () {
   try {
@@ -121,6 +119,7 @@ interface ShellScrollEvent {
 
 function handleScroll (event: ShellScrollEvent) {
   const scrollTop = event.detail?.scrollTop ?? 0
+  isScrolled.value = scrollTop > 12
   isCompactHeaderVisible.value = scrollTop >= props.compactTitleThreshold
   emit('scroll', scrollTop)
 }
@@ -133,18 +132,28 @@ function handleScroll (event: ShellScrollEvent) {
   display: flex;
   flex-direction: column;
   overflow: hidden;
-  background: var(--bg);
 }
 
 .app-shell__header {
   position: fixed;
-  left: 18rpx;
-  right: var(--capsule-safe-right);
-  top: calc(var(--status-safe-top) + 2rpx);
+  left: 0;
+  right: 0;
+  top: 0;
   z-index: 20;
   display: flex;
-  height: 92rpx;
+  height: calc(var(--status-safe-top) + 96rpx);
+  padding: calc(var(--status-safe-top) + 2rpx) var(--capsule-safe-right) 2rpx 18rpx;
   align-items: center;
+  border-bottom: 1rpx solid transparent;
+  transition: background-color 180ms ease, box-shadow 180ms ease, border-color 180ms ease;
+}
+
+.app-shell__header--scrolled {
+  background: var(--surface);
+  border-bottom-color: var(--border-soft);
+  box-shadow: var(--card-shadow-sm);
+  backdrop-filter: blur(18rpx);
+  -webkit-backdrop-filter: blur(18rpx);
 }
 
 .app-shell--with-header .page-scroll,
@@ -174,7 +183,7 @@ function handleScroll (event: ShellScrollEvent) {
 .page-scroll--fixed {
   flex: 1;
   min-height: 0;
-  background: var(--bg);
+  background: transparent;
 }
 
 .page-content--fixed {
@@ -182,17 +191,18 @@ function handleScroll (event: ShellScrollEvent) {
 }
 
 .app-shell__header--title-only {
-  left: 32rpx;
+  padding-left: 32rpx;
 }
 
 .app-shell__back {
   display: flex;
-  width: 92rpx;
-  height: 92rpx;
+  width: 76rpx;
+  height: 76rpx;
+  margin-right: 8rpx;
   flex-shrink: 0;
   align-items: center;
   justify-content: center;
-  color: var(--primary);
+  color: var(--text);
 }
 
 .app-shell__back-title {
@@ -201,7 +211,8 @@ function handleScroll (event: ShellScrollEvent) {
   overflow: hidden;
   color: var(--text);
   font-size: 32rpx;
-  font-weight: 800;
+  font-weight: 600;
+  letter-spacing: 0.4rpx;
   text-overflow: ellipsis;
   white-space: nowrap;
 }
@@ -218,15 +229,15 @@ function handleScroll (event: ShellScrollEvent) {
 .app-shell__header--immersive .app-shell__back {
   width: 72rpx;
   height: 72rpx;
-  border: 2rpx solid rgba(255, 255, 255, 0.72);
+  border: 1rpx solid rgba(255, 255, 255, 0.84);
   border-radius: 50%;
-  background: rgba(255, 255, 255, 0.84);
-  box-shadow: 0 6rpx 20rpx var(--ink-shadow);
+  background: rgba(255, 255, 255, 0.88);
+  box-shadow: var(--card-shadow-sm);
 }
 
 .app-shell__header--compact {
   background: var(--surface);
-  box-shadow: 0 2rpx 14rpx var(--ink-shadow);
+  box-shadow: var(--card-shadow-sm);
 }
 
 .app-shell__header--compact .app-shell__back {

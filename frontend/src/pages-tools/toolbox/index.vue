@@ -101,8 +101,8 @@ function openTool (tool: ToolboxTool) {
 
 .toolbox-hero__title {
   color: var(--text);
-  font-size: 40rpx;
-  font-weight: 800;
+  font-size: 36rpx;
+  font-weight: 600;
 }
 
 .toolbox-hero__desc,
@@ -117,22 +117,24 @@ function openTool (tool: ToolboxTool) {
   display: flex;
   width: 100%;
   align-items: center;
-  gap: 22rpx;
-  margin-top: 28rpx;
-  padding: 30rpx 30rpx;
+  gap: 20rpx;
+  margin-top: 20rpx;
+  padding: 24rpx;
   color: var(--text);
   text-align: left;
 }
 
 .tool-card__icon {
-  width: 104rpx;
-  height: 104rpx;
+  width: 86rpx;
+  height: 86rpx;
+  border-radius: 22rpx;
+  background: var(--paper-warm);
 }
 
 .tool-card__title {
   color: var(--text);
-  font-size: 30rpx;
-  font-weight: 800;
+  font-size: 28rpx;
+  font-weight: 600;
 }
 
 .tool-card__arrow {

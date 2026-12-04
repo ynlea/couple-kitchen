@@ -1,6 +1,5 @@
 <template>
   <view class="review-item" :class="{ 'review-item--photo': Boolean(review.photoUrl) }">
-    <line-icon class="review-item__petal" name="deco-petal" size="34rpx" />
     <image
       v-if="review.photoUrl && !hasImageFailed(review.photoUrl, photoKey)"
       class="review-item__photo"
@@ -18,7 +17,7 @@
     <view class="review-item__body">
       <view class="review-item__meta">
         <view v-if="review.rating" class="review-item__rating">
-          <line-icon :name="ratingIcon" size="30rpx" />
+          <line-icon :name="ratingIcon" size="28rpx" />
           <text>{{ ratingLabels[review.rating] }}</text>
         </view>
         <text class="review-item__date">{{ formattedDate }}</text>
@@ -28,7 +27,7 @@
     </view>
 
     <view v-if="review.photoUrl" class="review-item__preview" aria-label="预览评价照片" role="button" @tap.stop="emit('preview', review)">
-      <line-icon name="arrow-right" size="34rpx" />
+      <line-icon name="arrow-right" size="28rpx" />
     </view>
   </view>
 </template>
@@ -77,40 +76,28 @@ function formatReviewDate (value: string) {
 .review-item {
   position: relative;
   display: flex;
-  min-height: 128rpx;
+  min-height: 124rpx;
   align-items: center;
   gap: 18rpx;
   margin-bottom: 18rpx;
   overflow: hidden;
-  padding: 22rpx 20rpx;
-  border: 2rpx solid var(--border);
-  border-radius: 8rpx 26rpx 22rpx 8rpx;
-  background: var(--surface);
-  box-shadow: 3rpx 4rpx 0 var(--brand-shadow);
+  padding: 22rpx;
+  border: 2rpx solid var(--border-soft);
+  border-radius: var(--radius-card);
+  background: var(--card);
+  box-shadow: var(--card-shadow);
 }
 
 .review-item:last-child {
   margin-bottom: 0;
 }
 
-.review-item__petal {
-  position: absolute;
-  top: 8rpx;
-  right: 10rpx;
-  opacity: 0.45;
-  pointer-events: none;
-  transform: rotate(18deg);
-}
-
 .review-item__photo {
-  width: 116rpx;
-  height: 116rpx;
+  width: 112rpx;
+  height: 112rpx;
   flex-shrink: 0;
-  border: 3rpx solid rgba(255, 255, 255, 0.94);
-  border-radius: 7rpx 24rpx 20rpx 7rpx;
+  border-radius: 16rpx;
   background: var(--paper-warm);
-  box-shadow: 0 5rpx 12rpx var(--ink-shadow);
-  transform: rotate(-1deg);
 }
 
 .review-item__photo--empty {
@@ -133,19 +120,23 @@ function formatReviewDate (value: string) {
   align-items: center;
   gap: 12rpx;
   color: var(--text-muted);
-  font-size: 22rpx;
+  font-size: 21rpx;
+}
+
+.review-item__date {
+  font-family: var(--font-num);
+  font-variant-numeric: tabular-nums;
 }
 
 .review-item__rating {
   display: inline-flex;
   align-items: center;
-  gap: 5rpx;
-  padding: 4rpx 12rpx;
-  border: 2rpx dashed var(--border-strong);
-  border-radius: 6rpx 20rpx 20rpx 6rpx;
+  gap: 6rpx;
+  padding: 4rpx 14rpx;
+  border-radius: var(--radius-pill);
   background: var(--primary-bg);
   color: var(--primary-strong);
-  font-weight: 700;
+  font-weight: 600;
 }
 
 .review-item__note {
@@ -163,8 +154,8 @@ function formatReviewDate (value: string) {
 
 .review-item__preview {
   display: flex;
-  width: 64rpx;
-  height: 64rpx;
+  width: 56rpx;
+  height: 56rpx;
   flex-shrink: 0;
   align-items: center;
   justify-content: center;

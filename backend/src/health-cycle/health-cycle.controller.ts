@@ -1,10 +1,11 @@
-import { Body, Controller, Get, Param, Patch, Post, Put, Query, UseGuards } from '@nestjs/common'
+import { Body, Controller, Delete, Get, Param, Patch, Post, Put, Query, UseGuards } from '@nestjs/common'
 import { ApiBearerAuth, ApiCreatedResponse, ApiOkResponse, ApiTags } from '@nestjs/swagger'
 import { CurrentUser } from '../auth/decorators/current-user.decorator'
 import { JwtAuthGuard } from '../auth/guards/jwt-auth.guard'
 import { AuthenticatedUser } from '../auth/types/authenticated-user'
 import {
   DailyLogOptionsResponseDto,
+  DeletePeriodResponseDto,
   HealthCycleCalendarQueryDto,
   HealthCycleCalendarResponseDto,
   HealthCycleDailyLogResponseDto,
@@ -49,6 +50,15 @@ export class HealthCycleController {
     @Body() dto: HealthCyclePeriodEventDto
   ): Promise<HealthCyclePeriodEventResponseDto> {
     return this.healthCycleService.endPeriodEvent(user.id, dto)
+  }
+
+  @Delete('period-events/:periodId')
+  @ApiOkResponse({ type: DeletePeriodResponseDto })
+  deletePeriodEvent (
+    @CurrentUser() user: AuthenticatedUser,
+    @Param('periodId') periodId: string
+  ): Promise<DeletePeriodResponseDto> {
+    return this.healthCycleService.deletePeriodEvent(user.id, periodId)
   }
 
   @Get('daily-logs/options')

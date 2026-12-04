@@ -2,13 +2,11 @@
   <page-shell show-back back-title="本周手帐">
     <view class="weekly-page">
       <view class="weekly-heading">
-        <line-icon name="weekly-journal" size="96rpx" />
+        <line-icon name="weekly-journal" size="92rpx" />
         <view>
-          <text class="eyebrow">WEEK TOGETHER</text>
           <text class="title">这一周，我们一起</text>
           <text class="desc">点开某一周，翻看装订好的共同生活</text>
         </view>
-        <line-icon class="heading-flower" name="deco-cluster" size="52rpx" />
       </view>
 
       <view v-if="loading" class="state journal-card">
@@ -27,16 +25,15 @@
       <template v-else>
         <button v-if="preview" class="current-card journal-card" @tap="openCurrent">
           <view class="washi-strip" />
-          <line-icon class="card-corner" name="deco-corner" size="110rpx" />
           <view class="week-label">
             <text>本周进行中</text>
             <text>{{ displayRange(preview.weekStart, preview.weekEnd) }}</text>
           </view>
           <view class="stats">
-            <view><strong>{{ preview.stats.orders }}</strong><text>一起吃饭</text></view>
-            <view><strong>{{ preview.stats.reviews }}</strong><text>菜品评价</text></view>
-            <view><strong>{{ preview.stats.photos }}</strong><text>补充照片</text></view>
-            <view><strong>{{ preview.stats.wishes }}</strong><text>完成愿望</text></view>
+            <view><text class="stats__num">{{ preview.stats.orders }}</text><text class="stats__label">一起吃饭</text></view>
+            <view><text class="stats__num">{{ preview.stats.reviews }}</text><text class="stats__label">菜品评价</text></view>
+            <view><text class="stats__num">{{ preview.stats.photos }}</text><text class="stats__label">补充照片</text></view>
+            <view><text class="stats__num">{{ preview.stats.wishes }}</text><text class="stats__label">完成愿望</text></view>
           </view>
           <view class="current-action">
             <text class="current-note">这一页还会继续变化，下周一才会装订保存。</text>
@@ -257,32 +254,18 @@ function message (reason: unknown) {
   flex: 1;
 }
 
-.eyebrow {
-  display: block;
-  color: var(--primary);
-  font-size: 19rpx;
-  font-weight: 700;
-}
-
 .title {
   display: block;
   color: var(--text);
-  font-size: 38rpx;
-  font-weight: 800;
+  font-size: 36rpx;
+  font-weight: 700;
 }
 
 .desc {
   display: block;
-  margin-top: 4rpx;
+  margin-top: 6rpx;
   color: var(--text-secondary);
-  font-size: 22rpx;
-}
-
-.heading-flower {
-  position: absolute;
-  right: 0;
-  top: -6rpx;
-  pointer-events: none;
+  font-size: 23rpx;
 }
 
 .state {
@@ -291,16 +274,26 @@ function message (reason: unknown) {
   flex-direction: column;
   align-items: center;
   gap: 12rpx;
-  padding: 68rpx 24rpx 42rpx;
+  padding: 60rpx 24rpx 42rpx;
   color: var(--text-secondary);
   text-align: center;
 }
 
 .state button {
-  padding: 12rpx 30rpx;
+  padding: 14rpx 36rpx;
   border: 0;
+  border-radius: 999rpx;
   background: var(--primary);
   color: #fff;
+  font-weight: 600;
+  box-shadow: var(--cta-shadow);
+}
+
+.state button::after,
+.current-card::after,
+.history-card::after,
+.load-more::after {
+  border: 0;
 }
 
 .current-card,
@@ -313,15 +306,7 @@ function message (reason: unknown) {
 }
 
 .current-card {
-  padding: 38rpx 24rpx 24rpx;
-}
-
-.card-corner {
-  position: absolute;
-  right: -16rpx;
-  bottom: -18rpx;
-  opacity: 0.3;
-  pointer-events: none;
+  padding: 28rpx 24rpx 24rpx;
 }
 
 .week-label {
@@ -330,7 +315,8 @@ function message (reason: unknown) {
   justify-content: space-between;
   color: var(--primary);
   font-size: 22rpx;
-  font-weight: 700;
+  font-weight: 600;
+  font-family: var(--font-num);
 }
 
 .stats {
@@ -338,8 +324,8 @@ function message (reason: unknown) {
   z-index: 1;
   display: grid;
   grid-template-columns: repeat(4, 1fr);
-  gap: 8rpx;
-  margin-top: 22rpx;
+  gap: 10rpx;
+  margin-top: 20rpx;
 }
 
 .stats view {
@@ -348,18 +334,20 @@ function message (reason: unknown) {
   flex-direction: column;
   align-items: center;
   padding: 18rpx 4rpx;
-  border-radius: 8rpx 18rpx 14rpx 10rpx;
+  border-radius: 16rpx;
   background: var(--paper-warm);
 }
 
-.stats strong {
+.stats__num {
   color: var(--primary);
   font-size: 36rpx;
+  font-weight: 700;
+  font-family: var(--font-num);
 }
 
-.stats text {
+.stats__label {
   color: var(--text-secondary);
-  font-size: 18rpx;
+  font-size: 19rpx;
   white-space: nowrap;
 }
 
@@ -385,12 +373,12 @@ function message (reason: unknown) {
   gap: 4rpx;
   color: var(--primary);
   font-size: 22rpx;
-  font-weight: 700;
+  font-weight: 600;
 }
 
 .open-chip {
   flex-shrink: 0;
-  padding: 8rpx 14rpx;
+  padding: 8rpx 16rpx;
   border-radius: 999rpx;
   background: var(--primary-bg);
 }
@@ -398,16 +386,17 @@ function message (reason: unknown) {
 .history-head {
   display: flex;
   justify-content: space-between;
-  margin: 30rpx 6rpx 14rpx;
+  margin: 28rpx 6rpx 14rpx;
   color: var(--text);
-  font-size: 28rpx;
-  font-weight: 800;
+  font-size: 27rpx;
+  font-weight: 700;
 }
 
 .history-head text:last-child {
   color: var(--text-tertiary);
   font-size: 21rpx;
   font-weight: 400;
+  font-family: var(--font-num);
 }
 
 .journal-list {
@@ -417,25 +406,23 @@ function message (reason: unknown) {
 }
 
 .history-card {
-  padding: 36rpx 24rpx 20rpx;
-}
-
-.history-card:nth-child(even) {
-  transform: rotate(0.2deg);
+  padding: 26rpx 24rpx 22rpx;
 }
 
 .history-stats {
   display: flex;
+  flex-wrap: wrap;
   gap: 10rpx;
   margin-top: 14rpx;
 }
 
 .history-stats text {
-  padding: 5rpx 10rpx;
-  border-radius: 6rpx 12rpx 10rpx 8rpx;
+  padding: 6rpx 14rpx;
+  border-radius: 999rpx;
   background: var(--primary-bg);
   color: var(--text-secondary);
-  font-size: 19rpx;
+  font-size: 20rpx;
+  font-family: var(--font-num);
 }
 
 .reflection-preview {
@@ -444,7 +431,7 @@ function message (reason: unknown) {
   gap: 4rpx;
   margin-top: 12rpx;
   color: var(--text-secondary);
-  font-size: 21rpx;
+  font-size: 22rpx;
 }
 
 .reflection-empty {
@@ -459,9 +446,11 @@ function message (reason: unknown) {
 .load-more {
   width: 100%;
   padding: 16rpx;
-  border: 2rpx dashed var(--border);
-  background: var(--paper);
+  border: 2rpx dashed var(--border-soft);
+  border-radius: 999rpx;
+  background: var(--card);
   color: var(--primary);
   font-size: 22rpx;
+  font-weight: 600;
 }
 </style>

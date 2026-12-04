@@ -150,28 +150,28 @@ const itemSummary = computed(() => {
 .order-actions button {
   flex: 1;
   padding: 16rpx 0;
-  border-radius: 14rpx 24rpx 24rpx 14rpx;
+  border-radius: var(--radius-pill);
   font-size: 24rpx;
   font-weight: 600;
   font-family: var(--font-body);
 }
 
 .btn-cook {
-  border: 2rpx solid var(--primary);
-  background: var(--primary);
+  border: 0;
+  background: linear-gradient(135deg, var(--cta-from), var(--cta-to));
   color: #fff;
-  box-shadow: 3rpx 3rpx 0 var(--brand-shadow);
+  box-shadow: var(--cta-shadow);
 }
 
 .btn-done {
-  border: 2rpx solid var(--green);
+  border: 0;
   background: var(--green);
   color: #fff;
-  box-shadow: 3rpx 3rpx 0 var(--brand-shadow);
+  box-shadow: var(--card-shadow-sm);
 }
 
 .btn-finish {
-  border: 2rpx solid var(--gray);
+  border: 2rpx solid var(--border-soft);
   background: var(--gray-bg);
   color: var(--text-muted);
 }

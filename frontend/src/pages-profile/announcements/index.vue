@@ -113,7 +113,7 @@ useDidShow(() => {
   display: flex;
   flex-direction: column;
   gap: 14rpx;
-  padding: 44rpx 28rpx 30rpx;
+  padding: 28rpx 28rpx 30rpx;
 }
 
 .announcement-card__meta {
@@ -122,6 +122,7 @@ useDidShow(() => {
   gap: 16rpx;
   color: var(--text-secondary);
   font-size: 22rpx;
+  font-family: var(--font-num);
 }
 
 .announcement-card__version {
@@ -161,10 +162,15 @@ useDidShow(() => {
 .announcement-state__action {
   margin: 0;
   padding: 12rpx 28rpx;
-  border: 2rpx solid var(--primary);
+  border: 2rpx solid var(--border-soft);
   border-radius: 999rpx;
-  background: var(--card);
+  background: var(--primary-bg);
   color: var(--primary);
   font-size: 24rpx;
+  font-weight: 600;
+}
+
+.announcement-state__action::after {
+  border: 0;
 }
 </style>

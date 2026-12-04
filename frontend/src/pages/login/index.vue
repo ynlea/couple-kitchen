@@ -2,9 +2,9 @@
   <page-shell>
     <view class="login-page">
       <view class="login-card journal-card">
-        <view class="washi-strip" />
+        <line-icon class="login-card__petal" name="deco-petal" size="48rpx" />
         <view class="login-card__mark">
-          <line-icon name="heart" size="138rpx" />
+          <line-icon name="heart" size="128rpx" />
         </view>
         <text class="login-card__title">先确认是你</text>
         <text class="login-card__desc">登录后会把菜单、订单和菜品记录放进你们的小家。</text>
@@ -88,18 +88,29 @@ async function handleMockLogin () {
 }
 
 .login-card {
+  position: relative;
   width: 100%;
   padding: 56rpx 36rpx 44rpx;
-  border-radius: 16rpx 48rpx 48rpx 16rpx;
+  border-radius: 32rpx;
   text-align: center;
+}
+
+.login-card__petal {
+  position: absolute;
+  top: 24rpx;
+  right: 28rpx;
+  opacity: 0.72;
+  pointer-events: none;
 }
 
 .login-card__mark {
   display: inline-flex;
-  width: 150rpx;
-  height: 150rpx;
+  width: 148rpx;
+  height: 148rpx;
   align-items: center;
   justify-content: center;
+  border-radius: 50%;
+  background: var(--primary-bg);
   color: var(--primary);
 }
 
@@ -113,15 +124,15 @@ async function handleMockLogin () {
 .login-card__title {
   margin-top: 28rpx;
   color: var(--text);
-  font-size: 42rpx;
-  font-weight: 700;
+  font-size: 40rpx;
+  font-weight: 600;
 }
 
 .login-card__desc {
-  margin: 18rpx auto 36rpx;
-  max-width: 520rpx;
+  margin: 16rpx auto 36rpx;
+  max-width: 500rpx;
   color: var(--text-secondary);
-  font-size: 26rpx;
+  font-size: 25rpx;
   line-height: 1.6;
 }
 
@@ -133,27 +144,28 @@ async function handleMockLogin () {
   align-items: center;
   justify-content: center;
   gap: 12rpx;
-  border-radius: 16rpx 30rpx 30rpx 16rpx;
+  border-radius: var(--radius-pill);
   font-family: var(--font-body);
   position: relative;
   z-index: 2;
 }
 
 .login-primary {
-  border: 2rpx solid var(--primary);
-  background: var(--primary);
+  border: 0;
+  background: linear-gradient(135deg, var(--cta-from), var(--cta-to));
   color: #fff;
-  font-size: 30rpx;
-  font-weight: 700;
-  box-shadow: 4rpx 4rpx 0 var(--brand-shadow);
+  font-size: 29rpx;
+  font-weight: 600;
+  box-shadow: var(--cta-shadow);
 }
 
 .login-secondary {
   margin-top: 18rpx;
-  border: 2rpx solid var(--border);
-  background: var(--gray-bg);
+  border: 2rpx solid var(--border-soft);
+  background: var(--paper-warm);
   color: var(--text-secondary);
   font-size: 25rpx;
+  font-weight: 500;
 }
 
 .login-primary[disabled],

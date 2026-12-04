@@ -2,9 +2,9 @@
   <page-shell current-tab="profile">
     <view v-if="isGuestMode" class="profile-page">
       <view class="guest-card journal-card">
-        <view class="washi-strip" />
+        <line-icon class="guest-card__petal" name="deco-petal" size="46rpx" />
         <view class="guest-card__icon">
-          <line-icon name="home-family" size="96rpx" />
+          <line-icon name="home-family" size="88rpx" />
         </view>
         <text class="guest-card__title">欢迎来逛逛</text>
         <text class="guest-card__desc">登录后创建你们的小家，一起点菜、记录每一餐和值得纪念的日子</text>
@@ -12,32 +12,50 @@
       </view>
 
       <text class="guest-features__title">登录后可以使用</text>
-      <view class="nav-cards">
-        <button
-          v-for="feature in GUEST_FEATURES"
-          :key="feature.title"
-          class="nav-card journal-card"
-          @tap="handleGuestFeature(feature.title)"
-        >
-          <view class="washi-strip" />
-          <view class="nav-card__icon">
-            <line-icon :name="feature.icon" size="84rpx" />
-          </view>
-          <view class="nav-card__body">
-            <text class="nav-card__title">{{ feature.title }}</text>
-            <text class="nav-card__desc">{{ feature.description }}</text>
-          </view>
-          <line-icon class="nav-card__arrow" name="arrow-right" size="38rpx" />
-        </button>
+      <view class="nav-groups">
+        <view class="nav-group journal-card">
+          <button
+            v-for="feature in GUEST_FEATURES"
+            :key="feature.title"
+            class="nav-row"
+            hover-class="nav-row--pressed"
+            @tap="handleGuestFeature(feature.title)"
+          >
+            <view class="nav-row__icon">
+              <line-icon :name="feature.icon" size="50rpx" />
+            </view>
+            <view class="nav-row__body">
+              <text class="nav-row__title">{{ feature.title }}</text>
+              <text class="nav-row__desc">{{ feature.description }}</text>
+            </view>
+            <line-icon class="nav-row__arrow" name="arrow-right" size="28rpx" />
+          </button>
+        </view>
       </view>
 
       <text class="profile-version">版本 v{{ appVersion }}</text>
     </view>
 
-    <view v-else-if="isInitialLoading" class="profile-state">
-      <line-icon class="profile-state__icon" name="profile" size="100rpx" />
-      <text class="profile-state__title">家庭空间加载中</text>
-      <text class="profile-state__desc">正在同步你们的小家资料</text>
+    <view v-else-if="isInitialLoading" class="profile-page">
+      <view class="profile-skeleton__cover journal-card">
+        <view class="profile-skeleton__avatars">
+          <view class="skeleton-block profile-skeleton__circle" />
+          <view class="skeleton-block profile-skeleton__circle" />
+        </view>
+        <view class="skeleton-block profile-skeleton__title" />
+        <view class="skeleton-block profile-skeleton__sub" />
+        <view class="profile-skeleton__stats">
+          <view v-for="idx in 3" :key="idx" class="skeleton-block profile-skeleton__stat" />
+        </view>
+      </view>
+      <view class="nav-groups">
+        <view class="nav-group journal-card profile-skeleton__group">
+          <view v-for="idx in 3" :key="idx" class="profile-skeleton__row">
+            <view class="skeleton-block profile-skeleton__icon" />
+            <view class="skeleton-block profile-skeleton__text" />
+          </view>
+        </view>
+      </view>
     </view>
 
     <view v-else-if="isInitialError" class="profile-state">
@@ -48,103 +66,154 @@
     </view>
 
     <view v-else-if="space" class="profile-page">
-      <view class="profile-hero" @tap="openProfileEditor">
+      <view class="couple-cover journal-card">
         <button
-          class="profile-hero__scan"
+          class="couple-cover__scan"
           hover-class="none"
           :disabled="isScanningWebLogin"
           @tap.stop="scanWebLogin"
         >
-          <line-icon name="web-login-scan" size="36rpx" />
+          <line-icon name="web-login-scan" size="34rpx" />
         </button>
-        <view class="profile-hero__avatar-wrap">
-          <image
-            v-if="displayUserAvatarImageSrc"
-            class="profile-hero__avatar profile-hero__avatar--image"
-            :src="displayUserAvatarImageSrc"
-            mode="aspectFill"
-            @error="markAvatarImageFailed(authStore.user?.avatarUrl, authStore.user?.avatarUrl)"
-          />
-          <view v-else class="profile-hero__avatar">
-            <line-icon name="profile" size="156rpx" />
+        <line-icon class="couple-cover__petal" name="deco-petal" size="44rpx" />
+
+        <view class="couple-cover__avatars">
+          <view class="couple-avatar" @tap="openProfileEditor">
+            <view class="couple-avatar__ring">
+              <image
+                v-if="displayUserAvatarImageSrc"
+                class="couple-avatar__img"
+                :src="displayUserAvatarImageSrc"
+                mode="aspectFill"
+                @error="markAvatarImageFailed(authStore.user?.avatarUrl, authStore.user?.avatarUrl)"
+              />
+              <view v-else class="couple-avatar__fallback">
+                <line-icon name="profile" size="96rpx" />
+              </view>
+              <view class="couple-avatar__badge">{{ roleLabel }}</view>
+            </view>
+            <text class="couple-avatar__name">{{ userName }}</text>
           </view>
-          <view class="profile-hero__role">{{ roleLabel }}</view>
+
+          <view class="couple-cover__heart">
+            <line-icon name="heart" size="34rpx" />
+          </view>
+
+          <view v-if="partnerMember" class="couple-avatar" @tap="goToHousehold">
+            <view class="couple-avatar__ring couple-avatar__ring--partner">
+              <image
+                v-if="displayPartnerAvatarImageSrc"
+                class="couple-avatar__img"
+                :src="displayPartnerAvatarImageSrc"
+                mode="aspectFill"
+                @error="markPartnerAvatarFailed(partnerMember.avatarUrl, partnerMember.userId)"
+              />
+              <view v-else class="couple-avatar__fallback">
+                <line-icon name="profile" size="96rpx" />
+              </view>
+            </view>
+            <text class="couple-avatar__name">{{ partnerName }}</text>
+          </view>
+
+          <view v-else class="couple-avatar" @tap="goToHousehold">
+            <view class="couple-avatar__ring couple-avatar__ring--invite">
+              <line-icon name="plus" size="34rpx" />
+            </view>
+            <text class="couple-avatar__name couple-avatar__name--muted">等 TA 加入</text>
+          </view>
         </view>
-        <text class="profile-hero__nickname">{{ userName }}</text>
-        <text class="profile-hero__signature">{{ householdName }} · {{ memberCountText }}</text>
+
+        <view class="couple-cover__meta" @tap="openProfileEditor">
+          <text class="couple-cover__home">{{ householdName }}</text>
+          <text class="couple-cover__sub">{{ memberCountText }} · 点头像可编辑资料</text>
+        </view>
+
+        <view class="couple-cover__stats" hover-class="couple-cover__stats--pressed" @tap="goToRecords">
+          <view class="couple-stat">
+            <text class="couple-stat__num">{{ space.stats.totalOrders }}</text>
+            <text class="couple-stat__label">一起点餐</text>
+          </view>
+          <view class="couple-stat">
+            <text class="couple-stat__num">{{ space.stats.totalReviews }}</text>
+            <text class="couple-stat__label">写下记录</text>
+          </view>
+          <view class="couple-stat">
+            <text class="couple-stat__num">{{ space.stats.photoReviews }}</text>
+            <text class="couple-stat__label">留存照片</text>
+          </view>
+        </view>
       </view>
 
-      <view class="nav-cards">
-        <button class="nav-card journal-card" @tap="goToRecords">
-          <view class="washi-strip" />
-          <view class="nav-card__icon">
-            <line-icon name="photo-frame" size="84rpx" />
-          </view>
-          <view class="nav-card__body">
-            <text class="nav-card__title">我们的记录</text>
-            <text class="nav-card__desc">一起留下的统计</text>
-          </view>
-          <line-icon class="nav-card__arrow" name="arrow-right" size="38rpx" />
-        </button>
-        <button class="nav-card journal-card" @tap="goToHousehold">
-          <view class="washi-strip" />
-          <view class="nav-card__icon">
-            <line-icon name="home" size="84rpx" />
-          </view>
-          <view class="nav-card__body">
-            <text class="nav-card__title">家庭管理</text>
-            <text class="nav-card__desc">邀请码与成员</text>
-          </view>
-          <line-icon class="nav-card__arrow" name="arrow-right" size="38rpx" />
-        </button>
-        <button class="nav-card journal-card" @tap="goToPreferences">
-          <view class="washi-strip" />
-          <view class="nav-card__icon">
-            <line-icon name="settings" size="84rpx" />
-          </view>
-          <view class="nav-card__body">
-            <text class="nav-card__title">偏好设置</text>
-            <text class="nav-card__desc">主题 / 提醒 / 密码</text>
-          </view>
-          <line-icon class="nav-card__arrow" name="arrow-right" size="38rpx" />
-        </button>
-        <button class="nav-card journal-card" hover-class="none" @tap.stop="openMenuManagement">
-          <view class="washi-strip" />
-          <view class="nav-card__icon">
-            <line-icon name="menu" size="84rpx" />
-          </view>
-          <view class="nav-card__body">
-            <text class="nav-card__title">菜单管理</text>
-            <text class="nav-card__desc">在网页端设置菜单</text>
-          </view>
-          <line-icon class="nav-card__arrow" name="arrow-right" size="38rpx" />
-        </button>
-        <button class="nav-card journal-card" @tap="goToKitchen">
-          <view class="washi-strip" />
-          <view class="nav-card__icon">
-            <line-icon name="kitchen" size="84rpx" />
-          </view>
-          <view class="nav-card__body">
-            <text class="nav-card__title">进入厨房管理端</text>
-            <text class="nav-card__desc">Web 管理后台</text>
-          </view>
-          <line-icon class="nav-card__arrow" name="arrow-right" size="38rpx" />
-        </button>
-        <button class="nav-card journal-card" @tap="goToAnnouncements">
-          <view class="washi-strip" />
-          <view class="nav-card__icon">
-            <line-icon name="note" size="84rpx" />
-          </view>
-          <view class="nav-card__body">
-            <text class="nav-card__title">更新公告</text>
-            <text class="nav-card__desc">查看版本更新内容</text>
-          </view>
-          <line-icon class="nav-card__arrow" name="arrow-right" size="38rpx" />
-        </button>
+      <view class="nav-groups">
+        <view class="nav-group journal-card">
+          <button class="nav-row" hover-class="nav-row--pressed" @tap="goToRecords">
+            <view class="nav-row__icon">
+              <line-icon name="photo-frame" size="50rpx" />
+            </view>
+            <view class="nav-row__body">
+              <text class="nav-row__title">我们的记录</text>
+              <text class="nav-row__desc">一起留下的统计</text>
+            </view>
+            <line-icon class="nav-row__arrow" name="arrow-right" size="28rpx" />
+          </button>
+          <button class="nav-row" hover-class="nav-row--pressed" @tap="goToHousehold">
+            <view class="nav-row__icon">
+              <line-icon name="home" size="50rpx" />
+            </view>
+            <view class="nav-row__body">
+              <text class="nav-row__title">家庭管理</text>
+              <text class="nav-row__desc">邀请码与成员</text>
+            </view>
+            <line-icon class="nav-row__arrow" name="arrow-right" size="28rpx" />
+          </button>
+          <button class="nav-row" hover-class="nav-row--pressed" @tap="goToPreferences">
+            <view class="nav-row__icon">
+              <line-icon name="settings" size="50rpx" />
+            </view>
+            <view class="nav-row__body">
+              <text class="nav-row__title">偏好设置</text>
+              <text class="nav-row__desc">主题 / 提醒 / 密码</text>
+            </view>
+            <line-icon class="nav-row__arrow" name="arrow-right" size="28rpx" />
+          </button>
+        </view>
+
+        <view class="nav-group journal-card">
+          <button class="nav-row" hover-class="nav-row--pressed" @tap.stop="openMenuManagement">
+            <view class="nav-row__icon">
+              <line-icon name="menu" size="50rpx" />
+            </view>
+            <view class="nav-row__body">
+              <text class="nav-row__title">菜单管理</text>
+              <text class="nav-row__desc">在网页端设置菜单</text>
+            </view>
+            <line-icon class="nav-row__arrow" name="arrow-right" size="28rpx" />
+          </button>
+          <button class="nav-row" hover-class="nav-row--pressed" @tap="goToKitchen">
+            <view class="nav-row__icon">
+              <line-icon name="kitchen" size="50rpx" />
+            </view>
+            <view class="nav-row__body">
+              <text class="nav-row__title">进入厨房管理端</text>
+              <text class="nav-row__desc">Web 管理后台</text>
+            </view>
+            <line-icon class="nav-row__arrow" name="arrow-right" size="28rpx" />
+          </button>
+          <button class="nav-row" hover-class="nav-row--pressed" @tap="goToAnnouncements">
+            <view class="nav-row__icon">
+              <line-icon name="note" size="50rpx" />
+            </view>
+            <view class="nav-row__body">
+              <text class="nav-row__title">更新公告</text>
+              <text class="nav-row__desc">查看版本更新内容</text>
+            </view>
+            <line-icon class="nav-row__arrow" name="arrow-right" size="28rpx" />
+          </button>
+        </view>
       </view>
 
-      <button class="profile-logout" @tap="handleLogout">
-        <line-icon name="logout" size="36rpx" />
+      <button class="profile-logout" hover-class="profile-logout--pressed" @tap="handleLogout">
+        <line-icon name="logout" size="34rpx" />
         <text>退出登录</text>
       </button>
 
@@ -161,14 +230,14 @@
     <template #floating>
       <view v-if="isProfileEditorOpen" class="credential-overlay" @tap="closeProfileEditor">
         <view class="credential-sheet credential-sheet--above-tab journal-card" @tap.stop>
-          <view class="washi-strip" />
+          <view class="credential-sheet__handle" />
           <view class="credential-sheet__head">
             <view class="credential-sheet__heading">
               <text class="credential-sheet__title">编辑资料</text>
               <text class="credential-sheet__desc">点下方按钮选择头像，昵称可单独保存。</text>
             </view>
             <button class="credential-sheet__close" :disabled="isSavingProfile" @tap="closeProfileEditor">
-              <line-icon name="close" size="34rpx" />
+              <line-icon name="close" size="30rpx" />
             </button>
           </view>
 
@@ -224,14 +293,13 @@
 
       <view v-if="isMenuManagementOpen" class="credential-overlay menu-management-overlay" @tap="closeMenuManagement">
         <view class="menu-management-dialog journal-card" @tap.stop>
-          <view class="washi-strip" />
           <view class="credential-sheet__head">
             <view class="credential-sheet__heading">
               <text class="credential-sheet__title">菜单管理</text>
               <text class="credential-sheet__desc">复制地址后，打开手机浏览器进入管理网页。</text>
             </view>
             <button class="credential-sheet__close" hover-class="none" @tap="closeMenuManagement">
-              <line-icon name="close" size="34rpx" />
+              <line-icon name="close" size="30rpx" />
             </button>
           </view>
 
@@ -303,6 +371,7 @@ const GUEST_FEATURES: GuestFeature[] = [
   { icon: 'toolbox', title: '百宝箱工具', description: '用药计算器、小药箱等' }
 ]
 const { getSrc: getVariantAvatarSrc, markFailed: markAvatarImageFailed } = useVariantImage('display')
+const { getSrc: getPartnerAvatarSrc, markFailed: markPartnerAvatarFailed } = useVariantImage('display')
 const isProfileEditorOpen = ref(false)
 const isSavingProfile = ref(false)
 const isScanningWebLogin = ref(false)
@@ -320,6 +389,12 @@ const userName = computed(() => authStore.user?.nickname || '微信用户')
 const householdName = computed(() => space.value?.household.name || '我们的小家')
 const roleLabel = computed(() => getRoleLabel(space.value?.household.role ?? 'member'))
 const memberCountText = computed(() => `${space.value?.members.length ?? 0} 位成员`)
+const partnerMember = computed(() => {
+  const members = space.value?.members ?? []
+  const selfId = authStore.user?.id
+  return members.find(member => member.userId !== selfId) ?? null
+})
+const partnerName = computed(() => partnerMember.value?.nickname?.trim() || '另一半')
 const displayUserAvatarUrl = computed(() => {
   const avatarUrl = authStore.user?.avatarUrl
   return getDisplayImageUrl(avatarUrl, avatarUrl)
@@ -327,6 +402,11 @@ const displayUserAvatarUrl = computed(() => {
 const displayUserAvatarImageSrc = computed(() => {
   const avatarUrl = authStore.user?.avatarUrl
   return getVariantAvatarSrc(avatarUrl, avatarUrl)
+})
+const displayPartnerAvatarImageSrc = computed(() => {
+  const partner = partnerMember.value
+  if (!partner?.avatarUrl) return null
+  return getPartnerAvatarSrc(partner.avatarUrl, partner.userId)
 })
 const profileEditorAvatarPreview = computed(() => {
   if (profileEditorAvatarLocalPath.value) {
@@ -661,7 +741,7 @@ function handleLogout () {
 
 <style lang="scss">
 .profile-page {
-  padding-bottom: 28rpx;
+  padding-bottom: 36rpx;
 }
 
 .guest-card {
@@ -670,17 +750,25 @@ function handleLogout () {
   flex-direction: column;
   align-items: center;
   gap: 14rpx;
-  margin: 28rpx 32rpx 0;
-  padding: 44rpx 36rpx;
+  margin: 28rpx 28rpx 0;
+  padding: 46rpx 36rpx 40rpx;
   overflow: hidden;
+}
+
+.guest-card__petal {
+  position: absolute;
+  top: 22rpx;
+  right: 26rpx;
+  opacity: 0.72;
+  pointer-events: none;
 }
 
 .guest-card__icon {
   display: flex;
   align-items: center;
   justify-content: center;
-  width: 140rpx;
-  height: 140rpx;
+  width: 132rpx;
+  height: 132rpx;
   border-radius: 50%;
   color: var(--primary);
   background: var(--primary-bg);
@@ -690,7 +778,7 @@ function handleLogout () {
   margin-top: 6rpx;
   color: var(--text);
   font-size: 34rpx;
-  font-weight: bold;
+  font-weight: 600;
 }
 
 .guest-card__desc {
@@ -702,19 +790,24 @@ function handleLogout () {
 
 .guest-card__action {
   margin-top: 18rpx;
-  padding: 0 48rpx;
-  border: 2rpx solid var(--primary);
-  border-radius: 999rpx;
+  height: 80rpx;
+  padding: 0 52rpx;
+  border: 0;
+  border-radius: var(--radius-pill);
   color: #fff;
-  font-size: 28rpx;
-  background: var(--primary);
+  font-size: 27rpx;
+  font-weight: 600;
+  line-height: 80rpx;
+  background: linear-gradient(135deg, var(--cta-from), var(--cta-to));
+  box-shadow: var(--cta-shadow);
 }
 
 .guest-features__title {
   display: block;
-  margin: 36rpx 32rpx 16rpx;
+  margin: 34rpx 34rpx 14rpx;
   color: var(--text-muted);
-  font-size: 24rpx;
+  font-size: 23rpx;
+  font-weight: 500;
 }
 
 .profile-state {
@@ -740,190 +833,327 @@ function handleLogout () {
   margin-top: 18rpx;
   color: var(--text);
   font-size: 30rpx;
-  font-weight: 700;
+  font-weight: 600;
 }
 
 .profile-state__desc {
   margin-top: 10rpx;
   color: var(--text-secondary);
   font-size: 24rpx;
-  line-height: 1.5;
+  line-height: 1.55;
 }
 
 .profile-state__action {
   margin-top: 28rpx;
-  padding: 14rpx 30rpx;
-  border: 2rpx solid var(--primary);
-  border-radius: 16rpx;
-  background: var(--card);
-  color: var(--primary);
+  height: 74rpx;
+  padding: 0 38rpx;
+  border: 0;
+  border-radius: var(--radius-pill);
+  background: linear-gradient(135deg, var(--cta-from), var(--cta-to));
+  color: #fff;
   font-size: 24rpx;
-  font-weight: 700;
+  font-weight: 600;
+  line-height: 74rpx;
   font-family: var(--font-body);
-  box-shadow: 3rpx 3rpx 0 var(--brand-shadow);
+  box-shadow: var(--cta-shadow);
 }
 
-.profile-hero {
+.couple-cover {
   position: relative;
-  padding: 48rpx 32rpx 40rpx;
+  margin: 24rpx 28rpx 26rpx;
+  padding: 40rpx 28rpx 26rpx;
   text-align: center;
 }
 
-.profile-hero::after {
-  content: '';
+.couple-cover__petal {
   position: absolute;
   top: 22rpx;
-  left: 50%;
-  width: 170rpx;
-  height: 68rpx;
-  border-top: 3rpx dashed var(--brand-shadow);
-  border-radius: 50%;
-  box-shadow: 28rpx 10rpx 0 -8rpx var(--washi-strip);
-  opacity: 0.62;
-  transform: translateX(-50%);
+  right: 26rpx;
+  opacity: 0.72;
   pointer-events: none;
 }
 
-.profile-hero__scan {
+.couple-cover__scan {
   position: absolute;
-  top: 18rpx;
-  left: 18rpx;
+  top: 22rpx;
+  left: 22rpx;
   z-index: 3;
   display: flex;
-  width: 68rpx;
-  height: 68rpx;
+  width: 64rpx;
+  height: 64rpx;
   margin: 0;
   padding: 0;
   align-items: center;
   justify-content: center;
-  border: 2rpx solid var(--border);
+  border: 1rpx solid var(--border-soft);
   border-radius: 50%;
-  background: rgba(255, 248, 244, 0.96);
+  background: var(--paper-warm);
   color: var(--primary);
-  box-shadow: 0 4rpx 14rpx var(--brand-shadow);
 }
 
-.profile-hero__scan::after {
+.couple-cover__scan::after {
   border: 0;
 }
 
-.profile-hero__scan[disabled] {
-  opacity: 0.6;
+.couple-cover__scan[disabled] {
+  opacity: 0.56;
 }
 
-.profile-hero__avatar-wrap {
+.couple-cover__avatars {
   position: relative;
-  display: inline-block;
-  margin-bottom: 12rpx;
   z-index: 2;
+  display: flex;
+  align-items: flex-start;
+  justify-content: center;
+  gap: 20rpx;
+  margin-top: 8rpx;
 }
 
-.profile-hero__avatar {
+.couple-avatar {
   display: flex;
-  width: 160rpx;
-  height: 160rpx;
+  width: 164rpx;
+  flex-direction: column;
+  align-items: center;
+}
+
+.couple-avatar__ring {
+  position: relative;
+  display: flex;
+  width: 124rpx;
+  height: 124rpx;
   align-items: center;
   justify-content: center;
-  overflow: hidden;
-  border: 2rpx solid var(--border);
+  border: 4rpx solid var(--card);
   border-radius: 50%;
   background: var(--primary-bg);
   color: var(--primary);
-  box-shadow: 0 6rpx 22rpx var(--brand-shadow);
+  box-shadow: 0 0 0 1.5rpx var(--border-soft), var(--card-shadow);
 }
 
-.profile-hero__avatar--image {
+.couple-avatar__ring--partner {
+  background: var(--accent-bg);
+}
+
+.couple-avatar__ring--invite {
+  border: 1.5rpx dashed var(--border-strong);
+  background: var(--paper-warm);
+  color: var(--primary);
+  box-shadow: none;
+}
+
+.couple-avatar__img {
   display: block;
-  width: 160rpx;
-  height: 160rpx;
+  width: 100%;
+  height: 100%;
+  border-radius: 50%;
   background: var(--paper-warm);
 }
 
-.profile-hero__role {
-  position: absolute;
-  right: -18rpx;
-  bottom: 0;
-  min-width: 64rpx;
-  padding: 8rpx 12rpx;
-  border: 3rpx solid #fff;
-  border-radius: 999rpx;
-  background: var(--green);
-  color: #fff;
-  font-size: 20rpx;
-  font-weight: 700;
-}
-
-.profile-hero__nickname {
-  position: relative;
-  z-index: 2;
-  display: block;
-  color: var(--text);
-  font-size: 40rpx;
-  font-weight: 700;
-}
-
-.profile-hero__signature {
-  display: block;
-  margin-top: 6rpx;
-  color: var(--text-secondary);
-  font-size: 24rpx;
-}
-
-/* Navigation cards (discover page style) */
-.nav-cards {
-  padding: 0 32rpx;
-}
-
-.nav-card {
+.couple-avatar__fallback {
   display: flex;
   width: 100%;
-  align-items: center;
-  gap: 18rpx;
-  margin-bottom: 20rpx;
-  overflow: hidden;
-  padding: 20rpx;
-  color: var(--text);
-  text-align: left;
-}
-
-.nav-card__icon {
-  display: flex;
-  width: 104rpx;
-  height: 104rpx;
-  flex-shrink: 0;
+  height: 100%;
   align-items: center;
   justify-content: center;
-  color: var(--primary);
+  border-radius: 50%;
+  overflow: hidden;
 }
 
-.nav-card__body {
-  flex: 1;
-  min-width: 0;
+.couple-avatar__badge {
+  position: absolute;
+  right: -10rpx;
+  bottom: -2rpx;
+  padding: 4rpx 12rpx;
+  border: 3rpx solid var(--card);
+  border-radius: var(--radius-pill);
+  background: var(--accent-bg);
+  color: var(--accent-strong);
+  font-size: 18rpx;
+  font-weight: 600;
+  line-height: 1.2;
 }
 
-.nav-card__title,
-.nav-card__desc {
+.couple-avatar__name {
+  max-width: 156rpx;
+  margin-top: 12rpx;
+  overflow: hidden;
+  color: var(--text);
+  font-size: 24rpx;
+  font-weight: 600;
+  line-height: 1.3;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.couple-avatar__name--muted {
+  color: var(--text-muted);
+  font-weight: 500;
+}
+
+.couple-cover__heart {
+  display: flex;
+  width: 52rpx;
+  height: 52rpx;
+  margin-top: 36rpx;
+  align-items: center;
+  justify-content: center;
+  border-radius: 50%;
+  background: var(--primary-bg);
+}
+
+.couple-cover__meta {
+  position: relative;
+  z-index: 2;
+  margin-top: 22rpx;
+}
+
+.couple-cover__home,
+.couple-cover__sub {
   display: block;
 }
 
-.nav-card__title {
-  min-width: 0;
-  overflow: hidden;
+.couple-cover__home {
   color: var(--text);
-  font-size: 27rpx;
-  font-weight: 700;
-  text-overflow: ellipsis;
+  font-size: 32rpx;
+  font-weight: 600;
+  line-height: 1.3;
 }
 
-.nav-card__desc {
-  margin-top: 4rpx;
+.couple-cover__sub {
+  margin-top: 6rpx;
   color: var(--text-secondary);
   font-size: 22rpx;
 }
 
-.nav-card__arrow {
+.couple-cover__stats {
+  position: relative;
+  z-index: 2;
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  margin-top: 26rpx;
+  padding-top: 22rpx;
+  border-top: 1rpx dashed var(--border-soft);
+  transition: opacity 120ms ease;
+}
+
+.couple-cover__stats--pressed {
+  opacity: 0.72;
+}
+
+.couple-stat {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 6rpx;
+}
+
+.couple-stat__num {
+  color: var(--primary-strong);
+  font-family: var(--font-num);
+  font-size: 38rpx;
+  font-weight: 600;
+  font-variant-numeric: tabular-nums;
+  line-height: 1.1;
+}
+
+.couple-stat__label {
+  color: var(--text-secondary);
+  font-size: 21rpx;
+}
+
+/* Grouped stationery cards */
+.nav-groups {
+  display: flex;
+  flex-direction: column;
+  gap: 22rpx;
+  padding: 0 28rpx;
+}
+
+.nav-group {
+  padding: 6rpx 0;
+}
+
+.nav-row {
+  position: relative;
+  display: flex;
+  width: 100%;
+  align-items: center;
+  gap: 20rpx;
+  padding: 22rpx 24rpx;
+  border: 0;
+  border-radius: 0;
+  background: transparent;
+  color: var(--text);
+  text-align: left;
+  transition: background-color 120ms ease;
+}
+
+.nav-row::after {
+  border: 0;
+}
+
+.nav-row::before {
+  content: '';
+  position: absolute;
+  right: 24rpx;
+  bottom: 0;
+  left: 116rpx;
+  height: 0;
+  border-bottom: 1rpx dashed var(--border-soft);
+  pointer-events: none;
+}
+
+.nav-row:last-child::before {
+  display: none;
+}
+
+.nav-row--pressed {
+  background: var(--paper-warm);
+}
+
+.nav-row__icon {
+  display: flex;
+  width: 72rpx;
+  height: 72rpx;
   flex-shrink: 0;
-  color: var(--gray);
+  align-items: center;
+  justify-content: center;
+  border-radius: 20rpx;
+  background: var(--paper-warm);
+  color: var(--primary);
+}
+
+.nav-row__body {
+  flex: 1;
+  min-width: 0;
+}
+
+.nav-row__title,
+.nav-row__desc {
+  display: block;
+}
+
+.nav-row__title {
+  min-width: 0;
+  overflow: hidden;
+  color: var(--text);
+  font-size: 28rpx;
+  font-weight: 600;
+  line-height: 1.35;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.nav-row__desc {
+  margin-top: 4rpx;
+  color: var(--text-secondary);
+  font-size: 22rpx;
+  line-height: 1.4;
+}
+
+.nav-row__arrow {
+  flex-shrink: 0;
+  color: var(--text-muted);
 }
 
 /* Logout */
@@ -931,18 +1161,100 @@ function handleLogout () {
   display: flex;
   align-items: center;
   justify-content: center;
-  gap: 12rpx;
+  gap: 10rpx;
   width: 100%;
-  padding: 48rpx 0 32rpx;
-  color: var(--gray);
+  margin: 0;
+  padding: 36rpx 0 24rpx;
+  border: 0;
+  border-radius: 0;
+  background: transparent;
+  color: var(--text-muted);
   font-size: 24rpx;
+  line-height: 1.2;
+}
+
+.profile-logout::after {
+  border: 0;
+}
+
+.profile-logout--pressed {
+  opacity: 0.62;
+  background: transparent;
+}
+
+.profile-skeleton__cover {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  margin: 24rpx 28rpx 26rpx;
+  padding: 40rpx 28rpx 28rpx;
+}
+
+.profile-skeleton__avatars {
+  display: flex;
+  gap: 56rpx;
+}
+
+.profile-skeleton__circle {
+  width: 124rpx;
+  height: 124rpx;
+  border-radius: 50%;
+}
+
+.profile-skeleton__title {
+  width: 220rpx;
+  height: 32rpx;
+  margin-top: 24rpx;
+}
+
+.profile-skeleton__sub {
+  width: 300rpx;
+  height: 22rpx;
+  margin-top: 12rpx;
+}
+
+.profile-skeleton__stats {
+  display: grid;
+  width: 100%;
+  grid-template-columns: repeat(3, 1fr);
+  gap: 24rpx;
+  margin-top: 28rpx;
+  padding-top: 22rpx;
+  border-top: 1rpx dashed var(--border-soft);
+}
+
+.profile-skeleton__stat {
+  height: 62rpx;
+}
+
+.profile-skeleton__group {
+  padding: 12rpx 24rpx;
+}
+
+.profile-skeleton__row {
+  display: flex;
+  align-items: center;
+  gap: 20rpx;
+  padding: 18rpx 0;
+}
+
+.profile-skeleton__icon {
+  width: 72rpx;
+  height: 72rpx;
+  flex-shrink: 0;
+  border-radius: 20rpx;
+}
+
+.profile-skeleton__text {
+  flex: 1;
+  height: 32rpx;
 }
 
 .profile-version {
   display: block;
   margin: 0 0 24rpx;
-  color: var(--text-secondary);
-  font-size: 22rpx;
+  color: var(--text-muted);
+  font-size: 21rpx;
   line-height: 1.4;
   text-align: center;
 }
@@ -980,36 +1292,36 @@ function handleLogout () {
   display: inline-flex;
   align-items: center;
   justify-content: center;
-  min-height: 56rpx;
+  min-height: 54rpx;
   padding: 0 24rpx;
-  border: 2rpx solid var(--border);
-  border-radius: 999rpx;
+  border: 1rpx solid var(--border);
+  border-radius: var(--radius-pill);
   background: var(--card);
   color: var(--primary);
   font-size: 22rpx;
-  font-weight: 700;
+  font-weight: 600;
   font-family: var(--font-body);
   line-height: 1.2;
 }
 
 .profile-editor__avatar {
   display: flex;
-  width: 148rpx;
-  height: 148rpx;
+  width: 144rpx;
+  height: 144rpx;
   align-items: center;
   justify-content: center;
   overflow: hidden;
-  border: 2rpx solid var(--border);
+  border: 4rpx solid var(--card);
   border-radius: 50%;
   background: var(--primary-bg);
   color: var(--primary);
-  box-shadow: 0 6rpx 22rpx var(--brand-shadow);
+  box-shadow: var(--card-shadow);
 }
 
 .profile-editor__avatar--image {
   display: block;
-  width: 148rpx;
-  height: 148rpx;
+  width: 144rpx;
+  height: 144rpx;
   background: var(--paper-warm);
 }
 
@@ -1021,15 +1333,27 @@ function handleLogout () {
   display: flex;
   align-items: flex-end;
   justify-content: center;
-  background: var(--ink-shadow);
+  background: var(--overlay);
   box-sizing: border-box;
+  animation: sheet-fade-in 180ms ease-out;
 }
 
 .credential-sheet {
   width: 100%;
-  padding: 40rpx 32rpx calc(40rpx + env(safe-area-inset-bottom));
-  border-radius: 24rpx 24rpx 0 0;
+  padding: 20rpx 32rpx calc(40rpx + env(safe-area-inset-bottom));
+  border: 0;
+  border-radius: 32rpx 32rpx 0 0;
+  box-shadow: var(--shadow-lg);
   box-sizing: border-box;
+  animation: sheet-slide-up 220ms cubic-bezier(0.22, 1, 0.36, 1);
+}
+
+.credential-sheet__handle {
+  width: 68rpx;
+  height: 8rpx;
+  margin: 0 auto 22rpx;
+  border-radius: 999rpx;
+  background: var(--border);
 }
 
 .credential-sheet--above-tab {
@@ -1058,26 +1382,27 @@ function handleLogout () {
 
 .credential-sheet__title {
   color: var(--text);
-  font-size: 34rpx;
-  font-weight: 700;
+  font-size: 32rpx;
+  font-weight: 600;
 }
 
 .credential-sheet__desc {
   margin-top: 8rpx;
   color: var(--text-secondary);
-  font-size: 24rpx;
-  line-height: 1.45;
+  font-size: 23rpx;
+  line-height: 1.5;
 }
 
 .credential-sheet__close {
   display: flex;
-  width: 64rpx;
-  height: 64rpx;
+  width: 58rpx;
+  height: 58rpx;
   flex-shrink: 0;
   align-items: center;
   justify-content: center;
   border-radius: 50%;
-  background: var(--gray-bg);
+  background: var(--paper-warm);
+  color: var(--text-secondary);
 }
 
 .credential-field {
@@ -1089,18 +1414,18 @@ function handleLogout () {
   margin-bottom: 10rpx;
   color: var(--text);
   font-size: 24rpx;
-  font-weight: 600;
+  font-weight: 500;
 }
 
 .credential-field__input {
   width: 100%;
   height: 84rpx;
   padding: 0 24rpx;
-  border: 2rpx solid var(--border);
-  border-radius: 16rpx 28rpx 28rpx 16rpx;
+  border: 2rpx solid var(--border-soft);
+  border-radius: var(--radius-control);
   background: var(--paper-warm);
   color: var(--text);
-  font-size: 28rpx;
+  font-size: 27rpx;
 }
 
 .credential-sheet__note,
@@ -1122,22 +1447,23 @@ function handleLogout () {
 .credential-sheet__submit {
   display: flex;
   width: 100%;
-  height: 88rpx;
+  height: 86rpx;
   align-items: center;
   justify-content: center;
   margin-top: 28rpx;
-  border: 2rpx solid var(--primary);
-  border-radius: 18rpx 30rpx 30rpx 18rpx;
-  background: var(--primary);
+  border: 0;
+  border-radius: var(--radius-pill);
+  background: linear-gradient(135deg, var(--cta-from), var(--cta-to));
   color: #fff;
-  font-size: 28rpx;
-  font-weight: 700;
+  font-size: 27rpx;
+  font-weight: 600;
   font-family: var(--font-body);
-  box-shadow: 4rpx 4rpx 0 var(--brand-shadow);
+  box-shadow: var(--cta-shadow);
 }
 
 .credential-sheet__submit[disabled] {
-  opacity: 0.7;
+  opacity: 0.56;
+  box-shadow: none;
 }
 
 .menu-management-overlay {
@@ -1148,9 +1474,11 @@ function handleLogout () {
 .menu-management-dialog {
   position: relative;
   width: 100%;
-  padding: 40rpx 32rpx 32rpx;
+  padding: 36rpx 32rpx 28rpx;
   border-radius: 28rpx;
+  box-shadow: var(--shadow-lg);
   box-sizing: border-box;
+  animation: dialog-pop-in 200ms cubic-bezier(0.22, 1, 0.36, 1);
 }
 
 .menu-management__hint {
@@ -1164,11 +1492,11 @@ function handleLogout () {
 .menu-management__url {
   display: block;
   margin-top: 22rpx;
-  padding: 22rpx 20rpx;
-  border: 2rpx dashed var(--border-strong);
-  border-radius: 16rpx;
+  padding: 20rpx 22rpx;
+  border: 1rpx dashed var(--border);
+  border-radius: var(--radius-control);
   background: var(--paper-warm);
-  color: var(--primary);
+  color: var(--primary-strong);
   font-size: 24rpx;
   line-height: 1.45;
   user-select: text;
@@ -1185,7 +1513,7 @@ function handleLogout () {
   height: 68rpx;
   align-items: center;
   justify-content: center;
-  margin-top: 12rpx;
+  margin-top: 10rpx;
   border: 0;
   background: transparent;
   color: var(--text-secondary);

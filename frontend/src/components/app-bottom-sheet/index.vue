@@ -5,7 +5,7 @@
       遮罩那层的 @touchmove.self 已经足够挡住空白区的穿透。
     -->
     <view class="app-bottom-sheet journal-card" @tap.stop>
-      <view class="washi-strip" />
+      <view class="app-bottom-sheet__handle" />
 
       <view class="app-bottom-sheet__header">
         <view v-if="slots.icon" class="app-bottom-sheet__icon">
@@ -91,7 +91,8 @@ function blockBackgroundScroll () {
   z-index: 140;
   display: flex;
   align-items: flex-end;
-  background: var(--ink-shadow);
+  background: var(--overlay);
+  animation: sheet-fade-in 180ms ease-out;
 }
 
 .app-bottom-sheet {
@@ -102,8 +103,20 @@ function blockBackgroundScroll () {
   height: 82vh;
   flex-direction: column;
   padding-bottom: env(safe-area-inset-bottom);
-  border-radius: 28rpx 28rpx 0 0;
+  border: 0;
+  border-radius: 32rpx 32rpx 0 0;
+  box-shadow: var(--shadow-lg);
   box-sizing: border-box;
+  animation: sheet-slide-up 220ms cubic-bezier(0.22, 1, 0.36, 1);
+}
+
+.app-bottom-sheet__handle {
+  width: 68rpx;
+  height: 8rpx;
+  flex-shrink: 0;
+  margin: 18rpx auto 0;
+  border-radius: 999rpx;
+  background: var(--border);
 }
 
 .app-bottom-sheet__header {
@@ -113,7 +126,7 @@ function blockBackgroundScroll () {
   flex-shrink: 0;
   align-items: flex-start;
   gap: 14rpx;
-  padding: 38rpx 30rpx 22rpx;
+  padding: 24rpx 32rpx 22rpx;
 }
 
 .app-bottom-sheet__icon {
@@ -133,7 +146,7 @@ function blockBackgroundScroll () {
 .app-bottom-sheet__title {
   color: var(--text);
   font-size: 32rpx;
-  font-weight: 800;
+  font-weight: 600;
   line-height: 1.3;
 }
 
@@ -146,15 +159,15 @@ function blockBackgroundScroll () {
 
 .app-bottom-sheet__close {
   display: flex;
-  width: 60rpx;
-  height: 60rpx;
+  width: 58rpx;
+  height: 58rpx;
   flex-shrink: 0;
   align-items: center;
   justify-content: center;
   padding: 0;
   border: 0;
   border-radius: 999rpx;
-  background: var(--gray-bg);
+  background: var(--paper-warm);
   color: var(--text-secondary);
 }
 
@@ -182,8 +195,8 @@ function blockBackgroundScroll () {
   position: relative;
   z-index: 2;
   flex-shrink: 0;
-  padding: 18rpx 30rpx 24rpx;
-  border-top: 2rpx solid var(--border);
+  padding: 18rpx 32rpx 24rpx;
+  border-top: 1rpx solid var(--border-soft);
   background: var(--card);
 }
 </style>

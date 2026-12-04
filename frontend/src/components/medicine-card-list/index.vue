@@ -237,12 +237,12 @@ function getUpdatedText (medicine: MedicineView) {
   align-items: center;
   justify-content: center;
   overflow: hidden;
-  border: 2rpx solid var(--border);
-  border-radius: 14rpx 30rpx 30rpx 14rpx;
+  border: 2rpx solid var(--border-soft);
+  border-radius: 20rpx;
   background:
     radial-gradient(circle at 24% 20%, rgba(255, 255, 255, 0.72), transparent 34%),
     linear-gradient(135deg, var(--primary-bg) 0%, var(--paper-warm) 100%);
-  box-shadow: inset 0 0 0 6rpx rgba(255, 255, 255, 0.34), 3rpx 3rpx 0 var(--brand-shadow);
+  box-shadow: var(--card-shadow-sm);
 }
 
 .medicine-card-list .mc-card__image::after {
@@ -266,7 +266,7 @@ function getUpdatedText (medicine: MedicineView) {
   z-index: 2;
   width: 100%;
   height: 100%;
-  border-radius: 10rpx 26rpx 26rpx 10rpx;
+  border-radius: 18rpx;
 }
 
 .medicine-card-list .mc-card--tone-1 .mc-card__image {
@@ -306,8 +306,8 @@ function getUpdatedText (medicine: MedicineView) {
   flex: 1;
   overflow: hidden;
   color: var(--text);
-  font-size: 30rpx;
-  font-weight: 800;
+  font-size: 29rpx;
+  font-weight: 600;
   text-overflow: ellipsis;
   white-space: nowrap;
 }
@@ -319,7 +319,7 @@ function getUpdatedText (medicine: MedicineView) {
   background: var(--danger-bg);
   color: var(--danger);
   font-size: 18rpx;
-  font-weight: 800;
+  font-weight: 600;
 }
 
 .medicine-card-list .mc-card__stats {
@@ -334,14 +334,16 @@ function getUpdatedText (medicine: MedicineView) {
 
 .medicine-card-list .mc-card__stat {
   color: var(--text-secondary);
-  font-size: 24rpx;
-  font-weight: 600;
+  font-size: 23rpx;
+  font-weight: 500;
 }
 
 .medicine-card-list .mc-card__stat-num {
-  color: var(--primary);
-  font-size: 38rpx;
-  font-weight: 900;
+  color: var(--primary-strong);
+  font-family: var(--font-num);
+  font-size: 40rpx;
+  font-weight: 600;
+  font-variant-numeric: tabular-nums;
 }
 
 .medicine-card-list .mc-card__stat-divider {
@@ -408,11 +410,11 @@ function getUpdatedText (medicine: MedicineView) {
   z-index: 30;
   min-width: 220rpx;
   overflow: hidden;
-  padding: 22rpx 0 10rpx;
-  border: 2rpx solid var(--border);
-  border-radius: 12rpx 32rpx 32rpx 12rpx;
-  background: linear-gradient(180deg, var(--card) 0%, var(--paper-warm) 100%);
-  box-shadow: 5rpx 6rpx 0 var(--brand-shadow), 0 12rpx 24rpx var(--ink-shadow);
+  padding: 10rpx 0;
+  border: 2rpx solid var(--border-soft);
+  border-radius: var(--radius-card);
+  background: var(--card);
+  box-shadow: 0 12rpx 32rpx var(--ink-shadow);
 }
 
 .medicine-card-list .mc-card--menu-up .mc-more__drop {
@@ -425,13 +427,13 @@ function getUpdatedText (medicine: MedicineView) {
   width: calc(100% - 20rpx);
   min-height: 64rpx;
   align-items: center;
-  margin: 6rpx 10rpx;
+  margin: 4rpx 10rpx;
   padding: 0 22rpx;
-  border-radius: 10rpx 22rpx 22rpx 10rpx;
-  background: var(--primary-bg);
+  border-radius: 16rpx;
+  background: var(--paper-warm);
   color: var(--text);
   font-size: 23rpx;
-  font-weight: 700;
+  font-weight: 600;
   text-align: left;
 }
 

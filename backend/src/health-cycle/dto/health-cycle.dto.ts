@@ -644,18 +644,30 @@ export class UpcomingRemindersResponseDto {
   items: ReminderItemDto[]
 }
 
+export type HealthCycleDateActionType =
+  'create_period_start' |
+  'insert_period_start' |
+  'update_next_period_start' |
+  'update_period_end' |
+  'update_previous_period_end' |
+  'close_open_period' |
+  'delete_period' |
+  'none'
+
 export class HealthCycleDateActionDto {
   @ApiProperty({
     enum: [
       'create_period_start',
       'insert_period_start',
       'update_next_period_start',
+      'update_period_end',
       'update_previous_period_end',
       'close_open_period',
+      'delete_period',
       'none'
     ]
   })
-  type: 'create_period_start' | 'insert_period_start' | 'update_next_period_start' | 'update_previous_period_end' | 'close_open_period' | 'none'
+  type: HealthCycleDateActionType
 
   @ApiProperty()
   label: string
@@ -665,6 +677,9 @@ export class HealthCycleDateActionDto {
 
   @ApiProperty({ nullable: true })
   disabledReason: string | null
+
+  @ApiProperty({ nullable: true })
+  confirmMessage: string | null
 }
 
 export type HealthCyclePhaseKey =
@@ -751,6 +766,49 @@ export class HealthCycleCalendarLegendItemDto {
   colorToken: string
 }
 
+export type HealthCycleCalendarSummaryStatusKey = HealthCyclePhaseKey | 'empty'
+
+export class HealthCycleCalendarSummaryDto {
+  @ApiProperty({
+    enum: [
+      'menstrual',
+      'follicular',
+      'fertile_window',
+      'ovulation',
+      'luteal',
+      'premenstrual',
+      'predicted_period',
+      'delayed',
+      'empty'
+    ]
+  })
+  statusKey: HealthCycleCalendarSummaryStatusKey
+
+  @ApiProperty()
+  headline: string
+
+  @ApiProperty()
+  subtext: string
+
+  @ApiProperty({ nullable: true })
+  nextPeriodStart: string | null
+
+  @ApiProperty({ nullable: true })
+  daysUntilNextPeriod: number | null
+
+  @ApiProperty({ nullable: true })
+  delayedDays: number | null
+
+  @ApiProperty({ nullable: true })
+  currentPeriodDay: number | null
+
+  @ApiProperty()
+  averageCycleDays: number
+
+  @ApiProperty()
+  averagePeriodDays: number
+}
+
 export class HealthCycleCalendarResponseDto {
   @ApiProperty()
   startDate: string
@@ -766,6 +824,9 @@ export class HealthCycleCalendarResponseDto {
 
   @ApiProperty({ nullable: true })
   currentOpenPeriodId: string | null
+
+  @ApiProperty({ type: HealthCycleCalendarSummaryDto })
+  summary: HealthCycleCalendarSummaryDto
 
   @ApiProperty({ type: [HealthCycleCalendarDayDto] })
   days: HealthCycleCalendarDayDto[]
@@ -812,6 +873,9 @@ export class HealthCycleTrendsResponseDto {
 
   @ApiProperty()
   loggingSummary: Record<string, number | string | null>
+
+  @ApiProperty({ type: [HealthCyclePeriodResponseDto] })
+  recentPeriods: HealthCyclePeriodResponseDto[]
 }
 
 export class DailyBriefingRecordingDto {

@@ -17,13 +17,12 @@
 
       <view v-else class="detail-content">
         <view class="detail-heading">
-          <line-icon :name="eventIcon" size="98rpx" />
+          <line-icon :name="eventIcon" size="92rpx" />
           <view class="detail-heading__copy">
             <text class="detail-heading__date">{{ formatDate(event.occurredAt) }}</text>
             <text class="detail-heading__title">{{ event.title }}</text>
             <text v-if="event.summary" class="detail-heading__summary">{{ event.summary }}</text>
           </view>
-          <line-icon class="detail-heading__petal" name="deco-petal" size="42rpx" />
         </view>
 
         <view class="source-note journal-card">
@@ -154,6 +153,7 @@ import { useAuthStore } from '../../stores/auth'
 import { useJournalEventsStore } from '../../stores/journal-events'
 import type { JournalEvent, JournalReactionType, JournalSupplement } from '../../types/journal-event'
 import { ensureMainPageAccess } from '../../utils/auth-routing'
+import { triggerLightHaptic } from '../../utils/haptics'
 import { pickAndCropImages } from '../../utils/image-picker'
 import { topUpSubscriptionsOnUserGesture } from '../../utils/subscription-topup'
 
@@ -350,6 +350,7 @@ async function deleteMine () {
 }
 
 async function toggleReaction (type: JournalReactionType) {
+  triggerLightHaptic()
   event.value = await journalStore.toggleReaction(eventId, type)
 }
 
@@ -461,18 +462,29 @@ function formatTime (value: string) {
 
 .detail-state__action {
   margin-top: 10rpx;
-  padding: 14rpx 34rpx;
+  padding: 14rpx 36rpx;
   border: 0;
-  border-radius: 8rpx 20rpx 16rpx 10rpx;
+  border-radius: 999rpx;
   background: var(--primary);
   color: #fff;
   font-size: 24rpx;
+  font-weight: 600;
+  box-shadow: var(--cta-shadow);
+}
+
+.detail-state__action::after,
+.reaction-button::after,
+.section-edit::after,
+.editor-sheet__close::after,
+.editor-delete::after,
+.editor-save::after {
+  border: 0;
 }
 
 .detail-content {
   display: flex;
   flex-direction: column;
-  gap: 26rpx;
+  gap: 24rpx;
 }
 
 .detail-heading {
@@ -480,7 +492,7 @@ function formatTime (value: string) {
   display: flex;
   align-items: center;
   gap: 18rpx;
-  padding: 2rpx 10rpx 10rpx;
+  padding: 2rpx 8rpx 8rpx;
 }
 
 .detail-heading__copy {
@@ -490,35 +502,29 @@ function formatTime (value: string) {
 
 .detail-heading__date {
   color: var(--primary);
-  font-size: 21rpx;
-  font-weight: 700;
+  font-size: 22rpx;
+  font-weight: 600;
+  font-family: var(--font-num);
 }
 
 .detail-heading__title {
   display: block;
-  margin-top: 2rpx;
+  margin-top: 4rpx;
   color: var(--text);
-  font-size: 36rpx;
-  font-weight: 800;
+  font-size: 34rpx;
+  font-weight: 700;
 }
 
 .detail-heading__summary {
   display: block;
-  margin-top: 5rpx;
+  margin-top: 6rpx;
   color: var(--text-secondary);
   font-size: 23rpx;
 }
 
-.detail-heading__petal {
-  position: absolute;
-  right: 0;
-  top: -6rpx;
-  pointer-events: none;
-}
-
 .source-note {
   position: relative;
-  padding: 36rpx 24rpx 24rpx;
+  padding: 26rpx 24rpx 24rpx;
   overflow: hidden;
 }
 
@@ -542,7 +548,7 @@ function formatTime (value: string) {
   margin-top: 16rpx;
   height: 0;
   overflow: hidden;
-  border-radius: 8rpx;
+  border-radius: 16rpx;
 }
 
 .photo-wall--single {
@@ -598,7 +604,7 @@ function formatTime (value: string) {
   min-width: 0;
   min-height: 0;
   overflow: hidden;
-  border-radius: 8rpx;
+  border-radius: 12rpx;
   background: var(--gray-bg);
 }
 
@@ -640,8 +646,8 @@ function formatTime (value: string) {
 .section-title {
   display: block;
   color: var(--text);
-  font-size: 29rpx;
-  font-weight: 800;
+  font-size: 28rpx;
+  font-weight: 700;
 }
 
 .section-desc {
@@ -660,22 +666,24 @@ function formatTime (value: string) {
 .reaction-button {
   display: flex;
   width: 118rpx;
-  height: 72rpx;
+  height: 70rpx;
   align-items: center;
   justify-content: center;
   gap: 8rpx;
-  border: 2rpx dashed var(--border);
-  border-radius: 10rpx 22rpx 16rpx 12rpx;
-  background: var(--paper);
+  border: 1rpx solid var(--border-soft);
+  border-radius: 999rpx;
+  background: var(--card);
   color: var(--text-secondary);
   font-size: 22rpx;
+  font-family: var(--font-num);
+  box-shadow: var(--card-shadow-sm);
 }
 
 .reaction-button--selected {
-  border-color: var(--primary);
+  border-color: var(--border-strong);
   background: var(--primary-bg);
   color: var(--primary);
-  box-shadow: 2rpx 3rpx 0 var(--brand-shadow);
+  font-weight: 700;
 }
 
 .supplement-section {
@@ -694,12 +702,14 @@ function formatTime (value: string) {
 
 .section-edit {
   flex-shrink: 0;
-  padding: 12rpx 20rpx;
+  padding: 12rpx 24rpx;
   border: 0;
-  border-radius: 8rpx 18rpx 16rpx 10rpx;
+  border-radius: 999rpx;
   background: var(--primary);
   color: #fff;
   font-size: 22rpx;
+  font-weight: 600;
+  box-shadow: var(--cta-shadow);
 }
 
 .supplement-empty {
@@ -707,26 +717,23 @@ function formatTime (value: string) {
   display: flex;
   align-items: center;
   gap: 16rpx;
-  padding: 38rpx 24rpx 24rpx;
+  padding: 28rpx 24rpx;
   color: var(--text-secondary);
   font-size: 23rpx;
 }
 
 .supplement-card {
   position: relative;
-  padding: 36rpx 24rpx 24rpx;
+  padding: 24rpx;
   overflow: hidden;
-}
-
-.supplement-card:nth-child(even) {
-  transform: rotate(0.2deg);
 }
 
 .supplement-card__head {
   display: flex;
   justify-content: space-between;
   color: var(--text-tertiary);
-  font-size: 20rpx;
+  font-size: 21rpx;
+  font-family: var(--font-num);
 }
 
 .supplement-card__note {
@@ -745,16 +752,18 @@ function formatTime (value: string) {
   display: flex;
   align-items: flex-end;
   background: var(--overlay);
+  animation: sheet-fade-in 0.2s ease-out;
 }
 
 .editor-sheet {
   position: relative;
   width: 100%;
   max-height: 82vh;
-  padding: 42rpx 28rpx calc(28rpx + env(safe-area-inset-bottom));
+  padding: 32rpx 28rpx calc(28rpx + env(safe-area-inset-bottom));
   overflow-y: auto;
-  border-radius: 18rpx 18rpx 0 0;
+  border-radius: 32rpx 32rpx 0 0;
   box-sizing: border-box;
+  animation: sheet-slide-up 0.24s cubic-bezier(0.22, 1, 0.36, 1);
 }
 
 .editor-sheet__head {
@@ -767,8 +776,8 @@ function formatTime (value: string) {
 .editor-sheet__title {
   display: block;
   color: var(--text);
-  font-size: 31rpx;
-  font-weight: 800;
+  font-size: 30rpx;
+  font-weight: 700;
 }
 
 .editor-sheet__desc {
@@ -790,8 +799,8 @@ function formatTime (value: string) {
   min-height: 170rpx;
   margin-top: 22rpx;
   padding: 20rpx;
-  border: 2rpx dashed var(--border);
-  border-radius: 8rpx 20rpx 16rpx 10rpx;
+  border: 2rpx solid var(--border-soft);
+  border-radius: 18rpx;
   background: var(--paper-warm);
   box-sizing: border-box;
   color: var(--text);
@@ -872,10 +881,11 @@ function formatTime (value: string) {
 
 .editor-delete,
 .editor-save {
-  min-height: 76rpx;
+  min-height: 80rpx;
   border: 0;
-  border-radius: 8rpx 20rpx 16rpx 10rpx;
-  font-size: 24rpx;
+  border-radius: 999rpx;
+  font-size: 25rpx;
+  font-weight: 600;
 }
 
 .editor-delete {
@@ -888,6 +898,6 @@ function formatTime (value: string) {
   flex: 2;
   background: var(--primary);
   color: #fff;
-  font-weight: 700;
+  box-shadow: var(--cta-shadow);
 }
 </style>

@@ -740,7 +740,7 @@ function getDraftPhotoKey () {
 
 /* A light scrapbook composition instead of a form made of rigid panels. */
 .order-review-page {
-  padding: 18rpx 32rpx calc(54rpx + env(safe-area-inset-bottom));
+  padding: 18rpx 28rpx calc(54rpx + env(safe-area-inset-bottom));
   background: transparent;
 }
 
@@ -750,38 +750,39 @@ function getDraftPhotoKey () {
 
 .review-editor__corner-flower {
   position: absolute;
-  top: 2rpx;
-  right: -18rpx;
-  z-index: 1;
-  opacity: 0.22;
-  transform: rotate(9deg);
+  top: 18rpx;
+  right: 18rpx;
+  z-index: 3;
+  opacity: 0.65;
+  pointer-events: none;
 }
 
 .review-editor__dish {
   position: relative;
   z-index: 2;
-  gap: 22rpx;
+  gap: 20rpx;
   margin-top: 10rpx;
-  padding: 30rpx 30rpx 28rpx;
+  padding: 24rpx 26rpx;
   overflow: hidden;
-  border-radius: 12rpx 40rpx 34rpx 14rpx;
-  box-shadow: 5rpx 6rpx 0 var(--brand-shadow);
+  border-radius: var(--radius-card);
+  box-shadow: var(--card-shadow);
 }
 
 .review-editor__dish-image {
-  width: 116rpx;
-  height: 116rpx;
-  border-radius: 8rpx 30rpx 26rpx 8rpx;
-  box-shadow: 3rpx 3rpx 0 var(--brand-shadow);
+  width: 112rpx;
+  height: 112rpx;
+  border-radius: 18rpx;
+  box-shadow: none;
 }
 
 .review-editor__dish-name {
-  font-size: 34rpx;
+  font-size: 32rpx;
+  font-weight: 600;
 }
 
 .review-section {
-  padding: 34rpx 2rpx;
-  border-bottom: 2rpx dashed var(--border);
+  padding: 30rpx 2rpx;
+  border-bottom: 2rpx dashed var(--border-soft);
 }
 
 .review-section__head {
@@ -789,24 +790,25 @@ function getDraftPhotoKey () {
   min-width: 0;
   align-items: center;
   gap: 10rpx;
-  margin-bottom: 18rpx;
+  margin-bottom: 16rpx;
 }
 
 .review-section__head .review-section__label {
   margin-bottom: 0;
+  font-weight: 600;
 }
 
 .review-photo {
-  height: 330rpx;
-  border: 3rpx dashed var(--border-strong);
-  border-radius: 10rpx 36rpx 30rpx 10rpx;
+  height: 320rpx;
+  border: 2rpx dashed var(--border);
+  border-radius: var(--radius-card);
   background: var(--paper-warm);
-  box-shadow: 4rpx 4rpx 0 var(--brand-shadow);
+  box-shadow: none;
 }
 
 .review-photo__replace {
-  border: 2rpx solid var(--border);
-  border-radius: 6rpx 18rpx 18rpx 6rpx;
+  border: 2rpx solid var(--border-soft);
+  border-radius: var(--radius-pill);
   background: var(--surface);
 }
 
@@ -815,36 +817,37 @@ function getDraftPhotoKey () {
 }
 
 .review-rating {
-  min-height: 154rpx;
-  padding: 16rpx 8rpx 14rpx;
-  border-radius: 10rpx 28rpx 24rpx 10rpx;
-  background: var(--surface);
-  box-shadow: 3rpx 3rpx 0 var(--ink-shadow);
+  min-height: 148rpx;
+  padding: 16rpx 10rpx;
+  border: 2rpx solid var(--border-soft);
+  border-radius: var(--radius-card);
+  background: var(--card);
+  box-shadow: var(--card-shadow-sm);
+  transition: transform 140ms ease, border-color 140ms ease, background-color 140ms ease;
 }
 
 .review-rating--normal {
-  border-radius: 26rpx 10rpx 26rpx 10rpx;
-  background: var(--green-bg);
+  background: var(--card);
 }
 
 .review-rating--adjust {
-  border-radius: 28rpx 24rpx 10rpx 26rpx;
-  background: var(--gray-bg);
+  background: var(--card);
 }
 
 .review-rating--active {
   border-color: var(--primary);
   background: var(--primary-bg);
-  box-shadow: 4rpx 5rpx 0 var(--brand-shadow);
+  box-shadow: var(--card-shadow);
   transform: translateY(-2rpx);
 }
 
 .review-rating__icon {
-  margin-bottom: 7rpx;
+  margin-bottom: 6rpx;
 }
 
 .review-rating__label {
   font-size: 24rpx;
+  font-weight: 600;
 }
 
 .review-note-head {
@@ -852,35 +855,39 @@ function getDraftPhotoKey () {
 }
 
 .review-note {
-  min-height: 210rpx;
-  border-style: dashed;
-  border-radius: 8rpx 30rpx 26rpx 8rpx;
+  min-height: 200rpx;
+  border: 2rpx solid var(--border-soft);
+  border-radius: var(--radius-card);
   background:
     repeating-linear-gradient(
       0deg,
       transparent,
-      transparent 46rpx,
-      var(--brand-shadow) 46rpx,
-      var(--brand-shadow) 48rpx
+      transparent 44rpx,
+      var(--journal-line) 44rpx,
+      var(--journal-line) 46rpx
     ),
     var(--card);
-  box-shadow: 3rpx 3rpx 0 var(--brand-shadow);
+  box-shadow: var(--card-shadow-sm);
 }
 
 .review-save-error {
   padding: 16rpx 18rpx;
-  border: 2rpx dashed var(--border-strong);
-  border-radius: 8rpx 22rpx 22rpx 8rpx;
+  border: 2rpx dashed var(--border);
+  border-radius: var(--radius-control);
   background: var(--primary-bg);
 }
 
 .review-action {
+  border-top-color: var(--border-soft);
   background: var(--surface);
-  box-shadow: 0 -6rpx 20rpx var(--ink-shadow);
+  box-shadow: 0 -6rpx 24rpx var(--ink-shadow);
 }
 
 .review-action__button {
-  border-radius: 10rpx 30rpx 28rpx 10rpx;
-  box-shadow: 4rpx 5rpx 0 var(--primary-strong);
+  border: 0;
+  border-radius: var(--radius-pill);
+  background: linear-gradient(135deg, var(--cta-from), var(--cta-to));
+  font-weight: 600;
+  box-shadow: var(--cta-shadow);
 }
 </style>

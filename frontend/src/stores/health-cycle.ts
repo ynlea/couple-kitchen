@@ -1,6 +1,7 @@
 import { defineStore } from 'pinia'
 import { computed, ref } from 'vue'
 import {
+  deletePeriodEvent,
   endPeriodEvent,
   getCalendar,
   getDailyLogOptions,
@@ -29,7 +30,7 @@ interface LoadCalendarOptions {
   silent?: boolean
 }
 
-const CALENDAR_CACHE_LIMIT = 7
+const CALENDAR_CACHE_LIMIT = 12
 
 export const useHealthCycleStore = defineStore('health-cycle', () => {
   const calendar = ref<HealthCycleCalendarResponse | null>(null)
@@ -128,6 +129,7 @@ export const useHealthCycleStore = defineStore('health-cycle', () => {
       const token = await requireAccessToken()
       const log = await saveDailyLog(token, logDate, payload)
       invalidateInactiveCalendarCache()
+      trendSummary.value = null
       await reloadCalendar()
       return log
     } catch (error) {
@@ -145,6 +147,7 @@ export const useHealthCycleStore = defineStore('health-cycle', () => {
       const token = await requireAccessToken()
       const result = await startPeriodEvent(token, payload)
       invalidateInactiveCalendarCache()
+      trendSummary.value = null
       await reloadCalendar()
       return result
     } catch (error) {
@@ -162,6 +165,25 @@ export const useHealthCycleStore = defineStore('health-cycle', () => {
       const token = await requireAccessToken()
       const result = await endPeriodEvent(token, payload)
       invalidateInactiveCalendarCache()
+      trendSummary.value = null
+      await reloadCalendar()
+      return result
+    } catch (error) {
+      lastError.value = getErrorMessage(error)
+      throw error
+    } finally {
+      isSaving.value = false
+    }
+  }
+
+  async function deletePeriod (periodId: string) {
+    isSaving.value = true
+    lastError.value = null
+    try {
+      const token = await requireAccessToken()
+      const result = await deletePeriodEvent(token, periodId)
+      invalidateInactiveCalendarCache()
+      trendSummary.value = null
       await reloadCalendar()
       return result
     } catch (error) {
@@ -320,6 +342,7 @@ export const useHealthCycleStore = defineStore('health-cycle', () => {
     saveDailyState,
     startPeriod,
     endPeriod,
+    deletePeriod,
     loadTrends,
     loadSettings,
     updateSettings,

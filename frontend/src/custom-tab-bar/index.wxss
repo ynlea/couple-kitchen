@@ -10,158 +10,158 @@
   z-index: 90;
   display: flex;
   height: calc(116rpx + env(safe-area-inset-bottom));
-  padding: 8rpx 18rpx env(safe-area-inset-bottom);
-}
-
-.tab-bar__tape {
-  position: absolute;
-  top: 0;
-  right: 60rpx;
-  left: 60rpx;
-  z-index: 1;
-  height: 18rpx;
-  border-radius: 3rpx;
-  pointer-events: none;
-  transform: translateY(-8rpx) rotate(-0.3deg);
+  padding: 10rpx 20rpx env(safe-area-inset-bottom);
+  box-sizing: border-box;
 }
 
 .tab-item {
   position: relative;
   display: flex;
   min-width: 0;
-  height: 100rpx;
+  height: 98rpx;
   flex: 1;
   flex-direction: column;
   align-items: center;
   justify-content: center;
-  gap: 2rpx;
-  border: 2rpx solid transparent;
-  border-radius: 14rpx 24rpx 24rpx 14rpx;
+  gap: 4rpx;
+  margin: 0;
+  padding: 0;
+  border: 0;
+  background: transparent;
+  line-height: 1;
   font-family: -apple-system, BlinkMacSystemFont, 'PingFang SC', sans-serif;
 }
 
-.tab-item--active {
-  transform: translateY(-4rpx);
+.tab-item::after {
+  border: 0;
+}
+
+.tab-item__halo {
+  display: flex;
+  width: 72rpx;
+  height: 58rpx;
+  align-items: center;
+  justify-content: center;
+  border-radius: 999rpx;
+  background: transparent;
+  transition: background-color 180ms ease, transform 180ms ease;
+}
+
+.tab-item--active .tab-item__halo {
+  transform: translateY(-2rpx);
 }
 
 .tab-item__icon {
-  width: 56rpx;
-  height: 56rpx;
-  opacity: 0.70;
-  transform: scale(0.92);
+  width: 48rpx;
+  height: 48rpx;
+  opacity: 0.66;
+  transform: scale(0.94);
+  transition: opacity 180ms ease, transform 180ms ease;
 }
 
 .tab-item--active .tab-item__icon {
   opacity: 1;
-  transform: scale(1.04);
+  transform: scale(1.06);
 }
 
 .tab-item__label {
-  font-size: 21rpx;
-  font-weight: 700;
+  font-size: 20rpx;
+  font-weight: 500;
   line-height: 1.2;
+}
+
+.tab-item--active .tab-item__label {
+  font-weight: 600;
 }
 
 /* Keep in sync with themes/sakura/chrome.ts tab + tokens.scss */
 .tab-theme-sakura {
-  color: #8b6b73;
+  color: #8b6875;
 }
 
 .tab-theme-sakura .tab-bar {
-  background: rgba(254, 250, 247, 0.98);
-  border-top: 2rpx solid #edced6;
-  box-shadow: 0 -6rpx 24rpx rgba(135, 80, 98, 0.06);
-}
-
-.tab-theme-sakura .tab-bar__tape {
-  background: rgba(247, 168, 189, 0.22);
+  background: rgba(255, 249, 251, 0.96);
+  border-top: 1rpx solid rgba(236, 158, 184, 0.26);
+  box-shadow: 0 -6rpx 24rpx rgba(214, 114, 150, 0.065);
 }
 
 .tab-theme-sakura .tab-item {
-  color: #8b6b73;
+  color: #8b6875;
 }
 
 .tab-theme-sakura .tab-item--active {
-  border-color: rgba(224, 174, 187, 0.62);
-  background: rgba(255, 240, 244, 0.72);
-  color: #df6f91;
-  box-shadow: 3rpx 3rpx 0 rgba(223, 111, 145, 0.10);
+  color: #ec759c;
+}
+
+.tab-theme-sakura .tab-item--active .tab-item__halo {
+  background: rgba(249, 174, 200, 0.34);
 }
 
 /* Keep in sync with themes/warm-cream/chrome.ts tab + tokens.scss */
 .tab-theme-warm-cream {
-  color: #8f7a68;
+  color: #8a796b;
 }
 
 .tab-theme-warm-cream .tab-bar {
-  background: rgba(255, 253, 247, 0.98);
-  border-top: 2rpx solid #f0e8de;
-  box-shadow: 0 -6rpx 24rpx rgba(133, 82, 45, 0.08);
-}
-
-.tab-theme-warm-cream .tab-bar__tape {
-  background: rgba(245, 163, 106, 0.28);
+  background: rgba(255, 254, 250, 0.96);
+  border-top: 1rpx solid rgba(216, 192, 170, 0.34);
+  box-shadow: 0 -6rpx 24rpx rgba(118, 76, 44, 0.045);
 }
 
 .tab-theme-warm-cream .tab-item {
-  color: #8f7a68;
+  color: #8a796b;
 }
 
 .tab-theme-warm-cream .tab-item--active {
-  border-color: rgba(231, 201, 172, 0.72);
-  background: rgba(255, 243, 224, 0.82);
-  color: #e8843d;
-  box-shadow: 3rpx 3rpx 0 rgba(232, 132, 61, 0.12);
+  color: #d6844b;
+}
+
+.tab-theme-warm-cream .tab-item--active .tab-item__halo {
+  background: rgba(235, 176, 132, 0.28);
 }
 
 /* Keep in sync with themes/suzukaze/chrome.ts tab + tokens.scss */
 .tab-theme-suzukaze {
-  color: #6B838D;
+  color: #6c8088;
 }
 
 .tab-theme-suzukaze .tab-bar {
-  background: rgba(248, 251, 252, 0.98);
-  border-top: 2rpx solid #CDE2E8;
-  box-shadow: 0 -6rpx 24rpx rgba(53, 74, 85, 0.06);
-}
-
-.tab-theme-suzukaze .tab-bar__tape {
-  background: rgba(157, 203, 219, 0.26);
+  background: rgba(252, 254, 254, 0.96);
+  border-top: 1rpx solid rgba(176, 204, 214, 0.30);
+  box-shadow: 0 -6rpx 24rpx rgba(58, 92, 108, 0.045);
 }
 
 .tab-theme-suzukaze .tab-item {
-  color: #6B838D;
+  color: #6c8088;
 }
 
 .tab-theme-suzukaze .tab-item--active {
-  border-color: rgba(176, 208, 218, 0.62);
-  background: rgba(239, 247, 250, 0.72);
-  color: #4A8FA6;
-  box-shadow: 3rpx 3rpx 0 rgba(109, 174, 197, 0.10);
+  color: #52879b;
+}
+
+.tab-theme-suzukaze .tab-item--active .tab-item__halo {
+  background: rgba(162, 199, 212, 0.28);
 }
 
 /* Keep in sync with themes/moon-tuantuan/chrome.ts tab + tokens.scss */
 .tab-theme-moon-tuantuan {
-  color: #8A6B5A;
+  color: #876e60;
 }
 
 .tab-theme-moon-tuantuan .tab-bar {
-  background: rgba(255, 253, 249, 0.98);
-  border-top: 2rpx solid #F0DCD0;
-  box-shadow: 0 -6rpx 24rpx rgba(122, 75, 53, 0.06);
-}
-
-.tab-theme-moon-tuantuan .tab-bar__tape {
-  background: rgba(255, 193, 204, 0.28);
+  background: rgba(255, 254, 250, 0.96);
+  border-top: 1rpx solid rgba(224, 198, 184, 0.32);
+  box-shadow: 0 -6rpx 24rpx rgba(114, 74, 54, 0.045);
 }
 
 .tab-theme-moon-tuantuan .tab-item {
-  color: #8A6B5A;
+  color: #876e60;
 }
 
 .tab-theme-moon-tuantuan .tab-item--active {
-  border-color: rgba(255, 193, 204, 0.62);
-  background: rgba(255, 245, 247, 0.78);
-  color: #E8899C;
-  box-shadow: 3rpx 3rpx 0 rgba(245, 168, 184, 0.12);
+  color: #d07f92;
+}
+
+.tab-theme-moon-tuantuan .tab-item--active .tab-item__halo {
+  background: rgba(244, 205, 214, 0.32);
 }

@@ -492,12 +492,14 @@ function decreaseDish () {
 .detail-state__action,
 .review-state__action {
   margin-top: 12rpx;
-  padding: 14rpx 34rpx;
-  border: 2rpx solid var(--primary);
-  border-radius: 8rpx;
-  background: var(--card);
-  color: var(--primary-strong);
+  padding: 14rpx 36rpx;
+  border: 0;
+  border-radius: var(--radius-pill);
+  background: linear-gradient(135deg, var(--cta-from), var(--cta-to));
+  color: #fff;
   font-size: 24rpx;
+  font-weight: 600;
+  box-shadow: var(--cta-shadow);
 }
 
 .dish-hero,
@@ -535,19 +537,21 @@ function decreaseDish () {
   right: 28rpx;
   bottom: 24rpx;
   min-width: 76rpx;
-  padding: 8rpx 16rpx;
-  border-radius: 999rpx;
+  padding: 8rpx 18rpx;
+  border-radius: var(--radius-pill);
   background: var(--overlay-strong);
   color: #fff;
+  font-family: var(--font-num);
   font-size: 22rpx;
+  font-variant-numeric: tabular-nums;
   text-align: center;
 }
 
 .dish-thumbnails {
   width: 100%;
   padding: 18rpx 0;
-  border-bottom: 2rpx dashed var(--border-strong);
-  background: var(--surface);
+  border-bottom: 2rpx dashed var(--border-soft);
+  background: var(--card);
   white-space: nowrap;
 }
 
@@ -566,17 +570,16 @@ function decreaseDish () {
   justify-content: center;
   overflow: hidden;
   border: 3rpx solid transparent;
-  border-radius: 6rpx 18rpx 16rpx 6rpx;
-  background: var(--gray-bg);
+  border-radius: 14rpx;
+  background: var(--paper-warm);
   color: var(--text-muted);
-  box-shadow: 2rpx 3rpx 0 var(--brand-shadow);
-  transform: rotate(-1deg);
+  transition: border-color 140ms ease, transform 140ms ease;
 }
 
 .dish-thumbnail--active {
   border-color: var(--primary);
-  box-shadow: 3rpx 4rpx 0 var(--brand-shadow);
-  transform: rotate(1deg) translateY(-2rpx);
+  box-shadow: var(--card-shadow-sm);
+  transform: translateY(-2rpx);
 }
 
 .dish-thumbnail__image {
@@ -586,33 +589,27 @@ function decreaseDish () {
 
 .dish-intro,
 .review-section {
-  padding: 34rpx 32rpx;
+  padding: 34rpx 30rpx;
 }
 
 .dish-intro {
   position: relative;
   overflow: hidden;
-  padding-top: 42rpx;
-  border-bottom: 2rpx dashed var(--border);
-  background: var(--surface);
+  padding-top: 38rpx;
+  border-bottom: 2rpx dashed var(--border-soft);
+  background: var(--card);
 }
 
 .dish-intro__flower {
-  position: absolute;
-  right: -12rpx;
-  bottom: -12rpx;
-  opacity: 0.14;
-  pointer-events: none;
-  transform: rotate(9deg);
+  display: none;
 }
 
 .dish-intro__petal {
   position: absolute;
-  top: 18rpx;
-  right: 36rpx;
+  top: 22rpx;
+  right: 32rpx;
   opacity: 0.72;
   pointer-events: none;
-  transform: rotate(-16deg);
 }
 
 .dish-intro__name,
@@ -624,9 +621,9 @@ function decreaseDish () {
   position: relative;
   z-index: 2;
   color: var(--text);
-  font-size: 44rpx;
-  font-weight: 800;
-  line-height: 1.25;
+  font-size: 40rpx;
+  font-weight: 600;
+  line-height: 1.3;
 }
 
 .dish-intro__tags {
@@ -635,17 +632,17 @@ function decreaseDish () {
   display: flex;
   flex-wrap: wrap;
   gap: 10rpx;
-  margin-top: 20rpx;
+  margin-top: 18rpx;
 }
 
 .dish-intro__tag {
-  padding: 6rpx 16rpx;
-  border: 2rpx solid var(--border);
-  border-radius: 6rpx 20rpx 20rpx 6rpx;
-  background: var(--green-bg);
-  color: var(--text-secondary);
+  padding: 6rpx 18rpx;
+  border: 0;
+  border-radius: var(--radius-pill);
+  background: var(--primary-bg);
+  color: var(--primary-strong);
   font-size: 21rpx;
-  box-shadow: 2rpx 2rpx 0 var(--green);
+  font-weight: 500;
 }
 
 .dish-intro__description {
@@ -654,13 +651,13 @@ function decreaseDish () {
   margin-top: 22rpx;
   color: var(--text-secondary);
   font-size: 26rpx;
-  line-height: 1.7;
+  line-height: 1.72;
   word-break: break-word;
 }
 
 .review-section {
-  padding-top: 40rpx;
-  background: var(--bg);
+  padding-top: 36rpx;
+  background: transparent;
 }
 
 .review-section__head {
@@ -688,13 +685,14 @@ function decreaseDish () {
 
 .review-section__title {
   color: var(--text);
-  font-size: 32rpx;
-  font-weight: 800;
+  font-size: 30rpx;
+  font-weight: 600;
 }
 
 .review-section__total {
-  margin-top: 6rpx;
+  margin-top: 4rpx;
   color: var(--text-muted);
+  font-family: var(--font-num);
   font-size: 22rpx;
 }
 
@@ -710,8 +708,8 @@ function decreaseDish () {
 .review-stats {
   display: grid;
   grid-template-columns: repeat(3, minmax(0, 1fr));
-  gap: 12rpx;
-  margin-top: 26rpx;
+  gap: 14rpx;
+  margin-top: 24rpx;
 }
 
 .review-stat {
@@ -721,26 +719,24 @@ function decreaseDish () {
   flex-direction: column;
   align-items: center;
   justify-content: center;
-  padding: 12rpx 6rpx;
-  border: 2rpx dashed var(--border);
-  border-radius: 8rpx 24rpx 20rpx 8rpx;
-  background: var(--surface);
-  box-shadow: 2rpx 3rpx 0 var(--brand-shadow);
-}
-
-.review-stat:nth-child(2) {
-  transform: translateY(4rpx);
+  padding: 14rpx 8rpx;
+  border: 2rpx solid var(--border-soft);
+  border-radius: var(--radius-card);
+  background: var(--card);
+  box-shadow: var(--card-shadow-sm);
 }
 
 .review-stat__count {
   margin-top: 4rpx;
   color: var(--primary-strong);
-  font-size: 32rpx;
-  font-weight: 800;
+  font-family: var(--font-num);
+  font-size: 34rpx;
+  font-weight: 600;
+  font-variant-numeric: tabular-nums;
 }
 
 .review-stat__label {
-  margin-top: 6rpx;
+  margin-top: 4rpx;
   overflow: hidden;
   color: var(--text-secondary);
   font-size: 21rpx;
@@ -775,26 +771,26 @@ function decreaseDish () {
   bottom: 0;
   z-index: 30;
   display: flex;
-  min-height: 128rpx;
+  min-height: 126rpx;
   align-items: center;
   gap: 22rpx;
   padding: 18rpx 28rpx calc(18rpx + env(safe-area-inset-bottom));
-  border-top: 2rpx solid var(--border);
+  border-top: 2rpx solid var(--border-soft);
   background: var(--surface);
-  box-shadow: 0 -8rpx 28rpx var(--ink-shadow);
+  box-shadow: 0 -6rpx 24rpx var(--ink-shadow);
 }
 
 .detail-stepper {
   display: flex;
-  min-width: 220rpx;
+  min-width: 210rpx;
   align-items: center;
   justify-content: space-between;
 }
 
 .detail-stepper__button {
   display: flex;
-  width: 68rpx;
-  height: 68rpx;
+  width: 64rpx;
+  height: 64rpx;
   align-items: center;
   justify-content: center;
 }
@@ -804,24 +800,26 @@ function decreaseDish () {
 }
 
 .detail-stepper__count {
-  min-width: 54rpx;
+  min-width: 52rpx;
   color: var(--text);
-  font-size: 30rpx;
-  font-weight: 800;
+  font-family: var(--font-num);
+  font-size: 32rpx;
+  font-weight: 600;
+  font-variant-numeric: tabular-nums;
   text-align: center;
 }
 
 .detail-cart-action__button {
   flex: 1;
   min-width: 0;
-  height: 76rpx;
+  height: 78rpx;
   border: 0;
-  border-radius: 8rpx 26rpx 26rpx 8rpx;
-  background: var(--primary);
+  border-radius: var(--radius-pill);
+  background: linear-gradient(135deg, var(--cta-from), var(--cta-to));
   color: #fff;
   font-size: 27rpx;
-  font-weight: 700;
-  line-height: 76rpx;
-  box-shadow: 3rpx 4rpx 0 var(--primary-strong);
+  font-weight: 600;
+  line-height: 78rpx;
+  box-shadow: var(--cta-shadow);
 }
 </style>

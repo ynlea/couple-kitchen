@@ -161,7 +161,7 @@ function handleLogout () {
 .household-card {
   width: 100%;
   padding: 36rpx 32rpx 30rpx;
-  border-radius: 16rpx 48rpx 48rpx 16rpx;
+  border-radius: var(--radius-card);
 }
 
 .household-card__head,
@@ -211,7 +211,7 @@ function handleLogout () {
 
 .household-tab {
   height: 64rpx;
-  border-radius: 12rpx;
+  border-radius: var(--radius-pill);
   color: var(--text-secondary);
   font-size: 25rpx;
   font-family: var(--font-body);
@@ -219,9 +219,9 @@ function handleLogout () {
 
 .household-tab--active {
   background: var(--card);
-  color: var(--primary);
-  font-weight: 700;
-  box-shadow: 2rpx 2rpx 0 var(--brand-shadow);
+  color: var(--primary-strong);
+  font-weight: 600;
+  box-shadow: var(--card-shadow-sm);
 }
 
 .household-form {
@@ -231,25 +231,26 @@ function handleLogout () {
 .household-label {
   margin-bottom: 14rpx;
   color: var(--text);
-  font-size: 26rpx;
-  font-weight: 700;
+  font-size: 25rpx;
+  font-weight: 600;
 }
 
 .household-input {
   width: 100%;
   height: 84rpx;
   padding: 0 24rpx;
-  border: 2rpx solid var(--border);
-  border-radius: 14rpx 28rpx 28rpx 14rpx;
+  border: 2rpx solid var(--border-soft);
+  border-radius: var(--radius-control);
   background: var(--paper-warm);
   color: var(--text);
-  font-size: 28rpx;
+  font-size: 27rpx;
 }
 
 .household-input--code {
+  font-family: var(--font-num);
   font-size: 34rpx;
-  font-weight: 700;
-  letter-spacing: 0;
+  font-weight: 600;
+  letter-spacing: 2rpx;
 }
 
 .household-submit {
@@ -260,14 +261,14 @@ function handleLogout () {
   justify-content: center;
   gap: 12rpx;
   margin-top: 24rpx;
-  border: 2rpx solid var(--primary);
-  border-radius: 16rpx 30rpx 30rpx 16rpx;
-  background: var(--primary);
+  border: 0;
+  border-radius: var(--radius-pill);
+  background: linear-gradient(135deg, var(--cta-from), var(--cta-to));
   color: #fff;
-  font-size: 28rpx;
-  font-weight: 700;
+  font-size: 27rpx;
+  font-weight: 600;
   font-family: var(--font-body);
-  box-shadow: 4rpx 4rpx 0 var(--brand-shadow);
+  box-shadow: var(--cta-shadow);
 }
 
 .household-submit[disabled] {

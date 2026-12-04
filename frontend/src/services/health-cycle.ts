@@ -8,7 +8,31 @@ export type HealthCyclePeriodSource = 'manual' | 'imported' | 'predicted'
 export type ConfidenceLevel = 'low' | 'medium' | 'high'
 export type HealthCycleCalendarPhase = 'period' | 'predicted_period' | 'fertile_window' | 'ovulation' | 'ordinary_reference'
 export type HealthCyclePhaseKey = 'menstrual' | 'follicular' | 'fertile_window' | 'ovulation' | 'luteal' | 'premenstrual' | 'predicted_period' | 'delayed'
-export type HealthCycleDateActionType = 'create_period_start' | 'update_next_period_start' | 'update_previous_period_end' | 'close_open_period' | 'none'
+export type HealthCycleDateActionType =
+  'create_period_start' |
+  'insert_period_start' |
+  'update_next_period_start' |
+  'update_period_end' |
+  'update_previous_period_end' |
+  'close_open_period' |
+  'delete_period' |
+  'none'
+
+export type HealthCycleCalendarSummaryStatusKey = HealthCyclePhaseKey | 'empty'
+
+// 经期开始/补录/提前事件统一走 period-events/start 接口。
+export const PERIOD_START_ACTION_TYPES: HealthCycleDateActionType[] = [
+  'create_period_start',
+  'insert_period_start',
+  'update_next_period_start'
+]
+
+// 经期结束/提前结束/延长结束事件统一走 period-events/end 接口。
+export const PERIOD_END_ACTION_TYPES: HealthCycleDateActionType[] = [
+  'update_period_end',
+  'update_previous_period_end',
+  'close_open_period'
+]
 
 export interface HealthCycleReminders {
   periodStartEnabled: boolean
@@ -102,6 +126,19 @@ export interface HealthCycleDateAction {
   label: string
   targetPeriodId: string | null
   disabledReason: string | null
+  confirmMessage?: string | null
+}
+
+export interface HealthCycleCalendarSummary {
+  statusKey: HealthCycleCalendarSummaryStatusKey
+  headline: string
+  subtext: string
+  nextPeriodStart: string | null
+  daysUntilNextPeriod: number | null
+  delayedDays: number | null
+  currentPeriodDay: number | null
+  averageCycleDays: number
+  averagePeriodDays: number
 }
 
 export interface HealthCycleCalendarDay {
@@ -138,8 +175,14 @@ export interface HealthCycleCalendarResponse {
   today: string
   selectedDateDefault: string
   currentOpenPeriodId: string | null
+  summary?: HealthCycleCalendarSummary
   days: HealthCycleCalendarDay[]
   legend: HealthCycleCalendarLegendItem[]
+}
+
+export interface DeleteHealthCyclePeriodResponse {
+  id: string
+  deleted: boolean
 }
 
 export interface HealthCycleCalendarQuery {
@@ -183,6 +226,7 @@ export interface HealthCycleTrendsResponse {
     totalLogDays?: number
     lastLoggedAt?: string | null
   }
+  recentPeriods?: HealthCyclePeriodResponse[]
 }
 
 export function getCalendar (token: string, query: HealthCycleCalendarQuery) {
@@ -211,6 +255,14 @@ export function endPeriodEvent (token: string, data: HealthCyclePeriodEventReque
     method: 'POST',
     token,
     data: data as unknown as Record<string, unknown>
+  })
+}
+
+export function deletePeriodEvent (token: string, periodId: string) {
+  return apiRequest<DeleteHealthCyclePeriodResponse>({
+    path: `/health-cycle/period-events/${encodeURIComponent(periodId)}`,
+    method: 'DELETE',
+    token
   })
 }
 

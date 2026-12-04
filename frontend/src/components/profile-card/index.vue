@@ -70,13 +70,13 @@ defineProps<{
 .profile-hero__avatar {
   width: 156rpx;
   height: 156rpx;
-  border: 2rpx solid var(--border);
+  border: 2rpx solid var(--border-soft);
   border-radius: 50%;
   display: flex;
   align-items: center;
   justify-content: center;
   background: var(--primary-bg);
-  box-shadow: 0 6rpx 20rpx rgba(200, 120, 160, 0.18);
+  box-shadow: var(--card-shadow);
   color: var(--primary);
 }
 
@@ -151,8 +151,8 @@ defineProps<{
 .stats-item {
   flex: 1;
   padding: 20rpx 8rpx;
-  border: 2rpx solid var(--border);
-  border-radius: 6rpx 22rpx 22rpx 6rpx;
+  border: 2rpx solid var(--border-soft);
+  border-radius: 18rpx;
   background: var(--paper-warm);
   text-align: center;
 }
@@ -160,7 +160,8 @@ defineProps<{
 .stats-item__num {
   display: block;
   font-size: 40rpx;
-  font-weight: 800;
+  font-weight: 700;
+  font-family: var(--font-num);
   color: var(--primary);
   line-height: 1.2;
 }

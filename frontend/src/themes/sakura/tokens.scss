@@ -1,58 +1,68 @@
-// Sakura theme design tokens (semantic / brand-neutral names)
+// Sakura theme design tokens — 柔雾樱花梦幻粉 (semantic / brand-neutral names)
 @mixin theme-tokens {
-  --primary: #df6f91;
-  --primary-strong: #c75078;
-  --primary-light: #f7a8bd;
-  --primary-bg: #fff0f4;
-  --accent: #8bb7a0;
-  --accent-strong: #5f967f;
-  --accent-bg: #edf8f0;
-  --paper: #fefaf7;
-  --paper-warm: #fdf5ee;
-  --bg: #faf5f2;
-  --surface: rgba(254, 250, 247, 0.94);
-  --card: #fefaf7;
-  --text: #4c2d38;
-  --text-secondary: #8b6b73;
-  --text-muted: #bca4aa;
-  --border: #edced6;
-  --border-strong: #e0aebb;
-  --green: #91b99f;
-  --green-bg: #edf8f0;
-  --gray: #c7b9b5;
-  --gray-bg: #f9efed;
-  --ink-shadow: rgba(102, 55, 72, 0.13);
-  --brand-shadow: rgba(223, 111, 145, 0.18);
-  --overlay: rgba(57, 35, 44, 0.28);
-  --overlay-strong: rgba(58, 39, 46, 0.68);
-  --radius: 30rpx;
-  --radius-sm: 18rpx;
-  --shadow: 0 6rpx 20rpx rgba(142, 86, 103, 0.08);
-  --shadow-sm: 0 3rpx 10rpx rgba(142, 86, 103, 0.05);
-  --shadow-lg: 0 -12rpx 48rpx rgba(118, 63, 82, 0.14);
+  --primary: #ec759c;
+  --primary-strong: #d85a86;
+  --primary-light: #f9b8cd;
+  --primary-bg: #fff0f5;
+  --accent: #82b29a;
+  --accent-strong: #5a8c74;
+  --accent-bg: #eef7f2;
+  --paper: #fff9fb;
+  --paper-warm: #ffeff4;
+  --bg: #fff5f8;
+  --surface: rgba(255, 249, 251, 0.94);
+  --card: #fffefe;
+  --text: #4a2d38;
+  --text-secondary: #8b6875;
+  --text-tertiary: #b796a2;
+  --text-muted: #c2a5b0;
+  --border: rgba(236, 158, 184, 0.44);
+  --border-soft: rgba(236, 158, 184, 0.26);
+  --border-strong: rgba(232, 134, 168, 0.62);
+  --green: #82b29a;
+  --green-bg: #eef7f2;
+  --gray: #ceb8c0;
+  --gray-bg: #fcf2f5;
+  --ink-shadow: rgba(164, 82, 114, 0.10);
+  --brand-shadow: rgba(236, 117, 156, 0.18);
+  --card-shadow: 0 10rpx 28rpx rgba(214, 114, 150, 0.08), 0 2rpx 8rpx rgba(214, 114, 150, 0.04);
+  --card-shadow-sm: 0 4rpx 14rpx rgba(214, 114, 150, 0.065);
+  --cta-shadow: 0 10rpx 24rpx rgba(236, 117, 156, 0.28);
+  --tab-halo: rgba(249, 174, 200, 0.34);
+  --overlay: rgba(66, 36, 48, 0.26);
+  --overlay-strong: rgba(66, 36, 48, 0.64);
+  --radius: 24rpx;
+  --radius-sm: 16rpx;
+  --radius-card: 24rpx;
+  --radius-control: 20rpx;
+  --radius-pill: 999rpx;
+  --shadow: 0 10rpx 28rpx rgba(214, 114, 150, 0.08);
+  --shadow-sm: 0 4rpx 14rpx rgba(214, 114, 150, 0.06);
+  --shadow-lg: 0 -10rpx 36rpx rgba(164, 82, 114, 0.12);
   --tab-height: 116rpx;
   --cart-height: 118rpx;
   // Prefer system fonts so missing CJK glyphs can fall back for emoji
   --font-body: -apple-system, BlinkMacSystemFont, 'Helvetica Neue', 'PingFang SC',
     'Hiragino Sans GB', 'Microsoft YaHei', sans-serif;
+  --font-num: Georgia, 'Songti SC', 'STSong', 'Times New Roman', serif;
 
   // Journal paper texture tokens
-  --journal-line: rgba(223, 111, 145, 0.045);
-  --journal-line-gap: 40rpx;
-  --paper-grain: rgba(210, 170, 170, 0.03);
+  --journal-line: rgba(232, 136, 168, 0.068);
+  --journal-line-gap: 44rpx;
+  --paper-grain: rgba(244, 184, 204, 0.04);
 
   // Integration chrome — keep in sync with sakura/chrome.ts
-  --washi-strip: rgba(247, 168, 189, 0.28);
-  --switch-on: #d76b8a;
-  --confirm: #d85d85;
-  --cta-from: #f0a0b8;
-  --cta-to: #df6f91;
-  --danger: #c45a78;
-  --danger-bg: rgba(216, 93, 133, 0.14);
-  --deco-petal: rgba(247, 168, 189, 0.44);
-  --deco-petal-soft: rgba(255, 226, 232, 0.62);
-  --deco-line: rgba(223, 111, 145, 0.18);
-  --deco-line-soft: rgba(223, 111, 145, 0.14);
+  --washi-strip: rgba(249, 184, 205, 0.28);
+  --switch-on: #ec759c;
+  --confirm: #d85a86;
+  --cta-from: #f693b4;
+  --cta-to: #ea6f99;
+  --danger: #d45b7c;
+  --danger-bg: rgba(212, 91, 124, 0.12);
+  --deco-petal: rgba(249, 184, 205, 0.48);
+  --deco-petal-soft: rgba(255, 204, 222, 0.56);
+  --deco-line: rgba(236, 117, 156, 0.18);
+  --deco-line-soft: rgba(236, 117, 156, 0.13);
 
   // Health calendar phase colors
   --hc-period-bg: rgba(204, 54, 94, 0.3);
