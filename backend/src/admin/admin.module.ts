@@ -43,5 +43,6 @@ import { PlatformUsersService } from './platform-users.service'
     PlatformHouseholdsService,
     PlatformAuditService,
   ],
+  exports: [AdminMenuService, HouseholdOverviewService],
 })
 export class AdminModule {}

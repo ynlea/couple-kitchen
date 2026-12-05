@@ -147,6 +147,13 @@ export interface OpenPlatformEndpointDoc {
 
 export const OPEN_PLATFORM_ENDPOINTS: OpenPlatformEndpointDoc[] = [
   {
+    purpose: 'MCP 远程端点',
+    method: 'POST',
+    path: '/open/mcp',
+    scope: '按密钥权限',
+    note: '无状态 Streamable HTTP MCP 入口，按密钥勾选的权限动态开放菜品、菜谱、买菜清单与家庭查询工具'
+  },
+  {
     purpose: '健康周期日报',
     method: 'GET',
     path: '/open/agent/health-cycle/daily-briefing',
@@ -184,14 +191,67 @@ export interface OpenPlatformScopeOption {
   label: string
 }
 
+export interface OpenPlatformScopePreset {
+  key: string
+  label: string
+  scopes: string[]
+}
+
 export const OPEN_PLATFORM_SCOPES: OpenPlatformScopeOption[] = [
-  { value: 'health-cycle:read', label: '健康周期只读' },
-  { value: 'household:summary:read', label: '家庭概览只读' },
   { value: 'menu:read', label: '菜单只读' },
+  { value: 'menu:write', label: '菜单写入' },
+  { value: 'recipe:read', label: '菜谱只读' },
+  { value: 'recipe:write', label: '菜谱写入' },
+  { value: 'shopping-list:read', label: '买菜清单只读' },
+  { value: 'shopping-list:write', label: '买菜清单写入' },
   { value: 'orders:read', label: '订单只读' },
   { value: 'reviews:read', label: '评价只读' },
+  { value: 'household:summary:read', label: '家庭概览只读' },
+  { value: 'health-cycle:read', label: '健康周期只读' },
   { value: 'medicines:read', label: '小药箱只读' },
   { value: 'work-task:notify', label: '任务完成通知' }
+]
+
+export const OPEN_PLATFORM_SCOPE_PRESETS: OpenPlatformScopePreset[] = [
+  {
+    key: 'kitchen_full',
+    label: '厨房全能助手',
+    scopes: [
+      'menu:read',
+      'menu:write',
+      'recipe:read',
+      'recipe:write',
+      'shopping-list:read',
+      'shopping-list:write',
+      'orders:read',
+      'reviews:read'
+    ]
+  },
+  {
+    key: 'recipe_shopping',
+    label: '仅管菜谱清单',
+    scopes: [
+      'menu:read',
+      'recipe:read',
+      'recipe:write',
+      'shopping-list:read',
+      'shopping-list:write'
+    ]
+  },
+  {
+    key: 'read_only',
+    label: '全量只读',
+    scopes: [
+      'menu:read',
+      'recipe:read',
+      'shopping-list:read',
+      'orders:read',
+      'reviews:read',
+      'household:summary:read',
+      'health-cycle:read',
+      'medicines:read'
+    ]
+  }
 ]
 
 export interface PlatformOverview {

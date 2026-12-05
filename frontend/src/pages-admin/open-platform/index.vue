@@ -6,13 +6,22 @@
           <!-- 鉴权与基础地址卡 -->
           <view class="op-info journal-card">
             <view class="op-info__head">
-              <text class="op-info__title">开放接口鉴权</text>
-              <button class="op-copy-pill" hover-class="op-btn--pressed" @tap="copyText(OPEN_API_BASE_URL, '接口地址已复制')">
-                复制地址
+              <text class="op-info__title">开放接口与 MCP 接入</text>
+              <button class="op-copy-pill" hover-class="op-btn--pressed" @tap="copyText(OPEN_MCP_ENDPOINT_URL, 'MCP 地址已复制')">
+                复制 MCP
               </button>
             </view>
             <view class="op-kv">
-              <text class="op-kv__label">接口地址</text>
+              <text class="op-kv__label">MCP 端点（Streamable HTTP）</text>
+              <text class="op-info__url" user-select="true">{{ OPEN_MCP_ENDPOINT_URL }}</text>
+            </view>
+            <view class="op-kv">
+              <view class="op-kv__head">
+                <text class="op-kv__label">REST 接口基址</text>
+                <button class="op-copy-pill" hover-class="op-btn--pressed" @tap="copyText(OPEN_API_BASE_URL, '接口地址已复制')">
+                  复制基址
+                </button>
+              </view>
               <text class="op-info__url" user-select="true">{{ OPEN_API_BASE_URL }}</text>
             </view>
             <view class="op-kv">
@@ -25,7 +34,7 @@
               <text class="op-info__url" user-select="true">{{ OPEN_API_AUTH_HEADER }}</text>
             </view>
             <text class="op-info__desc">
-              密钥归属当前登录账号，调用时按勾选权限访问下方开放接口。
+              密钥归属当前登录账号，可直接复制下方 MCP 配置粘贴到 Antigravity、Claude Code、Cursor、Cherry Studio 或 OpenClaw。
             </text>
           </view>
 
@@ -71,18 +80,26 @@
                 v-if="item.openApiKey"
                 class="op-act op-act--primary"
                 hover-class="op-btn--pressed"
+                @tap="copyText(buildMcpConfigSnippet(item.openApiKey), 'MCP 配置已复制')"
+              >
+                复制 MCP 配置
+              </button>
+              <button
+                v-if="item.openApiKey"
+                class="op-act"
+                hover-class="op-btn--pressed"
                 @tap="copyText(item.openApiKey, '完整密钥已复制')"
               >
                 复制密钥
               </button>
               <text v-else class="op-card__legacy">旧版密文密钥不可回看</text>
               <button
-                class="op-act op-act--danger"
+                class="op-act op-act--danger op-act--compact"
                 hover-class="op-btn--pressed"
                 :disabled="deletingId === item.id"
                 @tap="confirmDeleteKey(item)"
               >
-                {{ deletingId === item.id ? '撤销中' : '撤销删除' }}
+                {{ deletingId === item.id ? '撤销中' : '撤销' }}
               </button>
             </view>
           </view>
@@ -164,7 +181,22 @@
           </view>
 
           <view class="op-sheet__box">
-            <text class="op-sheet__label">权限范围（至少选 1 项）</text>
+            <text class="op-sheet__label">快捷预设</text>
+            <view class="op-preset-row">
+              <button
+                v-for="preset in OPEN_PLATFORM_SCOPE_PRESETS"
+                :key="preset.key"
+                class="op-preset-btn"
+                hover-class="op-btn--pressed"
+                @tap="applyScopePreset(preset.scopes)"
+              >
+                {{ preset.label }}
+              </button>
+            </view>
+          </view>
+
+          <view class="op-sheet__box">
+            <text class="op-sheet__label">权限范围（至少选 1 项，已选 {{ selectedScopes.length }} 项）</text>
             <view class="op-scope-picks">
               <button
                 v-for="opt in OPEN_PLATFORM_SCOPES"
@@ -212,14 +244,22 @@
         </view>
 
         <template #footer>
-          <button
-            v-if="justCreatedKey"
-            class="op-sheet__submit"
-            hover-class="op-btn--pressed"
-            @tap="copyCreatedKey"
-          >
-            复制完整密钥
-          </button>
+          <view v-if="justCreatedKey" class="op-created-footer">
+            <button
+              class="op-sheet__submit op-sheet__submit--secondary"
+              hover-class="op-btn--pressed"
+              @tap="copyCreatedKey"
+            >
+              仅复制密钥
+            </button>
+            <button
+              class="op-sheet__submit"
+              hover-class="op-btn--pressed"
+              @tap="copyCreatedMcpConfig"
+            >
+              复制 MCP 配置
+            </button>
+          </view>
         </template>
       </app-bottom-sheet>
     </template>
@@ -242,6 +282,7 @@ import { useAuthStore } from '../../stores/auth'
 import { useThemeStore } from '../../stores/theme'
 import {
   OPEN_PLATFORM_ENDPOINTS,
+  OPEN_PLATFORM_SCOPE_PRESETS,
   OPEN_PLATFORM_SCOPES,
   type OpenApiKeyCreated,
   type OpenApiKeyItem
@@ -250,7 +291,9 @@ import { ensureMainPageAccess } from '../../utils/auth-routing'
 import { triggerLightHaptic, triggerMediumHaptic } from '../../utils/haptics'
 
 const OPEN_API_BASE_URL = (__API_BASE_URL__ || 'https://api.your-domain.example/api/v1').replace(/\/$/, '')
+const OPEN_MCP_ENDPOINT_URL = `${OPEN_API_BASE_URL}/open/mcp`
 const OPEN_API_AUTH_HEADER = 'Authorization: Bearer <openApiKey>'
+const DEFAULT_KITCHEN_SCOPES = [...OPEN_PLATFORM_SCOPE_PRESETS[0].scopes]
 const SCOPE_LABEL_MAP = new Map(OPEN_PLATFORM_SCOPES.map(item => [item.value, item.label]))
 
 const authStore = useAuthStore()
@@ -263,7 +306,7 @@ const deletingId = ref<string | null>(null)
 
 const isCreateOpen = ref(false)
 const createName = ref('')
-const selectedScopes = ref<string[]>(['health-cycle:read', 'work-task:notify'])
+const selectedScopes = ref<string[]>([...DEFAULT_KITCHEN_SCOPES])
 const createError = ref('')
 const isCreating = ref(false)
 const justCreatedKey = ref<OpenApiKeyCreated | null>(null)
@@ -271,6 +314,24 @@ const isDocsExpanded = ref(true)
 
 function buildEndpointFullUrl (path: string) {
   return `${OPEN_API_BASE_URL}${path.startsWith('/') ? path : `/${path}`}`
+}
+
+function buildMcpConfigSnippet (openApiKey: string) {
+  return JSON.stringify(
+    {
+      mcpServers: {
+        'couple-kitchen': {
+          type: 'http',
+          url: OPEN_MCP_ENDPOINT_URL,
+          headers: {
+            Authorization: `Bearer ${openApiKey}`
+          }
+        }
+      }
+    },
+    null,
+    2
+  )
 }
 
 useDidShow(() => {
@@ -317,9 +378,15 @@ async function copyText (value: string, toastTitle: string) {
 function openCreateSheet () {
   triggerLightHaptic()
   createName.value = ''
-  selectedScopes.value = ['health-cycle:read', 'work-task:notify']
+  selectedScopes.value = [...DEFAULT_KITCHEN_SCOPES]
   createError.value = ''
   isCreateOpen.value = true
+}
+
+function applyScopePreset (scopes: string[]) {
+  triggerLightHaptic()
+  selectedScopes.value = [...scopes]
+  createError.value = ''
 }
 
 function closeCreateSheet () {
@@ -370,6 +437,12 @@ async function submitCreateKey () {
 async function copyCreatedKey () {
   if (!justCreatedKey.value) return
   await copyText(justCreatedKey.value.openApiKey, '完整密钥已复制')
+  justCreatedKey.value = null
+}
+
+async function copyCreatedMcpConfig () {
+  if (!justCreatedKey.value) return
+  await copyText(buildMcpConfigSnippet(justCreatedKey.value.openApiKey), 'MCP 配置已复制')
   justCreatedKey.value = null
 }
 
@@ -765,6 +838,50 @@ async function confirmDeleteKey (item: OpenApiKeyItem) {
   border-color: transparent;
   background: var(--danger-bg);
   color: var(--danger);
+}
+
+.op-act--compact {
+  flex: 0 0 auto;
+  padding: 0 22rpx;
+}
+
+.op-preset-row {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 10rpx;
+}
+
+.op-preset-btn {
+  display: inline-flex;
+  height: 52rpx;
+  align-items: center;
+  justify-content: center;
+  margin: 0;
+  padding: 0 18rpx;
+  border: 1rpx solid var(--border-strong);
+  border-radius: var(--radius-pill);
+  background: var(--primary-bg);
+  color: var(--primary-strong);
+  font-size: 21rpx;
+  font-weight: 700;
+  line-height: 1;
+}
+
+.op-preset-btn::after {
+  border: 0;
+}
+
+.op-created-footer {
+  display: flex;
+  width: 100%;
+  gap: 12rpx;
+}
+
+.op-sheet__submit--secondary {
+  border: 1rpx solid var(--border-strong);
+  background: var(--card);
+  color: var(--primary-strong);
+  box-shadow: none;
 }
 
 .op-foot {

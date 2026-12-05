@@ -254,10 +254,17 @@ export class RecipesService {
       throw new NotFoundException('User does not belong to a household.')
     }
 
+    return this.getOrderCookingPackForHousehold(membership.householdId, orderId)
+  }
+
+  async getOrderCookingPackForHousehold(
+    householdId: string,
+    orderId: string,
+  ): Promise<OrderCookingPackResponseDto> {
     const order = await this.prisma.order.findFirst({
       where: {
         id: orderId,
-        householdId: membership.householdId,
+        householdId,
       },
       include: {
         items: {
@@ -284,7 +291,7 @@ export class RecipesService {
 
     const dishIds = [...new Set(order.items.map((item) => item.dishId))]
     const adjustReviewMap = await this.getLatestAdjustReviewMap(
-      membership.householdId,
+      householdId,
       dishIds,
     )
 

@@ -69,9 +69,14 @@ export class ToolboxMedicinesService {
   async getCalculator (userId: string, targetDaysInput?: number): Promise<MedicineCalculatorResponseDto> {
     const targetDays = this.normalizeTargetDays(targetDaysInput)
     const membership = await this.getCurrentMembershipOrThrow(userId)
+    return this.getCalculatorForHousehold(membership.householdId, targetDays)
+  }
+
+  async getCalculatorForHousehold (householdId: string, targetDaysInput?: number): Promise<MedicineCalculatorResponseDto> {
+    const targetDays = this.normalizeTargetDays(targetDaysInput)
     const medicines = await this.prisma.medicine.findMany({
       where: {
-        householdId: membership.householdId,
+        householdId,
         archivedAt: null
       },
       orderBy: [

@@ -36,7 +36,13 @@ export class ShoppingListService {
 
   async listItems(userId: string): Promise<ShoppingListResponseDto> {
     const membership = await this.getMembershipOrThrow(userId)
-    return this.buildHouseholdListResponse(membership.householdId)
+    return this.listItemsForHousehold(membership.householdId)
+  }
+
+  async listItemsForHousehold(
+    householdId: string,
+  ): Promise<ShoppingListResponseDto> {
+    return this.buildHouseholdListResponse(householdId)
   }
 
   async previewImport(
@@ -44,6 +50,13 @@ export class ShoppingListService {
     dto: PreviewShoppingListDto,
   ): Promise<PreviewShoppingListResponseDto> {
     const membership = await this.getMembershipOrThrow(userId)
+    return this.previewImportForHousehold(membership.householdId, dto)
+  }
+
+  async previewImportForHousehold(
+    householdId: string,
+    dto: PreviewShoppingListDto,
+  ): Promise<PreviewShoppingListResponseDto> {
     const orderId = dto.orderId?.trim()
     const dishId = dto.dishId?.trim()
 
@@ -52,14 +65,10 @@ export class ShoppingListService {
     }
 
     if (orderId) {
-      return this.previewFromOrder(membership.householdId, orderId)
+      return this.previewFromOrder(householdId, orderId)
     }
 
-    return this.previewFromDish(
-      membership.householdId,
-      dishId!,
-      dto.servings,
-    )
+    return this.previewFromDish(householdId, dishId!, dto.servings)
   }
 
   async importItems(
@@ -67,7 +76,13 @@ export class ShoppingListService {
     dto: ImportShoppingListDto,
   ): Promise<ShoppingListResponseDto> {
     const membership = await this.getMembershipOrThrow(userId)
-    const householdId = membership.householdId
+    return this.importItemsForHousehold(membership.householdId, dto)
+  }
+
+  async importItemsForHousehold(
+    householdId: string,
+    dto: ImportShoppingListDto,
+  ): Promise<ShoppingListResponseDto> {
 
     await this.prisma.$transaction(async (tx) => {
       const existingUnchecked = await tx.shoppingListItem.findMany({
@@ -180,6 +195,13 @@ export class ShoppingListService {
     dto: CreateShoppingListItemDto,
   ): Promise<ShoppingListItemResponseDto> {
     const membership = await this.getMembershipOrThrow(userId)
+    return this.createManualItemForHousehold(membership.householdId, dto)
+  }
+
+  async createManualItemForHousehold(
+    householdId: string,
+    dto: CreateShoppingListItemDto,
+  ): Promise<ShoppingListItemResponseDto> {
     const name = dto.name.trim()
 
     if (!name) {
@@ -193,7 +215,7 @@ export class ShoppingListService {
 
     const created = await this.prisma.shoppingListItem.create({
       data: {
-        householdId: membership.householdId,
+        householdId,
         name,
         category: dto.category ?? IngredientCategory.other,
         quantity,
@@ -215,10 +237,24 @@ export class ShoppingListService {
     dto: UpdateShoppingListItemDto,
   ): Promise<ShoppingListItemResponseDto> {
     const membership = await this.getMembershipOrThrow(userId)
+    return this.updateItemForHousehold(
+      membership.householdId,
+      userId,
+      itemId,
+      dto,
+    )
+  }
+
+  async updateItemForHousehold(
+    householdId: string,
+    actorUserId: string | null,
+    itemId: string,
+    dto: UpdateShoppingListItemDto,
+  ): Promise<ShoppingListItemResponseDto> {
     const existing = await this.prisma.shoppingListItem.findFirst({
       where: {
         id: itemId,
-        householdId: membership.householdId,
+        householdId,
       },
     })
 
@@ -271,7 +307,7 @@ export class ShoppingListService {
           dto.isChecked === undefined
             ? undefined
             : dto.isChecked
-              ? userId
+              ? actorUserId
               : null,
       },
     })
@@ -284,10 +320,17 @@ export class ShoppingListService {
     itemId: string,
   ): Promise<{ deleted: boolean }> {
     const membership = await this.getMembershipOrThrow(userId)
+    return this.deleteItemForHousehold(membership.householdId, itemId)
+  }
+
+  async deleteItemForHousehold(
+    householdId: string,
+    itemId: string,
+  ): Promise<{ deleted: boolean }> {
     const deleted = await this.prisma.shoppingListItem.deleteMany({
       where: {
         id: itemId,
-        householdId: membership.householdId,
+        householdId,
       },
     })
 
@@ -296,14 +339,20 @@ export class ShoppingListService {
 
   async clearChecked(userId: string): Promise<ShoppingListResponseDto> {
     const membership = await this.getMembershipOrThrow(userId)
+    return this.clearCheckedForHousehold(membership.householdId)
+  }
+
+  async clearCheckedForHousehold(
+    householdId: string,
+  ): Promise<ShoppingListResponseDto> {
     await this.prisma.shoppingListItem.deleteMany({
       where: {
-        householdId: membership.householdId,
+        householdId,
         isChecked: true,
       },
     })
 
-    return this.buildHouseholdListResponse(membership.householdId)
+    return this.buildHouseholdListResponse(householdId)
   }
 
   private async previewFromOrder(

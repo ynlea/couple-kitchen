@@ -137,6 +137,39 @@ describe('OpenPlatformKeyService', () => {
       scopes: ['admin:write']
     })).rejects.toBeInstanceOf(BadRequestException)
   })
+
+  it('accepts MCP kitchen and shopping-list scopes during key creation', async () => {
+    process.env.OPEN_API_KEY_PEPPER = 'test-pepper'
+    const createdAt = new Date('2026-12-05T15:00:00.000Z')
+    const prisma = {
+      householdMember: { findUnique: jest.fn().mockResolvedValue({ user: { nickname: 'Chef' } }) },
+      openApiKey: {
+        create: jest.fn().mockImplementation(({ data }) => Promise.resolve({
+          id: 'key-mcp',
+          ...data,
+          lastUsedAt: null,
+          createdAt,
+          updatedAt: createdAt
+        }))
+      }
+    } as unknown as PrismaService
+    const service = new OpenPlatformKeyService(prisma)
+    const kitchenScopes = ['menu:read', 'menu:write', 'recipe:read', 'recipe:write', 'shopping-list:read', 'shopping-list:write']
+
+    const created = await service.createKey('household-1', 'user-1', {
+      name: 'Kitchen MCP',
+      scopes: kitchenScopes
+    })
+
+    expect(created.scopes).toEqual(kitchenScopes)
+    expect(service.hasAllScopes({
+      keyId: created.id,
+      householdId: 'household-1',
+      ownerUserId: 'user-1',
+      keyPrefix: created.keyPrefix,
+      scopes: created.scopes
+    }, ['recipe:read', 'recipe:write'])).toBe(true)
+  })
 })
 
 describe('OpenApiKeyGuard', () => {

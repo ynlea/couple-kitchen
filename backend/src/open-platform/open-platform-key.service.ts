@@ -8,7 +8,20 @@ import { AuthenticatedOpenClient } from './types/authenticated-open-client'
 
 const OPEN_API_KEY_PREFIX_PATTERN = /^(ck_live_[a-f0-9]{12})_[A-Za-z0-9_-]+$/
 const DEFAULT_SCOPES = ['health-cycle:read']
-const ALLOWED_SCOPES = new Set(['health-cycle:read', 'household:summary:read', 'menu:read', 'orders:read', 'reviews:read', 'medicines:read', 'work-task:notify'])
+const ALLOWED_SCOPES = new Set([
+  'health-cycle:read',
+  'household:summary:read',
+  'menu:read',
+  'menu:write',
+  'recipe:read',
+  'recipe:write',
+  'shopping-list:read',
+  'shopping-list:write',
+  'orders:read',
+  'reviews:read',
+  'medicines:read',
+  'work-task:notify'
+])
 
 @Injectable()
 export class OpenPlatformKeyService {
@@ -75,6 +88,10 @@ export class OpenPlatformKeyService {
 
   assertScope (client: AuthenticatedOpenClient, scope: string): void {
     if (!client.scopes.includes(scope)) throw new UnauthorizedException('Open Platform API key scope is insufficient.')
+  }
+
+  hasAllScopes (client: AuthenticatedOpenClient, scopes: readonly string[]): boolean {
+    return scopes.every(scope => client.scopes.includes(scope))
   }
 
   private async getOwnedKeyOrThrow (

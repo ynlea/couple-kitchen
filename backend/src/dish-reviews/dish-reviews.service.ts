@@ -135,9 +135,21 @@ export class DishReviewsService {
     recentLimit: number,
   ): Promise<DishReviewSummaryResponseDto> {
     const membership = await this.getCurrentMembershipOrThrow(userId)
-    await this.assertAccessibleDish(membership.householdId, dishId)
+    return this.getReviewSummaryForHousehold(
+      membership.householdId,
+      dishId,
+      recentLimit,
+    )
+  }
+
+  async getReviewSummaryForHousehold(
+    householdId: string,
+    dishId: string,
+    recentLimit: number,
+  ): Promise<DishReviewSummaryResponseDto> {
+    await this.assertAccessibleDish(householdId, dishId)
     const where = {
-      householdId: membership.householdId,
+      householdId,
       dishId,
     }
     const [total, ratingGroups, recent] = await Promise.all([
@@ -183,11 +195,19 @@ export class DishReviewsService {
     query: DishReviewPageQueryDto,
   ): Promise<DishReviewPageResponseDto> {
     const membership = await this.getCurrentMembershipOrThrow(userId)
-    await this.assertAccessibleDish(membership.householdId, dishId)
+    return this.getReviewPageForHousehold(membership.householdId, dishId, query)
+  }
+
+  async getReviewPageForHousehold(
+    householdId: string,
+    dishId: string,
+    query: DishReviewPageQueryDto,
+  ): Promise<DishReviewPageResponseDto> {
+    await this.assertAccessibleDish(householdId, dishId)
     const limit = query.limit ?? 20
     const cursor = query.cursor ? this.decodeCursor(query.cursor) : null
     const where: Prisma.DishReviewWhereInput = {
-      householdId: membership.householdId,
+      householdId,
       dishId,
       rating: query.rating,
       ...(cursor

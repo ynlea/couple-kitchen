@@ -37,8 +37,22 @@ export class HouseholdOverviewService {
     admin: AuthenticatedAdmin,
     windowDaysInput?: number,
   ): Promise<HouseholdOverviewResponseDto> {
+    return this.buildOverview(admin.householdId, windowDaysInput, admin.id)
+  }
+
+  async getOverviewForHousehold(
+    householdId: string,
+    windowDaysInput?: number,
+  ): Promise<HouseholdOverviewResponseDto> {
+    return this.buildOverview(householdId, windowDaysInput)
+  }
+
+  private async buildOverview(
+    householdId: string,
+    windowDaysInput?: number,
+    actorUserId?: string,
+  ): Promise<HouseholdOverviewResponseDto> {
     const windowDays = this.normalizeWindowDays(windowDaysInput)
-    const householdId = admin.householdId
     const household = await this.prisma.household.findUnique({
       where: { id: householdId },
       select: {
@@ -188,7 +202,10 @@ export class HouseholdOverviewService {
         },
         orderBy: [{ updatedAt: 'desc' }, { id: 'desc' }],
       }),
-      this.medicinesService.getCalculator(admin.id).catch(() => null),
+      (actorUserId
+        ? this.medicinesService.getCalculator(actorUserId)
+        : this.medicinesService.getCalculatorForHousehold(householdId)
+      ).catch(() => null),
       this.healthCycleService
         .getDailyBriefingForHousehold(householdId)
         .catch(() => null),

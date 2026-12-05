@@ -77,8 +77,16 @@ export class OrdersService {
 
   async listOrders (userId: string, query: OrderQueryDto): Promise<OrderResponseDto[]> {
     const membership = await this.getCurrentMembershipOrThrow(userId)
+    return this.listOrdersForHousehold(membership.householdId, query)
+  }
+
+  async listOrdersForHousehold (
+    householdId: string,
+    query: OrderQueryDto,
+    limit?: number
+  ): Promise<OrderResponseDto[]> {
     const where: Prisma.OrderWhereInput = {
-      householdId: membership.householdId
+      householdId
     }
 
     if (query.status) {
@@ -98,6 +106,7 @@ export class OrdersService {
       orderBy: {
         createdAt: 'desc'
       },
+      take: limit,
       include: this.orderInclude()
     })
 
