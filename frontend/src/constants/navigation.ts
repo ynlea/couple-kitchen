@@ -33,6 +33,7 @@ export const PROFILE_THEME_ROUTE = '/pages-profile/theme/index'
 export const PROFILE_REMINDERS_ROUTE = '/pages-profile/reminders/index'
 export const PROFILE_ANNOUNCEMENTS_ROUTE = '/pages-profile/announcements/index'
 export const DISH_DETAIL_ROUTE = '/pages-menu/dish-detail/index'
+export const DISH_RECIPE_ROUTE = '/pages-menu/dish-recipe/index'
 export const DISH_REVIEWS_ROUTE = '/pages-menu/dish-reviews/index'
 export const COOKING_MODE_ROUTE = '/pages-menu/cooking-mode/index'
 export const ORDER_DETAIL_ROUTE = '/pages-orders/order-detail/index'
@@ -59,6 +60,10 @@ export const ADMIN_PLATFORM_AUDIT_ROUTE = '/pages-admin/platform-audit/index'
 
 export function buildDishDetailRoute (dishId: string) {
   return `${DISH_DETAIL_ROUTE}?dishId=${encodeURIComponent(dishId)}`
+}
+
+export function buildDishRecipeRoute (dishId: string) {
+  return `${DISH_RECIPE_ROUTE}?dishId=${encodeURIComponent(dishId)}`
 }
 
 export function buildDishReviewsRoute (dishId: string, rating?: DishReviewRating | null) {

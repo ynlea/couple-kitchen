@@ -48,6 +48,7 @@
       root: 'pages-menu',
       pages: [
         'dish-detail/index',
+        'dish-recipe/index',
         'dish-reviews/index',
         'cooking-mode/index'
       ]
