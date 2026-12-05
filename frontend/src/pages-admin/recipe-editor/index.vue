@@ -8,8 +8,8 @@
     <template #headerAction>
       <button
         v-if="hasExistingRecipe && !isLoading"
-        class="re-header-clear"
-        hover-class="re-btn--pressed"
+        class="adm-header-pill re-header-clear"
+        hover-class="adm-btn--pressed"
         :disabled="isSaving"
         @tap="confirmDeleteRecipe"
       >
@@ -17,89 +17,104 @@
       </button>
     </template>
 
-    <view class="re-page">
-      <view v-if="isLoading" class="re-state journal-card">
-        <line-icon name="note" size="64rpx" />
-        <text class="re-state__title">正在加载菜谱…</text>
+    <view class="adm-fixed-page">
+      <view v-if="isLoading" class="adm-state journal-card">
+        <view class="adm-icon-tray">
+          <line-icon name="note" size="38rpx" />
+        </view>
+        <text class="adm-state__title">正在加载菜谱…</text>
       </view>
 
-      <view v-else-if="loadError" class="re-state journal-card">
-        <line-icon name="info" size="64rpx" />
-        <text class="re-state__title">加载失败</text>
-        <text class="re-state__desc">{{ loadError }}</text>
-        <button class="re-state__btn" @tap="loadInitial">重新加载</button>
+      <view v-else-if="loadError" class="adm-state journal-card">
+        <view class="adm-icon-tray adm-icon-tray--warm">
+          <line-icon name="info" size="38rpx" />
+        </view>
+        <text class="adm-state__title">加载失败</text>
+        <text class="adm-state__desc">{{ loadError }}</text>
+        <button class="adm-btn adm-btn--solid adm-btn--compact" hover-class="adm-btn--pressed" @tap="loadInitial">
+          重新加载
+        </button>
       </view>
 
       <template v-else>
-        <!-- 未保存草稿提示 -->
-        <view v-if="pendingDraft" class="re-draft-banner">
-          <text class="re-draft-banner__text">检测到上次未保存的本地草稿</text>
-          <view class="re-draft-banner__actions">
-            <button class="re-draft-banner__btn re-draft-banner__btn--primary" @tap="restorePendingDraft">恢复</button>
-            <button class="re-draft-banner__btn" @tap="discardPendingDraft">忽略</button>
+        <view class="adm-toolbar">
+          <!-- 未保存草稿提示 -->
+          <view v-if="pendingDraft" class="re-draft-banner">
+            <text class="re-draft-banner__text">检测到上次未保存草稿</text>
+            <view class="re-draft-banner__actions">
+              <button class="adm-btn adm-btn--sm adm-btn--solid" hover-class="adm-btn--pressed" @tap="restorePendingDraft">
+                恢复
+              </button>
+              <button class="adm-btn adm-btn--sm" hover-class="adm-btn--pressed" @tap="discardPendingDraft">
+                忽略
+              </button>
+            </view>
+          </view>
+
+          <!-- 三段切换条 -->
+          <view class="adm-tabs">
+            <button
+              :class="['adm-tab', { 'adm-tab--active': activeTab === 'basic' }]"
+              hover-class="adm-btn--pressed"
+              @tap="selectTab('basic')"
+            >
+              基础信息
+            </button>
+            <button
+              :class="['adm-tab', { 'adm-tab--active': activeTab === 'ingredients' }]"
+              hover-class="adm-btn--pressed"
+              @tap="selectTab('ingredients')"
+            >
+              食材（{{ ingredients.length }}）
+            </button>
+            <button
+              :class="['adm-tab', { 'adm-tab--active': activeTab === 'steps' }]"
+              hover-class="adm-btn--pressed"
+              @tap="selectTab('steps')"
+            >
+              步骤（{{ steps.length }}）
+            </button>
           </view>
         </view>
 
-        <!-- 三段切换条 -->
-        <view class="re-tabs">
-          <button
-            :class="['re-tab', { 're-tab--active': activeTab === 'basic' }]"
-            @tap="selectTab('basic')"
-          >
-            基础信息
-          </button>
-          <button
-            :class="['re-tab', { 're-tab--active': activeTab === 'ingredients' }]"
-            @tap="selectTab('ingredients')"
-          >
-            食材 ({{ ingredients.length }})
-          </button>
-          <button
-            :class="['re-tab', { 're-tab--active': activeTab === 'steps' }]"
-            @tap="selectTab('steps')"
-          >
-            步骤 ({{ steps.length }})
-          </button>
-        </view>
-
-        <scroll-view :scroll-y="true" class="re-scroll">
-          <view class="re-body">
+        <scroll-view :scroll-y="true" class="adm-scroll">
+          <view class="adm-stack">
             <!-- 1. 基础信息 -->
             <template v-if="activeTab === 'basic'">
-              <view class="re-card journal-card">
-                <view class="re-card__head">
-                  <text class="re-card__title">菜品：{{ dishName || '未命名菜品' }}</text>
-                  <text v-if="currentVersion > 0" class="re-card__ver">v{{ currentVersion }}</text>
+              <view class="adm-card journal-card">
+                <view class="adm-card__head">
+                  <text class="adm-card__title">{{ dishName || '未命名菜品' }}</text>
+                  <text v-if="currentVersion > 0" class="adm-badge adm-badge--mono">v{{ currentVersion }}</text>
                 </view>
 
                 <view class="re-field">
                   <text class="re-label">默认份数</text>
                   <view class="re-stepper">
-                    <button class="re-step-btn" @tap="changeServings(-1)">-</button>
+                    <button class="re-step-btn" hover-class="adm-btn--pressed" @tap="changeServings(-1)">-</button>
                     <text class="re-stepper__val">{{ form.servings }} 人份</text>
-                    <button class="re-step-btn" @tap="changeServings(1)">+</button>
+                    <button class="re-step-btn" hover-class="adm-btn--pressed" @tap="changeServings(1)">+</button>
                   </view>
                 </view>
 
                 <view class="re-row-2">
                   <view class="re-field re-field--half">
-                    <text class="re-label">备菜耗时（分钟）</text>
+                    <text class="re-label">备菜（分钟）</text>
                     <input
                       v-model="form.prepMinutes"
-                      class="re-input"
+                      class="adm-input"
                       type="number"
                       maxlength="4"
-                      placeholder="例如 10"
+                      placeholder="如 10"
                     />
                   </view>
                   <view class="re-field re-field--half">
-                    <text class="re-label">烹饪耗时（分钟）</text>
+                    <text class="re-label">烹饪（分钟）</text>
                     <input
                       v-model="form.cookMinutes"
-                      class="re-input"
+                      class="adm-input"
                       type="number"
                       maxlength="4"
-                      placeholder="例如 15"
+                      placeholder="如 15"
                     />
                   </view>
                 </view>
@@ -110,7 +125,8 @@
                     <button
                       v-for="opt in DIFFICULTY_OPTIONS"
                       :key="opt.key"
-                      :class="['re-chip', { 're-chip--on': form.difficulty === opt.key }]"
+                      :class="['adm-chip', { 'adm-chip--active': form.difficulty === opt.key }]"
+                      hover-class="adm-btn--pressed"
                       @tap="toggleDifficulty(opt.key)"
                     >
                       {{ opt.label }}
@@ -119,33 +135,33 @@
                 </view>
               </view>
 
-              <view class="re-card journal-card">
-                <text class="re-card__title">来源与整体备注</text>
+              <view class="adm-card journal-card">
+                <text class="adm-card__title">来源与备注</text>
                 <view class="re-field">
                   <text class="re-label">菜谱来源（选填）</text>
                   <input
                     v-model="form.sourceName"
-                    class="re-input"
+                    class="adm-input"
                     maxlength="80"
-                    placeholder="例如：妈妈私房方、B站老饭骨"
+                    placeholder="例如：私房做法、视频教程"
                   />
                 </view>
                 <view class="re-field">
                   <text class="re-label">原链接（选填）</text>
                   <input
                     v-model="form.sourceUrl"
-                    class="re-input"
+                    class="adm-input"
                     maxlength="512"
                     placeholder="https://..."
                   />
                 </view>
                 <view class="re-field">
-                  <text class="re-label">整体小贴士（选填）</text>
+                  <text class="re-label">小贴士（选填）</text>
                   <textarea
                     v-model="form.notes"
-                    class="re-textarea"
+                    class="adm-textarea"
                     maxlength="1000"
-                    placeholder="写点关键火候、口味偏好或避坑提醒"
+                    placeholder="火候、口味偏好或避坑提醒"
                   />
                 </view>
               </view>
@@ -154,31 +170,33 @@
             <!-- 2. 食材清单 -->
             <template v-else-if="activeTab === 'ingredients'">
               <view class="re-toolbar">
-                <button class="re-tool-btn re-tool-btn--primary" @tap="addIngredientRow">
+                <button class="adm-btn adm-btn--solid" hover-class="adm-btn--pressed" @tap="addIngredientRow">
                   + 添加食材
                 </button>
-                <button class="re-tool-btn" @tap="openBatchSheet">
+                <button class="adm-btn adm-btn--primary" hover-class="adm-btn--pressed" @tap="openBatchSheet">
                   批量粘贴用料
                 </button>
               </view>
 
-              <view v-if="ingredients.length === 0" class="re-empty journal-card">
-                <line-icon name="note" size="64rpx" />
-                <text class="re-empty__title">还没有添加食材</text>
-                <text class="re-empty__desc">可以逐条填写，也可以直接「批量粘贴用料」自动拆行</text>
+              <view v-if="ingredients.length === 0" class="adm-state journal-card">
+                <view class="adm-icon-tray">
+                  <line-icon name="note" size="38rpx" />
+                </view>
+                <text class="adm-state__title">暂无食材</text>
+                <text class="adm-state__desc">逐条添加或使用批量粘贴快速录入</text>
               </view>
 
               <view
                 v-for="(item, index) in ingredients"
                 :key="item.clientId"
-                class="re-item-card journal-card"
+                class="adm-card journal-card"
               >
-                <view class="re-item-card__head">
-                  <text class="re-item-card__idx">食材 {{ index + 1 }}</text>
+                <view class="adm-card__head">
+                  <text class="adm-card__title">食材 {{ index + 1 }}</text>
                   <view class="re-item-card__ops">
-                    <button v-if="index > 0" class="re-mini-op" @tap="moveIngredient(index, -1)">上移</button>
-                    <button v-if="index < ingredients.length - 1" class="re-mini-op" @tap="moveIngredient(index, 1)">下移</button>
-                    <button class="re-mini-op re-mini-op--danger" @tap="removeIngredient(index)">删除</button>
+                    <button v-if="index > 0" class="adm-btn adm-btn--sm" hover-class="adm-btn--pressed" @tap="moveIngredient(index, -1)">上移</button>
+                    <button v-if="index < ingredients.length - 1" class="adm-btn adm-btn--sm" hover-class="adm-btn--pressed" @tap="moveIngredient(index, 1)">下移</button>
+                    <button class="adm-btn adm-btn--sm adm-btn--danger" hover-class="adm-btn--pressed" @tap="removeIngredient(index)">删除</button>
                   </view>
                 </view>
 
@@ -187,17 +205,17 @@
                     <text class="re-label">食材名 *</text>
                     <input
                       v-model="item.name"
-                      class="re-input"
+                      class="adm-input"
                       maxlength="60"
-                      placeholder="例如 番茄 / 鸡蛋"
+                      placeholder="如 番茄 / 鸡蛋"
                       @blur="autoGuessCategory(item)"
                     />
                   </view>
                   <view class="re-field re-field--group">
-                    <text class="re-label">分组（选填）</text>
+                    <text class="re-label">分组</text>
                     <input
                       v-model="item.groupName"
-                      class="re-input"
+                      class="adm-input"
                       maxlength="40"
                       placeholder="主料/料汁"
                     />
@@ -206,10 +224,10 @@
 
                 <view class="re-row-3">
                   <view class="re-field re-field--third">
-                    <text class="re-label">数值用量</text>
+                    <text class="re-label">数值</text>
                     <input
                       v-model="item.quantity"
-                      class="re-input"
+                      class="adm-input"
                       type="digit"
                       maxlength="10"
                       placeholder="如 2"
@@ -219,18 +237,18 @@
                     <text class="re-label">单位</text>
                     <input
                       v-model="item.unit"
-                      class="re-input"
+                      class="adm-input"
                       maxlength="20"
-                      placeholder="如 个/克"
+                      placeholder="个/克"
                     />
                   </view>
                   <view class="re-field re-field--third">
-                    <text class="re-label">模糊用量</text>
+                    <text class="re-label">模糊量</text>
                     <input
                       v-model="item.quantityText"
-                      class="re-input"
+                      class="adm-input"
                       maxlength="40"
-                      placeholder="适量/少许"
+                      placeholder="适量"
                     />
                   </view>
                 </view>
@@ -261,7 +279,7 @@
                   <text class="re-label">备菜备注（选填）</text>
                   <input
                     v-model="item.prepNote"
-                    class="re-input"
+                    class="adm-input"
                     maxlength="80"
                     placeholder="例如：去皮切块、冷水浸泡"
                   />
@@ -291,46 +309,48 @@
             <!-- 3. 烹饪步骤 -->
             <template v-else>
               <view class="re-toolbar">
-                <button class="re-tool-btn re-tool-btn--primary" @tap="addStepRow">
+                <button class="adm-btn adm-btn--solid" hover-class="adm-btn--pressed" @tap="addStepRow">
                   + 添加步骤
                 </button>
               </view>
 
-              <view v-if="steps.length === 0" class="re-empty journal-card">
-                <line-icon name="kitchen" size="64rpx" />
-                <text class="re-empty__title">还没有添加烹饪步骤</text>
-                <text class="re-empty__desc">按顺序写下做法，每步可配图、加小贴士和一键倒计时时长</text>
+              <view v-if="steps.length === 0" class="adm-state journal-card">
+                <view class="adm-icon-tray adm-icon-tray--accent">
+                  <line-icon name="kitchen" size="38rpx" />
+                </view>
+                <text class="adm-state__title">暂无烹饪步骤</text>
+                <text class="adm-state__desc">每步支持配图、小贴士与计时</text>
               </view>
 
               <view
                 v-for="(step, index) in steps"
                 :key="step.clientId"
-                class="re-item-card journal-card"
+                class="adm-card journal-card"
               >
-                <view class="re-item-card__head">
-                  <text class="re-item-card__idx">第 {{ index + 1 }} 步</text>
+                <view class="adm-card__head">
+                  <text class="adm-card__title">第 {{ index + 1 }} 步</text>
                   <view class="re-item-card__ops">
-                    <button v-if="index > 0" class="re-mini-op" @tap="moveStep(index, -1)">上移</button>
-                    <button v-if="index < steps.length - 1" class="re-mini-op" @tap="moveStep(index, 1)">下移</button>
-                    <button class="re-mini-op re-mini-op--danger" @tap="removeStep(index)">删除</button>
+                    <button v-if="index > 0" class="adm-btn adm-btn--sm" hover-class="adm-btn--pressed" @tap="moveStep(index, -1)">上移</button>
+                    <button v-if="index < steps.length - 1" class="adm-btn adm-btn--sm" hover-class="adm-btn--pressed" @tap="moveStep(index, 1)">下移</button>
+                    <button class="adm-btn adm-btn--sm adm-btn--danger" hover-class="adm-btn--pressed" @tap="removeStep(index)">删除</button>
                   </view>
                 </view>
 
                 <view class="re-row-2">
                   <view class="re-field re-field--grow">
-                    <text class="re-label">阶段名（选填）</text>
+                    <text class="re-label">阶段（选填）</text>
                     <input
                       v-model="step.sectionName"
-                      class="re-input"
+                      class="adm-input"
                       maxlength="40"
-                      placeholder="例如：备菜 / 炒制"
+                      placeholder="备菜 / 炒制"
                     />
                   </view>
                   <view class="re-field re-field--timer">
                     <text class="re-label">计时（分钟）</text>
                     <input
                       v-model="step.durationMinutes"
-                      class="re-input"
+                      class="adm-input"
                       type="digit"
                       maxlength="6"
                       placeholder="如 5"
@@ -342,17 +362,17 @@
                   <text class="re-label">步骤说明 *</text>
                   <textarea
                     v-model="step.instruction"
-                    class="re-textarea"
+                    class="adm-textarea"
                     maxlength="1000"
-                    placeholder="写下这一步的具体操作与火候"
+                    placeholder="这一步的操作与火候"
                   />
                 </view>
 
                 <view class="re-field">
-                  <text class="re-label">本步小贴士（选填）</text>
+                  <text class="re-label">小贴士（选填）</text>
                   <input
                     v-model="step.tip"
-                    class="re-input"
+                    class="adm-input"
                     maxlength="300"
                     placeholder="例如：热锅冷油防粘锅"
                   />
@@ -367,30 +387,33 @@
                       @tap="previewStepImage(step)"
                     />
                     <text v-if="step.uploading" class="re-step-photo__mask">上传中…</text>
-                    <button class="re-step-photo__remove" @tap="clearStepImage(step)">移除图片</button>
+                    <button class="adm-btn adm-btn--sm adm-btn--danger" hover-class="adm-btn--pressed" @tap="clearStepImage(step)">
+                      移除图片
+                    </button>
                   </view>
                   <button
                     v-else
                     class="re-step-photo__add"
+                    hover-class="adm-btn--pressed"
                     :disabled="step.uploading"
                     @tap="pickStepImage(step)"
                   >
                     <line-icon name="upload-image" size="30rpx" />
-                    <text>添加步骤配图（选填）</text>
+                    <text>添加步骤配图</text>
                   </button>
                 </view>
               </view>
             </template>
 
-            <text v-if="formError" class="re-error">{{ formError }}</text>
-            <view class="re-spacer" />
+            <text v-if="formError" class="adm-error">{{ formError }}</text>
+            <view class="adm-spacer" />
           </view>
         </scroll-view>
 
-        <view class="re-foot">
+        <view class="adm-foot">
           <button
-            class="re-foot__btn"
-            hover-class="re-btn--pressed"
+            class="adm-cta"
+            hover-class="adm-btn--pressed"
             :disabled="isSaving || hasUploadingStep"
             @tap="submitRecipe"
           >
@@ -405,23 +428,22 @@
       <app-bottom-sheet
         :open="isBatchSheetOpen"
         title="批量粘贴用料"
-        description="每行一项，支持 # 分组名、数量单位和括号备注"
+        description="每行一项，支持 # 分组名与括号备注"
         icon="note"
         variant="floating"
         @close="isBatchSheetOpen = false"
       >
-        <view class="re-batch">
+        <view class="adm-sheet">
           <textarea
             v-model="batchText"
-            class="re-batch__textarea"
+            class="adm-textarea re-batch__textarea"
             maxlength="2000"
             placeholder="# 主料&#10;鸡蛋 3个（打散）&#10;番茄 2个（切块）&#10;# 调料&#10;生抽 1勺&#10;盐 适量"
           />
-          <text class="re-batch__hint">
-            已识别 {{ batchPreviewCount }} 项食材，确认后追加到当前清单末尾
-          </text>
+          <text class="adm-card__sub">已识别 {{ batchPreviewCount }} 项食材</text>
           <button
-            class="re-batch__btn"
+            class="adm-cta"
+            hover-class="adm-btn--pressed"
             :disabled="batchPreviewCount === 0"
             @tap="confirmBatchParse"
           >
@@ -1085,51 +1107,18 @@ function confirmDeleteRecipe () {
 </script>
 
 <style lang="scss">
-.re-page {
-  display: flex;
-  height: 100%;
-  min-height: 0;
-  flex-direction: column;
+.re-step-btn::after,
+.re-unit-pill::after,
+.re-cat-pill::after,
+.re-opt-toggle::after,
+.re-step-photo__add::after {
+  border: 0;
 }
 
 .re-header-clear {
-  padding: 10rpx 22rpx;
-  border-radius: var(--radius-pill);
+  border-color: transparent;
   background: var(--danger-bg);
   color: var(--danger);
-  font-size: 24rpx;
-  font-weight: 600;
-  line-height: 1.2;
-}
-
-.re-state {
-  display: flex;
-  flex-direction: column;
-  align-items: center;
-  gap: 16rpx;
-  margin: 40rpx 32rpx;
-  padding: 56rpx 32rpx;
-  text-align: center;
-}
-
-.re-state__title {
-  color: var(--text);
-  font-size: 30rpx;
-  font-weight: 600;
-}
-
-.re-state__desc {
-  color: var(--text-secondary);
-  font-size: 24rpx;
-}
-
-.re-state__btn {
-  margin-top: 8rpx;
-  padding: 14rpx 36rpx;
-  border-radius: var(--radius-pill);
-  background: var(--primary);
-  color: #ffffff;
-  font-size: 25rpx;
 }
 
 .re-draft-banner {
@@ -1137,135 +1126,44 @@ function confirmDeleteRecipe () {
   align-items: center;
   justify-content: space-between;
   gap: 12rpx;
-  margin: 12rpx 28rpx 0;
-  padding: 14rpx 20rpx;
+  padding: 14rpx 18rpx;
   border: 1rpx solid var(--border);
-  border-radius: var(--radius-sm);
+  border-radius: var(--radius-control);
   background: var(--primary-bg);
 }
 
 .re-draft-banner__text {
   color: var(--text);
-  font-size: 23rpx;
+  font-size: 22rpx;
+  font-weight: 600;
 }
 
 .re-draft-banner__actions {
   display: flex;
-  gap: 10rpx;
-}
-
-.re-draft-banner__btn {
-  padding: 6rpx 18rpx;
-  border-radius: var(--radius-pill);
-  background: var(--card);
-  color: var(--text-secondary);
-  font-size: 22rpx;
-  line-height: 1.4;
-}
-
-.re-draft-banner__btn--primary {
-  background: var(--primary);
-  color: #ffffff;
-}
-
-.re-tabs {
-  display: flex;
-  gap: 12rpx;
-  padding: 16rpx 28rpx 12rpx;
-}
-
-.re-tab {
-  flex: 1;
-  padding: 14rpx 12rpx;
-  border: 1rpx solid var(--border-soft);
-  border-radius: var(--radius-pill);
-  background: var(--card);
-  color: var(--text-secondary);
-  font-size: 24rpx;
-  font-weight: 500;
-  line-height: 1.3;
-  text-align: center;
-}
-
-.re-tab--active {
-  border-color: var(--primary);
-  background: var(--primary-bg);
-  color: var(--primary-strong);
-  font-weight: 600;
-}
-
-.re-scroll {
-  flex: 1;
-  min-height: 0;
-}
-
-.re-body {
-  padding: 10rpx 28rpx 32rpx;
-}
-
-.re-card,
-.re-item-card {
-  position: relative;
-  padding: 24rpx;
-  margin-bottom: 20rpx;
-}
-
-.re-card__head,
-.re-item-card__head {
-  display: flex;
-  align-items: center;
-  justify-content: space-between;
-  margin-bottom: 16rpx;
-}
-
-.re-card__title,
-.re-item-card__idx {
-  color: var(--text);
-  font-size: 28rpx;
-  font-weight: 600;
-}
-
-.re-card__ver {
-  padding: 4rpx 14rpx;
-  border-radius: var(--radius-pill);
-  background: var(--paper-warm);
-  color: var(--text-tertiary);
-  font-size: 21rpx;
+  gap: 8rpx;
 }
 
 .re-item-card__ops {
   display: flex;
-  gap: 10rpx;
-}
-
-.re-mini-op {
-  padding: 6rpx 14rpx;
-  border-radius: var(--radius-pill);
-  background: var(--paper-warm);
-  color: var(--text-secondary);
-  font-size: 21rpx;
-  line-height: 1.3;
-}
-
-.re-mini-op--danger {
-  background: var(--danger-bg);
-  color: var(--danger);
+  gap: 8rpx;
 }
 
 .re-field {
-  margin-bottom: 16rpx;
+  display: flex;
+  flex-direction: column;
+  gap: 8rpx;
 }
 
-.re-field--half {
+.re-field--half,
+.re-field--group,
+.re-field--third {
   flex: 1;
+  min-width: 0;
 }
 
 .re-field--grow {
   flex: 1.4;
-}
-
-.re-field--group {
-  flex: 1;
+  min-width: 0;
 }
 
 .re-field--timer {
@@ -1273,70 +1171,45 @@ function confirmDeleteRecipe () {
   flex-shrink: 0;
 }
 
-.re-field--third {
-  flex: 1;
-}
-
 .re-row-2,
 .re-row-3 {
   display: flex;
-  gap: 14rpx;
+  gap: 12rpx;
 }
 
 .re-label {
-  display: block;
-  margin-bottom: 8rpx;
   color: var(--text-secondary);
   font-size: 22rpx;
-}
-
-.re-input {
-  width: 100%;
-  height: 74rpx;
-  padding: 0 20rpx;
-  box-sizing: border-box;
-  border: 1rpx solid var(--border);
-  border-radius: var(--radius-sm);
-  background: var(--paper);
-  color: var(--text);
-  font-size: 26rpx;
-}
-
-.re-textarea {
-  width: 100%;
-  min-height: 148rpx;
-  padding: 16rpx 20rpx;
-  box-sizing: border-box;
-  border: 1rpx solid var(--border);
-  border-radius: var(--radius-sm);
-  background: var(--paper);
-  color: var(--text);
-  font-size: 26rpx;
-  line-height: 1.5;
+  font-weight: 600;
 }
 
 .re-stepper {
   display: flex;
   align-items: center;
-  gap: 24rpx;
+  gap: 20rpx;
 }
 
 .re-step-btn {
+  display: flex;
   width: 64rpx;
   height: 64rpx;
+  align-items: center;
+  justify-content: center;
+  margin: 0;
+  padding: 0;
   border: 1rpx solid var(--border-strong);
   border-radius: var(--radius-pill);
   background: var(--card);
   color: var(--primary-strong);
   font-size: 32rpx;
-  line-height: 60rpx;
-  text-align: center;
+  line-height: 1;
 }
 
 .re-stepper__val {
   color: var(--text);
+  font-family: var(--font-num);
   font-size: 28rpx;
-  font-weight: 600;
+  font-weight: 700;
 }
 
 .re-chip-row {
@@ -1349,70 +1222,12 @@ function confirmDeleteRecipe () {
   gap: 8rpx;
 }
 
-.re-chip {
-  padding: 10rpx 24rpx;
-  border: 1rpx solid var(--border);
-  border-radius: var(--radius-pill);
-  background: var(--paper);
-  color: var(--text-secondary);
-  font-size: 24rpx;
-  line-height: 1.3;
-}
-
-.re-chip--on {
-  border-color: var(--primary);
-  background: var(--primary-bg);
-  color: var(--primary-strong);
-  font-weight: 600;
-}
-
 .re-toolbar {
   display: flex;
-  gap: 14rpx;
-  margin-bottom: 18rpx;
-}
-
-.re-tool-btn {
-  flex: 1;
-  padding: 18rpx 20rpx;
-  border: 1rpx solid var(--border-strong);
-  border-radius: var(--radius-pill);
-  background: var(--card);
-  color: var(--primary-strong);
-  font-size: 25rpx;
-  font-weight: 600;
-  line-height: 1.3;
-}
-
-.re-tool-btn--primary {
-  border-color: transparent;
-  background: linear-gradient(135deg, var(--cta-from), var(--cta-to));
-  color: #ffffff;
-}
-
-.re-empty {
-  display: flex;
-  flex-direction: column;
-  align-items: center;
   gap: 12rpx;
-  padding: 52rpx 28rpx;
-  text-align: center;
-}
-
-.re-empty__title {
-  color: var(--text);
-  font-size: 28rpx;
-  font-weight: 600;
-}
-
-.re-empty__desc {
-  color: var(--text-secondary);
-  font-size: 23rpx;
-  line-height: 1.5;
 }
 
 .re-unit-strip {
-  margin-bottom: 16rpx;
   white-space: nowrap;
 }
 
@@ -1422,6 +1237,7 @@ function confirmDeleteRecipe () {
 }
 
 .re-unit-pill {
+  margin: 0;
   padding: 6rpx 16rpx;
   border: 1rpx solid var(--border-soft);
   border-radius: var(--radius-pill);
@@ -1439,18 +1255,19 @@ function confirmDeleteRecipe () {
   border-color: var(--primary);
   background: var(--primary-bg);
   color: var(--primary-strong);
-  font-weight: 600;
+  font-weight: 700;
 }
 
 .re-item-card__meta {
   display: flex;
   flex-direction: column;
   gap: 12rpx;
-  padding-top: 8rpx;
+  padding-top: 10rpx;
   border-top: 1rpx dashed var(--border-soft);
 }
 
 .re-cat-pill {
+  margin: 0;
   padding: 6rpx 14rpx;
   border: 1rpx solid var(--border-soft);
   border-radius: var(--radius-pill);
@@ -1464,11 +1281,12 @@ function confirmDeleteRecipe () {
   border-color: var(--primary);
   background: var(--primary-bg);
   color: var(--primary-strong);
-  font-weight: 600;
+  font-weight: 700;
 }
 
 .re-opt-toggle {
   align-self: flex-start;
+  margin: 0;
   padding: 6rpx 16rpx;
   border: 1rpx solid var(--border);
   border-radius: var(--radius-pill);
@@ -1479,18 +1297,20 @@ function confirmDeleteRecipe () {
 }
 
 .re-opt-toggle--on {
-  border-color: var(--green);
-  background: var(--green-bg);
+  border-color: var(--accent);
+  background: var(--accent-bg);
   color: var(--accent-strong);
+  font-weight: 700;
 }
 
 .re-step-photo__add {
   display: flex;
+  width: 100%;
   align-items: center;
   justify-content: center;
   gap: 10rpx;
-  width: 100%;
-  padding: 16rpx;
+  margin: 0;
+  padding: 18rpx;
   border: 1rpx dashed var(--border-strong);
   border-radius: var(--radius-sm);
   background: var(--paper);
@@ -1500,7 +1320,6 @@ function confirmDeleteRecipe () {
 }
 
 .re-step-photo__preview {
-  position: relative;
   display: flex;
   align-items: center;
   gap: 16rpx;
@@ -1509,8 +1328,8 @@ function confirmDeleteRecipe () {
 .re-step-photo__img {
   width: 160rpx;
   height: 120rpx;
-  border-radius: var(--radius-sm);
   border: 1rpx solid var(--border-soft);
+  border-radius: var(--radius-sm);
 }
 
 .re-step-photo__mask {
@@ -1518,90 +1337,7 @@ function confirmDeleteRecipe () {
   font-size: 22rpx;
 }
 
-.re-step-photo__remove {
-  padding: 8rpx 20rpx;
-  border-radius: var(--radius-pill);
-  background: var(--danger-bg);
-  color: var(--danger);
-  font-size: 22rpx;
-  line-height: 1.3;
-}
-
-.re-error {
-  display: block;
-  margin-top: 8rpx;
-  color: var(--danger);
-  font-size: 24rpx;
-  text-align: center;
-}
-
-.re-spacer {
-  height: 40rpx;
-}
-
-.re-foot {
-  padding: 16rpx 28rpx calc(16rpx + env(safe-area-inset-bottom));
-  border-top: 1rpx solid var(--border-soft);
-  background: var(--surface);
-}
-
-.re-foot__btn {
-  width: 100%;
-  padding: 22rpx 24rpx;
-  border-radius: var(--radius-pill);
-  background: linear-gradient(135deg, var(--cta-from), var(--cta-to));
-  color: #ffffff;
-  font-size: 29rpx;
-  font-weight: 600;
-  line-height: 1.3;
-  box-shadow: var(--cta-shadow);
-}
-
-.re-foot__btn[disabled] {
-  opacity: 0.5;
-  box-shadow: none;
-}
-
-.re-btn--pressed {
-  opacity: 0.84;
-}
-
-.re-batch {
-  display: flex;
-  flex-direction: column;
-  gap: 16rpx;
-}
-
 .re-batch__textarea {
-  width: 100%;
   height: 280rpx;
-  padding: 18rpx;
-  box-sizing: border-box;
-  border: 1rpx solid var(--border);
-  border-radius: var(--radius-sm);
-  background: var(--paper);
-  color: var(--text);
-  font-size: 25rpx;
-  line-height: 1.55;
-}
-
-.re-batch__hint {
-  color: var(--text-secondary);
-  font-size: 23rpx;
-}
-
-.re-batch__btn {
-  width: 100%;
-  padding: 20rpx;
-  border-radius: var(--radius-pill);
-  background: linear-gradient(135deg, var(--cta-from), var(--cta-to));
-  color: #ffffff;
-  font-size: 27rpx;
-  font-weight: 600;
-  line-height: 1.3;
-}
-
-.re-batch__btn[disabled] {
-  opacity: 0.5;
 }
 </style>

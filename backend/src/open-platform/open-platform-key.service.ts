@@ -3,7 +3,7 @@ import { createCipheriv, createDecipheriv, createHash, randomBytes, timingSafeEq
 import { BadRequestException, Injectable, InternalServerErrorException, NotFoundException, UnauthorizedException } from '@nestjs/common'
 import { OpenApiKey } from '@prisma/client'
 import { PrismaService } from '../prisma/prisma.service'
-import { CreateOpenApiKeyDto, OpenApiKeyCreatedResponseDto, OpenApiKeyResponseDto } from './dto/open-api-key.dto'
+import { CreateOpenApiKeyDto, OpenApiKeyCreatedResponseDto, OpenApiKeyResponseDto, UpdateOpenApiKeyDto } from './dto/open-api-key.dto'
 import { AuthenticatedOpenClient } from './types/authenticated-open-client'
 
 const OPEN_API_KEY_PREFIX_PATTERN = /^(ck_live_[a-f0-9]{12})_[A-Za-z0-9_-]+$/
@@ -60,6 +60,30 @@ export class OpenPlatformKeyService {
       include: { owner: { select: { nickname: true } } }
     })
     return { ...this.toKeyResponse(key), openApiKey: generated.openApiKey }
+  }
+
+  async updateKey (
+    householdId: string,
+    ownerUserId: string,
+    keyId: string,
+    dto: UpdateOpenApiKeyDto
+  ): Promise<OpenApiKeyResponseDto> {
+    if (dto.name === undefined && dto.scopes === undefined) {
+      throw new BadRequestException('At least one of name or scopes must be provided.')
+    }
+    const existing = await this.getOwnedKeyOrThrow(householdId, ownerUserId, keyId)
+    const nextName = dto.name === undefined ? existing.name : this.normalizeName(dto.name)
+    const nextScopes = dto.scopes === undefined ? existing.scopes : this.normalizeRequiredScopes(dto.scopes)
+
+    const updated = await this.prisma.openApiKey.update({
+      where: { id: existing.id },
+      data: {
+        name: nextName,
+        scopes: nextScopes
+      },
+      include: { owner: { select: { nickname: true } } }
+    })
+    return this.toKeyResponse(updated)
   }
 
   async deleteKey (householdId: string, ownerUserId: string, keyId: string): Promise<void> {
@@ -172,6 +196,12 @@ export class OpenPlatformKeyService {
 
   private normalizeScopes (scopes: string[] | undefined): string[] {
     const result = [...new Set((scopes?.length ? scopes : DEFAULT_SCOPES).map(item => item.trim()).filter(Boolean))]
+    if (!result.length || result.some(scope => !ALLOWED_SCOPES.has(scope))) throw new BadRequestException('Open Platform API key scopes are invalid.')
+    return result
+  }
+
+  private normalizeRequiredScopes (scopes: string[]): string[] {
+    const result = [...new Set(scopes.map(item => item.trim()).filter(Boolean))]
     if (!result.length || result.some(scope => !ALLOWED_SCOPES.has(scope))) throw new BadRequestException('Open Platform API key scopes are invalid.')
     return result
   }

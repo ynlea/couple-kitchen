@@ -127,6 +127,19 @@ export function createOpenPlatformKey (
   })
 }
 
+export function updateOpenPlatformKey (
+  token: string,
+  keyId: string,
+  data: { name?: string; scopes?: string[] }
+) {
+  return apiRequest<OpenApiKeyItem>({
+    path: `/admin/open-platform/keys/${encodeURIComponent(keyId)}`,
+    method: 'PATCH',
+    token,
+    data: data as unknown as Record<string, unknown>
+  })
+}
+
 export function deleteOpenPlatformKey (token: string, keyId: string) {
   return apiRequest<void>({
     path: `/admin/open-platform/keys/${encodeURIComponent(keyId)}`,

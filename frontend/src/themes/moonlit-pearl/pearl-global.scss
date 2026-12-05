@@ -103,7 +103,8 @@
 .theme-moonlit-pearl .discover-intro,
 .theme-moonlit-pearl .pref-sub-heading,
 .theme-moonlit-pearl .hc-hero,
-.theme-moonlit-pearl .guest-card {
+.theme-moonlit-pearl .guest-card,
+.theme-moonlit-pearl .adm-hero {
   background:
     radial-gradient(ellipse at 8% 10%, rgba(146, 204, 254, 0.34), transparent 52%),
     radial-gradient(ellipse at 92% 18%, rgba(246, 192, 228, 0.32), transparent 48%),
@@ -147,7 +148,9 @@
 .theme-moonlit-pearl .cm-nav-btn--primary,
 .theme-moonlit-pearl .sl-add-btn,
 .theme-moonlit-pearl .sl-foot__btn--primary,
-.theme-moonlit-pearl .sky-btn--primary {
+.theme-moonlit-pearl .sky-btn--primary,
+.theme-moonlit-pearl .adm-cta,
+.theme-moonlit-pearl .adm-btn--solid {
   background: linear-gradient(135deg, #74b8f8 0%, #4e88d4 54%, #5ca8c8 100%);
   box-shadow:
     0 10rpx 26rpx rgba(66, 122, 198, 0.32),
@@ -231,7 +234,8 @@
 .theme-moonlit-pearl .discover-intro__icon,
 .theme-moonlit-pearl .pref-sub-heading__icon,
 .theme-moonlit-pearl .hc-hero__emblem,
-.theme-moonlit-pearl .app-bottom-sheet__icon-badge {
+.theme-moonlit-pearl .app-bottom-sheet__icon-badge,
+.theme-moonlit-pearl .adm-icon-tray {
   border: 1.5rpx solid rgba(140, 180, 228, 0.36);
   background: linear-gradient(145deg, #ffffff 0%, #eaf4ff 62%, #f8eef9 100%);
   box-shadow:
@@ -258,13 +262,15 @@
 
 // 6. 分段切换、菜篮浮栏与母贝弹窗头栏
 .theme-moonlit-pearl .orders-tabs,
-.theme-moonlit-pearl .oracle-mode {
+.theme-moonlit-pearl .oracle-mode,
+.theme-moonlit-pearl .adm-tabs {
   border-color: rgba(132, 174, 224, 0.34);
   background: linear-gradient(135deg, rgba(232, 243, 254, 0.88), rgba(246, 238, 252, 0.84));
 }
 
 .theme-moonlit-pearl .orders-tab--active,
-.theme-moonlit-pearl .oracle-mode__btn--active {
+.theme-moonlit-pearl .oracle-mode__btn--active,
+.theme-moonlit-pearl .adm-tab--active {
   background: linear-gradient(135deg, #ffffff 0%, #eef6ff 66%, #fbf2fa 100%);
   color: #3268b2;
   box-shadow:

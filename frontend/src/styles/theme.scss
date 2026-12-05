@@ -158,6 +158,46 @@
   background: linear-gradient(180deg, #e8d8ff, #f7e1a0);
 }
 
+// 星月紫芋管理中心透光星璃适配（头卡、指标格、分段条、搜索框、图标托盘）
+.theme-starry-taro .adm-hero {
+  background:
+    radial-gradient(ellipse at 12% 10%, rgba(196, 158, 255, 0.30), transparent 52%),
+    radial-gradient(ellipse at 88% 86%, rgba(247, 225, 160, 0.16), transparent 50%),
+    linear-gradient(148deg, rgba(126, 94, 210, 0.50) 0%, rgba(62, 44, 126, 0.58) 100%);
+  border-color: rgba(238, 218, 255, 0.40);
+}
+
+.theme-starry-taro .adm-metric,
+.theme-starry-taro .adm-chart-block,
+.theme-starry-taro .adm-sheet-box,
+.theme-starry-taro .adm-code-box {
+  background: rgba(54, 38, 114, 0.52);
+  border-color: rgba(226, 206, 255, 0.24);
+}
+
+.theme-starry-taro .adm-tabs {
+  background: rgba(42, 28, 92, 0.62);
+  border-color: rgba(226, 206, 255, 0.24);
+}
+
+.theme-starry-taro .adm-tab--active {
+  background: linear-gradient(135deg, rgba(196, 160, 255, 0.34), rgba(92, 68, 168, 0.62));
+  color: #f7e1a0;
+  box-shadow: 0 4rpx 14rpx rgba(14, 8, 40, 0.28), inset 0 1rpx 0 rgba(255, 248, 255, 0.26);
+}
+
+.theme-starry-taro .adm-search,
+.theme-starry-taro .adm-input,
+.theme-starry-taro .adm-textarea {
+  background: rgba(46, 32, 98, 0.68);
+  border-color: rgba(226, 206, 255, 0.30);
+}
+
+.theme-starry-taro .adm-icon-tray {
+  border-color: rgba(232, 214, 255, 0.28);
+  box-shadow: inset 0 1rpx 0 rgba(255, 248, 255, 0.24);
+}
+
 .theme-starry-taro .line-icon:not(.line-icon--vector) {
   filter: drop-shadow(0 0 6rpx rgba(236, 220, 255, 0.38));
 }

@@ -170,6 +170,66 @@ describe('OpenPlatformKeyService', () => {
       scopes: created.scopes
     }, ['recipe:read', 'recipe:write'])).toBe(true)
   })
+
+  it('allows selecting all 12 scopes without cap and updating an existing key in place', async () => {
+    process.env.OPEN_API_KEY_PEPPER = 'test-pepper'
+    const now = new Date('2026-12-06T00:00:00.000Z')
+    const all12Scopes = [
+      'health-cycle:read',
+      'household:summary:read',
+      'menu:read',
+      'menu:write',
+      'recipe:read',
+      'recipe:write',
+      'shopping-list:read',
+      'shopping-list:write',
+      'orders:read',
+      'reviews:read',
+      'medicines:read',
+      'work-task:notify'
+    ]
+    let storedRecord: Record<string, unknown> | null = null
+    const prisma = {
+      householdMember: { findUnique: jest.fn().mockResolvedValue({ user: { nickname: 'Chef' } }) },
+      openApiKey: {
+        create: jest.fn().mockImplementation(({ data }) => {
+          storedRecord = {
+            id: 'key-all',
+            ...data,
+            lastUsedAt: null,
+            createdAt: now,
+            updatedAt: now,
+            owner: { nickname: 'Chef' }
+          }
+          return Promise.resolve(storedRecord)
+        }),
+        findFirst: jest.fn().mockImplementation(() => Promise.resolve(storedRecord)),
+        update: jest.fn().mockImplementation(({ data }) => {
+          storedRecord = { ...storedRecord, ...data, updatedAt: now }
+          return Promise.resolve(storedRecord)
+        })
+      }
+    } as unknown as PrismaService
+
+    const service = new OpenPlatformKeyService(prisma)
+    const created = await service.createKey('household-1', 'user-1', {
+      name: 'Full MCP',
+      scopes: all12Scopes
+    })
+    expect(created.scopes).toHaveLength(12)
+
+    const updated = await service.updateKey('household-1', 'user-1', 'key-all', {
+      name: 'Readonly MCP',
+      scopes: ['menu:read', 'recipe:read']
+    })
+    expect(updated.name).toBe('Readonly MCP')
+    expect(updated.scopes).toEqual(['menu:read', 'recipe:read'])
+    expect(updated.openApiKey).toBe(created.openApiKey)
+
+    await expect(service.updateKey('household-1', 'user-1', 'key-all', {
+      scopes: []
+    })).rejects.toBeInstanceOf(BadRequestException)
+  })
 })
 
 describe('OpenApiKeyGuard', () => {

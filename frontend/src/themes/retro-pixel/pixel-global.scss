@@ -297,7 +297,8 @@
 .theme-retro-pixel .discover-intro,
 .theme-retro-pixel .pref-sub-heading,
 .theme-retro-pixel .guest-card,
-.theme-retro-pixel .hc-hero {
+.theme-retro-pixel .hc-hero,
+.theme-retro-pixel .adm-hero {
   @include pixel-card-frame(#fff6df, #fffdf6, #e6cfa4, #4a3226, #d4b88a, true);
 }
 
@@ -345,7 +346,9 @@
 .theme-retro-pixel .sky-board__tool-btn,
 .theme-retro-pixel .ann-state__btn--soft,
 .theme-retro-pixel .invite-row__btn,
-.theme-retro-pixel .mc-act-btn {
+.theme-retro-pixel .mc-act-btn,
+.theme-retro-pixel .adm-btn,
+.theme-retro-pixel .adm-header-pill {
   @include pixel-arcade-btn(
     #fff9ea,
     rgba(216, 190, 146, 0.22),
@@ -392,7 +395,9 @@
 .theme-retro-pixel .ann-state__btn,
 .theme-retro-pixel .note-sheet-btn--save,
 .theme-retro-pixel .invite-row__btn--primary,
-.theme-retro-pixel .mc-act-btn--primary {
+.theme-retro-pixel .mc-act-btn--primary,
+.theme-retro-pixel .adm-cta,
+.theme-retro-pixel .adm-btn--solid {
   @include pixel-arcade-btn(
     #ef6853,
     rgba(255, 224, 206, 0.16),
@@ -1127,4 +1132,84 @@
 
 .theme-card.theme-retro-pixel .theme-card__chip--cta {
   @include pixel-mini-chip(#ef6853, rgba(255, 224, 206, 0.18), #ff9f8e, #bc3b29, #ffffff);
+}
+
+// 14. 管理中心统一控件（.adm-*）16-bit 像素化适配
+.theme-retro-pixel .adm-btn--primary {
+  @include pixel-arcade-btn(
+    #ffe6b0,
+    rgba(239, 104, 83, 0.16),
+    #fff7de,
+    #dfb563,
+    #4a3226,
+    #4a3226,
+    #d4b88a
+  );
+}
+
+.theme-retro-pixel .adm-btn--danger {
+  @include pixel-arcade-btn(
+    #fde2dc,
+    rgba(217, 78, 78, 0.16),
+    #fff4f2,
+    #e6a69c,
+    #b8322a,
+    #4a3226,
+    #d4b88a
+  );
+}
+
+.theme-retro-pixel .adm-tabs,
+.theme-retro-pixel .adm-search,
+.theme-retro-pixel .adm-input,
+.theme-retro-pixel .adm-textarea,
+.theme-retro-pixel .adm-metric,
+.theme-retro-pixel .adm-chart-block,
+.theme-retro-pixel .adm-sheet-box,
+.theme-retro-pixel .adm-code-box,
+.theme-retro-pixel .adm-icon-tray,
+.theme-retro-pixel .op-scope-pick {
+  border: 3rpx solid #4a3226;
+  border-radius: 0;
+  background-color: #fffdf7;
+  box-shadow:
+    inset 3rpx 3rpx 0 #ffffff,
+    inset -3rpx -3rpx 0 #ead7b2,
+    3rpx 3rpx 0 #d4b88a;
+}
+
+.theme-retro-pixel .adm-tabs {
+  background-color: #f3e4c3;
+}
+
+.theme-retro-pixel .adm-tab {
+  border-radius: 0;
+}
+
+.theme-retro-pixel .adm-tab--active {
+  @include pixel-mini-chip(#fffdf7, rgba(239, 104, 83, 0.12), #ffffff, #ead7b2, #c94632);
+}
+
+.theme-retro-pixel .adm-chip,
+.theme-retro-pixel .adm-badge {
+  border: 2rpx solid #4a3226;
+  border-radius: 0;
+}
+
+.theme-retro-pixel .adm-chip--active,
+.theme-retro-pixel .adm-badge--primary {
+  background-color: #ffe6b0;
+  color: #4a3226;
+}
+
+.theme-retro-pixel .adm-bar,
+.theme-retro-pixel .adm-bar__seg,
+.theme-retro-pixel .adm-legend__dot,
+.theme-retro-pixel .adm-timeline__dot {
+  border-radius: 0;
+}
+
+.theme-retro-pixel .adm-bar {
+  border: 2rpx solid #4a3226;
+  height: 18rpx;
 }

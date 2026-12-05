@@ -1,0 +1,891 @@
+// ==========================================================================
+// 管理中心统一视觉基座（.adm-*）
+// 所有样式严格绑定主题语义变量（var(--...)），并由各主题全局增强层统一接管
+// （sakura / cloud-frosting / starry-taro / moonlit-pearl / retro-pixel）
+// ==========================================================================
+
+.adm-header-pill::after,
+.adm-nav-row::after,
+.adm-tab::after,
+.adm-chip::after,
+.adm-cta::after,
+.adm-btn::after {
+  border: 0;
+}
+
+.adm-btn--pressed {
+  transform: scale(0.97);
+  opacity: 0.9;
+}
+
+.adm-row--pressed {
+  background: var(--paper-warm);
+}
+
+// ── 页面容器（与全站 28rpx 呼吸边距对齐） ──
+.adm-page {
+  min-height: 100%;
+  padding: 16rpx 28rpx calc(60rpx + env(safe-area-inset-bottom));
+  box-sizing: border-box;
+}
+
+.adm-fixed-page {
+  display: flex;
+  height: 100%;
+  min-height: 0;
+  flex-direction: column;
+  padding: 14rpx 28rpx 0;
+  box-sizing: border-box;
+}
+
+.adm-scroll {
+  flex: 1;
+  min-height: 0;
+}
+
+.adm-stack {
+  display: flex;
+  flex-direction: column;
+  gap: 20rpx;
+}
+
+.adm-spacer {
+  height: 36rpx;
+}
+
+.adm-foot {
+  flex-shrink: 0;
+  padding: 14rpx 0 calc(20rpx + env(safe-area-inset-bottom));
+}
+
+// ── 顶部导航右侧胶囊按钮 ──
+.adm-header-pill {
+  display: inline-flex;
+  height: 60rpx;
+  flex-shrink: 0;
+  align-items: center;
+  justify-content: center;
+  gap: 6rpx;
+  margin: 0 12rpx 0 0;
+  padding: 0 20rpx;
+  border: 1rpx solid var(--border-soft);
+  border-radius: var(--radius-pill);
+  background: var(--surface);
+  color: var(--text);
+  font-size: 22rpx;
+  font-weight: 700;
+  line-height: 1;
+  box-shadow: var(--card-shadow-sm);
+}
+
+// ── 卡片与分区标题 ──
+.adm-hero {
+  position: relative;
+  display: flex;
+  flex-direction: column;
+  gap: 18rpx;
+  padding: 26rpx 24rpx;
+  border: 1rpx solid var(--border);
+  background: linear-gradient(148deg, var(--card) 0%, var(--paper-warm) 100%);
+  box-shadow: var(--card-shadow);
+}
+
+.adm-card {
+  position: relative;
+  display: flex;
+  flex-direction: column;
+  gap: 14rpx;
+  padding: 24rpx;
+  border: 1rpx solid var(--border-soft);
+  box-shadow: var(--card-shadow-sm);
+}
+
+.adm-card--compact {
+  padding: 20rpx 24rpx;
+}
+
+.adm-card__head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 14rpx;
+}
+
+.adm-card__title-wrap {
+  display: flex;
+  min-width: 0;
+  flex: 1;
+  align-items: center;
+  gap: 14rpx;
+}
+
+.adm-card__title {
+  color: var(--text);
+  font-size: 28rpx;
+  font-weight: 700;
+  line-height: 1.3;
+}
+
+.adm-card__sub {
+  display: block;
+  margin-top: 4rpx;
+  color: var(--text-tertiary);
+  font-size: 21rpx;
+  line-height: 1.4;
+}
+
+.adm-card__actions {
+  display: flex;
+  align-items: center;
+  gap: 10rpx;
+  padding-top: 14rpx;
+  border-top: 1rpx dashed var(--border-soft);
+}
+
+.adm-section {
+  display: flex;
+  flex-direction: column;
+  gap: 12rpx;
+}
+
+.adm-section__head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  padding: 0 4rpx;
+}
+
+.adm-section__title {
+  color: var(--text-secondary);
+  font-size: 23rpx;
+  font-weight: 700;
+  letter-spacing: 0.4rpx;
+}
+
+// ── 统一图标托盘与分组导航列表（对齐「我们的记录 / 设置中心」） ──
+.adm-icon-tray {
+  display: flex;
+  width: 72rpx;
+  height: 72rpx;
+  flex-shrink: 0;
+  align-items: center;
+  justify-content: center;
+  border: 1rpx solid var(--border-soft);
+  border-radius: 20rpx;
+  background: var(--primary-bg);
+}
+
+.adm-icon-tray--accent {
+  background: var(--accent-bg);
+}
+
+.adm-icon-tray--warm {
+  background: var(--paper-warm);
+}
+
+.adm-icon-tray--sm {
+  width: 60rpx;
+  height: 60rpx;
+  border-radius: 16rpx;
+}
+
+.adm-nav-group {
+  display: flex;
+  flex-direction: column;
+  padding: 4rpx 0;
+  border: 1rpx solid var(--border-soft);
+  box-shadow: var(--card-shadow-sm);
+}
+
+.adm-nav-row {
+  position: relative;
+  display: flex;
+  width: 100%;
+  align-items: center;
+  gap: 18rpx;
+  margin: 0;
+  padding: 20rpx 22rpx;
+  background: transparent;
+  text-align: left;
+  box-sizing: border-box;
+}
+
+.adm-nav-row + .adm-nav-row::before {
+  content: '';
+  position: absolute;
+  top: 0;
+  right: 24rpx;
+  left: 112rpx;
+  height: 1rpx;
+  background: var(--border-soft);
+}
+
+.adm-nav-row__body {
+  display: flex;
+  min-width: 0;
+  flex: 1;
+  flex-direction: column;
+  gap: 5rpx;
+}
+
+.adm-nav-row__title {
+  color: var(--text);
+  font-size: 27rpx;
+  font-weight: 700;
+  line-height: 1.3;
+}
+
+.adm-nav-row__sub {
+  overflow: hidden;
+  color: var(--text-tertiary);
+  font-size: 21rpx;
+  line-height: 1.35;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.adm-nav-row__arrow {
+  flex-shrink: 0;
+  opacity: 0.6;
+}
+
+// ── 指标宫格与可视化占比条 ──
+.adm-metric-grid {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 12rpx;
+}
+
+.adm-metric {
+  display: flex;
+  flex-direction: column;
+  gap: 6rpx;
+  padding: 18rpx 18rpx 16rpx;
+  border: 1rpx solid var(--border-soft);
+  border-radius: var(--radius-control);
+  background: var(--paper);
+}
+
+.adm-metric__head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8rpx;
+}
+
+.adm-metric__num {
+  color: var(--text);
+  font-family: var(--font-num);
+  font-size: 38rpx;
+  font-weight: 700;
+  line-height: 1.1;
+  font-variant-numeric: tabular-nums;
+}
+
+.adm-metric__num--primary {
+  color: var(--primary-strong);
+}
+
+.adm-metric__num--accent {
+  color: var(--accent-strong);
+}
+
+.adm-metric__num--danger {
+  color: var(--danger);
+}
+
+.adm-metric__label {
+  color: var(--text-secondary);
+  font-size: 22rpx;
+  font-weight: 600;
+}
+
+.adm-metric__sub {
+  color: var(--text-tertiary);
+  font-size: 19rpx;
+}
+
+.adm-chart-block {
+  display: flex;
+  flex-direction: column;
+  gap: 10rpx;
+  padding: 16rpx 18rpx;
+  border: 1rpx solid var(--border-soft);
+  border-radius: var(--radius-control);
+  background: var(--paper);
+}
+
+.adm-chart-block__head {
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: 12rpx;
+}
+
+.adm-chart-block__title {
+  color: var(--text);
+  font-size: 23rpx;
+  font-weight: 700;
+}
+
+.adm-chart-block__val {
+  color: var(--primary-strong);
+  font-family: var(--font-num);
+  font-size: 22rpx;
+  font-weight: 700;
+}
+
+.adm-bar {
+  display: flex;
+  width: 100%;
+  height: 14rpx;
+  gap: 4rpx;
+  overflow: hidden;
+  border-radius: var(--radius-pill);
+  background: var(--paper-warm);
+}
+
+.adm-bar__seg {
+  height: 100%;
+  border-radius: var(--radius-pill);
+  transition: width 240ms ease;
+}
+
+.adm-bar__seg--primary {
+  background: linear-gradient(90deg, var(--cta-from), var(--cta-to));
+}
+
+.adm-bar__seg--accent {
+  background: var(--accent);
+}
+
+.adm-bar__seg--soft {
+  background: var(--primary-light);
+}
+
+.adm-bar__seg--warn {
+  background: var(--danger);
+}
+
+.adm-bar__seg--muted {
+  background: var(--border-strong);
+}
+
+.adm-legend {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 12rpx 18rpx;
+}
+
+.adm-legend__item {
+  display: inline-flex;
+  align-items: center;
+  gap: 8rpx;
+}
+
+.adm-legend__dot {
+  width: 12rpx;
+  height: 12rpx;
+  border-radius: var(--radius-pill);
+}
+
+.adm-legend__dot--primary {
+  background: var(--primary);
+}
+
+.adm-legend__dot--accent {
+  background: var(--accent);
+}
+
+.adm-legend__dot--soft {
+  background: var(--primary-light);
+}
+
+.adm-legend__dot--warn {
+  background: var(--danger);
+}
+
+.adm-legend__text {
+  color: var(--text-secondary);
+  font-size: 20rpx;
+  font-weight: 600;
+}
+
+// ── 工具栏：搜索框 + 分段栏 + 横向芯片 ──
+.adm-toolbar {
+  flex-shrink: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 14rpx;
+  margin-bottom: 16rpx;
+}
+
+.adm-search-row {
+  display: flex;
+  align-items: center;
+  gap: 12rpx;
+}
+
+.adm-search {
+  display: flex;
+  flex: 1;
+  min-width: 0;
+  height: 76rpx;
+  align-items: center;
+  gap: 12rpx;
+  padding: 0 22rpx;
+  border: 1rpx solid var(--border-soft);
+  border-radius: var(--radius-pill);
+  background: var(--card);
+  box-shadow: var(--card-shadow-sm);
+}
+
+.adm-search__input {
+  flex: 1;
+  min-width: 0;
+  height: 72rpx;
+  color: var(--text);
+  font-size: 25rpx;
+}
+
+.adm-search__clear {
+  display: flex;
+  width: 40rpx;
+  height: 40rpx;
+  align-items: center;
+  justify-content: center;
+  border-radius: var(--radius-pill);
+  background: var(--paper-warm);
+}
+
+.adm-tabs {
+  display: flex;
+  gap: 8rpx;
+  padding: 6rpx;
+  border: 1rpx solid var(--border-soft);
+  border-radius: var(--radius-pill);
+  background: var(--paper-warm);
+}
+
+.adm-tabs--compact {
+  padding: 4rpx;
+  gap: 4rpx;
+}
+
+.adm-tab {
+  display: flex;
+  flex: 1;
+  height: 60rpx;
+  align-items: center;
+  justify-content: center;
+  margin: 0;
+  padding: 0 16rpx;
+  border-radius: var(--radius-pill);
+  background: transparent;
+  color: var(--text-secondary);
+  font-size: 23rpx;
+  font-weight: 600;
+  line-height: 1;
+  white-space: nowrap;
+}
+
+.adm-tabs--compact .adm-tab {
+  height: 48rpx;
+  padding: 0 18rpx;
+  font-size: 21rpx;
+}
+
+.adm-tab--active {
+  background: var(--card);
+  color: var(--primary-strong);
+  font-weight: 700;
+  box-shadow: var(--card-shadow-sm);
+}
+
+.adm-chip-scroll {
+  width: 100%;
+  white-space: nowrap;
+}
+
+.adm-chip-track {
+  display: inline-flex;
+  gap: 10rpx;
+  padding: 2rpx 0;
+}
+
+.adm-chip {
+  display: inline-flex;
+  height: 56rpx;
+  align-items: center;
+  gap: 8rpx;
+  padding: 0 20rpx;
+  border: 1rpx solid var(--border-soft);
+  border-radius: var(--radius-pill);
+  background: var(--card);
+  color: var(--text-secondary);
+  font-size: 22rpx;
+  font-weight: 600;
+  line-height: 1;
+  white-space: nowrap;
+}
+
+.adm-chip--active {
+  border-color: var(--primary);
+  background: var(--primary-bg);
+  color: var(--primary-strong);
+  font-weight: 700;
+}
+
+.adm-chip__count {
+  padding: 2rpx 10rpx;
+  border-radius: var(--radius-pill);
+  background: var(--paper-warm);
+  color: var(--text-tertiary);
+  font-family: var(--font-num);
+  font-size: 19rpx;
+  font-weight: 700;
+}
+
+.adm-chip--active .adm-chip__count {
+  background: var(--card);
+  color: var(--primary-strong);
+}
+
+// ── 按钮与徽章体系 ──
+.adm-cta {
+  display: flex;
+  width: 100%;
+  height: 84rpx;
+  align-items: center;
+  justify-content: center;
+  gap: 10rpx;
+  margin: 0;
+  border-radius: var(--radius-pill);
+  background: linear-gradient(135deg, var(--cta-from), var(--cta-to));
+  color: #ffffff;
+  font-size: 27rpx;
+  font-weight: 700;
+  line-height: 1;
+  box-shadow: var(--cta-shadow);
+}
+
+.adm-cta[disabled] {
+  opacity: 0.5;
+  box-shadow: none;
+}
+
+.adm-btn {
+  display: inline-flex;
+  flex: 1;
+  height: 62rpx;
+  align-items: center;
+  justify-content: center;
+  gap: 6rpx;
+  margin: 0;
+  padding: 0 20rpx;
+  border: 1rpx solid var(--border-soft);
+  border-radius: var(--radius-pill);
+  background: var(--paper);
+  color: var(--text-secondary);
+  font-size: 22rpx;
+  font-weight: 700;
+  line-height: 1;
+  white-space: nowrap;
+}
+
+.adm-btn[disabled] {
+  opacity: 0.45;
+}
+
+.adm-btn--primary {
+  border-color: var(--border-strong);
+  background: var(--primary-bg);
+  color: var(--primary-strong);
+}
+
+.adm-btn--solid {
+  border-color: transparent;
+  background: linear-gradient(135deg, var(--cta-from), var(--cta-to));
+  color: #ffffff;
+  box-shadow: var(--cta-shadow);
+}
+
+.adm-btn--danger {
+  border-color: transparent;
+  background: var(--danger-bg);
+  color: var(--danger);
+}
+
+.adm-btn--compact {
+  flex: 0 0 auto;
+  padding: 0 22rpx;
+}
+
+.adm-btn--sm {
+  flex: 0 0 auto;
+  height: 50rpx;
+  padding: 0 18rpx;
+  font-size: 20rpx;
+}
+
+.adm-badge {
+  display: inline-flex;
+  flex-shrink: 0;
+  align-items: center;
+  padding: 5rpx 14rpx;
+  border-radius: var(--radius-pill);
+  background: var(--paper-warm);
+  color: var(--text-secondary);
+  font-size: 20rpx;
+  font-weight: 700;
+  line-height: 1.2;
+  white-space: nowrap;
+}
+
+.adm-badge--primary {
+  background: var(--primary-bg);
+  color: var(--primary-strong);
+}
+
+.adm-badge--accent {
+  background: var(--accent-bg);
+  color: var(--accent-strong);
+}
+
+.adm-badge--danger {
+  background: var(--danger-bg);
+  color: var(--danger);
+}
+
+.adm-badge--mono {
+  font-family: var(--font-num);
+}
+
+// ── 键值对明细行 ──
+.adm-kv-list {
+  display: flex;
+  flex-direction: column;
+}
+
+.adm-kv-row {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 16rpx;
+  padding: 14rpx 0;
+  border-bottom: 1rpx dashed var(--border-soft);
+}
+
+.adm-kv-row:first-child {
+  padding-top: 2rpx;
+}
+
+.adm-kv-row:last-child {
+  padding-bottom: 2rpx;
+  border-bottom: 0;
+}
+
+.adm-kv-row__label {
+  color: var(--text-secondary);
+  font-size: 23rpx;
+  font-weight: 600;
+}
+
+.adm-kv-row__val {
+  color: var(--text);
+  font-family: var(--font-num);
+  font-size: 24rpx;
+  font-weight: 700;
+  text-align: right;
+  word-break: break-all;
+}
+
+.adm-kv-row__val--danger {
+  color: var(--danger);
+}
+
+// ── 空态 / 加载 / 报错 ──
+.adm-state {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 14rpx;
+  padding: 60rpx 36rpx;
+  border: 1rpx solid var(--border-soft);
+  text-align: center;
+}
+
+.adm-state__title {
+  color: var(--text);
+  font-size: 28rpx;
+  font-weight: 700;
+}
+
+.adm-state__desc {
+  color: var(--text-secondary);
+  font-size: 22rpx;
+  line-height: 1.5;
+}
+
+// ── 分页器 ──
+.adm-pager {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 18rpx;
+  padding: 12rpx 0 8rpx;
+}
+
+.adm-pager__info {
+  color: var(--text-secondary);
+  font-family: var(--font-num);
+  font-size: 23rpx;
+  font-weight: 700;
+}
+
+// ── 弹窗表单通用块 ──
+.adm-sheet {
+  display: flex;
+  flex-direction: column;
+  gap: 16rpx;
+}
+
+.adm-sheet-box {
+  display: flex;
+  flex-direction: column;
+  gap: 12rpx;
+  padding: 18rpx 20rpx;
+  border: 1rpx solid var(--border-soft);
+  border-radius: var(--radius-control);
+  background: var(--paper);
+}
+
+.adm-sheet-label {
+  color: var(--text);
+  font-size: 24rpx;
+  font-weight: 700;
+}
+
+.adm-input {
+  width: 100%;
+  height: 76rpx;
+  padding: 0 20rpx;
+  border: 1rpx solid var(--border-soft);
+  border-radius: var(--radius-sm);
+  background: var(--card);
+  color: var(--text);
+  font-size: 25rpx;
+  box-sizing: border-box;
+}
+
+.adm-textarea {
+  width: 100%;
+  min-height: 168rpx;
+  padding: 16rpx 20rpx;
+  border: 1rpx solid var(--border-soft);
+  border-radius: var(--radius-sm);
+  background: var(--card);
+  color: var(--text);
+  font-size: 25rpx;
+  line-height: 1.55;
+  box-sizing: border-box;
+}
+
+.adm-error {
+  color: var(--danger);
+  font-size: 22rpx;
+  font-weight: 700;
+}
+
+// ── 等宽代码 / 密钥展示块 ──
+.adm-code-box {
+  padding: 16rpx 18rpx;
+  border: 1rpx solid var(--border-soft);
+  border-radius: var(--radius-control);
+  background: var(--paper-warm);
+}
+
+.adm-code-box__text {
+  display: block;
+  color: var(--text);
+  font-family: var(--font-num);
+  font-size: 21rpx;
+  line-height: 1.55;
+  word-break: break-all;
+  white-space: pre-wrap;
+}
+
+// ── 纵向时间轴（运营动态流） ──
+.adm-timeline {
+  display: flex;
+  flex-direction: column;
+}
+
+.adm-timeline__item {
+  position: relative;
+  display: flex;
+  align-items: flex-start;
+  gap: 18rpx;
+  padding: 0 0 24rpx 4rpx;
+}
+
+.adm-timeline__item:last-child {
+  padding-bottom: 0;
+}
+
+.adm-timeline__rail {
+  position: relative;
+  display: flex;
+  width: 28rpx;
+  flex-shrink: 0;
+  flex-direction: column;
+  align-items: center;
+  align-self: stretch;
+  padding-top: 10rpx;
+}
+
+.adm-timeline__dot {
+  position: relative;
+  z-index: 1;
+  width: 16rpx;
+  height: 16rpx;
+  flex-shrink: 0;
+  border: 3rpx solid var(--card);
+  border-radius: var(--radius-pill);
+  background: var(--primary);
+  box-shadow: 0 0 0 2rpx var(--border-strong);
+}
+
+.adm-timeline__dot--accent {
+  background: var(--accent);
+}
+
+.adm-timeline__dot--soft {
+  background: var(--primary-light);
+}
+
+.adm-timeline__dot--warn {
+  background: var(--danger);
+}
+
+.adm-timeline__line {
+  width: 2rpx;
+  flex: 1;
+  margin-top: 8rpx;
+  background: var(--border-soft);
+}
+
+.adm-timeline__item:last-child .adm-timeline__line {
+  display: none;
+}
+
+.adm-timeline__body {
+  display: flex;
+  min-width: 0;
+  flex: 1;
+  flex-direction: column;
+  gap: 8rpx;
+  padding: 18rpx 20rpx;
+  border: 1rpx solid var(--border-soft);
+  box-shadow: var(--card-shadow-sm);
+}

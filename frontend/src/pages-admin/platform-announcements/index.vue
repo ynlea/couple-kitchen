@@ -1,49 +1,58 @@
 <template>
   <page-shell show-back back-title="更新公告管理" :back-fallback-url="ADMIN_HUB_ROUTE" :scrollable="false">
-    <view class="pa-page">
-      <view class="pa-tabs">
-        <button
-          v-for="tab in STATUS_TABS"
-          :key="tab.value"
-          :class="['pa-tab', { 'pa-tab--active': statusFilter === tab.value }]"
-          @tap="selectStatus(tab.value)"
-        >
-          {{ tab.label }}
-        </button>
+    <view class="adm-fixed-page">
+      <view class="adm-toolbar">
+        <view class="adm-tabs">
+          <button
+            v-for="tab in STATUS_TABS"
+            :key="tab.value"
+            :class="['adm-tab', { 'adm-tab--active': statusFilter === tab.value }]"
+            hover-class="adm-btn--pressed"
+            @tap="selectStatus(tab.value)"
+          >
+            {{ tab.label }}
+          </button>
+        </view>
       </view>
 
-      <scroll-view :scroll-y="true" class="pa-scroll">
-        <view class="pa-list">
-          <view v-if="isLoading && items.length === 0" class="pa-state journal-card">
-            <line-icon name="note" size="64rpx" />
-            <text class="pa-state__title">正在加载公告列表…</text>
+      <scroll-view :scroll-y="true" class="adm-scroll">
+        <view class="adm-stack">
+          <view v-if="isLoading && items.length === 0" class="adm-state journal-card">
+            <view class="adm-icon-tray">
+              <line-icon name="note" size="38rpx" />
+            </view>
+            <text class="adm-state__title">正在加载公告…</text>
           </view>
 
-          <view v-else-if="loadError && items.length === 0" class="pa-state journal-card">
-            <line-icon name="info" size="64rpx" />
-            <text class="pa-state__title">加载失败</text>
-            <text class="pa-state__desc">{{ loadError }}</text>
-            <button class="pa-state__btn" hover-class="pa-btn--pressed" @tap="loadAnnouncements">
+          <view v-else-if="loadError && items.length === 0" class="adm-state journal-card">
+            <view class="adm-icon-tray adm-icon-tray--warm">
+              <line-icon name="info" size="38rpx" />
+            </view>
+            <text class="adm-state__title">加载失败</text>
+            <text class="adm-state__desc">{{ loadError }}</text>
+            <button class="adm-btn adm-btn--solid adm-btn--compact" hover-class="adm-btn--pressed" @tap="loadAnnouncements">
               重新加载
             </button>
           </view>
 
-          <view v-else-if="items.length === 0" class="pa-state journal-card">
-            <line-icon name="note" size="64rpx" />
-            <text class="pa-state__title">暂无对应状态的更新公告</text>
+          <view v-else-if="items.length === 0" class="adm-state journal-card">
+            <view class="adm-icon-tray">
+              <line-icon name="note" size="38rpx" />
+            </view>
+            <text class="adm-state__title">暂无更新公告</text>
           </view>
 
-          <view v-for="item in items" :key="item.id" class="pa-card journal-card">
-            <view class="pa-card__head">
-              <text class="pa-card__version">v{{ item.version }}</text>
-              <text :class="['pa-status', `pa-status--${item.status}`]">
+          <view v-for="item in items" :key="item.id" class="adm-card journal-card">
+            <view class="adm-card__head">
+              <text class="adm-badge adm-badge--mono">v{{ item.version }}</text>
+              <text :class="['adm-badge', statusBadgeClass(item.status)]">
                 {{ statusLabelOf(item.status) }}
               </text>
             </view>
 
-            <text class="pa-card__title">{{ item.title }}</text>
-            <text class="pa-card__content">{{ item.content }}</text>
-            <text class="pa-card__meta">
+            <text class="adm-card__title">{{ item.title }}</text>
+            <text class="pa-content">{{ item.content }}</text>
+            <text class="adm-card__sub">
               {{
                 item.publishedAt
                   ? `发布于 ${formatDateTime(item.publishedAt)}`
@@ -51,10 +60,10 @@
               }}
             </text>
 
-            <view class="pa-card__actions">
+            <view class="adm-card__actions">
               <button
-                class="pa-act"
-                hover-class="pa-btn--pressed"
+                class="adm-btn"
+                hover-class="adm-btn--pressed"
                 :disabled="mutatingId === item.id"
                 @tap="openEditSheet(item)"
               >
@@ -62,8 +71,8 @@
               </button>
               <button
                 v-if="item.status !== 'published'"
-                class="pa-act pa-act--primary"
-                hover-class="pa-btn--pressed"
+                class="adm-btn adm-btn--primary"
+                hover-class="adm-btn--pressed"
                 :disabled="mutatingId === item.id"
                 @tap="confirmPublish(item)"
               >
@@ -71,8 +80,8 @@
               </button>
               <button
                 v-else
-                class="pa-act pa-act--danger"
-                hover-class="pa-btn--pressed"
+                class="adm-btn adm-btn--danger"
+                hover-class="adm-btn--pressed"
                 :disabled="mutatingId === item.id"
                 @tap="confirmWithdraw(item)"
               >
@@ -81,12 +90,12 @@
             </view>
           </view>
 
-          <view class="pa-spacer" />
+          <view class="adm-spacer" />
         </view>
       </scroll-view>
 
-      <view class="pa-foot">
-        <button class="pa-foot__btn" hover-class="pa-btn--pressed" @tap="openCreateSheet">
+      <view class="adm-foot">
+        <button class="adm-cta" hover-class="adm-btn--pressed" @tap="openCreateSheet">
           <line-icon name="plus" size="28rpx" />
           <text>新建更新公告</text>
         </button>
@@ -98,53 +107,52 @@
       <app-bottom-sheet
         :open="isEditorOpen"
         :title="editingId ? '编辑更新公告' : '新建更新公告'"
-        description="新建后默认保存为草稿，检查无误再点发布"
         icon="note"
         variant="sheet"
         :busy="isSaving"
         @close="closeEditor"
       >
-        <view class="pa-sheet">
-          <view class="pa-sheet__box">
-            <text class="pa-sheet__label">版本号 *</text>
+        <view class="adm-sheet">
+          <view class="adm-sheet-box">
+            <text class="adm-sheet-label">版本号 *</text>
             <input
               v-model="form.version"
-              class="pa-sheet__input"
+              class="adm-input"
               maxlength="32"
               :disabled="isSaving"
-              placeholder="例如 1.0.9"
+              placeholder="例如 1.4.0"
             />
           </view>
 
-          <view class="pa-sheet__box">
-            <text class="pa-sheet__label">公告标题 *</text>
+          <view class="adm-sheet-box">
+            <text class="adm-sheet-label">公告标题 *</text>
             <input
               v-model="form.title"
-              class="pa-sheet__input"
+              class="adm-input"
               maxlength="120"
               :disabled="isSaving"
-              placeholder="例如 菜单维护已集成到小程序啦"
+              placeholder="输入本次更新主题"
             />
           </view>
 
-          <view class="pa-sheet__box">
-            <text class="pa-sheet__label">更新内容 *</text>
+          <view class="adm-sheet-box">
+            <text class="adm-sheet-label">更新内容 *</text>
             <textarea
               v-model="form.content"
-              class="pa-sheet__textarea"
+              class="adm-textarea pa-sheet-textarea"
               maxlength="2000"
               :disabled="isSaving"
-              placeholder="写清楚本次版本的新变化"
+              placeholder="说明本次版本变化"
             />
           </view>
 
-          <text v-if="formError" class="pa-sheet__error">{{ formError }}</text>
+          <text v-if="formError" class="adm-error">{{ formError }}</text>
         </view>
 
         <template #footer>
           <button
-            class="pa-sheet__submit"
-            hover-class="pa-btn--pressed"
+            class="adm-cta"
+            hover-class="adm-btn--pressed"
             :disabled="isSaving"
             @tap="submitForm"
           >
@@ -238,6 +246,12 @@ function statusLabelOf (status: ReleaseAnnouncementStatus) {
   if (status === 'published') return '已发布'
   if (status === 'withdrawn') return '已撤回'
   return '草稿'
+}
+
+function statusBadgeClass (status: ReleaseAnnouncementStatus) {
+  if (status === 'published') return 'adm-badge--accent'
+  if (status === 'draft') return 'adm-badge--primary'
+  return ''
 }
 
 function formatDateTime (iso: string) {
@@ -367,311 +381,14 @@ async function confirmWithdraw (item: PlatformAnnouncement) {
 </script>
 
 <style lang="scss">
-.pa-tab::after,
-.pa-state__btn::after,
-.pa-act::after,
-.pa-foot__btn::after,
-.pa-sheet__submit::after {
-  border: 0;
-}
-
-.pa-btn--pressed {
-  transform: scale(0.97);
-  opacity: 0.9;
-}
-
-.pa-page {
-  display: flex;
-  height: 100%;
-  min-height: 0;
-  flex-direction: column;
-  padding: 12rpx 24rpx 0;
-  box-sizing: border-box;
-}
-
-.pa-tabs {
-  display: grid;
-  flex-shrink: 0;
-  grid-template-columns: repeat(4, minmax(0, 1fr));
-  gap: 6rpx;
-  margin-bottom: 12rpx;
-  padding: 6rpx;
-  border: 1rpx solid var(--border-soft);
-  border-radius: var(--radius-pill);
-  background: var(--paper-warm);
-}
-
-.pa-tab {
-  display: flex;
-  height: 54rpx;
-  align-items: center;
-  justify-content: center;
-  margin: 0;
-  border-radius: var(--radius-pill);
-  background: transparent;
+.pa-content {
   color: var(--text-secondary);
-  font-size: 21rpx;
-  font-weight: 600;
-  line-height: 1;
-}
-
-.pa-tab--active {
-  background: var(--card);
-  color: var(--primary-strong);
-  font-weight: 700;
-  box-shadow: var(--shadow-sm);
-}
-
-.pa-scroll {
-  flex: 1;
-  min-height: 0;
-}
-
-.pa-list {
-  display: flex;
-  flex-direction: column;
-  gap: 12rpx;
-}
-
-.pa-spacer {
-  height: 20rpx;
-}
-
-.pa-state {
-  display: flex;
-  flex-direction: column;
-  align-items: center;
-  gap: 12rpx;
-  margin-top: 24rpx;
-  padding: 56rpx 32rpx;
-  text-align: center;
-}
-
-.pa-state__title {
-  color: var(--text);
-  font-size: 27rpx;
-  font-weight: 700;
-}
-
-.pa-state__desc {
-  color: var(--text-secondary);
-  font-size: 22rpx;
-}
-
-.pa-state__btn {
-  display: inline-flex;
-  height: 64rpx;
-  align-items: center;
-  justify-content: center;
-  margin-top: 8rpx;
-  padding: 0 32rpx;
-  border-radius: var(--radius-pill);
-  background: linear-gradient(135deg, var(--cta-from), var(--cta-to));
-  color: #fff;
   font-size: 23rpx;
-  font-weight: 700;
-  line-height: 1;
-}
-
-.pa-card {
-  display: flex;
-  flex-direction: column;
-  gap: 10rpx;
-  padding: 20rpx;
-  border: 1rpx solid var(--border-soft);
-  box-shadow: var(--card-shadow-sm);
-}
-
-.pa-card__head {
-  display: flex;
-  align-items: center;
-  justify-content: space-between;
-  gap: 10rpx;
-}
-
-.pa-card__version {
-  padding: 3rpx 14rpx;
-  border-radius: var(--radius-pill);
-  background: var(--paper-warm);
-  color: var(--text);
-  font-family: var(--font-num);
-  font-size: 21rpx;
-  font-weight: 700;
-}
-
-.pa-status {
-  padding: 3rpx 14rpx;
-  border-radius: var(--radius-pill);
-  font-size: 19rpx;
-  font-weight: 700;
-}
-
-.pa-status--draft {
-  background: var(--primary-bg);
-  color: var(--primary-strong);
-}
-
-.pa-status--published {
-  background: var(--accent-bg);
-  color: var(--accent-strong);
-}
-
-.pa-status--withdrawn {
-  background: var(--gray-bg);
-  color: var(--text-tertiary);
-}
-
-.pa-card__title {
-  color: var(--text);
-  font-size: 26rpx;
-  font-weight: 700;
-  line-height: 1.35;
-}
-
-.pa-card__content {
-  color: var(--text-secondary);
-  font-size: 22rpx;
-  line-height: 1.5;
-}
-
-.pa-card__meta {
-  color: var(--text-tertiary);
-  font-size: 20rpx;
-}
-
-.pa-card__actions {
-  display: grid;
-  grid-template-columns: repeat(2, minmax(0, 1fr));
-  gap: 10rpx;
-  padding-top: 12rpx;
-  border-top: 1rpx dashed var(--border-soft);
-}
-
-.pa-act {
-  display: flex;
-  height: 58rpx;
-  align-items: center;
-  justify-content: center;
-  margin: 0;
-  border: 1rpx solid var(--border-soft);
-  border-radius: var(--radius-pill);
-  background: var(--paper);
-  color: var(--text-secondary);
-  font-size: 22rpx;
-  font-weight: 700;
-  line-height: 1;
-}
-
-.pa-act--primary {
-  border-color: var(--border-strong);
-  background: var(--primary-bg);
-  color: var(--primary-strong);
-}
-
-.pa-act--danger {
-  border-color: transparent;
-  background: var(--danger-bg);
-  color: var(--danger);
-}
-
-.pa-act[disabled] {
-  opacity: 0.45;
-}
-
-.pa-foot {
-  flex-shrink: 0;
-  padding: 12rpx 0 calc(20rpx + env(safe-area-inset-bottom));
-}
-
-.pa-foot__btn {
-  display: flex;
-  width: 100%;
-  height: 84rpx;
-  align-items: center;
-  justify-content: center;
-  gap: 10rpx;
-  margin: 0;
-  border-radius: var(--radius-pill);
-  background: linear-gradient(135deg, var(--cta-from), var(--cta-to));
-  color: #fff;
-  font-size: 27rpx;
-  font-weight: 700;
-  line-height: 1;
-  box-shadow: var(--cta-shadow);
-}
-
-/* 弹层 */
-.pa-sheet {
-  display: flex;
-  flex-direction: column;
-  gap: 14rpx;
-}
-
-.pa-sheet__box {
-  display: flex;
-  flex-direction: column;
-  gap: 10rpx;
-  padding: 18rpx;
-  border: 1rpx solid var(--border-soft);
-  border-radius: 18rpx;
-  background: var(--paper);
-}
-
-.pa-sheet__label {
-  color: var(--text);
-  font-size: 23rpx;
-  font-weight: 700;
-}
-
-.pa-sheet__input {
-  width: 100%;
-  height: 74rpx;
-  padding: 0 18rpx;
-  border: 1rpx solid var(--border-soft);
-  border-radius: 14rpx;
-  background: var(--card);
-  color: var(--text);
-  font-size: 25rpx;
-  box-sizing: border-box;
-}
-
-.pa-sheet__textarea {
-  width: 100%;
-  height: 220rpx;
-  padding: 16rpx 18rpx;
-  border: 1rpx solid var(--border-soft);
-  border-radius: 14rpx;
-  background: var(--card);
-  color: var(--text);
-  font-size: 24rpx;
   line-height: 1.55;
-  box-sizing: border-box;
+  white-space: pre-wrap;
 }
 
-.pa-sheet__error {
-  color: var(--danger);
-  font-size: 21rpx;
-  font-weight: 700;
-}
-
-.pa-sheet__submit {
-  display: flex;
-  width: 100%;
-  height: 82rpx;
-  align-items: center;
-  justify-content: center;
-  margin: 0;
-  border-radius: var(--radius-pill);
-  background: linear-gradient(135deg, var(--cta-from), var(--cta-to));
-  color: #fff;
-  font-size: 26rpx;
-  font-weight: 700;
-  line-height: 1;
-  box-shadow: var(--cta-shadow);
-}
-
-.pa-sheet__submit[disabled] {
-  opacity: 0.5;
-  box-shadow: none;
+.pa-sheet-textarea {
+  height: 220rpx;
 }
 </style>

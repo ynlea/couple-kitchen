@@ -8,8 +8,8 @@
     <template #headerAction>
       <button
         v-if="isEditMode && !isLoading"
-        class="de-header-archive"
-        hover-class="de-btn--pressed"
+        class="adm-header-pill de-header-archive"
+        hover-class="adm-btn--pressed"
         :disabled="isSaving"
         @tap="confirmArchiveDish"
       >
@@ -17,29 +17,33 @@
       </button>
     </template>
 
-    <view class="de-page">
-      <view v-if="isLoading" class="de-state journal-card">
-        <line-icon name="hot-dish" size="64rpx" />
-        <text class="de-state__title">正在加载菜品信息…</text>
+    <view class="adm-fixed-page">
+      <view v-if="isLoading" class="adm-state journal-card">
+        <view class="adm-icon-tray">
+          <line-icon name="hot-dish" size="38rpx" />
+        </view>
+        <text class="adm-state__title">正在加载菜品信息…</text>
       </view>
 
-      <view v-else-if="loadError" class="de-state journal-card">
-        <line-icon name="info" size="64rpx" />
-        <text class="de-state__title">加载失败</text>
-        <text class="de-state__desc">{{ loadError }}</text>
-        <button class="de-state__btn" hover-class="de-btn--pressed" @tap="loadInitial">
+      <view v-else-if="loadError" class="adm-state journal-card">
+        <view class="adm-icon-tray adm-icon-tray--warm">
+          <line-icon name="info" size="38rpx" />
+        </view>
+        <text class="adm-state__title">加载失败</text>
+        <text class="adm-state__desc">{{ loadError }}</text>
+        <button class="adm-btn adm-btn--solid adm-btn--compact" hover-class="adm-btn--pressed" @tap="loadInitial">
           重新加载
         </button>
       </view>
 
       <template v-else>
-        <scroll-view :scroll-y="true" class="de-scroll">
-          <view class="de-form">
+        <scroll-view :scroll-y="true" class="adm-scroll">
+          <view class="adm-stack">
             <!-- 1. 菜品照片 -->
-            <view class="de-section journal-card">
-              <view class="de-section__head">
-                <text class="de-section__title">菜品照片</text>
-                <text class="de-section__hint">{{ images.length }}/{{ MAX_DISH_IMAGES }} · 首图为封面，点图可调整</text>
+            <view class="adm-card journal-card">
+              <view class="adm-card__head">
+                <text class="adm-card__title">菜品照片</text>
+                <text class="adm-badge adm-badge--mono">{{ images.length }}/{{ MAX_DISH_IMAGES }}</text>
               </view>
 
               <view class="de-photo-grid">
@@ -63,7 +67,7 @@
                 <button
                   v-if="images.length < MAX_DISH_IMAGES"
                   class="de-photo-add"
-                  hover-class="de-btn--pressed"
+                  hover-class="adm-btn--pressed"
                   :disabled="isUploadingImage || isSaving"
                   @tap="handlePickImages"
                 >
@@ -76,14 +80,14 @@
             </view>
 
             <!-- 2. 基本信息 -->
-            <view class="de-section journal-card">
-              <text class="de-section__title">基本信息</text>
+            <view class="adm-card journal-card">
+              <text class="adm-card__title">基本信息</text>
 
               <view class="de-field">
                 <text class="de-field__label">菜品名称 *</text>
                 <input
                   v-model="form.name"
-                  class="de-input"
+                  class="adm-input"
                   maxlength="50"
                   placeholder="例如 番茄牛腩"
                 />
@@ -93,11 +97,11 @@
                 <text class="de-field__label">所属分类 *</text>
                 <button
                   class="de-picker-row"
-                  hover-class="de-btn--pressed"
+                  hover-class="adm-btn--pressed"
                   @tap="isCategorySheetOpen = true"
                 >
                   <text :class="['de-picker-row__text', { 'de-picker-row__text--empty': !selectedCategoryName }]">
-                    {{ selectedCategoryName || '点击选择或新建分类' }}
+                    {{ selectedCategoryName || '选择或新建分类' }}
                   </text>
                   <line-icon name="arrow-right" size="24rpx" />
                 </button>
@@ -107,18 +111,18 @@
                 <text class="de-field__label">菜品简介</text>
                 <textarea
                   v-model="form.description"
-                  class="de-textarea"
+                  class="adm-textarea"
                   maxlength="200"
-                  placeholder="写点口味特点、做法或小备注（选填）"
+                  placeholder="口味特点或小备注（选填）"
                 />
               </view>
             </view>
 
             <!-- 3. 口味与标签 -->
-            <view class="de-section journal-card">
-              <view class="de-section__head">
-                <text class="de-section__title">标签</text>
-                <text class="de-section__hint">{{ form.tags.length }}/{{ MAX_DISH_TAGS }}</text>
+            <view class="adm-card journal-card">
+              <view class="adm-card__head">
+                <text class="adm-card__title">标签</text>
+                <text class="adm-badge adm-badge--mono">{{ form.tags.length }}/{{ MAX_DISH_TAGS }}</text>
               </view>
 
               <view v-if="form.tags.length > 0" class="de-tag-list">
@@ -126,7 +130,7 @@
                   v-for="tag in form.tags"
                   :key="tag"
                   class="de-tag de-tag--selected"
-                  hover-class="de-btn--pressed"
+                  hover-class="adm-btn--pressed"
                   @tap="removeTag(tag)"
                 >
                   <text>{{ tag }}</text>
@@ -137,14 +141,14 @@
               <view class="de-tag-input-row">
                 <input
                   v-model="customTag"
-                  class="de-input de-tag-input-row__input"
+                  class="adm-input de-tag-input-row__input"
                   maxlength="24"
                   placeholder="输入自定义标签"
                   @confirm="addCustomTag"
                 />
                 <button
-                  class="de-tag-input-row__btn"
-                  hover-class="de-btn--pressed"
+                  class="adm-btn adm-btn--primary adm-btn--compact de-tag-input-row__btn"
+                  hover-class="adm-btn--pressed"
                   :disabled="!customTag.trim() || form.tags.length >= MAX_DISH_TAGS"
                   @tap="addCustomTag"
                 >
@@ -156,8 +160,8 @@
                 <button
                   v-for="preset in DISH_TAG_PRESETS"
                   :key="preset"
-                  :class="['de-tag', { 'de-tag--preset-on': form.tags.includes(preset) }]"
-                  hover-class="de-btn--pressed"
+                  :class="['adm-chip', { 'adm-chip--active': form.tags.includes(preset) }]"
+                  hover-class="adm-btn--pressed"
                   @tap="togglePresetTag(preset)"
                 >
                   {{ preset }}
@@ -166,11 +170,11 @@
             </view>
 
             <!-- 4. 上架状态与排序 -->
-            <view class="de-section journal-card">
+            <view class="adm-card journal-card">
               <view class="de-switch-row">
                 <view class="de-switch-row__body">
                   <text class="de-field__label">立即上架展示</text>
-                  <text class="de-switch-row__desc">关闭后菜品暂离点菜页，随时可重新打开</text>
+                  <text class="adm-card__sub">关闭后菜品暂离点菜页</text>
                 </view>
                 <switch
                   :checked="form.isActive"
@@ -183,24 +187,24 @@
                 <view class="de-sort-row__head">
                   <text class="de-field__label">排序值（越小越靠前）</text>
                   <button
-                    class="de-pin-btn"
-                    hover-class="de-btn--pressed"
+                    class="adm-btn adm-btn--sm adm-btn--primary"
+                    hover-class="adm-btn--pressed"
                     @tap="pinToTop"
                   >
-                    一键置顶
+                    置顶
                   </button>
                 </view>
                 <view class="de-sort-stepper">
-                  <button class="de-step-btn" hover-class="de-btn--pressed" @tap="stepSortOrder(-10)">
+                  <button class="adm-btn de-step-btn" hover-class="adm-btn--pressed" @tap="stepSortOrder(-10)">
                     -10
                   </button>
                   <input
                     v-model="form.sortOrder"
-                    class="de-input de-sort-stepper__input"
+                    class="adm-input de-sort-stepper__input"
                     type="number"
                     placeholder="10"
                   />
-                  <button class="de-step-btn" hover-class="de-btn--pressed" @tap="stepSortOrder(10)">
+                  <button class="adm-btn de-step-btn" hover-class="adm-btn--pressed" @tap="stepSortOrder(10)">
                     +10
                   </button>
                 </view>
@@ -208,30 +212,35 @@
             </view>
 
             <!-- 5. 菜谱做法快捷入口（编辑已有菜品时显示） -->
-            <view v-if="isEditMode && dishId" class="de-section journal-card">
-              <view class="de-recipe-row" @tap="openRecipeEditor">
-                <view class="de-recipe-row__body">
-                  <text class="de-section__title">菜谱做法</text>
-                  <text class="de-switch-row__desc">
-                    {{ hasRecipe ? '已录入食材与步骤，点此修改或补充细节' : '暂未录入菜谱，点此补充食材、步骤和计时' }}
-                  </text>
+            <view v-if="isEditMode && dishId" class="adm-card adm-card--compact journal-card" @tap="openRecipeEditor">
+              <view class="adm-card__head">
+                <view class="adm-card__title-wrap">
+                  <view class="adm-icon-tray adm-icon-tray--sm adm-icon-tray--accent">
+                    <line-icon name="note" size="28rpx" />
+                  </view>
+                  <view>
+                    <text class="adm-card__title">菜谱做法</text>
+                    <text class="adm-card__sub">{{ hasRecipe ? '已录入食材与步骤' : '暂未录入菜谱' }}</text>
+                  </view>
                 </view>
-                <view class="de-recipe-row__action">
-                  <text class="de-recipe-row__badge">{{ hasRecipe ? '编辑菜谱' : '添加菜谱' }}</text>
+                <view class="de-recipe-action">
+                  <text :class="['adm-badge', hasRecipe ? 'adm-badge--accent' : 'adm-badge--primary']">
+                    {{ hasRecipe ? '编辑菜谱' : '添加菜谱' }}
+                  </text>
                   <line-icon name="arrow-right" size="24rpx" />
                 </view>
               </view>
             </view>
 
-            <text v-if="formError" class="de-error">{{ formError }}</text>
-            <view class="de-spacer" />
+            <text v-if="formError" class="adm-error">{{ formError }}</text>
+            <view class="adm-spacer" />
           </view>
         </scroll-view>
 
-        <view class="de-foot">
+        <view class="adm-foot">
           <button
-            class="de-foot__btn"
-            hover-class="de-btn--pressed"
+            class="adm-cta"
+            hover-class="adm-btn--pressed"
             :disabled="isSaving || isUploadingImage"
             @tap="submitForm"
           >
@@ -246,23 +255,22 @@
       <app-bottom-sheet
         :open="isCategorySheetOpen"
         title="选择菜品分类"
-        description="点选现有分类，或直接新建一个分类"
         icon="menu"
         variant="floating"
         @close="isCategorySheetOpen = false"
       >
-        <view class="de-cat-sheet">
+        <view class="adm-sheet">
           <view class="de-cat-create">
             <input
               v-model="newCategoryName"
-              class="de-input de-cat-create__input"
+              class="adm-input de-cat-create__input"
               maxlength="40"
               placeholder="新建分类名，如 家常热菜"
               @confirm="handleQuickCreateCategory"
             />
             <button
-              class="de-cat-create__btn"
-              hover-class="de-btn--pressed"
+              class="adm-btn adm-btn--solid adm-btn--compact de-cat-create__btn"
+              hover-class="adm-btn--pressed"
               :disabled="!newCategoryName.trim() || isCreatingCategory"
               @tap="handleQuickCreateCategory"
             >
@@ -271,7 +279,7 @@
           </view>
 
           <view v-if="activeCategories.length === 0" class="de-cat-empty">
-            <text class="de-cat-empty__text">还没有分类，先在上方新建一个吧</text>
+            <text class="de-cat-empty__text">暂无分类，先在上方新建</text>
           </view>
 
           <view v-else class="de-cat-list">
@@ -279,11 +287,11 @@
               v-for="cat in activeCategories"
               :key="cat.id"
               :class="['de-cat-item', { 'de-cat-item--active': form.categoryId === cat.id }]"
-              hover-class="de-btn--pressed"
+              hover-class="adm-btn--pressed"
               @tap="selectCategory(cat.id)"
             >
               <text class="de-cat-item__name">{{ cat.name }}</text>
-              <text v-if="form.categoryId === cat.id" class="de-cat-item__check">✓</text>
+              <line-icon v-if="form.categoryId === cat.id" name="check" size="24rpx" />
             </button>
           </view>
         </view>
@@ -763,128 +771,17 @@ async function confirmArchiveDish () {
 </script>
 
 <style lang="scss">
-.de-header-archive {
-  display: inline-flex;
-  height: 56rpx;
-  flex-shrink: 0;
-  align-items: center;
-  justify-content: center;
-  margin: 0 12rpx 0 0;
-  padding: 0 20rpx;
-  border: 1rpx solid var(--border);
-  border-radius: var(--radius-pill);
-  background: var(--danger-bg);
-  color: var(--danger);
-  font-size: 21rpx;
-  font-weight: 700;
-  line-height: 1;
-}
-
-.de-header-archive::after,
-.de-state__btn::after,
 .de-photo-add::after,
 .de-picker-row::after,
 .de-tag::after,
-.de-tag-input-row__btn::after,
-.de-pin-btn::after,
-.de-step-btn::after,
-.de-foot__btn::after,
-.de-cat-create__btn::after,
 .de-cat-item::after {
   border: 0;
 }
 
-.de-btn--pressed {
-  transform: scale(0.97);
-  opacity: 0.9;
-}
-
-.de-page {
-  display: flex;
-  height: 100%;
-  min-height: 0;
-  flex-direction: column;
-  padding: 12rpx 24rpx 0;
-  box-sizing: border-box;
-}
-
-.de-scroll {
-  flex: 1;
-  min-height: 0;
-}
-
-.de-form {
-  display: flex;
-  flex-direction: column;
-  gap: 16rpx;
-  padding-top: 2rpx;
-}
-
-.de-spacer {
-  height: 20rpx;
-}
-
-.de-state {
-  display: flex;
-  flex-direction: column;
-  align-items: center;
-  gap: 12rpx;
-  margin-top: 24rpx;
-  padding: 60rpx 32rpx;
-  text-align: center;
-}
-
-.de-state__title {
-  color: var(--text);
-  font-size: 28rpx;
-  font-weight: 700;
-}
-
-.de-state__desc {
-  color: var(--text-secondary);
-  font-size: 22rpx;
-}
-
-.de-state__btn {
-  display: inline-flex;
-  height: 64rpx;
-  align-items: center;
-  justify-content: center;
-  margin-top: 8rpx;
-  padding: 0 32rpx;
-  border-radius: var(--radius-pill);
-  background: linear-gradient(135deg, var(--cta-from), var(--cta-to));
-  color: #fff;
-  font-size: 23rpx;
-  font-weight: 700;
-  line-height: 1;
-}
-
-.de-section {
-  display: flex;
-  flex-direction: column;
-  gap: 16rpx;
-  padding: 22rpx;
-  border: 1rpx solid var(--border-soft);
-  box-shadow: var(--card-shadow-sm);
-}
-
-.de-section__head {
-  display: flex;
-  align-items: baseline;
-  justify-content: space-between;
-  gap: 10rpx;
-}
-
-.de-section__title {
-  color: var(--text);
-  font-size: 26rpx;
-  font-weight: 700;
-}
-
-.de-section__hint {
-  color: var(--text-tertiary);
-  font-size: 20rpx;
+.de-header-archive {
+  border-color: transparent;
+  background: var(--danger-bg);
+  color: var(--danger);
 }
 
 /* 图片九宫格 */
@@ -900,7 +797,7 @@ async function confirmArchiveDish () {
   height: 186rpx;
   overflow: hidden;
   border: 1rpx solid var(--border-soft);
-  border-radius: 18rpx;
+  border-radius: var(--radius-control);
   background: var(--paper);
   box-sizing: border-box;
 }
@@ -917,7 +814,7 @@ async function confirmArchiveDish () {
   padding: 3rpx 10rpx;
   border-radius: var(--radius-pill);
   background: linear-gradient(135deg, var(--cta-from), var(--cta-to));
-  color: #fff;
+  color: #ffffff;
   font-size: 18rpx;
   font-weight: 700;
 }
@@ -932,7 +829,7 @@ async function confirmArchiveDish () {
 }
 
 .de-photo-tile__mask-text {
-  color: #fff;
+  color: #ffffff;
   font-size: 20rpx;
   font-weight: 700;
 }
@@ -969,31 +866,6 @@ async function confirmArchiveDish () {
   font-weight: 700;
 }
 
-.de-input {
-  width: 100%;
-  height: 76rpx;
-  padding: 0 20rpx;
-  border: 1rpx solid var(--border-soft);
-  border-radius: 16rpx;
-  background: var(--paper);
-  color: var(--text);
-  font-size: 25rpx;
-  box-sizing: border-box;
-}
-
-.de-textarea {
-  width: 100%;
-  height: 148rpx;
-  padding: 16rpx 20rpx;
-  border: 1rpx solid var(--border-soft);
-  border-radius: 16rpx;
-  background: var(--paper);
-  color: var(--text);
-  font-size: 24rpx;
-  line-height: 1.5;
-  box-sizing: border-box;
-}
-
 .de-picker-row {
   display: flex;
   width: 100%;
@@ -1003,7 +875,7 @@ async function confirmArchiveDish () {
   margin: 0;
   padding: 0 20rpx;
   border: 1rpx solid var(--border-soft);
-  border-radius: 16rpx;
+  border-radius: var(--radius-sm);
   background: var(--paper);
   box-sizing: border-box;
 }
@@ -1046,14 +918,7 @@ async function confirmArchiveDish () {
 .de-tag--selected {
   border-color: transparent;
   background: linear-gradient(135deg, var(--cta-from), var(--cta-to));
-  color: #fff;
-  font-weight: 700;
-}
-
-.de-tag--preset-on {
-  border-color: var(--primary);
-  background: var(--primary-bg);
-  color: var(--primary-strong);
+  color: #ffffff;
   font-weight: 700;
 }
 
@@ -1070,28 +935,11 @@ async function confirmArchiveDish () {
 .de-tag-input-row__input {
   flex: 1;
   min-width: 0;
-  height: 66rpx;
+  height: 68rpx;
 }
 
 .de-tag-input-row__btn {
-  display: inline-flex;
-  height: 66rpx;
-  flex-shrink: 0;
-  align-items: center;
-  justify-content: center;
-  margin: 0;
-  padding: 0 26rpx;
-  border: 1rpx solid var(--border-strong);
-  border-radius: 16rpx;
-  background: var(--primary-bg);
-  color: var(--primary-strong);
-  font-size: 22rpx;
-  font-weight: 700;
-  line-height: 1;
-}
-
-.de-tag-input-row__btn[disabled] {
-  opacity: 0.45;
+  height: 68rpx;
 }
 
 /* 开关与排序 */
@@ -1105,13 +953,6 @@ async function confirmArchiveDish () {
 .de-switch-row__body {
   min-width: 0;
   flex: 1;
-}
-
-.de-switch-row__desc {
-  display: block;
-  margin-top: 4rpx;
-  color: var(--text-tertiary);
-  font-size: 20rpx;
 }
 
 .de-sort-row {
@@ -1129,42 +970,16 @@ async function confirmArchiveDish () {
   gap: 10rpx;
 }
 
-.de-pin-btn {
-  display: inline-flex;
-  height: 46rpx;
-  align-items: center;
-  justify-content: center;
-  margin: 0;
-  padding: 0 18rpx;
-  border: 1rpx solid var(--border-strong);
-  border-radius: var(--radius-pill);
-  background: var(--primary-bg);
-  color: var(--primary-strong);
-  font-size: 20rpx;
-  font-weight: 700;
-  line-height: 1;
-}
-
 .de-sort-stepper {
   display: grid;
-  grid-template-columns: 110rpx minmax(0, 1fr) 110rpx;
+  grid-template-columns: 112rpx minmax(0, 1fr) 112rpx;
   gap: 10rpx;
 }
 
 .de-step-btn {
-  display: flex;
   height: 68rpx;
-  align-items: center;
-  justify-content: center;
-  margin: 0;
-  border: 1rpx solid var(--border-soft);
-  border-radius: 16rpx;
-  background: var(--paper);
-  color: var(--text);
   font-family: var(--font-num);
   font-size: 24rpx;
-  font-weight: 700;
-  line-height: 1;
 }
 
 .de-sort-stepper__input {
@@ -1176,47 +991,14 @@ async function confirmArchiveDish () {
   text-align: center;
 }
 
-.de-error {
-  display: block;
-  padding: 0 8rpx;
-  color: var(--danger);
-  font-size: 22rpx;
-  font-weight: 700;
-}
-
-.de-foot {
+.de-recipe-action {
+  display: inline-flex;
   flex-shrink: 0;
-  padding: 12rpx 0 calc(20rpx + env(safe-area-inset-bottom));
-}
-
-.de-foot__btn {
-  display: flex;
-  width: 100%;
-  height: 84rpx;
   align-items: center;
-  justify-content: center;
-  margin: 0;
-  border-radius: var(--radius-pill);
-  background: linear-gradient(135deg, var(--cta-from), var(--cta-to));
-  color: #fff;
-  font-size: 27rpx;
-  font-weight: 700;
-  line-height: 1;
-  box-shadow: var(--cta-shadow);
-}
-
-.de-foot__btn[disabled] {
-  opacity: 0.5;
-  box-shadow: none;
+  gap: 8rpx;
 }
 
 /* 分类选择弹窗 */
-.de-cat-sheet {
-  display: flex;
-  flex-direction: column;
-  gap: 16rpx;
-}
-
 .de-cat-create {
   display: flex;
   align-items: center;
@@ -1230,23 +1012,7 @@ async function confirmArchiveDish () {
 }
 
 .de-cat-create__btn {
-  display: inline-flex;
   height: 68rpx;
-  flex-shrink: 0;
-  align-items: center;
-  justify-content: center;
-  margin: 0;
-  padding: 0 26rpx;
-  border-radius: 16rpx;
-  background: linear-gradient(135deg, var(--cta-from), var(--cta-to));
-  color: #fff;
-  font-size: 22rpx;
-  font-weight: 700;
-  line-height: 1;
-}
-
-.de-cat-create__btn[disabled] {
-  opacity: 0.45;
 }
 
 .de-cat-empty {
@@ -1274,7 +1040,7 @@ async function confirmArchiveDish () {
   margin: 0;
   padding: 0 22rpx;
   border: 1rpx solid var(--border-soft);
-  border-radius: 16rpx;
+  border-radius: var(--radius-sm);
   background: var(--paper);
   color: var(--text);
   font-size: 25rpx;
@@ -1286,36 +1052,6 @@ async function confirmArchiveDish () {
   border-color: var(--primary);
   background: var(--primary-bg);
   color: var(--primary-strong);
-  font-weight: 700;
-}
-
-.de-recipe-row {
-  display: flex;
-  align-items: center;
-  justify-content: space-between;
-  gap: 16rpx;
-}
-
-.de-recipe-row__body {
-  flex: 1;
-  min-width: 0;
-}
-
-.de-recipe-row__action {
-  display: inline-flex;
-  flex-shrink: 0;
-  align-items: center;
-  gap: 6rpx;
-  padding: 10rpx 18rpx;
-  border-radius: var(--radius-pill);
-  background: var(--primary-bg);
-  color: var(--primary-strong);
-  font-size: 23rpx;
-  font-weight: 600;
-}
-
-.de-cat-item__check {
-  font-size: 26rpx;
   font-weight: 700;
 }
 </style>

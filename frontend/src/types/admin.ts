@@ -214,8 +214,13 @@ export const OPEN_PLATFORM_SCOPES: OpenPlatformScopeOption[] = [
 
 export const OPEN_PLATFORM_SCOPE_PRESETS: OpenPlatformScopePreset[] = [
   {
+    key: 'all',
+    label: '全部权限',
+    scopes: OPEN_PLATFORM_SCOPES.map(item => item.value)
+  },
+  {
     key: 'kitchen_full',
-    label: '厨房全能助手',
+    label: '厨房全能',
     scopes: [
       'menu:read',
       'menu:write',
@@ -229,7 +234,7 @@ export const OPEN_PLATFORM_SCOPE_PRESETS: OpenPlatformScopePreset[] = [
   },
   {
     key: 'recipe_shopping',
-    label: '仅管菜谱清单',
+    label: '菜谱清单',
     scopes: [
       'menu:read',
       'recipe:read',
@@ -250,6 +255,68 @@ export const OPEN_PLATFORM_SCOPE_PRESETS: OpenPlatformScopePreset[] = [
       'household:summary:read',
       'health-cycle:read',
       'medicines:read'
+    ]
+  }
+]
+
+export interface OpenPlatformMcpToolItem {
+  name: string
+  label: string
+  scope: string
+  mode: 'read' | 'write'
+}
+
+export interface OpenPlatformMcpToolGroup {
+  key: string
+  title: string
+  tools: OpenPlatformMcpToolItem[]
+}
+
+export const OPEN_PLATFORM_MCP_TOOL_GROUPS: OpenPlatformMcpToolGroup[] = [
+  {
+    key: 'menu',
+    title: '菜单与菜品',
+    tools: [
+      { name: 'list_menu_categories', label: '查询分类列表', scope: 'menu:read', mode: 'read' },
+      { name: 'list_dishes', label: '检索家庭菜品', scope: 'menu:read', mode: 'read' },
+      { name: 'create_menu_category', label: '新建菜单分类', scope: 'menu:write', mode: 'write' },
+      { name: 'update_menu_category', label: '更新菜单分类', scope: 'menu:write', mode: 'write' },
+      { name: 'create_dish', label: '新增菜品', scope: 'menu:write', mode: 'write' },
+      { name: 'update_dish', label: '编辑菜品信息', scope: 'menu:write', mode: 'write' }
+    ]
+  },
+  {
+    key: 'recipe',
+    title: '菜谱与备菜包',
+    tools: [
+      { name: 'get_dish_recipe', label: '查看菜品菜谱', scope: 'recipe:read', mode: 'read' },
+      { name: 'upsert_dish_recipe', label: '创建或更新菜谱', scope: 'recipe:write', mode: 'write' },
+      { name: 'get_order_cooking_pack', label: '生成订单备菜包', scope: 'orders:read', mode: 'read' }
+    ]
+  },
+  {
+    key: 'shopping',
+    title: '买菜清单',
+    tools: [
+      { name: 'get_shopping_list', label: '查看买菜清单', scope: 'shopping-list:read', mode: 'read' },
+      { name: 'preview_shopping_list_import', label: '预览菜谱导入', scope: 'shopping-list:read', mode: 'read' },
+      { name: 'import_shopping_list_items', label: '批量导入清单', scope: 'shopping-list:write', mode: 'write' },
+      { name: 'add_shopping_list_item', label: '添加采购项', scope: 'shopping-list:write', mode: 'write' },
+      { name: 'update_shopping_list_item', label: '勾选或修改条目', scope: 'shopping-list:write', mode: 'write' },
+      { name: 'delete_shopping_list_item', label: '删除采购项', scope: 'shopping-list:write', mode: 'write' },
+      { name: 'clear_checked_shopping_list', label: '清空已购条目', scope: 'shopping-list:write', mode: 'write' }
+    ]
+  },
+  {
+    key: 'household',
+    title: '家庭查询与通知',
+    tools: [
+      { name: 'get_household_summary', label: '读取家庭总览', scope: 'household:summary:read', mode: 'read' },
+      { name: 'list_orders', label: '查询近期订单', scope: 'orders:read', mode: 'read' },
+      { name: 'get_dish_reviews', label: '查询菜品评价', scope: 'reviews:read', mode: 'read' },
+      { name: 'get_health_cycle_daily_briefing', label: '健康周期简报', scope: 'health-cycle:read', mode: 'read' },
+      { name: 'get_medicines_status', label: '小药箱库存状态', scope: 'medicines:read', mode: 'read' },
+      { name: 'send_work_task_completion', label: '发送任务完成通知', scope: 'work-task:notify', mode: 'write' }
     ]
   }
 ]

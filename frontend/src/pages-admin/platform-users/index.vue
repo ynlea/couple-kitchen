@@ -1,91 +1,101 @@
 <template>
   <page-shell show-back back-title="用户管理" :back-fallback-url="ADMIN_HUB_ROUTE" :scrollable="false">
-    <view class="pu-page">
-      <view class="pu-toolbar">
-        <view class="pu-search-row">
-          <view class="pu-search">
-            <line-icon class="pu-search__icon" name="search" size="28rpx" />
+    <view class="adm-fixed-page">
+      <view class="adm-toolbar">
+        <view class="adm-search-row">
+          <view class="adm-search">
+            <line-icon name="search" size="28rpx" />
             <input
               v-model="keyword"
-              class="pu-search__input"
+              class="adm-search__input"
               confirm-type="search"
               maxlength="60"
-              placeholder="搜昵称"
+              placeholder="搜索用户昵称"
               @confirm="handleSearch"
             />
-            <view v-if="keyword" class="pu-search__clear" @tap="clearSearch">
+            <view v-if="keyword" class="adm-search__clear" @tap="clearSearch">
               <line-icon name="close" size="20rpx" />
             </view>
           </view>
-          <button class="pu-search-btn" hover-class="pu-btn--pressed" @tap="handleSearch">
+          <button class="adm-btn adm-btn--solid adm-btn--compact pu-search-btn" hover-class="adm-btn--pressed" @tap="handleSearch">
             搜索
           </button>
         </view>
-
-        <view class="pu-summary">
-          <text class="pu-summary__text">共 {{ total }} 位用户 · 点卡片管理平台角色</text>
-        </view>
       </view>
 
-      <scroll-view :scroll-y="true" class="pu-scroll">
-        <view class="pu-list">
-          <view v-if="isLoading && users.length === 0" class="pu-state journal-card">
-            <line-icon name="user-family" size="64rpx" />
-            <text class="pu-state__title">正在加载用户列表…</text>
+      <scroll-view :scroll-y="true" class="adm-scroll">
+        <view class="adm-stack">
+          <view v-if="isLoading && users.length === 0" class="adm-state journal-card">
+            <view class="adm-icon-tray">
+              <line-icon name="user-family" size="38rpx" />
+            </view>
+            <text class="adm-state__title">正在加载用户…</text>
           </view>
 
-          <view v-else-if="loadError && users.length === 0" class="pu-state journal-card">
-            <line-icon name="info" size="64rpx" />
-            <text class="pu-state__title">加载失败</text>
-            <text class="pu-state__desc">{{ loadError }}</text>
-            <button class="pu-state__btn" hover-class="pu-btn--pressed" @tap="loadUsers">
+          <view v-else-if="loadError && users.length === 0" class="adm-state journal-card">
+            <view class="adm-icon-tray adm-icon-tray--warm">
+              <line-icon name="info" size="38rpx" />
+            </view>
+            <text class="adm-state__title">加载失败</text>
+            <text class="adm-state__desc">{{ loadError }}</text>
+            <button class="adm-btn adm-btn--solid adm-btn--compact" hover-class="adm-btn--pressed" @tap="loadUsers">
               重新加载
             </button>
           </view>
 
-          <view v-else-if="users.length === 0" class="pu-state journal-card">
-            <line-icon name="user" size="64rpx" />
-            <text class="pu-state__title">没有找到匹配用户</text>
+          <view v-else-if="users.length === 0" class="adm-state journal-card">
+            <view class="adm-icon-tray">
+              <line-icon name="user" size="38rpx" />
+            </view>
+            <text class="adm-state__title">没有匹配用户</text>
           </view>
 
-          <view
-            v-for="user in users"
-            :key="user.id"
-            class="pu-card journal-card"
-            hover-class="pu-card--pressed"
-            @tap="openUserActions(user)"
-          >
-            <view class="pu-card__head">
-              <text class="pu-card__name">{{ user.nickname?.trim() || '微信用户' }}</text>
-              <view class="pu-card__badges">
-                <text
-                  v-if="user.effectivePlatformRole === 'admin'"
-                  class="pu-badge pu-badge--primary"
-                >
-                  {{ user.revocable ? '管理员' : '白名单管理员' }}
-                </text>
-              </view>
+          <template v-else>
+            <view class="adm-section__head">
+              <text class="adm-section__title">共 {{ total }} 位用户</text>
             </view>
 
-            <text class="pu-card__line">
-              家庭：{{ user.household?.name?.trim() || (user.household ? '未命名家庭' : '未加入家庭') }} ·
-              注册于 {{ formatDate(user.createdAt) }}
-            </text>
-          </view>
+            <view class="adm-nav-group journal-card">
+              <button
+                v-for="user in users"
+                :key="user.id"
+                class="adm-nav-row"
+                hover-class="adm-row--pressed"
+                @tap="openUserActions(user)"
+              >
+                <view :class="['adm-icon-tray adm-icon-tray--sm', user.effectivePlatformRole === 'admin' ? '' : 'adm-icon-tray--warm']">
+                  <line-icon :name="user.effectivePlatformRole === 'admin' ? 'security-check' : 'user'" size="28rpx" />
+                </view>
+                <view class="adm-nav-row__body">
+                  <text class="adm-nav-row__title">{{ user.nickname?.trim() || '微信用户' }}</text>
+                  <text class="adm-nav-row__sub">
+                    {{ user.household?.name?.trim() || (user.household ? '未命名家庭' : '未加入家庭') }} · {{ formatDate(user.createdAt) }}
+                  </text>
+                </view>
+                <text
+                  v-if="user.effectivePlatformRole === 'admin'"
+                  class="adm-badge adm-badge--primary"
+                >
+                  {{ user.revocable ? '管理员' : '白名单' }}
+                </text>
+                <line-icon name="arrow-right" size="24rpx" class="adm-nav-row__arrow" />
+              </button>
+            </view>
+          </template>
 
-          <view v-if="totalPages > 1" class="pu-pager">
+          <view v-if="totalPages > 1" class="adm-pager">
             <button
-              class="pu-pager__btn"
-              hover-class="pu-btn--pressed"
+              class="adm-btn adm-btn--sm"
+              hover-class="adm-btn--pressed"
               :disabled="page <= 1 || isLoading"
               @tap="changePage(page - 1)"
             >
               上一页
             </button>
-            <text class="pu-pager__info">{{ page }} / {{ totalPages }}</text>
+            <text class="adm-pager__info">{{ page }} / {{ totalPages }}</text>
             <button
-              class="pu-pager__btn"
-              hover-class="pu-btn--pressed"
+              class="adm-btn adm-btn--sm"
+              hover-class="adm-btn--pressed"
               :disabled="page >= totalPages || isLoading"
               @tap="changePage(page + 1)"
             >
@@ -93,12 +103,12 @@
             </button>
           </view>
 
-          <view class="pu-spacer" />
+          <view class="adm-spacer" />
         </view>
       </scroll-view>
     </view>
 
-    <!-- 用户处置底部弹层 -->
+    <!-- 用户角色管理弹层 -->
     <template #floating>
       <app-bottom-sheet
         :open="Boolean(selectedUser)"
@@ -109,32 +119,45 @@
         :busy="isMutating"
         @close="closeUserActions"
       >
-        <view v-if="selectedUser" class="pu-sheet">
-          <view class="pu-sheet__meta">
-            <text class="pu-sheet__meta-line">用户 ID：{{ selectedUser.id }}</text>
-            <text class="pu-sheet__meta-line">
-              当前角色：{{ selectedUser.effectivePlatformRole === 'admin' ? '平台管理员' : '普通用户' }}
-            </text>
-            <text class="pu-sheet__meta-line">
-              注册日期：{{ formatDate(selectedUser.createdAt) }}
-            </text>
-          </view>
-
-          <view class="pu-sheet__actions">
-            <button
-              class="pu-action-btn"
-              hover-class="pu-btn--pressed"
-              :disabled="isMutating || !canToggleRole(selectedUser)"
-              @tap="handleTogglePlatformRole(selectedUser)"
-            >
-              {{
-                selectedUser.effectivePlatformRole === 'admin'
-                  ? (selectedUser.revocable ? '撤销平台管理员' : '白名单管理员不可撤销')
-                  : '授予平台管理员'
-              }}
-            </button>
+        <view v-if="selectedUser" class="adm-sheet">
+          <view class="adm-sheet-box">
+            <view class="adm-kv-list">
+              <view class="adm-kv-row">
+                <text class="adm-kv-row__label">用户 ID</text>
+                <text class="adm-kv-row__val">{{ selectedUser.id }}</text>
+              </view>
+              <view class="adm-kv-row">
+                <text class="adm-kv-row__label">当前角色</text>
+                <text class="adm-kv-row__val">
+                  {{ selectedUser.effectivePlatformRole === 'admin' ? '平台管理员' : '普通用户' }}
+                </text>
+              </view>
+              <view class="adm-kv-row">
+                <text class="adm-kv-row__label">注册日期</text>
+                <text class="adm-kv-row__val">{{ formatDate(selectedUser.createdAt) }}</text>
+              </view>
+            </view>
           </view>
         </view>
+
+        <template #footer>
+          <button
+            v-if="selectedUser"
+            :class="[
+              'adm-btn pu-sheet-btn',
+              selectedUser.effectivePlatformRole === 'admin' ? 'adm-btn--danger' : 'adm-btn--solid'
+            ]"
+            hover-class="adm-btn--pressed"
+            :disabled="isMutating || !canToggleRole(selectedUser)"
+            @tap="handleTogglePlatformRole(selectedUser)"
+          >
+            {{
+              selectedUser.effectivePlatformRole === 'admin'
+                ? (selectedUser.revocable ? '撤销平台管理员' : '白名单管理员不可撤销')
+                : '授予平台管理员'
+            }}
+          </button>
+        </template>
       </app-bottom-sheet>
     </template>
   </page-shell>
@@ -280,303 +303,14 @@ async function handleTogglePlatformRole (user: PlatformUserItem) {
 </script>
 
 <style lang="scss">
-.pu-search-btn::after,
-.pu-state__btn::after,
-.pu-pager__btn::after,
-.pu-action-btn::after {
-  border: 0;
-}
-
-.pu-btn--pressed {
-  transform: scale(0.97);
-  opacity: 0.9;
-}
-
-.pu-page {
-  display: flex;
-  height: 100%;
-  min-height: 0;
-  flex-direction: column;
-  padding: 12rpx 24rpx 0;
-  box-sizing: border-box;
-}
-
-.pu-toolbar {
-  display: flex;
-  flex-shrink: 0;
-  flex-direction: column;
-  gap: 10rpx;
-  padding-bottom: 10rpx;
-}
-
-.pu-search-row {
-  display: flex;
-  align-items: center;
-  gap: 10rpx;
-}
-
-.pu-search {
-  display: flex;
-  min-width: 0;
-  flex: 1;
-  height: 70rpx;
-  align-items: center;
-  gap: 10rpx;
-  padding: 0 18rpx 0 22rpx;
-  border: 1rpx solid var(--border-soft);
-  border-radius: var(--radius-pill);
-  background: var(--card);
-  box-shadow: var(--card-shadow-sm);
-}
-
-.pu-search__icon {
-  flex-shrink: 0;
-  color: var(--text-muted);
-}
-
-.pu-search__input {
-  min-width: 0;
-  flex: 1;
-  height: 100%;
-  color: var(--text);
-  font-size: 24rpx;
-}
-
-.pu-search__clear {
-  display: flex;
-  width: 38rpx;
-  height: 38rpx;
-  flex-shrink: 0;
-  align-items: center;
-  justify-content: center;
-  border-radius: 50%;
-  background: var(--paper-warm);
-}
-
 .pu-search-btn {
-  display: inline-flex;
-  height: 70rpx;
-  flex-shrink: 0;
-  align-items: center;
-  justify-content: center;
-  margin: 0;
-  padding: 0 26rpx;
-  border-radius: var(--radius-pill);
-  background: linear-gradient(135deg, var(--cta-from), var(--cta-to));
-  color: #fff;
-  font-size: 23rpx;
-  font-weight: 700;
-  line-height: 1;
-  box-shadow: var(--cta-shadow);
-}
-
-.pu-summary {
-  padding: 0 6rpx;
-}
-
-.pu-summary__text {
-  color: var(--text-tertiary);
-  font-size: 20rpx;
-}
-
-.pu-scroll {
-  flex: 1;
-  min-height: 0;
-}
-
-.pu-list {
-  display: flex;
-  flex-direction: column;
-  gap: 12rpx;
-}
-
-.pu-spacer {
-  height: calc(28rpx + env(safe-area-inset-bottom));
-}
-
-.pu-state {
-  display: flex;
-  flex-direction: column;
-  align-items: center;
-  gap: 12rpx;
-  margin-top: 24rpx;
-  padding: 56rpx 32rpx;
-  text-align: center;
-}
-
-.pu-state__title {
-  color: var(--text);
-  font-size: 28rpx;
-  font-weight: 700;
-}
-
-.pu-state__desc {
-  color: var(--text-secondary);
-  font-size: 22rpx;
-}
-
-.pu-state__btn {
-  display: inline-flex;
-  height: 64rpx;
-  align-items: center;
-  justify-content: center;
-  margin-top: 8rpx;
-  padding: 0 32rpx;
-  border-radius: var(--radius-pill);
-  background: linear-gradient(135deg, var(--cta-from), var(--cta-to));
-  color: #fff;
-  font-size: 23rpx;
-  font-weight: 700;
-  line-height: 1;
-}
-
-.pu-card {
-  display: flex;
-  flex-direction: column;
-  gap: 8rpx;
-  padding: 20rpx;
-  border: 1rpx solid var(--border-soft);
-  box-shadow: var(--card-shadow-sm);
-}
-
-.pu-card--pressed {
-  background: var(--paper-warm);
-}
-
-.pu-card__head {
-  display: flex;
-  align-items: center;
-  justify-content: space-between;
-  gap: 10rpx;
-}
-
-.pu-card__name {
-  min-width: 0;
-  flex: 1;
-  overflow: hidden;
-  color: var(--text);
-  font-size: 27rpx;
-  font-weight: 700;
-  text-overflow: ellipsis;
-  white-space: nowrap;
-}
-
-.pu-card__badges {
-  display: flex;
-  flex-shrink: 0;
-  gap: 6rpx;
-}
-
-.pu-badge {
-  padding: 3rpx 12rpx;
-  border-radius: var(--radius-pill);
-  font-size: 19rpx;
-  font-weight: 700;
-}
-
-.pu-badge--primary {
-  background: var(--primary-bg);
-  color: var(--primary-strong);
-}
-
-.pu-badge--danger {
-  background: var(--danger-bg);
-  color: var(--danger);
-}
-
-.pu-card__line {
-  color: var(--text-secondary);
-  font-size: 21rpx;
-  line-height: 1.4;
-}
-
-.pu-pager {
-  display: flex;
-  align-items: center;
-  justify-content: center;
-  gap: 20rpx;
-  padding: 12rpx 0;
-}
-
-.pu-pager__btn {
-  display: inline-flex;
-  height: 54rpx;
-  align-items: center;
-  justify-content: center;
-  margin: 0;
-  padding: 0 22rpx;
-  border: 1rpx solid var(--border);
-  border-radius: var(--radius-pill);
-  background: var(--card);
-  color: var(--text);
-  font-size: 21rpx;
-  font-weight: 700;
-  line-height: 1;
-}
-
-.pu-pager__btn[disabled] {
-  opacity: 0.4;
-}
-
-.pu-pager__info {
-  color: var(--text-secondary);
-  font-family: var(--font-num);
-  font-size: 22rpx;
-  font-weight: 700;
-}
-
-/* 弹层 */
-.pu-sheet {
-  display: flex;
-  flex-direction: column;
-  gap: 16rpx;
-}
-
-.pu-sheet__meta {
-  display: flex;
-  flex-direction: column;
-  gap: 6rpx;
-  padding: 16rpx 18rpx;
-  border: 1rpx solid var(--border-soft);
-  border-radius: 18rpx;
-  background: var(--paper);
-}
-
-.pu-sheet__meta-line {
-  color: var(--text-secondary);
-  font-size: 21rpx;
-  word-break: break-all;
-}
-
-.pu-sheet__actions {
-  display: flex;
-  flex-direction: column;
-  gap: 10rpx;
-}
-
-.pu-action-btn {
-  display: flex;
-  width: 100%;
   height: 76rpx;
-  align-items: center;
-  justify-content: center;
-  margin: 0;
-  border: 1rpx solid var(--border);
-  border-radius: var(--radius-pill);
-  background: var(--card);
-  color: var(--text);
-  font-size: 24rpx;
-  font-weight: 700;
-  line-height: 1;
+  padding: 0 28rpx;
 }
 
-.pu-action-btn--danger {
-  border-color: transparent;
-  background: var(--danger-bg);
-  color: var(--danger);
-}
-
-.pu-action-btn[disabled] {
-  opacity: 0.45;
+.pu-sheet-btn {
+  width: 100%;
+  height: 82rpx;
+  font-size: 26rpx;
 }
 </style>

@@ -1,4 +1,4 @@
-import { Body, Controller, Delete, Get, Param, Post, UseGuards } from '@nestjs/common'
+import { Body, Controller, Delete, Get, Param, Patch, Post, UseGuards } from '@nestjs/common'
 import { ApiBearerAuth, ApiCreatedResponse, ApiNoContentResponse, ApiOkResponse, ApiTags } from '@nestjs/swagger'
 import { CurrentAdmin } from '../auth/decorators/current-admin.decorator'
 import { WebAdminAuthGuard } from '../auth/guards/web-admin-auth.guard'
@@ -6,7 +6,8 @@ import { AuthenticatedAdmin } from '../auth/types/authenticated-admin'
 import {
   CreateOpenApiKeyDto,
   OpenApiKeyCreatedResponseDto,
-  OpenApiKeyResponseDto
+  OpenApiKeyResponseDto,
+  UpdateOpenApiKeyDto
 } from './dto/open-api-key.dto'
 import { OpenPlatformKeyService } from './open-platform-key.service'
 
@@ -36,6 +37,19 @@ export class OpenPlatformAdminController {
     @Body() dto: CreateOpenApiKeyDto
   ): Promise<OpenApiKeyCreatedResponseDto> {
     return this.openPlatformKeyService.createKey(admin.householdId, admin.id, dto)
+  }
+
+  @Patch('keys/:keyId')
+  @ApiOkResponse({
+    description: 'Updated name and/or scopes of an existing Open Platform API key without rotating its secret.',
+    type: OpenApiKeyResponseDto
+  })
+  updateKey (
+    @CurrentAdmin() admin: AuthenticatedAdmin,
+    @Param('keyId') keyId: string,
+    @Body() dto: UpdateOpenApiKeyDto
+  ): Promise<OpenApiKeyResponseDto> {
+    return this.openPlatformKeyService.updateKey(admin.householdId, admin.id, keyId, dto)
   }
 
   @Delete('keys/:keyId')

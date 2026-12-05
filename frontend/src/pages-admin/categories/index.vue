@@ -1,94 +1,96 @@
 <template>
   <page-shell show-back back-title="分类管理" :back-fallback-url="ADMIN_HUB_ROUTE" :scrollable="false">
-    <view class="ac-page">
-      <scroll-view :scroll-y="true" class="ac-scroll">
-        <view class="ac-list">
-          <view v-if="isLoading && activeCategories.length === 0" class="ac-state journal-card">
-            <line-icon name="menu" size="64rpx" />
-            <text class="ac-state__title">正在加载分类…</text>
+    <view class="adm-fixed-page">
+      <scroll-view :scroll-y="true" class="adm-scroll">
+        <view class="adm-stack">
+          <view v-if="isLoading && activeCategories.length === 0" class="adm-state journal-card">
+            <view class="adm-icon-tray">
+              <line-icon name="menu" size="38rpx" />
+            </view>
+            <text class="adm-state__title">正在加载分类…</text>
           </view>
 
-          <view v-else-if="loadError && activeCategories.length === 0" class="ac-state journal-card">
-            <line-icon name="info" size="64rpx" />
-            <text class="ac-state__title">加载失败</text>
-            <text class="ac-state__desc">{{ loadError }}</text>
-            <button class="ac-state__btn" hover-class="ac-btn--pressed" @tap="loadCategories">
+          <view v-else-if="loadError && activeCategories.length === 0" class="adm-state journal-card">
+            <view class="adm-icon-tray adm-icon-tray--warm">
+              <line-icon name="info" size="38rpx" />
+            </view>
+            <text class="adm-state__title">加载失败</text>
+            <text class="adm-state__desc">{{ loadError }}</text>
+            <button class="adm-btn adm-btn--solid adm-btn--compact" hover-class="adm-btn--pressed" @tap="loadCategories">
               重新加载
             </button>
           </view>
 
-          <view v-else-if="activeCategories.length === 0" class="ac-state journal-card">
-            <line-icon name="menu" size="64rpx" />
-            <text class="ac-state__title">还没有菜品分类</text>
-            <text class="ac-state__desc">先建几个常用分类，例如 家常热菜、汤羹、甜点饮品</text>
+          <view v-else-if="activeCategories.length === 0" class="adm-state journal-card">
+            <view class="adm-icon-tray">
+              <line-icon name="menu" size="38rpx" />
+            </view>
+            <text class="adm-state__title">还没有菜品分类</text>
+            <text class="adm-state__desc">点下方按钮创建首个点菜分类</text>
           </view>
 
-          <template v-else>
-            <text class="ac-tip">用「上移 / 下移」直接调整点菜页左侧分类栏顺序</text>
-
-            <view
-              v-for="(cat, index) in activeCategories"
-              :key="cat.id"
-              class="ac-card journal-card"
-            >
-              <view class="ac-card__head">
-                <view class="ac-card__title-wrap">
-                  <text class="ac-card__order">{{ index + 1 }}</text>
-                  <view class="ac-card__info">
-                    <text class="ac-card__name">{{ cat.name }}</text>
-                    <text class="ac-card__meta">
-                      {{ activeDishCountOf(cat) }} 道菜 · 排序 {{ cat.sortOrder }}
-                    </text>
-                  </view>
+          <view
+            v-for="(cat, index) in activeCategories"
+            :key="cat.id"
+            class="adm-card adm-card--compact journal-card"
+          >
+            <view class="adm-card__head">
+              <view class="adm-card__title-wrap">
+                <view class="adm-icon-tray adm-icon-tray--sm">
+                  <text class="ac-order-num">{{ index + 1 }}</text>
                 </view>
-
-                <view class="ac-card__move">
-                  <button
-                    class="ac-pill"
-                    hover-class="ac-btn--pressed"
-                    :disabled="index === 0 || isMutating"
-                    @tap="moveCategory(index, -1)"
-                  >
-                    上移
-                  </button>
-                  <button
-                    class="ac-pill"
-                    hover-class="ac-btn--pressed"
-                    :disabled="index === activeCategories.length - 1 || isMutating"
-                    @tap="moveCategory(index, 1)"
-                  >
-                    下移
-                  </button>
+                <view class="ac-info">
+                  <text class="adm-card__title ac-name">{{ cat.name }}</text>
+                  <text class="adm-card__sub">{{ activeDishCountOf(cat) }} 道菜</text>
                 </view>
               </view>
 
-              <view class="ac-card__actions">
+              <view class="ac-move">
                 <button
-                  class="ac-act"
-                  hover-class="ac-btn--pressed"
-                  :disabled="isMutating"
-                  @tap="openRenameSheet(cat)"
+                  class="adm-btn adm-btn--sm"
+                  hover-class="adm-btn--pressed"
+                  :disabled="index === 0 || isMutating"
+                  @tap="moveCategory(index, -1)"
                 >
-                  改名
+                  上移
                 </button>
                 <button
-                  class="ac-act ac-act--danger"
-                  hover-class="ac-btn--pressed"
-                  :disabled="isMutating"
-                  @tap="confirmArchiveCategory(cat)"
+                  class="adm-btn adm-btn--sm"
+                  hover-class="adm-btn--pressed"
+                  :disabled="index === activeCategories.length - 1 || isMutating"
+                  @tap="moveCategory(index, 1)"
                 >
-                  归档
+                  下移
                 </button>
               </view>
             </view>
-          </template>
 
-          <view class="ac-spacer" />
+            <view class="adm-card__actions">
+              <button
+                class="adm-btn adm-btn--primary"
+                hover-class="adm-btn--pressed"
+                :disabled="isMutating"
+                @tap="openRenameSheet(cat)"
+              >
+                重命名
+              </button>
+              <button
+                class="adm-btn adm-btn--danger"
+                hover-class="adm-btn--pressed"
+                :disabled="isMutating"
+                @tap="confirmArchiveCategory(cat)"
+              >
+                归档
+              </button>
+            </view>
+          </view>
+
+          <view class="adm-spacer" />
         </view>
       </scroll-view>
 
-      <view class="ac-foot">
-        <button class="ac-foot__btn" hover-class="ac-btn--pressed" @tap="openCreateSheet">
+      <view class="adm-foot">
+        <button class="adm-cta" hover-class="adm-btn--pressed" @tap="openCreateSheet">
           <line-icon name="plus" size="28rpx" />
           <text>新建分类</text>
         </button>
@@ -98,32 +100,31 @@
     <template #floating>
       <app-bottom-sheet
         :open="isEditorOpen"
-        :title="editingCategoryId ? '修改分类名称' : '新建分类'"
-        description="名称会直接显示在点菜页左侧分类栏"
+        :title="editingCategoryId ? '重命名分类' : '新建分类'"
         icon="menu"
         variant="floating"
         :busy="isSaving"
         @close="closeEditor"
       >
-        <view class="ac-sheet">
-          <view class="ac-sheet__box">
-            <text class="ac-sheet__label">分类名称</text>
+        <view class="adm-sheet">
+          <view class="adm-sheet-box">
+            <text class="adm-sheet-label">分类名称</text>
             <input
               v-model="editorName"
-              class="ac-sheet__input"
+              class="adm-input"
               maxlength="40"
               :disabled="isSaving"
               placeholder="例如 家常热菜"
               @confirm="submitEditor"
             />
-            <text v-if="editorError" class="ac-sheet__error">{{ editorError }}</text>
+            <text v-if="editorError" class="adm-error">{{ editorError }}</text>
           </view>
         </view>
 
         <template #footer>
           <button
-            class="ac-sheet__submit"
-            hover-class="ac-btn--pressed"
+            class="adm-cta"
+            hover-class="adm-btn--pressed"
             :disabled="isSaving"
             @tap="submitEditor"
           >
@@ -287,8 +288,8 @@ async function confirmArchiveCategory (category: AdminCategory) {
   const { confirm } = await Taro.showModal({
     title: '归档该分类？',
     content: count > 0
-      ? `「${category.name}」下还有 ${count} 道菜，归档后该分类不会出现在点菜页，之后可在归档回收站恢复。`
-      : `归档后「${category.name}」会移入归档回收站，随时可以恢复。`,
+      ? `「${category.name}」下还有 ${count} 道菜，归档后可在归档回收站恢复。`
+      : `归档后「${category.name}」会移入归档回收站，随时可恢复。`,
     confirmText: '确认归档',
     confirmColor: themeStore.chrome.danger
   })
@@ -313,284 +314,28 @@ async function confirmArchiveCategory (category: AdminCategory) {
 </script>
 
 <style lang="scss">
-.ac-state__btn::after,
-.ac-pill::after,
-.ac-act::after,
-.ac-foot__btn::after,
-.ac-sheet__submit::after {
-  border: 0;
-}
-
-.ac-btn--pressed {
-  transform: scale(0.97);
-  opacity: 0.9;
-}
-
-.ac-page {
-  display: flex;
-  height: 100%;
-  min-height: 0;
-  flex-direction: column;
-  padding: 12rpx 24rpx 0;
-  box-sizing: border-box;
-}
-
-.ac-scroll {
-  flex: 1;
-  min-height: 0;
-}
-
-.ac-list {
-  display: flex;
-  flex-direction: column;
-  gap: 12rpx;
-}
-
-.ac-spacer {
-  height: 20rpx;
-}
-
-.ac-tip {
-  display: block;
-  padding: 4rpx 6rpx;
-  color: var(--text-tertiary);
-  font-size: 21rpx;
-}
-
-.ac-state {
-  display: flex;
-  flex-direction: column;
-  align-items: center;
-  gap: 12rpx;
-  margin-top: 24rpx;
-  padding: 56rpx 32rpx;
-  text-align: center;
-}
-
-.ac-state__title {
-  color: var(--text);
-  font-size: 28rpx;
-  font-weight: 700;
-}
-
-.ac-state__desc {
-  color: var(--text-secondary);
-  font-size: 22rpx;
-  line-height: 1.5;
-}
-
-.ac-state__btn {
-  display: inline-flex;
-  height: 64rpx;
-  align-items: center;
-  justify-content: center;
-  margin-top: 8rpx;
-  padding: 0 32rpx;
-  border-radius: var(--radius-pill);
-  background: linear-gradient(135deg, var(--cta-from), var(--cta-to));
-  color: #fff;
-  font-size: 23rpx;
-  font-weight: 700;
-  line-height: 1;
-}
-
-.ac-card {
-  display: flex;
-  flex-direction: column;
-  gap: 14rpx;
-  padding: 20rpx;
-  border: 1rpx solid var(--border-soft);
-  box-shadow: var(--card-shadow-sm);
-}
-
-.ac-card__head {
-  display: flex;
-  align-items: center;
-  justify-content: space-between;
-  gap: 12rpx;
-}
-
-.ac-card__title-wrap {
-  display: flex;
-  min-width: 0;
-  flex: 1;
-  align-items: center;
-  gap: 14rpx;
-}
-
-.ac-card__order {
-  display: flex;
-  width: 48rpx;
-  height: 48rpx;
-  flex-shrink: 0;
-  align-items: center;
-  justify-content: center;
-  border-radius: 50%;
-  background: var(--primary-bg);
+.ac-order-num {
   color: var(--primary-strong);
   font-family: var(--font-num);
-  font-size: 23rpx;
-  font-weight: 700;
-}
-
-.ac-card__info {
-  min-width: 0;
-  flex: 1;
-}
-
-.ac-card__name {
-  display: block;
-  overflow: hidden;
-  color: var(--text);
-  font-size: 27rpx;
-  font-weight: 700;
-  text-overflow: ellipsis;
-  white-space: nowrap;
-}
-
-.ac-card__meta {
-  display: block;
-  margin-top: 4rpx;
-  color: var(--text-tertiary);
-  font-size: 20rpx;
-}
-
-.ac-card__move {
-  display: flex;
-  flex-shrink: 0;
-  gap: 8rpx;
-}
-
-.ac-pill {
-  display: inline-flex;
-  height: 50rpx;
-  align-items: center;
-  justify-content: center;
-  margin: 0;
-  padding: 0 18rpx;
-  border: 1rpx solid var(--border);
-  border-radius: var(--radius-pill);
-  background: var(--paper);
-  color: var(--text);
-  font-size: 21rpx;
-  font-weight: 700;
-  line-height: 1;
-}
-
-.ac-pill[disabled] {
-  opacity: 0.35;
-}
-
-.ac-card__actions {
-  display: grid;
-  grid-template-columns: repeat(2, minmax(0, 1fr));
-  gap: 10rpx;
-  padding-top: 12rpx;
-  border-top: 1rpx dashed var(--border-soft);
-}
-
-.ac-act {
-  display: flex;
-  height: 58rpx;
-  align-items: center;
-  justify-content: center;
-  margin: 0;
-  border: 1rpx solid var(--border-soft);
-  border-radius: var(--radius-pill);
-  background: var(--paper);
-  color: var(--text-secondary);
-  font-size: 22rpx;
-  font-weight: 600;
-  line-height: 1;
-}
-
-.ac-act--danger {
-  border-color: transparent;
-  background: var(--danger-bg);
-  color: var(--danger);
-}
-
-.ac-foot {
-  flex-shrink: 0;
-  padding: 12rpx 0 calc(20rpx + env(safe-area-inset-bottom));
-}
-
-.ac-foot__btn {
-  display: flex;
-  width: 100%;
-  height: 84rpx;
-  align-items: center;
-  justify-content: center;
-  gap: 10rpx;
-  margin: 0;
-  border-radius: var(--radius-pill);
-  background: linear-gradient(135deg, var(--cta-from), var(--cta-to));
-  color: #fff;
-  font-size: 27rpx;
-  font-weight: 700;
-  line-height: 1;
-  box-shadow: var(--cta-shadow);
-}
-
-/* 弹窗 */
-.ac-sheet {
-  display: flex;
-  flex-direction: column;
-  gap: 14rpx;
-}
-
-.ac-sheet__box {
-  display: flex;
-  flex-direction: column;
-  gap: 12rpx;
-  padding: 20rpx;
-  border: 1rpx solid var(--border-soft);
-  border-radius: 20rpx;
-  background: var(--paper);
-}
-
-.ac-sheet__label {
-  color: var(--text);
   font-size: 24rpx;
   font-weight: 700;
 }
 
-.ac-sheet__input {
-  width: 100%;
-  height: 78rpx;
-  padding: 0 20rpx;
-  border: 1rpx solid var(--border-soft);
-  border-radius: 16rpx;
-  background: var(--card);
-  color: var(--text);
-  font-size: 26rpx;
-  box-sizing: border-box;
+.ac-info {
+  min-width: 0;
+  flex: 1;
 }
 
-.ac-sheet__error {
-  color: var(--danger);
-  font-size: 21rpx;
-  font-weight: 700;
+.ac-name {
+  display: block;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
 }
 
-.ac-sheet__submit {
+.ac-move {
   display: flex;
-  width: 100%;
-  height: 82rpx;
-  align-items: center;
-  justify-content: center;
-  margin: 0;
-  border-radius: var(--radius-pill);
-  background: linear-gradient(135deg, var(--cta-from), var(--cta-to));
-  color: #fff;
-  font-size: 26rpx;
-  font-weight: 700;
-  line-height: 1;
-  box-shadow: var(--cta-shadow);
-}
-
-.ac-sheet__submit[disabled] {
-  opacity: 0.5;
-  box-shadow: none;
+  flex-shrink: 0;
+  gap: 8rpx;
 }
 </style>

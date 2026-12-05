@@ -1,60 +1,59 @@
 <template>
   <page-shell show-back back-title="菜品管理" :back-fallback-url="ADMIN_HUB_ROUTE" :scrollable="false">
     <template #headerAction>
-      <button
-        class="ad-header-pill"
-        hover-class="ad-btn--pressed"
-        @tap="openCategories"
-      >
-        <line-icon name="menu" size="26rpx" />
-        <text class="ad-header-pill__text">分类</text>
+      <button class="adm-header-pill" hover-class="adm-btn--pressed" @tap="openCategories">
+        <line-icon name="menu" size="24rpx" />
+        <text>分类</text>
       </button>
     </template>
 
-    <view class="ad-page">
-      <!-- 顶部搜索与横向分类条 -->
-      <view class="ad-toolbar">
-        <view class="ad-search">
-          <line-icon class="ad-search__icon" name="search" size="28rpx" />
+    <view class="adm-fixed-page">
+      <!-- 搜索与横向分类筛选 -->
+      <view class="adm-toolbar">
+        <view class="adm-search">
+          <line-icon name="search" size="28rpx" />
           <input
             v-model="keyword"
-            class="ad-search__input"
+            class="adm-search__input"
             confirm-type="search"
             maxlength="30"
             placeholder="搜菜名、简介或标签"
           />
-          <view v-if="keyword" class="ad-search__clear" @tap="keyword = ''">
+          <view v-if="keyword" class="adm-search__clear" @tap="keyword = ''">
             <line-icon name="close" size="20rpx" />
           </view>
         </view>
 
-        <scroll-view :scroll-x="true" class="ad-filter-scroll">
-          <view class="ad-filter-track">
-            <view
-              :class="['ad-filter-tab', { 'ad-filter-tab--active': categoryFilter === 'all' }]"
+        <scroll-view :scroll-x="true" class="adm-chip-scroll">
+          <view class="adm-chip-track">
+            <button
+              :class="['adm-chip', { 'adm-chip--active': categoryFilter === 'all' }]"
+              hover-class="adm-btn--pressed"
               @tap="selectFilter('all')"
             >
-              <text class="ad-filter-tab__name">全部</text>
-              <text class="ad-filter-tab__count">{{ activeDishes.length }}</text>
-            </view>
+              <text>全部</text>
+              <text class="adm-chip__count">{{ activeDishes.length }}</text>
+            </button>
 
-            <view
-              :class="['ad-filter-tab', { 'ad-filter-tab--active': categoryFilter === 'hidden' }]"
+            <button
+              :class="['adm-chip', { 'adm-chip--active': categoryFilter === 'hidden' }]"
+              hover-class="adm-btn--pressed"
               @tap="selectFilter('hidden')"
             >
-              <text class="ad-filter-tab__name">已下架</text>
-              <text class="ad-filter-tab__count">{{ hiddenCount }}</text>
-            </view>
+              <text>已下架</text>
+              <text class="adm-chip__count">{{ hiddenCount }}</text>
+            </button>
 
-            <view
+            <button
               v-for="cat in activeCategories"
               :key="cat.id"
-              :class="['ad-filter-tab', { 'ad-filter-tab--active': categoryFilter === cat.id }]"
+              :class="['adm-chip', { 'adm-chip--active': categoryFilter === cat.id }]"
+              hover-class="adm-btn--pressed"
               @tap="selectFilter(cat.id)"
             >
-              <text class="ad-filter-tab__name">{{ cat.name }}</text>
-              <text class="ad-filter-tab__count">{{ countByCategory(cat.id) }}</text>
-            </view>
+              <text>{{ cat.name }}</text>
+              <text class="adm-chip__count">{{ countByCategory(cat.id) }}</text>
+            </button>
           </view>
         </scroll-view>
       </view>
@@ -65,68 +64,56 @@
         :refresher-enabled="true"
         :refresher-triggered="isRefreshing"
         refresher-background="transparent"
-        class="ad-scroll"
+        class="adm-scroll"
         @refresherrefresh="handleRefresh"
       >
-        <view class="ad-list">
-          <view v-if="isLoading && activeDishes.length === 0" class="ad-skeleton">
-            <view v-for="idx in 4" :key="idx" class="ad-skeleton__card journal-card">
-              <view class="skeleton-block ad-skeleton__thumb" />
-              <view class="ad-skeleton__body">
-                <view class="skeleton-block ad-skeleton__title" />
-                <view class="skeleton-block ad-skeleton__desc" />
+        <view class="adm-stack">
+          <template v-if="isLoading && activeDishes.length === 0">
+            <view v-for="idx in 4" :key="idx" class="adm-card adm-card--compact journal-card ad-skel">
+              <view class="skeleton-block ad-skel__thumb" />
+              <view class="ad-skel__body">
+                <view class="skeleton-block ad-skel__title" />
+                <view class="skeleton-block ad-skel__desc" />
               </view>
             </view>
-          </view>
+          </template>
 
-          <view v-else-if="loadError && activeDishes.length === 0" class="ad-empty journal-card">
-            <line-icon name="info" size="72rpx" />
-            <text class="ad-empty__title">菜品加载失败</text>
-            <text class="ad-empty__desc">{{ loadError }}</text>
-            <button class="ad-empty__btn" hover-class="ad-btn--pressed" @tap="loadData">
+          <view v-else-if="loadError && activeDishes.length === 0" class="adm-state journal-card">
+            <view class="adm-icon-tray adm-icon-tray--warm">
+              <line-icon name="info" size="38rpx" />
+            </view>
+            <text class="adm-state__title">加载失败</text>
+            <text class="adm-state__desc">{{ loadError }}</text>
+            <button class="adm-btn adm-btn--solid adm-btn--compact" hover-class="adm-btn--pressed" @tap="loadData">
               重新加载
             </button>
           </view>
 
-          <view v-else-if="filteredDishes.length === 0" class="ad-empty journal-card">
-            <line-icon name="hot-dish" size="72rpx" />
-            <text class="ad-empty__title">
-              {{ activeDishes.length === 0 ? '还没有添加菜品' : '没有符合条件的菜品' }}
-            </text>
-            <text class="ad-empty__desc">
-              {{
-                activeDishes.length === 0
-                  ? '点下方按钮新建第一道拿手菜，手机可直接拍照上传'
-                  : '换个分类或清空关键词试试'
-              }}
+          <view v-else-if="filteredDishes.length === 0" class="adm-state journal-card">
+            <view class="adm-icon-tray">
+              <line-icon name="hot-dish" size="38rpx" />
+            </view>
+            <text class="adm-state__title">
+              {{ activeDishes.length === 0 ? '还没有菜品' : '没有匹配菜品' }}
             </text>
             <button
               v-if="activeDishes.length > 0"
-              class="ad-empty__btn"
-              hover-class="ad-btn--pressed"
+              class="adm-btn adm-btn--primary adm-btn--compact"
+              hover-class="adm-btn--pressed"
               @tap="resetFilters"
             >
-              查看全部菜品
+              查看全部
             </button>
-          </view>
-
-          <view
-            v-if="filteredDishes.length > 1"
-            class="ad-sort-hint"
-          >
-            <text class="ad-sort-hint__text">
-              {{ canReorderDishes ? '点卡片下方「上移 / 下移」即可调整本分类内菜品顺序' : '先点选单个分类（清空搜索），可调整该分类内菜品顺序' }}
-            </text>
           </view>
 
           <view
             v-for="(dish, index) in filteredDishes"
             :key="dish.id"
-            :class="['ad-card journal-card', { 'ad-card--off': !dish.isActive }]"
+            :class="['adm-card adm-card--compact journal-card', { 'ad-card--off': !dish.isActive }]"
           >
             <view
               class="ad-card__main"
-              hover-class="ad-card--pressed"
+              hover-class="adm-row--pressed"
               @tap="openEditDish(dish.id)"
             >
               <view class="ad-card__thumb">
@@ -137,7 +124,7 @@
                   mode="aspectFill"
                 />
                 <view v-else class="ad-card__placeholder">
-                  <line-icon name="photo-frame" size="42rpx" />
+                  <line-icon name="photo-frame" size="40rpx" />
                 </view>
                 <text v-if="!dish.isActive" class="ad-card__off-badge">暂离</text>
               </view>
@@ -145,14 +132,15 @@
               <view class="ad-card__body">
                 <view class="ad-card__head">
                   <text class="ad-card__name">{{ dish.name }}</text>
-                  <text class="ad-card__cat">{{ categoryNameOf(dish.categoryId) }}</text>
                 </view>
-                <text v-if="dish.description" class="ad-card__desc">{{ dish.description }}</text>
-                <view v-if="dish.tags.length > 0" class="ad-card__tags">
-                  <text v-for="tag in dish.tags.slice(0, 3)" :key="tag" class="ad-card__tag">
+                <view class="ad-card__badges">
+                  <text class="adm-badge">{{ categoryNameOf(dish.categoryId) }}</text>
+                  <text v-if="dish.hasRecipe" class="adm-badge adm-badge--accent">有菜谱</text>
+                  <text v-for="tag in dish.tags.slice(0, 2)" :key="tag" class="adm-badge adm-badge--primary">
                     {{ tag }}
                   </text>
                 </view>
+                <text v-if="dish.description" class="ad-card__desc">{{ dish.description }}</text>
               </view>
 
               <view class="ad-card__switch-wrap" @tap.stop>
@@ -167,12 +155,12 @@
               </view>
             </view>
 
-            <view class="ad-card__actions" @tap.stop>
-              <view class="ad-card__actions-left">
+            <view class="adm-card__actions ad-card__actions" @tap.stop>
+              <view class="ad-actions-group">
                 <button
                   v-if="canReorderDishes"
-                  class="ad-act"
-                  hover-class="ad-btn--pressed"
+                  class="adm-btn adm-btn--sm"
+                  hover-class="adm-btn--pressed"
                   :disabled="isReordering || index === 0"
                   @tap="moveDish(index, -1)"
                 >
@@ -180,25 +168,26 @@
                 </button>
                 <button
                   v-if="canReorderDishes"
-                  class="ad-act"
-                  hover-class="ad-btn--pressed"
+                  class="adm-btn adm-btn--sm"
+                  hover-class="adm-btn--pressed"
                   :disabled="isReordering || index === filteredDishes.length - 1"
                   @tap="moveDish(index, 1)"
                 >
                   下移
                 </button>
               </view>
-              <view class="ad-card__actions-right">
+
+              <view class="ad-actions-group">
                 <button
-                  class="ad-act"
-                  hover-class="ad-btn--pressed"
+                  class="adm-btn adm-btn--sm"
+                  hover-class="adm-btn--pressed"
                   @tap="openCloneDish(dish.id)"
                 >
-                  复制菜品
+                  复制
                 </button>
                 <button
-                  class="ad-act ad-act--primary"
-                  hover-class="ad-btn--pressed"
+                  class="adm-btn adm-btn--sm adm-btn--primary"
+                  hover-class="adm-btn--pressed"
                   @tap="openEditDish(dish.id)"
                 >
                   编辑
@@ -207,12 +196,12 @@
             </view>
           </view>
 
-          <view class="ad-spacer" />
+          <view class="adm-spacer" />
         </view>
       </scroll-view>
 
-      <view class="ad-foot">
-        <button class="ad-foot__btn" hover-class="ad-btn--pressed" @tap="openCreateDish">
+      <view class="adm-foot">
+        <button class="adm-cta" hover-class="adm-btn--pressed" @tap="openCreateDish">
           <line-icon name="plus" size="28rpx" />
           <text>新增菜品</text>
         </button>
@@ -433,232 +422,15 @@ function openCategories () {
 </script>
 
 <style lang="scss">
-.ad-header-pill {
-  display: inline-flex;
-  height: 58rpx;
-  flex-shrink: 0;
-  align-items: center;
-  gap: 6rpx;
-  margin: 0 12rpx 0 0;
-  padding: 0 18rpx;
-  border: 1rpx solid var(--border);
-  border-radius: var(--radius-pill);
-  background: var(--card);
-  color: var(--text);
-  line-height: 1;
-  box-shadow: var(--shadow-sm);
-}
-
-.ad-header-pill__text {
-  color: var(--text);
-  font-size: 21rpx;
-  font-weight: 700;
-}
-
-.ad-header-pill::after,
-.ad-act::after,
-.ad-empty__btn::after,
-.ad-foot__btn::after {
-  border: 0;
-}
-
-.ad-btn--pressed {
-  transform: scale(0.97);
-  opacity: 0.9;
-}
-
-.ad-page {
-  display: flex;
-  height: 100%;
-  min-height: 0;
-  flex-direction: column;
-  padding: 12rpx 24rpx 0;
-  box-sizing: border-box;
-}
-
-.ad-toolbar {
-  display: flex;
-  flex-shrink: 0;
-  flex-direction: column;
-  gap: 12rpx;
-  padding-bottom: 10rpx;
-}
-
-.ad-search {
-  display: flex;
-  height: 70rpx;
-  align-items: center;
-  gap: 12rpx;
-  padding: 0 20rpx 0 22rpx;
-  border: 1rpx solid var(--border-soft);
-  border-radius: var(--radius-pill);
-  background: var(--card);
-  box-shadow: var(--card-shadow-sm);
-}
-
-.ad-search__icon {
-  flex-shrink: 0;
-  color: var(--text-muted);
-}
-
-.ad-search__input {
-  min-width: 0;
-  flex: 1;
-  height: 100%;
-  color: var(--text);
-  font-size: 24rpx;
-}
-
-.ad-search__clear {
-  display: flex;
-  width: 40rpx;
-  height: 40rpx;
-  flex-shrink: 0;
-  align-items: center;
-  justify-content: center;
-  border-radius: 50%;
-  background: var(--paper-warm);
-}
-
-.ad-filter-scroll {
-  width: 100%;
-  white-space: nowrap;
-}
-
-.ad-filter-track {
-  display: inline-flex;
-  align-items: center;
-  gap: 10rpx;
-  padding: 2rpx 2rpx 4rpx;
-}
-
-.ad-filter-tab {
-  display: inline-flex;
-  height: 54rpx;
-  flex-shrink: 0;
-  align-items: center;
-  gap: 6rpx;
-  padding: 0 18rpx;
-  border: 1rpx solid var(--border-soft);
-  border-radius: var(--radius-pill);
-  background: var(--card);
-  box-sizing: border-box;
-}
-
-.ad-filter-tab--active {
-  border-color: transparent;
-  background: linear-gradient(135deg, var(--cta-from), var(--cta-to));
-  box-shadow: var(--cta-shadow);
-}
-
-.ad-filter-tab__name {
-  color: var(--text);
-  font-size: 22rpx;
-  font-weight: 700;
-}
-
-.ad-filter-tab__count {
-  color: var(--text-tertiary);
-  font-family: var(--font-num);
-  font-size: 19rpx;
-  font-weight: 700;
-}
-
-.ad-filter-tab--active .ad-filter-tab__name,
-.ad-filter-tab--active .ad-filter-tab__count {
-  color: #fff;
-}
-
-.ad-scroll {
-  flex: 1;
-  min-height: 0;
-}
-
-.ad-list {
-  display: flex;
-  flex-direction: column;
-  gap: 12rpx;
-  padding-top: 4rpx;
-}
-
-.ad-spacer {
-  height: 20rpx;
-}
-
-.ad-sort-hint {
-  padding: 2rpx 6rpx 4rpx;
-}
-
-.ad-sort-hint__text {
-  color: var(--text-tertiary);
-  font-size: 20rpx;
-}
-
-.ad-card {
-  display: flex;
-  flex-direction: column;
-  gap: 12rpx;
-  padding: 16rpx;
-  border: 1rpx solid var(--border-soft);
-  box-shadow: var(--card-shadow-sm);
+.ad-card--off {
+  opacity: 0.78;
 }
 
 .ad-card__main {
   display: flex;
   align-items: center;
   gap: 16rpx;
-  border-radius: 16rpx;
-}
-
-.ad-card__actions {
-  display: flex;
-  align-items: center;
-  justify-content: space-between;
-  gap: 10rpx;
-  padding-top: 10rpx;
-  border-top: 1rpx solid var(--border-soft);
-}
-
-.ad-card__actions-left,
-.ad-card__actions-right {
-  display: flex;
-  align-items: center;
-  gap: 10rpx;
-}
-
-.ad-act {
-  display: inline-flex;
-  height: 50rpx;
-  align-items: center;
-  justify-content: center;
-  margin: 0;
-  padding: 0 18rpx;
-  border: 1rpx solid var(--border);
-  border-radius: var(--radius-pill);
-  background: var(--paper-warm);
-  color: var(--text-secondary);
-  font-size: 20rpx;
-  font-weight: 600;
-  line-height: 1;
-}
-
-.ad-act--primary {
-  border-color: var(--border-strong);
-  background: var(--primary-bg);
-  color: var(--primary-strong);
-}
-
-.ad-act[disabled] {
-  opacity: 0.4;
-}
-
-.ad-card--off {
-  background: var(--paper);
-  opacity: 0.82;
-}
-
-.ad-card--pressed {
-  background: var(--paper-warm);
+  border-radius: var(--radius-control);
 }
 
 .ad-card__thumb {
@@ -668,7 +440,7 @@ function openCategories () {
   flex-shrink: 0;
   overflow: hidden;
   border: 1rpx solid var(--border-soft);
-  border-radius: 18rpx;
+  border-radius: var(--radius-control);
   background: var(--paper-warm);
 }
 
@@ -692,7 +464,7 @@ function openCategories () {
   left: 0;
   padding: 3rpx 0;
   background: var(--overlay-strong);
-  color: #fff;
+  color: #ffffff;
   font-size: 18rpx;
   font-weight: 700;
   text-align: center;
@@ -703,7 +475,7 @@ function openCategories () {
   min-width: 0;
   flex: 1;
   flex-direction: column;
-  gap: 6rpx;
+  gap: 8rpx;
 }
 
 .ad-card__head {
@@ -713,7 +485,6 @@ function openCategories () {
 }
 
 .ad-card__name {
-  min-width: 0;
   overflow: hidden;
   color: var(--text);
   font-size: 27rpx;
@@ -722,37 +493,18 @@ function openCategories () {
   white-space: nowrap;
 }
 
-.ad-card__cat {
-  flex-shrink: 0;
-  padding: 2rpx 10rpx;
-  border-radius: var(--radius-pill);
-  background: var(--paper-warm);
-  color: var(--text-secondary);
-  font-size: 18rpx;
-  font-weight: 600;
-}
-
-.ad-card__desc {
-  overflow: hidden;
-  color: var(--text-secondary);
-  font-size: 21rpx;
-  text-overflow: ellipsis;
-  white-space: nowrap;
-}
-
-.ad-card__tags {
+.ad-card__badges {
   display: flex;
   flex-wrap: wrap;
   gap: 6rpx;
 }
 
-.ad-card__tag {
-  padding: 2rpx 10rpx;
-  border-radius: var(--radius-pill);
-  background: var(--primary-bg);
-  color: var(--primary-strong);
-  font-size: 18rpx;
-  font-weight: 600;
+.ad-card__desc {
+  overflow: hidden;
+  color: var(--text-tertiary);
+  font-size: 21rpx;
+  text-overflow: ellipsis;
+  white-space: nowrap;
 }
 
 .ad-card__switch-wrap {
@@ -773,99 +525,44 @@ function openCategories () {
   font-weight: 600;
 }
 
-.ad-skeleton {
-  display: flex;
-  flex-direction: column;
-  gap: 12rpx;
+.ad-card__actions {
+  justify-content: space-between;
 }
 
-.ad-skeleton__card {
+.ad-actions-group {
   display: flex;
   align-items: center;
-  gap: 16rpx;
-  padding: 16rpx;
+  gap: 10rpx;
 }
 
-.ad-skeleton__thumb {
+.ad-skel {
+  flex-direction: row;
+  align-items: center;
+}
+
+.ad-skel__thumb {
   width: 112rpx;
   height: 112rpx;
-  border-radius: 18rpx;
+  flex-shrink: 0;
+  border-radius: var(--radius-control);
 }
 
-.ad-skeleton__body {
+.ad-skel__body {
   display: flex;
   flex: 1;
   flex-direction: column;
-  gap: 10rpx;
+  gap: 12rpx;
 }
 
-.ad-skeleton__title {
-  width: 55%;
+.ad-skel__title {
+  width: 54%;
   height: 28rpx;
+  border-radius: 10rpx;
 }
 
-.ad-skeleton__desc {
+.ad-skel__desc {
   width: 82%;
   height: 22rpx;
-}
-
-.ad-empty {
-  display: flex;
-  flex-direction: column;
-  align-items: center;
-  gap: 12rpx;
-  margin-top: 20rpx;
-  padding: 56rpx 32rpx;
-  text-align: center;
-}
-
-.ad-empty__title {
-  color: var(--text);
-  font-size: 28rpx;
-  font-weight: 700;
-}
-
-.ad-empty__desc {
-  color: var(--text-secondary);
-  font-size: 22rpx;
-  line-height: 1.5;
-}
-
-.ad-empty__btn {
-  display: inline-flex;
-  height: 64rpx;
-  align-items: center;
-  justify-content: center;
-  margin-top: 8rpx;
-  padding: 0 32rpx;
-  border: 1rpx solid var(--border);
-  border-radius: var(--radius-pill);
-  background: var(--primary-bg);
-  color: var(--primary-strong);
-  font-size: 23rpx;
-  font-weight: 700;
-  line-height: 1;
-}
-
-.ad-foot {
-  flex-shrink: 0;
-  padding: 12rpx 0 calc(20rpx + env(safe-area-inset-bottom));
-}
-
-.ad-foot__btn {
-  display: flex;
-  width: 100%;
-  height: 84rpx;
-  align-items: center;
-  justify-content: center;
-  gap: 10rpx;
-  margin: 0;
-  border-radius: var(--radius-pill);
-  background: linear-gradient(135deg, var(--cta-from), var(--cta-to));
-  color: #fff;
-  font-size: 27rpx;
-  font-weight: 700;
-  line-height: 1;
-  box-shadow: var(--cta-shadow);
+  border-radius: 10rpx;
 }
 </style>

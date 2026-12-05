@@ -1,5 +1,5 @@
 import { ApiProperty, ApiPropertyOptional } from '@nestjs/swagger'
-import { ArrayMaxSize, IsArray, IsOptional, IsString, MaxLength } from 'class-validator'
+import { IsArray, IsOptional, IsString, MaxLength } from 'class-validator'
 
 export class CreateOpenApiKeyDto {
   @ApiProperty({ example: 'Daily Briefing Agent', maxLength: 80 })
@@ -13,7 +13,23 @@ export class CreateOpenApiKeyDto {
   })
   @IsOptional()
   @IsArray()
-  @ArrayMaxSize(10)
+  @IsString({ each: true })
+  scopes?: string[]
+}
+
+export class UpdateOpenApiKeyDto {
+  @ApiPropertyOptional({ example: 'Kitchen MCP Agent', maxLength: 80 })
+  @IsOptional()
+  @IsString()
+  @MaxLength(80)
+  name?: string
+
+  @ApiPropertyOptional({
+    example: ['menu:read', 'recipe:read', 'recipe:write'],
+    type: [String]
+  })
+  @IsOptional()
+  @IsArray()
   @IsString({ each: true })
   scopes?: string[]
 }
