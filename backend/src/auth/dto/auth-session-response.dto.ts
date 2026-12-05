@@ -1,5 +1,5 @@
 import { ApiProperty, ApiPropertyOptional } from '@nestjs/swagger'
-import { HouseholdRole } from '@prisma/client'
+import { HouseholdRole, PlatformRole } from '@prisma/client'
 
 export class UserSummaryDto {
   @ApiProperty()
@@ -16,6 +16,9 @@ export class UserSummaryDto {
 
   @ApiPropertyOptional({ nullable: true })
   emailVerifiedAt: string | null
+
+  @ApiPropertyOptional({ enum: PlatformRole })
+  platformRole?: PlatformRole
 }
 
 export class HouseholdSummaryDto {

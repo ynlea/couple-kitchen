@@ -1,6 +1,7 @@
 import { ForbiddenException, UnauthorizedException } from '@nestjs/common'
 import { PlatformRole, WebLoginTicketStatus } from '@prisma/client'
 import { AdminAuthService } from '../src/admin/admin-auth.service'
+import { CurrentSessionService } from '../src/auth/current-session.service'
 import { WebAdminAuthGuard } from '../src/auth/guards/web-admin-auth.guard'
 import { JwtTokenService } from '../src/auth/jwt-token.service'
 import { PasswordService } from '../src/auth/password.service'
@@ -287,8 +288,8 @@ describe('Web user authentication', () => {
       }
     } as unknown as PrismaService
     const jwtTokenService = {
-      verifyWebUserToken: jest.fn().mockReturnValue({
-        type: 'web_user',
+      verifyAdminBearerToken: jest.fn().mockReturnValue({
+        type: 'web-user',
         sub: 'user-1',
         openid: 'openid-1'
       })
@@ -306,6 +307,75 @@ describe('Web user authentication', () => {
 
     await expect(guard.canActivate(context as never)).rejects.toBeInstanceOf(UnauthorizedException)
     expect(request.currentAdmin).toBeUndefined()
+  })
+
+  it('allows miniapp access token through WebAdminAuthGuard even when web login is disabled', async () => {
+    const prevSecret = process.env.JWT_SECRET
+    process.env.JWT_SECRET = 'test-dual-token-secret'
+    try {
+      const jwtTokenService = new JwtTokenService()
+      const miniappToken = jwtTokenService.signAccessToken({
+        sub: 'user-1',
+        openid: 'openid-1'
+      })
+      const prisma = {
+        user: {
+          findUnique: jest.fn().mockResolvedValue({
+            id: 'user-1',
+            wechatOpenid: 'openid-1',
+            nickname: 'Owner',
+            avatarUrl: null,
+            email: 'owner@example.com',
+            platformRole: PlatformRole.admin,
+            webLoginDisabledAt: new Date('2026-07-14T00:00:00.000Z'),
+            memberships: [{ householdId: 'household-1' }]
+          })
+        }
+      } as unknown as PrismaService
+      const guard = new WebAdminAuthGuard(jwtTokenService, prisma)
+      const request = {
+        headers: { authorization: `Bearer ${miniappToken}` },
+        currentAdmin: undefined as unknown
+      }
+      const context = {
+        switchToHttp: () => ({
+          getRequest: () => request
+        })
+      }
+
+      await expect(guard.canActivate(context as never)).resolves.toBe(true)
+      expect(request.currentAdmin).toEqual({
+        id: 'user-1',
+        householdId: 'household-1',
+        platformRole: PlatformRole.admin,
+        nickname: 'Owner',
+        avatarUrl: null,
+        email: 'owner@example.com'
+      })
+    } finally {
+      process.env.JWT_SECRET = prevSecret
+    }
+  })
+
+  it('returns resolved platformRole in CurrentSessionService session summary', async () => {
+    const prisma = {
+      user: {
+        findUnique: jest.fn().mockResolvedValue({
+          id: 'user-admin',
+          wechatOpenid: 'openid-admin',
+          nickname: 'Admin',
+          avatarUrl: null,
+          email: 'admin@example.com',
+          emailVerifiedAt: null,
+          platformRole: PlatformRole.admin,
+          memberships: []
+        })
+      }
+    } as unknown as PrismaService
+    const service = new CurrentSessionService(prisma)
+
+    const session = await service.getSessionForUserId('user-admin')
+    expect(session.user.platformRole).toBe(PlatformRole.admin)
   })
 
   it('returns platform overview metrics', async () => {

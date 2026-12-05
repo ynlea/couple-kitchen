@@ -2,6 +2,7 @@ import { Injectable, UnauthorizedException } from '@nestjs/common'
 import { HouseholdRole } from '@prisma/client'
 import { PrismaService } from '../prisma/prisma.service'
 import { SessionSummaryDto } from './dto/auth-session-response.dto'
+import { resolvePlatformRole } from './platform-role'
 
 @Injectable()
 export class CurrentSessionService {
@@ -30,7 +31,8 @@ export class CurrentSessionService {
         nickname: user.nickname,
         avatarUrl: user.avatarUrl,
         email: user.email,
-        emailVerifiedAt: user.emailVerifiedAt?.toISOString() ?? null
+        emailVerifiedAt: user.emailVerifiedAt?.toISOString() ?? null,
+        platformRole: resolvePlatformRole(user.id, user.wechatOpenid, user.platformRole)
       },
       household: membership
         ? {

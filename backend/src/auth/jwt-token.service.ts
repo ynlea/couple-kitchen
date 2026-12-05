@@ -86,6 +86,24 @@ export class JwtTokenService {
     return payload as WebUserTokenPayload
   }
 
+  /** 同时校验网页后台令牌与小程序访问令牌，供两端共用管理接口。 */
+  verifyAdminBearerToken (token: string): AccessTokenPayload | WebUserTokenPayload {
+    const payload = this.verify(token)
+    const now = Math.floor(Date.now() / 1000)
+
+    if (
+      (payload.type !== 'web-user' && payload.type !== 'access') ||
+      typeof payload.sub !== 'string' ||
+      typeof payload.openid !== 'string' ||
+      typeof payload.exp !== 'number' ||
+      payload.exp <= now
+    ) {
+      throw new UnauthorizedException('登录已失效，请重新登录')
+    }
+
+    return payload as AccessTokenPayload | WebUserTokenPayload
+  }
+
   private sign (payload: SignedTokenPayload): string {
     const header = this.encodeJson({
       alg: 'HS256',
