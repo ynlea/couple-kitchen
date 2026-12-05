@@ -12,14 +12,12 @@ import type { ThemeName } from './types'
  * under /<root>/assets/theme/<theme>/icons/ so multi-theme switching works.
  */
 const SUBPACKAGE_ICON_ROOTS: Partial<Record<IconName, string>> = {
-  'journal-timeline': 'pages-journal',
   'date-wish-list': 'pages-journal',
   'memory-book-pdf': 'pages-journal',
   'wish-completed': 'pages-journal',
   'memory-book-download': 'pages-journal',
   'deco-journal-tape': 'pages-journal',
   refresh: 'pages-journal',
-  'wechat-reminder-bell': 'pages-profile',
   'medicine-restock-reminder': 'pages-profile',
   'email-bind': 'pages-profile',
   'web-login-confirm': 'pages-profile',
@@ -28,7 +26,6 @@ const SUBPACKAGE_ICON_ROOTS: Partial<Record<IconName, string>> = {
   'hide-password': 'pages-profile',
   'theme-sun': 'pages-profile',
   'deco-branch': 'pages-profile',
-  toolbox: 'pages-tools',
   'upload-image': 'pages-tools'
 }
 

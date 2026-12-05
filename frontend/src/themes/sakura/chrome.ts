@@ -29,14 +29,14 @@ export const sakuraChrome: ThemeChromeColors = {
     tape: 'transparent'
   },
   healthCalendar: {
-    periodBg: 'rgba(204, 54, 94, 0.3)',
-    periodBorder: 'rgba(181, 40, 78, 0.18)',
-    predictedBg: 'rgba(216, 93, 133, 0.06)',
-    predictedBorder: 'rgba(196, 66, 105, 0.62)',
-    fertileBg: 'rgba(240, 190, 82, 0.24)',
-    ovulationBg: 'rgba(143, 94, 167, 0.22)',
-    ovulationBorder: 'rgba(119, 67, 148, 0.62)',
-    ordinaryBg: 'rgba(123, 178, 118, 0.18)',
-    selectedGlow: 'rgba(216, 93, 133, 0.12)'
+    periodBg: 'rgba(242, 136, 170, 0.24)',
+    periodBorder: 'rgba(236, 117, 156, 0.44)',
+    predictedBg: 'rgba(248, 178, 202, 0.14)',
+    predictedBorder: 'rgba(236, 117, 156, 0.62)',
+    fertileBg: 'rgba(190, 162, 232, 0.16)',
+    ovulationBg: 'rgba(168, 130, 222, 0.28)',
+    ovulationBorder: 'rgba(146, 102, 208, 0.68)',
+    ordinaryBg: 'rgba(246, 224, 232, 0.24)',
+    selectedGlow: 'rgba(236, 117, 156, 0.30)'
   }
 }

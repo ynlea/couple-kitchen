@@ -32,6 +32,7 @@ const THEME_MAIN_ICON_FILES = [
   'home-family.png',
   'hot-dish-soup-bowl.png',
   'info.png',
+  'journal-timeline.png',
   'key-change-password.png',
   'kitchen.png',
   'logout.png',
@@ -60,16 +61,17 @@ const THEME_MAIN_ICON_FILES = [
   'star-recommendation.png',
   'theme-sun.png',
   'time-clock.png',
+  'toolbox.png',
   'user-family.png',
   'washi-texture.png',
   'web-login-scan.png',
+  'wechat-reminder-bell.png',
   'weekly-journal.png',
   'orders.png'
 ] as const
 
 const THEME_PROFILE_ICON_FILES = [
   'theme-sun.png',
-  'wechat-reminder-bell.png',
   'medicine-restock-reminder.png',
   'email-bind.png',
   'web-login-confirm.png',
@@ -81,12 +83,10 @@ const THEME_PROFILE_ICON_FILES = [
 ] as const
 
 const THEME_TOOLS_ICON_FILES = [
-  'toolbox.png',
   'upload-image.png'
 ] as const
 
 const THEME_JOURNAL_ICON_FILES = [
-  'journal-timeline.png',
   'date-wish-list.png',
   'memory-book-pdf.png',
   'wish-completed.png',

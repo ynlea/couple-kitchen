@@ -1,9 +1,12 @@
 <template>
   <page-shell show-back back-title="本周手帐">
     <view class="weekly-page">
-      <view class="weekly-heading">
-        <line-icon name="weekly-journal" size="92rpx" />
-        <view>
+      <view class="weekly-heading journal-card">
+        <view class="washi-strip" />
+        <view class="weekly-heading__icon">
+          <line-icon name="weekly-journal" size="64rpx" />
+        </view>
+        <view class="weekly-heading__copy">
           <text class="title">这一周，我们一起</text>
           <text class="desc">点开某一周，翻看装订好的共同生活</text>
         </view>
@@ -110,6 +113,7 @@ import { useAuthStore } from '../../stores/auth'
 import { useSessionQueryStore } from '../../stores/session-queries'
 import type { WeeklyJournal, WeeklySnapshot } from '../../types/weekly-journal'
 import { ensureMainPageAccess } from '../../utils/auth-routing'
+import { triggerLightHaptic } from '../../utils/haptics'
 import { topUpSubscriptionsOnUserGesture } from '../../utils/subscription-topup'
 
 interface WeeklyOverview {
@@ -199,11 +203,13 @@ async function loadMore () {
 }
 
 function openCurrent () {
+  triggerLightHaptic()
   topUpSubscriptionsOnUserGesture()
   Taro.navigateTo({ url: buildCurrentWeeklyJournalRoute() })
 }
 
 function openJournal (id: string) {
+  triggerLightHaptic()
   topUpSubscriptionsOnUserGesture()
   Taro.navigateTo({ url: buildWeeklyJournalDetailRoute(id) })
 }
@@ -246,10 +252,31 @@ function message (reason: unknown) {
   display: flex;
   align-items: center;
   gap: 18rpx;
-  padding: 4rpx 10rpx 20rpx;
+  margin-bottom: 20rpx;
+  padding: 24rpx 22rpx;
+  overflow: hidden;
+  border: 1rpx solid var(--border);
+  background: linear-gradient(135deg, var(--primary-bg) 0%, var(--card) 58%, var(--paper-warm) 100%);
+  box-shadow: var(--card-shadow);
 }
 
-.weekly-heading > view {
+.weekly-heading__icon {
+  position: relative;
+  z-index: 2;
+  display: flex;
+  width: 84rpx;
+  height: 84rpx;
+  flex-shrink: 0;
+  align-items: center;
+  justify-content: center;
+  border: 1rpx solid var(--border-soft);
+  border-radius: 24rpx;
+  background: var(--card);
+}
+
+.weekly-heading__copy {
+  position: relative;
+  z-index: 2;
   min-width: 0;
   flex: 1;
 }
@@ -257,7 +284,7 @@ function message (reason: unknown) {
 .title {
   display: block;
   color: var(--text);
-  font-size: 36rpx;
+  font-size: 32rpx;
   font-weight: 700;
 }
 
@@ -265,7 +292,7 @@ function message (reason: unknown) {
   display: block;
   margin-top: 6rpx;
   color: var(--text-secondary);
-  font-size: 23rpx;
+  font-size: 22rpx;
 }
 
 .state {
@@ -301,12 +328,16 @@ function message (reason: unknown) {
   position: relative;
   width: 100%;
   overflow: hidden;
+  border: 1rpx solid var(--border-soft);
   color: var(--text);
   text-align: left;
+  box-shadow: var(--card-shadow-sm);
 }
 
 .current-card {
-  padding: 28rpx 24rpx 24rpx;
+  padding: 26rpx 24rpx 22rpx;
+  border-color: var(--border);
+  background: linear-gradient(145deg, var(--primary-bg) 0%, var(--card) 58%, var(--paper-warm) 100%);
 }
 
 .week-label {
@@ -446,10 +477,10 @@ function message (reason: unknown) {
 .load-more {
   width: 100%;
   padding: 16rpx;
-  border: 2rpx dashed var(--border-soft);
+  border: 1rpx dashed var(--border);
   border-radius: 999rpx;
   background: var(--card);
-  color: var(--primary);
+  color: var(--primary-strong);
   font-size: 22rpx;
   font-weight: 600;
 }

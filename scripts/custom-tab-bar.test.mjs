@@ -56,6 +56,7 @@ function createComponent (pageRoute, current = 'menu') {
   return {
     definition,
     instance,
+    storage,
     switchCalls,
     setActiveRoute (route) {
       activeRoute = route
@@ -121,4 +122,15 @@ test('registers a guarded component show hook for reused tab instances', () => {
   const { definition } = createComponent('pages/menu/index')
 
   assert.equal(typeof definition.pageLifetimes?.show, 'function')
+})
+
+test('falls back to sakura when storage contains a removed theme name', () => {
+  const { definition, instance, storage } = createComponent('pages/menu/index')
+  storage.set('couple-meal-theme', 'suzukaze')
+  instance.data.theme = 'warm-cream'
+
+  definition.methods.syncTheme.call(instance)
+
+  assert.equal(instance.data.theme, 'sakura')
+  assert.equal(instance.data.tabs[0].icon, '/assets/theme/sakura/icons/menu.png')
 })

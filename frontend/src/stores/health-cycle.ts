@@ -41,6 +41,7 @@ export const useHealthCycleStore = defineStore('health-cycle', () => {
   const isLoading = ref(false)
   const isSaving = ref(false)
   const lastError = ref<string | null>(null)
+  const pendingFocusDate = ref<string | null>(null)
   const lastCalendarQuery = ref<HealthCycleCalendarQuery | null>(null)
   const activeCalendarKey = ref('')
   const calendarRequests = new Map<string, Promise<HealthCycleCalendarResponse>>()
@@ -304,6 +305,16 @@ export const useHealthCycleStore = defineStore('health-cycle', () => {
     calendarCacheOrder = activeKey && activeValue ? [activeKey] : []
   }
 
+  function requestFocusDate (date: string) {
+    pendingFocusDate.value = date
+  }
+
+  function consumePendingFocusDate () {
+    const next = pendingFocusDate.value
+    pendingFocusDate.value = null
+    return next
+  }
+
   registerSessionResource(() => {
     calendarCacheVersion += 1
     calendarRequests.clear()
@@ -316,6 +327,7 @@ export const useHealthCycleStore = defineStore('health-cycle', () => {
     lastCalendarQuery.value = null
     activeCalendarKey.value = ''
     lastError.value = null
+    pendingFocusDate.value = null
   })
 
   function getErrorMessage (error: unknown) {
@@ -346,7 +358,9 @@ export const useHealthCycleStore = defineStore('health-cycle', () => {
     loadTrends,
     loadSettings,
     updateSettings,
-    bootstrapCalendar
+    bootstrapCalendar,
+    requestFocusDate,
+    consumePendingFocusDate
   }
 })
 

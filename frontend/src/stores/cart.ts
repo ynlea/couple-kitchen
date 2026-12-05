@@ -79,6 +79,30 @@ export const useCartStore = defineStore('cart', () => {
     persistCart()
   }
 
+  function addOrderItems (items: Array<{ dishId: string; name: string; imageUrl?: string; quantity: number }>) {
+    let addedCount = 0
+    for (const item of items) {
+      const qty = Math.max(0, Math.round(item.quantity))
+      if (!item.dishId || qty <= 0) continue
+      const existing = itemsById.value[item.dishId]
+      if (existing) {
+        existing.quantity += qty
+      } else {
+        itemsById.value[item.dishId] = {
+          id: item.dishId,
+          name: item.name,
+          imageUrl: item.imageUrl ?? '',
+          quantity: qty
+        }
+      }
+      addedCount += qty
+    }
+    if (addedCount > 0) {
+      persistCart()
+    }
+    return addedCount
+  }
+
   function changeQuantity (dishId: string, delta: number) {
     const existing = itemsById.value[dishId]
     if (!existing) return
@@ -123,6 +147,7 @@ export const useCartStore = defineStore('cart', () => {
     estimatedTotalPrice,
     countMap,
     addDish,
+    addOrderItems,
     changeQuantity,
     removeDish,
     clearCart,

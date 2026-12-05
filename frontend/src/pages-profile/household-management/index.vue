@@ -21,13 +21,14 @@
       </view>
 
       <view v-else class="hm-content">
-        <view class="hm-heading">
+        <view class="hm-heading journal-card">
+          <view class="washi-strip" />
           <view class="hm-heading__icon">
-            <line-icon name="home-family" size="92rpx" />
+            <line-icon name="home-family" size="64rpx" />
           </view>
           <view class="hm-heading__copy">
             <text class="hm-heading__title">小家成员册</text>
-            <text class="hm-heading__desc">把邀请码和家人资料收在这一页</text>
+            <text class="hm-heading__desc">把家庭邀请码、角色和成员资料收在这一页</text>
           </view>
         </view>
 
@@ -358,21 +359,32 @@ if (!space.value) {
   display: flex;
   min-width: 0;
   align-items: center;
-  gap: 20rpx;
-  padding: 4rpx 8rpx 8rpx;
+  gap: 18rpx;
+  padding: 24rpx 22rpx;
+  overflow: hidden;
+  border: 1rpx solid var(--border);
+  background: linear-gradient(135deg, var(--primary-bg) 0%, var(--card) 58%, var(--paper-warm) 100%);
+  box-shadow: var(--card-shadow);
 }
 
 .hm-heading__icon {
+  position: relative;
+  z-index: 2;
   display: flex;
-  width: 96rpx;
-  height: 96rpx;
+  width: 84rpx;
+  height: 84rpx;
   flex-shrink: 0;
   align-items: center;
   justify-content: center;
+  border: 1rpx solid var(--border-soft);
+  border-radius: 24rpx;
+  background: var(--card);
 }
 
 .hm-heading__copy,
 .card-header__copy {
+  position: relative;
+  z-index: 2;
   min-width: 0;
   flex: 1;
 }
@@ -387,7 +399,7 @@ if (!space.value) {
 .hm-heading__title {
   display: block;
   color: var(--text);
-  font-size: 36rpx;
+  font-size: 32rpx;
   font-weight: 700;
 }
 
@@ -395,13 +407,15 @@ if (!space.value) {
   display: block;
   margin-top: 6rpx;
   color: var(--text-secondary);
-  font-size: 23rpx;
+  font-size: 22rpx;
 }
 
 .hm-house-card,
 .hm-members-card {
   position: relative;
   overflow: hidden;
+  border: 1rpx solid var(--border-soft);
+  box-shadow: var(--card-shadow-sm);
 }
 
 .card-header {
@@ -454,9 +468,9 @@ if (!space.value) {
 .invite-section {
   position: relative;
   z-index: 1;
-  margin: 22rpx 28rpx 28rpx;
-  padding: 24rpx;
-  border: 2rpx dashed var(--border-soft);
+  margin: 22rpx 26rpx 26rpx;
+  padding: 22rpx;
+  border: 1rpx dashed var(--border);
   border-radius: 20rpx;
   background: var(--paper-warm);
 }

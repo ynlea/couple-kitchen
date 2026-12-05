@@ -1,12 +1,21 @@
 <template>
   <page-shell show-back back-title="提醒设置">
     <view class="reminder-page">
-      <view class="reminder-heading">
+      <view class="reminder-heading journal-card">
+        <view class="washi-strip" />
         <view class="reminder-heading__icon">
-          <line-icon name="wechat-reminder-bell" size="86rpx" />
+          <line-icon name="wechat-reminder-bell" size="64rpx" />
         </view>
         <view class="reminder-heading__copy">
-          <text class="reminder-heading__title">微信提醒</text>
+          <view class="reminder-heading__title-row">
+            <text class="reminder-heading__title">微信提醒</text>
+            <text
+              v-if="preference"
+              :class="['reminder-heading__badge', { 'reminder-heading__badge--on': preference.effectiveEnabled }]"
+            >
+              {{ preference.effectiveEnabled ? '已开启' : '未开启' }}
+            </text>
+          </view>
           <text class="reminder-heading__desc">纪念日、经期、补药和小事备忘提醒统一保管</text>
         </view>
       </view>
@@ -52,8 +61,12 @@
           </view>
         </view>
 
-        <view class="reminder-rules journal-card">
+        <view :class="['reminder-rules', 'journal-card', { 'reminder-rules--dim': !preference.effectiveEnabled }]">
           <view class="washi-strip" />
+          <view v-if="!preference.effectiveEnabled" class="reminder-rules__banner">
+            <line-icon name="info" size="26rpx" />
+            <text>打开上方「微信提醒」总开关后，以下节点才会发送通知</text>
+          </view>
           <view class="rule-group">
             <view class="rule-group__head">
               <line-icon name="calendar-date" size="40rpx" />
@@ -127,15 +140,25 @@
               @change="changeQuietHoursEnabled"
             />
           </view>
-          <view class="quiet-time-row">
-            <picker mode="time" :value="preference.quietHours.start" @change="changeQuietTime('start', $event)">
+          <view :class="['quiet-time-row', { 'quiet-time-row--dim': !preference.quietHoursEnabled }]">
+            <picker
+              mode="time"
+              :value="preference.quietHours.start"
+              :disabled="!preference.quietHoursEnabled || isSaving"
+              @change="changeQuietTime('start', $event)"
+            >
               <view class="quiet-time-box">
                 <text>开始</text>
                 <text>{{ preference.quietHours.start }}</text>
               </view>
             </picker>
-            <line-icon class="quiet-time-row__arrow" name="arrow-right" size="34rpx" />
-            <picker mode="time" :value="preference.quietHours.end" @change="changeQuietTime('end', $event)">
+            <line-icon class="quiet-time-row__arrow" name="arrow-right" size="30rpx" />
+            <picker
+              mode="time"
+              :value="preference.quietHours.end"
+              :disabled="!preference.quietHoursEnabled || isSaving"
+              @change="changeQuietTime('end', $event)"
+            >
               <view class="quiet-time-box">
                 <text>结束</text>
                 <text>{{ preference.quietHours.end }}</text>
@@ -170,6 +193,7 @@ import { useAuthStore } from '../../stores/auth'
 import { useSessionQueryStore } from '../../stores/session-queries'
 import { useThemeStore } from '../../stores/theme'
 import { ensureMainPageAccess } from '../../utils/auth-routing'
+import { triggerLightHaptic } from '../../utils/haptics'
 import { rememberSubscriptionGrants } from '../../utils/subscription-topup'
 
 const themeStore = useThemeStore()
@@ -239,6 +263,7 @@ async function savePreference (payload: UpdateNotificationPreferencesPayload) {
 }
 
 async function changeMasterSwitch (event: { detail?: { value?: boolean } }) {
+  triggerLightHaptic()
   const checked = event.detail?.value === true
   if (!checked) {
     await savePreference({ enabled: false })
@@ -269,6 +294,7 @@ async function changeMasterSwitch (event: { detail?: { value?: boolean } }) {
 }
 
 async function changeWorkTaskSwitch (event: { detail?: { value?: boolean } }) {
+  triggerLightHaptic()
   const checked = event.detail?.value === true
   if (!checked) {
     await savePreference({ workTaskEnabled: false })
@@ -398,6 +424,7 @@ function mapSubscribeStatus (status: string | undefined): NotificationSyncStatus
 
 async function togglePreset (field: PresetField, value: number) {
   if (!preference.value || isSaving.value) return
+  triggerLightHaptic()
   const current = preference.value[field]
   const next = current.includes(value)
     ? current.filter(item => item !== value)
@@ -410,6 +437,7 @@ async function togglePreset (field: PresetField, value: number) {
 }
 
 async function changeQuietHoursEnabled (event: { detail?: { value?: boolean } }) {
+  triggerLightHaptic()
   await savePreference({ quietHoursEnabled: event.detail?.value === true })
 }
 
@@ -441,24 +469,33 @@ void loadPreferences()
   position: relative;
   display: flex;
   align-items: center;
-  gap: 20rpx;
-  padding: 10rpx 4rpx 28rpx;
+  gap: 18rpx;
+  margin-bottom: 20rpx;
+  padding: 24rpx 22rpx;
+  overflow: hidden;
+  border: 1rpx solid var(--border);
+  background: linear-gradient(135deg, var(--primary-bg) 0%, var(--card) 58%, var(--paper-warm) 100%);
+  box-shadow: var(--card-shadow);
 }
 
 .reminder-heading__icon {
+  position: relative;
+  z-index: 2;
   display: flex;
-  width: 108rpx;
-  height: 108rpx;
+  width: 84rpx;
+  height: 84rpx;
   flex-shrink: 0;
   align-items: center;
   justify-content: center;
-  border: 2rpx solid var(--border-soft);
-  border-radius: 28rpx;
-  background: var(--primary-bg);
+  border: 1rpx solid var(--border-soft);
+  border-radius: 24rpx;
+  background: var(--card);
   color: var(--primary);
 }
 
 .reminder-heading__copy {
+  position: relative;
+  z-index: 2;
   min-width: 0;
   display: flex;
   flex: 1;
@@ -466,16 +503,36 @@ void loadPreferences()
   gap: 6rpx;
 }
 
+.reminder-heading__title-row {
+  display: flex;
+  align-items: center;
+  gap: 12rpx;
+}
+
 .reminder-heading__title {
   color: var(--text);
-  font-size: 36rpx;
+  font-size: 32rpx;
   font-weight: 700;
-  line-height: 1.2;
+  line-height: 1.25;
+}
+
+.reminder-heading__badge {
+  padding: 4rpx 14rpx;
+  border-radius: var(--radius-pill);
+  background: var(--gray-bg);
+  color: var(--text-tertiary);
+  font-size: 20rpx;
+  font-weight: 700;
+}
+
+.reminder-heading__badge--on {
+  background: var(--accent-bg);
+  color: var(--accent-strong);
 }
 
 .reminder-heading__desc {
   color: var(--text-secondary);
-  font-size: 24rpx;
+  font-size: 22rpx;
   line-height: 1.45;
 }
 
@@ -519,6 +576,26 @@ void loadPreferences()
   position: relative;
   box-sizing: border-box;
   overflow: hidden;
+  border: 1rpx solid var(--border-soft);
+  box-shadow: var(--card-shadow-sm);
+}
+
+.reminder-rules--dim {
+  opacity: 0.6;
+}
+
+.reminder-rules__banner {
+  position: relative;
+  z-index: 2;
+  display: flex;
+  align-items: center;
+  gap: 8rpx;
+  margin-bottom: 18rpx;
+  padding: 12rpx 16rpx;
+  border-radius: 14rpx;
+  background: var(--paper-warm);
+  color: var(--text-secondary);
+  font-size: 21rpx;
 }
 
 .reminder-master {
@@ -582,12 +659,12 @@ void loadPreferences()
 .rule-chip {
   min-width: 104rpx;
   box-sizing: border-box;
-  padding: 14rpx 20rpx;
-  border: 2rpx solid var(--border-soft);
+  padding: 12rpx 20rpx;
+  border: 1rpx solid var(--border-soft);
   border-radius: 999rpx;
   background: var(--paper-warm);
   color: var(--text-secondary);
-  font-size: 23rpx;
+  font-size: 22rpx;
   font-weight: 600;
   font-family: var(--font-num);
   text-align: center;
@@ -596,15 +673,15 @@ void loadPreferences()
 .rule-chip--active {
   border-color: var(--border-strong);
   background: var(--primary-bg);
-  color: var(--primary);
+  color: var(--primary-strong);
 }
 
 .rule-divider {
   position: relative;
   z-index: 2;
   height: 0;
-  margin: 24rpx 0;
-  border-top: 2rpx dashed var(--border-soft);
+  margin: 22rpx 0;
+  border-top: 1rpx dashed var(--border-soft);
 }
 
 .quiet-card {
@@ -641,7 +718,12 @@ void loadPreferences()
   display: flex;
   align-items: center;
   gap: 14rpx;
-  margin-top: 22rpx;
+  margin-top: 20rpx;
+  transition: opacity 160ms ease;
+}
+
+.quiet-time-row--dim {
+  opacity: 0.42;
 }
 
 .quiet-time-row picker {
@@ -651,14 +733,14 @@ void loadPreferences()
 .quiet-time-box {
   display: flex;
   min-width: 0;
-  height: 84rpx;
+  height: 80rpx;
   box-sizing: border-box;
   align-items: center;
   justify-content: space-between;
   gap: 12rpx;
   padding: 0 22rpx;
-  border: 2rpx solid var(--border-soft);
-  border-radius: 20rpx;
+  border: 1rpx solid var(--border-soft);
+  border-radius: 18rpx;
   background: var(--paper-warm);
 }
 

@@ -11,6 +11,10 @@ export function getPendingReviewItemCount (order: RuntimeOrder) {
   return order.items.reduce((total, item) => total + (item.review == null ? 1 : 0), 0)
 }
 
+export function isOrderActive (order: RuntimeOrder) {
+  return order.status === 'pending' || order.status === 'cooking'
+}
+
 export function isOrderPendingReview (order: RuntimeOrder) {
   return order.status === 'done' && getPendingReviewItemCount(order) > 0
 }

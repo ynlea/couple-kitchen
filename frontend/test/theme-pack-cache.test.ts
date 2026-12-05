@@ -198,6 +198,7 @@ test('does not let an older remote preparation overwrite a newer selection', () 
 })
 
 test('enforces bundled default and remote non-default theme delivery', () => {
+  assert.deepEqual(getRegisteredThemeNames(), ['sakura', 'warm-cream'])
   assert.doesNotThrow(() => assertThemeAssetDeliveryPolicy('sakura'))
 })
 
@@ -233,5 +234,14 @@ test('migrates a legacy remote active theme to bundled fallback until cache is r
   }), {
     active: 'warm-cream',
     preference: 'warm-cream'
+  })
+  assert.deepEqual(resolveThemeStartupState({
+    legacyActive: undefined,
+    storedPreference: undefined,
+    defaultTheme: 'sakura',
+    canActivate: () => true
+  }), {
+    active: 'sakura',
+    preference: 'sakura'
   })
 })

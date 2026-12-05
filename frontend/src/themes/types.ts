@@ -6,7 +6,7 @@ import type { HealthCycleIconName } from './health-icons'
  * Registered theme identifiers.
  * Only themes with a complete resource pack should appear here.
  */
-export type ThemeName = 'sakura' | 'warm-cream' | 'suzukaze' | 'moon-tuantuan'
+export type ThemeName = 'sakura' | 'warm-cream'
 
 export interface ThemeMeta {
   name: ThemeName

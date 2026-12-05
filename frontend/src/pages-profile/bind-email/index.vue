@@ -1,15 +1,16 @@
 <template>
   <page-shell show-back :back-title="pageTitle">
     <view class="bind-email-page">
-      <view class="bind-heading">
+      <view class="bind-heading journal-card">
+        <view class="washi-strip" />
         <view class="bind-heading__icon">
-          <line-icon name="email-bind" size="86rpx" />
+          <line-icon name="email-bind" size="64rpx" />
         </view>
         <view class="bind-heading__copy">
           <text class="bind-heading__title">{{ headingTitle }}</text>
           <text class="bind-heading__desc">{{ headingDesc }}</text>
         </view>
-        <line-icon class="bind-heading__petal" name="deco-petal" size="46rpx" />
+        <line-icon class="bind-heading__petal" name="deco-petal" size="42rpx" />
       </view>
 
       <view v-if="!pageReady" class="bind-paper journal-card">
@@ -494,24 +495,33 @@ onUnmounted(() => {
   position: relative;
   display: flex;
   align-items: center;
-  gap: 20rpx;
-  padding: 10rpx 4rpx 28rpx;
+  gap: 18rpx;
+  margin-bottom: 20rpx;
+  padding: 24rpx 22rpx;
+  overflow: hidden;
+  border: 1rpx solid var(--border);
+  background: linear-gradient(135deg, var(--primary-bg) 0%, var(--card) 58%, var(--paper-warm) 100%);
+  box-shadow: var(--card-shadow);
 }
 
 .bind-heading__icon {
+  position: relative;
+  z-index: 2;
   display: flex;
-  width: 112rpx;
-  height: 112rpx;
+  width: 84rpx;
+  height: 84rpx;
   flex-shrink: 0;
   align-items: center;
   justify-content: center;
-  border: 0;
-  border-radius: 26rpx;
-  background: var(--primary-bg);
+  border: 1rpx solid var(--border-soft);
+  border-radius: 24rpx;
+  background: var(--card);
   color: var(--primary);
 }
 
 .bind-heading__copy {
+  position: relative;
+  z-index: 2;
   min-width: 0;
   display: flex;
   flex: 1;

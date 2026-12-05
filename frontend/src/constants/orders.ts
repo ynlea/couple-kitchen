@@ -9,6 +9,7 @@ export const ORDER_STATUS_LABELS: Record<RuntimeOrderStatus, string> = {
 
 export const ORDER_LIST_TABS = [
   { key: 'all', label: '全部' },
+  { key: 'active', label: '进行中' },
   { key: 'pending-review', label: '待评价' }
 ] as const
 

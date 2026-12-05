@@ -3,31 +3,54 @@
     <view class="detail-page">
       <view v-if="isLoading" class="detail-state journal-card">
         <view class="washi-strip" />
-        <line-icon name="journal-timeline" size="82rpx" />
-        <text>正在翻开这一页</text>
+        <line-icon name="journal-timeline" size="78rpx" />
+        <text class="detail-state__title">正在翻开这一页…</text>
       </view>
 
       <view v-else-if="error || !event" class="detail-state journal-card">
         <view class="washi-strip" />
-        <line-icon name="info" size="78rpx" />
+        <line-icon name="info" size="76rpx" />
         <text class="detail-state__title">这页时光暂时不可用</text>
         <text class="detail-state__desc">{{ error || '没有找到对应记录' }}</text>
         <button class="detail-state__action" @tap="loadEvent">重新加载</button>
       </view>
 
       <view v-else class="detail-content">
-        <view class="detail-heading">
-          <line-icon :name="eventIcon" size="92rpx" />
-          <view class="detail-heading__copy">
-            <text class="detail-heading__date">{{ formatDate(event.occurredAt) }}</text>
-            <text class="detail-heading__title">{{ event.title }}</text>
-            <text v-if="event.summary" class="detail-heading__summary">{{ event.summary }}</text>
+        <!-- 顶部樱花丝绒页头卡 -->
+        <view class="detail-hero journal-card">
+          <view class="washi-strip" />
+          <view class="detail-hero__orb" />
+          <view class="detail-hero__row">
+            <view class="detail-hero__icon">
+              <line-icon :name="eventIcon" size="64rpx" />
+            </view>
+            <view class="detail-hero__copy">
+              <view class="detail-hero__meta">
+                <text class="detail-hero__kind">{{ kindLabel }}</text>
+                <text class="detail-hero__date">{{ formatDate(event.occurredAt) }}</text>
+              </view>
+              <text class="detail-hero__title">{{ event.title }}</text>
+              <text v-if="event.summary" class="detail-hero__summary">{{ event.summary }}</text>
+            </view>
           </view>
         </view>
 
+        <!-- 自动收录来源卡片（保留 1/2/3/4+ 照片墙契约 + 订单类跳原订单） -->
         <view class="source-note journal-card">
           <view class="washi-strip" />
-          <view class="source-note__label">自动收录 · {{ kindLabel }}</view>
+          <view class="source-note__head">
+            <text class="source-note__label">自动收录 · {{ kindLabel }}</text>
+            <button
+              v-if="sourceOrderId"
+              class="source-note__order-link"
+              hover-class="td-btn--pressed"
+              @tap="openSourceOrder"
+            >
+              <text>查看原订单</text>
+              <line-icon name="arrow-right" size="22rpx" />
+            </button>
+          </view>
+
           <view
             v-if="sourcePhotoLayout.cells.length"
             :class="['photo-wall', `photo-wall--${sourcePhotoLayout.mode}`]"
@@ -44,45 +67,60 @@
               </view>
             </view>
           </view>
+
           <text v-if="sourceText" class="source-note__text">{{ sourceText }}</text>
         </view>
 
-        <view class="reaction-note">
+        <!-- 回应贴纸区（带清晰中文标签） -->
+        <view class="reaction-card journal-card">
+          <view class="washi-strip" />
           <text class="section-title">给这一页贴个回应</text>
           <view class="reaction-row">
             <button
               v-for="reaction in event.reactions"
               :key="reaction.type"
               :class="['reaction-button', { 'reaction-button--selected': reaction.selectedByCurrentUser }]"
+              hover-class="td-btn--pressed"
               :disabled="journalStore.isSaving"
               @tap="toggleReaction(reaction.type)"
             >
-              <line-icon :name="getReactionIcon(reaction.type)" size="48rpx" />
-              <text>{{ reaction.count }}</text>
+              <line-icon :name="getReactionIcon(reaction.type)" size="40rpx" />
+              <text class="reaction-button__label">{{ getReactionLabel(reaction.type) }}</text>
+              <text class="reaction-button__count">{{ reaction.count }}</text>
             </button>
           </view>
         </view>
 
+        <!-- 双方补充区 -->
         <view class="supplement-section">
           <view class="section-head">
             <view>
               <text class="section-title">这一刻的补充</text>
               <text class="section-desc">每个人都可以留下自己的照片和一句话</text>
             </view>
-            <button class="section-edit" @tap="openEditor">{{ mySupplement ? '编辑我的' : '补充这一页' }}</button>
+            <button
+              class="section-edit"
+              hover-class="td-btn--pressed"
+              @tap="openEditor"
+            >
+              {{ mySupplement ? '编辑我的' : '补充这一页' }}
+            </button>
           </view>
 
           <view v-if="!event.supplements.length" class="supplement-empty journal-card">
             <view class="washi-strip" />
-            <line-icon name="photo-frame" size="72rpx" />
-            <text>还没有人补充这一刻</text>
+            <line-icon name="photo-frame" size="70rpx" />
+            <text class="supplement-empty__title">还没有人补充这一刻</text>
+            <text class="supplement-empty__desc">贴几张当天的随手拍或一句话心情吧</text>
           </view>
 
           <view v-for="card in supplementCards" :key="card.id" class="supplement-card journal-card">
             <view class="washi-strip" />
             <view class="supplement-card__head">
-              <text>{{ card.isMine ? '我留下的' : 'TA 留下的' }}</text>
-              <text>{{ card.timeLabel }}</text>
+              <text :class="['supplement-card__author', { 'supplement-card__author--mine': card.isMine }]">
+                {{ card.isMine ? '我留下的' : 'TA 留下的' }}
+              </text>
+              <text class="supplement-card__time">{{ card.timeLabel }}</text>
             </view>
             <text v-if="card.note" class="supplement-card__note">{{ card.note }}</text>
             <view
@@ -106,39 +144,87 @@
       </view>
     </view>
 
+    <!-- 统一全局底部弹窗：补充这一页 -->
     <template #floating>
-      <view v-if="isEditorOpen" class="editor-overlay" @tap="closeEditor">
-        <view class="editor-sheet journal-card" @tap.stop>
-          <view class="washi-strip" />
-          <view class="editor-sheet__head">
-            <view>
-              <text class="editor-sheet__title">补充这一页</text>
-              <text class="editor-sheet__desc">最多 6 张照片和 200 个字</text>
+      <app-bottom-sheet
+        :open="isEditorOpen"
+        :title="mySupplement ? '编辑我的补充' : '补充这一页'"
+        description="最多上传 6 张照片，写下 200 字以内的当时心情"
+        icon="photo-frame"
+        height="78vh"
+        :busy="journalStore.isSaving"
+        @close="requestCloseEditor"
+      >
+        <view class="td-sheet">
+          <view class="td-sheet-group">
+            <view class="td-sheet-head">
+              <text class="td-sheet-group__title">一句心情（选填）</text>
+              <text class="td-sheet-count">{{ draftNote.length }}/200</text>
             </view>
-            <button class="editor-sheet__close" @tap="closeEditor"><line-icon name="close" size="34rpx" /></button>
+            <textarea
+              v-model="draftNote"
+              class="editor-note"
+              maxlength="200"
+              placeholder="写下一句当时的心情或小趣事…"
+            />
           </view>
-          <textarea v-model="draftNote" class="editor-note" maxlength="200" placeholder="写下一句当时的心情..." />
-          <view class="editor-photos">
-            <view v-for="(photo, index) in draftPhotos" :key="photo.url" class="editor-photo">
-              <image class="editor-photo__image" :src="photo.url" mode="aspectFill" />
-              <button @tap="removePhoto(index)"><line-icon name="close" size="24rpx" /></button>
+
+          <view class="td-sheet-group">
+            <view class="td-sheet-head">
+              <text class="td-sheet-group__title">随手拍照片（选填）</text>
+              <text class="td-sheet-count">{{ draftPhotos.length }}/6 张</text>
             </view>
-            <button v-if="draftPhotos.length < 6" class="editor-photo editor-photo--add" @tap="choosePhotos">
-              <view class="editor-photo__add-inner">
-                <line-icon name="plus" size="40rpx" />
-                <text>照片</text>
+            <view class="editor-photos">
+              <view v-for="(photo, index) in draftPhotos" :key="`${photo.url}-${index}`" class="editor-photo">
+                <image
+                  class="editor-photo__image"
+                  :src="photo.url"
+                  mode="aspectFill"
+                  @tap="previewDraftPhoto(photo.url)"
+                />
+                <button class="editor-photo__remove" @tap.stop="removePhoto(index)">
+                  <line-icon name="close" size="22rpx" />
+                </button>
               </view>
-            </button>
-          </view>
-          <text v-if="saveError" class="editor-error">{{ saveError }}</text>
-          <view class="editor-actions">
-            <button v-if="mySupplement" class="editor-delete" :disabled="journalStore.isSaving" @tap="deleteMine">删除我的补充</button>
-            <button class="editor-save" :disabled="journalStore.isSaving" @tap="saveEditor">
-              {{ journalStore.isSaving ? '保存中...' : '保存' }}
-            </button>
+
+              <button
+                v-if="draftPhotos.length < 6"
+                class="editor-photo editor-photo--add"
+                hover-class="td-btn--pressed"
+                @tap="choosePhotos"
+              >
+                <view class="editor-photo__add-inner">
+                  <line-icon name="plus" size="38rpx" />
+                  <text>添加照片</text>
+                </view>
+              </button>
+            </view>
           </view>
         </view>
-      </view>
+
+        <template #footer>
+          <text v-if="saveError" class="editor-error">{{ saveError }}</text>
+          <view class="editor-actions">
+            <button
+              v-if="mySupplement"
+              class="editor-delete"
+              hover-class="td-btn--pressed"
+              :disabled="journalStore.isSaving"
+              @tap="deleteMine"
+            >
+              删除补充
+            </button>
+            <button
+              class="editor-save"
+              hover-class="td-btn--pressed"
+              :disabled="journalStore.isSaving"
+              @tap="saveEditor"
+            >
+              {{ journalStore.isSaving ? '保存中…' : '收进这一页' }}
+            </button>
+          </view>
+        </template>
+      </app-bottom-sheet>
     </template>
   </page-shell>
 </template>
@@ -146,14 +232,17 @@
 <script setup lang="ts">
 import Taro from '@tarojs/taro'
 import { computed, ref } from 'vue'
+import AppBottomSheet from '../../components/app-bottom-sheet/index.vue'
 import LineIcon from '../../components/line-icon/index.vue'
 import PageShell from '../../components/page-shell/index.vue'
 import type { IconName } from '../../constants/icons'
+import { buildOrderDetailRoute } from '../../constants/navigation'
 import { useAuthStore } from '../../stores/auth'
 import { useJournalEventsStore } from '../../stores/journal-events'
+import { useThemeStore } from '../../stores/theme'
 import type { JournalEvent, JournalReactionType, JournalSupplement } from '../../types/journal-event'
 import { ensureMainPageAccess } from '../../utils/auth-routing'
-import { triggerLightHaptic } from '../../utils/haptics'
+import { triggerLightHaptic, triggerMediumHaptic } from '../../utils/haptics'
 import { pickAndCropImages } from '../../utils/image-picker'
 import { topUpSubscriptionsOnUserGesture } from '../../utils/subscription-topup'
 
@@ -186,6 +275,7 @@ interface SupplementCardView {
 
 const journalStore = useJournalEventsStore()
 const authStore = useAuthStore()
+const themeStore = useThemeStore()
 const eventId = Taro.getCurrentInstance().router?.params?.eventId?.trim() ?? ''
 const event = ref<JournalEvent | null>(null)
 const isLoading = ref(Boolean(eventId))
@@ -193,10 +283,17 @@ const error = ref(eventId ? '' : '缺少时光记录参数')
 const isEditorOpen = ref(false)
 const draftNote = ref('')
 const draftPhotos = ref<DraftPhoto[]>([])
+const initialDraftSnapshot = ref('')
 const saveError = ref('')
 
 const currentUserId = computed(() => authStore.user?.id ?? '')
 const mySupplement = computed(() => event.value?.supplements.find(item => item.authorUserId === currentUserId.value) ?? null)
+const sourceOrderId = computed(() => {
+  if (!event.value) return ''
+  if (event.value.sourceType === 'order' && event.value.sourceId) return event.value.sourceId
+  const payloadOrderId = event.value.payload?.orderId
+  return typeof payloadOrderId === 'string' && payloadOrderId.trim() ? payloadOrderId.trim() : ''
+})
 const eventIcon = computed<IconName>(() => {
   if (event.value?.kind === 'order_completed') return 'hot-dish'
   if (event.value?.kind === 'review_saved') return 'deco-rating'
@@ -271,7 +368,21 @@ async function loadEvent () {
   }
 }
 
+function openSourceOrder () {
+  if (!sourceOrderId.value) return
+  triggerLightHaptic()
+  Taro.navigateTo({ url: buildOrderDetailRoute(sourceOrderId.value) })
+}
+
+function snapshotDraft () {
+  return JSON.stringify({
+    note: draftNote.value.trim(),
+    photos: draftPhotos.value.map(item => item.objectKey || item.url)
+  })
+}
+
 function openEditor () {
+  triggerLightHaptic()
   topUpSubscriptionsOnUserGesture()
   draftNote.value = mySupplement.value?.note ?? ''
   draftPhotos.value = (mySupplement.value?.images ?? []).map(image => ({
@@ -280,17 +391,28 @@ function openEditor () {
     localPath: null
   }))
   saveError.value = ''
+  initialDraftSnapshot.value = snapshotDraft()
   isEditorOpen.value = true
 }
 
-function closeEditor () {
+async function requestCloseEditor () {
   if (journalStore.isSaving) return
+  if (snapshotDraft() !== initialDraftSnapshot.value) {
+    const { confirm } = await Taro.showModal({
+      title: '放弃未保存的补充？',
+      content: '当前添加的文字和照片尚未保存，关闭后不会保留。',
+      confirmText: '放弃',
+      confirmColor: themeStore.chrome.danger
+    })
+    if (!confirm) return
+  }
   isEditorOpen.value = false
 }
 
 async function choosePhotos () {
   const remaining = 6 - draftPhotos.value.length
   if (remaining <= 0) return
+  triggerLightHaptic()
 
   try {
     const paths = await pickAndCropImages({
@@ -305,11 +427,18 @@ async function choosePhotos () {
       objectKey: null
     })))
   } catch {
-    // 用户取消选图时保留已有草稿照片。
+    // 用户取消选图时保留已有草稿照片
   }
 }
 
+function previewDraftPhoto (url: string) {
+  const urls = draftPhotos.value.map(item => item.url).filter(Boolean)
+  if (urls.length === 0) return
+  Taro.previewImage({ current: url, urls })
+}
+
 function removePhoto (index: number) {
+  triggerLightHaptic()
   draftPhotos.value.splice(index, 1)
 }
 
@@ -336,6 +465,7 @@ async function saveEditor () {
     }
     event.value = await journalStore.saveSupplement(eventId, { note: note || null, imageObjectKeys: objectKeys })
     isEditorOpen.value = false
+    triggerMediumHaptic()
     Taro.showToast({ title: '已收进这一页', icon: 'success' })
   } catch (reason) {
     saveError.value = reason instanceof Error ? reason.message : '保存失败，请重试'
@@ -343,10 +473,22 @@ async function saveEditor () {
 }
 
 async function deleteMine () {
-  const { confirm } = await Taro.showModal({ title: '删除我的补充？', content: '系统事件会保留，只删除你添加的照片和文字。' })
+  triggerLightHaptic()
+  const { confirm } = await Taro.showModal({
+    title: '删除我的补充？',
+    content: '系统收录的事件会保留，只删除你添加的照片和文字。',
+    confirmText: '确认删除',
+    confirmColor: themeStore.chrome.danger
+  })
   if (!confirm) return
-  event.value = await journalStore.removeSupplement(eventId)
-  isEditorOpen.value = false
+  try {
+    event.value = await journalStore.removeSupplement(eventId)
+    isEditorOpen.value = false
+    triggerMediumHaptic()
+    Taro.showToast({ title: '已删除补充', icon: 'none' })
+  } catch (reason) {
+    saveError.value = reason instanceof Error ? reason.message : '删除失败，请重试'
+  }
 }
 
 async function toggleReaction (type: JournalReactionType) {
@@ -360,6 +502,12 @@ function getReactionIcon (type: JournalReactionType): IconName {
   return 'deco-cluster'
 }
 
+function getReactionLabel (type: JournalReactionType) {
+  if (type === 'heart') return '喜欢'
+  if (type === 'star') return '珍藏'
+  return '撒花'
+}
+
 function getSupplementUrls (supplement: JournalSupplement) {
   return supplement.images
     .map(image => (typeof image.url === 'string' ? image.url.trim() : ''))
@@ -370,36 +518,15 @@ function buildPhotoLayout (urls: string[]): PhotoLayout {
   const safeUrls = urls.filter(url => typeof url === 'string' && url.trim().length > 0)
   if (!safeUrls.length) return { mode: 'single', cells: [] }
   if (safeUrls.length === 1) {
-    return {
-      mode: 'single',
-      cells: [{ index: 0, url: safeUrls[0], hero: false, overlay: '' }]
-    }
+    return { mode: 'single', cells: [{ index: 0, url: safeUrls[0], hero: false, overlay: '' }] }
   }
   if (safeUrls.length === 2) {
-    return {
-      mode: 'pair',
-      cells: safeUrls.map((url, index) => ({
-        index,
-        url,
-        hero: false,
-        overlay: ''
-      }))
-    }
+    return { mode: 'pair', cells: safeUrls.map((url, index) => ({ index, url, hero: false, overlay: '' })) }
   }
   if (safeUrls.length === 3) {
-    return {
-      mode: 'tri',
-      cells: safeUrls.map((url, index) => ({
-        index,
-        url,
-        // 左上 2x2 大图 + 右侧两张小图
-        hero: index === 0,
-        overlay: ''
-      }))
-    }
+    return { mode: 'tri', cells: safeUrls.map((url, index) => ({ index, url, hero: index === 0, overlay: '' })) }
   }
 
-  // 3x3 + 左上 hero 2x2 实际只有 6 个可见格；超出时最后一格显示 +N，预览仍可看全部。
   const maxVisible = 6
   const visible = safeUrls.slice(0, maxVisible)
   const overflow = Math.max(0, safeUrls.length - maxVisible)
@@ -434,7 +561,7 @@ function formatTime (value: string) {
 <style lang="scss">
 .detail-page {
   min-height: 100%;
-  padding: 12rpx 28rpx calc(64rpx + env(safe-area-inset-bottom));
+  padding: 16rpx 28rpx calc(64rpx + env(safe-area-inset-bottom));
   box-sizing: border-box;
 }
 
@@ -444,9 +571,9 @@ function formatTime (value: string) {
   flex-direction: column;
   align-items: center;
   gap: 12rpx;
-  margin-top: 44rpx;
-  padding: 72rpx 28rpx 42rpx;
-  color: var(--text-secondary);
+  margin-top: 32rpx;
+  padding: 72rpx 28rpx 48rpx;
+  border: 1rpx solid var(--border-soft);
   text-align: center;
 }
 
@@ -457,84 +584,171 @@ function formatTime (value: string) {
 }
 
 .detail-state__desc {
+  color: var(--text-secondary);
   font-size: 23rpx;
 }
 
 .detail-state__action {
+  height: 68rpx;
   margin-top: 10rpx;
-  padding: 14rpx 36rpx;
-  border: 0;
-  border-radius: 999rpx;
-  background: var(--primary);
+  padding: 0 36rpx;
+  border-radius: var(--radius-pill);
+  background: linear-gradient(135deg, var(--cta-from), var(--cta-to));
   color: #fff;
   font-size: 24rpx;
-  font-weight: 600;
+  font-weight: 700;
+  line-height: 68rpx;
   box-shadow: var(--cta-shadow);
 }
 
 .detail-state__action::after,
+.source-note__order-link::after,
 .reaction-button::after,
 .section-edit::after,
-.editor-sheet__close::after,
+.editor-photo__remove::after,
+.editor-photo--add::after,
 .editor-delete::after,
 .editor-save::after {
   border: 0;
 }
 
+.td-btn--pressed {
+  transform: scale(0.96);
+  opacity: 0.92;
+}
+
 .detail-content {
   display: flex;
   flex-direction: column;
-  gap: 24rpx;
+  gap: 20rpx;
 }
 
-.detail-heading {
+/* 顶部樱花页头卡 */
+.detail-hero {
   position: relative;
+  overflow: hidden;
+  padding: 26rpx 24rpx;
+  border: 1rpx solid var(--border);
+  background: linear-gradient(135deg, var(--primary-bg) 0%, var(--card) 58%, var(--paper-warm) 100%);
+  box-shadow: var(--card-shadow);
+}
+
+.detail-hero__orb {
+  position: absolute;
+  top: -54rpx;
+  right: -34rpx;
+  width: 190rpx;
+  height: 190rpx;
+  border-radius: 50%;
+  background: radial-gradient(circle, var(--deco-petal-soft) 0%, transparent 72%);
+  pointer-events: none;
+}
+
+.detail-hero__row {
+  position: relative;
+  z-index: 2;
   display: flex;
   align-items: center;
   gap: 18rpx;
-  padding: 2rpx 8rpx 8rpx;
 }
 
-.detail-heading__copy {
+.detail-hero__icon {
+  display: flex;
+  width: 88rpx;
+  height: 88rpx;
+  flex-shrink: 0;
+  align-items: center;
+  justify-content: center;
+  border: 1rpx solid var(--border-soft);
+  border-radius: 24rpx;
+  background: var(--card);
+}
+
+.detail-hero__copy {
   min-width: 0;
   flex: 1;
 }
 
-.detail-heading__date {
-  color: var(--primary);
-  font-size: 22rpx;
-  font-weight: 600;
-  font-family: var(--font-num);
+.detail-hero__meta {
+  display: flex;
+  align-items: center;
+  gap: 10rpx;
 }
 
-.detail-heading__title {
-  display: block;
-  margin-top: 4rpx;
-  color: var(--text);
-  font-size: 34rpx;
+.detail-hero__kind {
+  padding: 3rpx 12rpx;
+  border-radius: var(--radius-pill);
+  background: var(--card);
+  color: var(--primary-strong);
+  font-size: 19rpx;
   font-weight: 700;
 }
 
-.detail-heading__summary {
+.detail-hero__date {
+  color: var(--text-secondary);
+  font-family: var(--font-num);
+  font-size: 21rpx;
+  font-weight: 600;
+}
+
+.detail-hero__title {
+  display: block;
+  margin-top: 8rpx;
+  color: var(--text);
+  font-size: 32rpx;
+  font-weight: 700;
+  line-height: 1.3;
+}
+
+.detail-hero__summary {
   display: block;
   margin-top: 6rpx;
   color: var(--text-secondary);
   font-size: 23rpx;
+  line-height: 1.45;
 }
 
 .source-note {
   position: relative;
-  padding: 26rpx 24rpx 24rpx;
+  padding: 24rpx;
   overflow: hidden;
+  border: 1rpx solid var(--border-soft);
+}
+
+.source-note__head {
+  position: relative;
+  z-index: 2;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12rpx;
 }
 
 .source-note__label {
-  color: var(--primary);
-  font-size: 21rpx;
+  color: var(--primary-strong);
+  font-size: 22rpx;
   font-weight: 700;
 }
 
+.source-note__order-link {
+  display: inline-flex;
+  height: 50rpx;
+  align-items: center;
+  gap: 4rpx;
+  margin: 0;
+  padding: 0 16rpx;
+  border: 1rpx solid var(--border);
+  border-radius: var(--radius-pill);
+  background: var(--primary-bg);
+  color: var(--primary-strong);
+  font-size: 20rpx;
+  font-weight: 700;
+  line-height: 1;
+}
+
 .source-note__text {
+  position: relative;
+  z-index: 2;
   display: block;
   margin-top: 16rpx;
   color: var(--text-secondary);
@@ -542,8 +756,10 @@ function formatTime (value: string) {
   line-height: 1.6;
 }
 
+/* 照片墙契约：保持固定宽高比容器与 1/2/3/4+ 格栅 */
 .photo-wall {
   position: relative;
+  z-index: 2;
   width: 100%;
   margin-top: 16rpx;
   height: 0;
@@ -639,14 +855,20 @@ function formatTime (value: string) {
   font-weight: 800;
 }
 
-.reaction-note {
-  padding: 0 6rpx;
+/* 回应贴纸 */
+.reaction-card {
+  position: relative;
+  overflow: hidden;
+  padding: 24rpx;
+  border: 1rpx solid var(--border-soft);
 }
 
 .section-title {
+  position: relative;
+  z-index: 2;
   display: block;
   color: var(--text);
-  font-size: 28rpx;
+  font-size: 27rpx;
   font-weight: 700;
 }
 
@@ -658,217 +880,255 @@ function formatTime (value: string) {
 }
 
 .reaction-row {
-  display: flex;
-  gap: 14rpx;
-  margin-top: 14rpx;
+  position: relative;
+  z-index: 2;
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 12rpx;
+  margin-top: 16rpx;
 }
 
 .reaction-button {
   display: flex;
-  width: 118rpx;
-  height: 70rpx;
+  height: 76rpx;
   align-items: center;
   justify-content: center;
   gap: 8rpx;
+  margin: 0;
+  padding: 0 14rpx;
   border: 1rpx solid var(--border-soft);
-  border-radius: 999rpx;
-  background: var(--card);
+  border-radius: var(--radius-pill);
+  background: var(--paper);
   color: var(--text-secondary);
-  font-size: 22rpx;
-  font-family: var(--font-num);
-  box-shadow: var(--card-shadow-sm);
+  line-height: 1;
 }
 
 .reaction-button--selected {
-  border-color: var(--border-strong);
+  border-color: var(--primary);
   background: var(--primary-bg);
-  color: var(--primary);
+  color: var(--primary-strong);
+  box-shadow: var(--card-shadow-sm);
+}
+
+.reaction-button__label {
+  font-size: 22rpx;
+  font-weight: 600;
+}
+
+.reaction-button__count {
+  font-family: var(--font-num);
+  font-size: 24rpx;
   font-weight: 700;
 }
 
+/* 补充区 */
 .supplement-section {
   display: flex;
   flex-direction: column;
-  gap: 18rpx;
+  gap: 16rpx;
 }
 
 .section-head {
   display: flex;
-  align-items: flex-end;
+  align-items: center;
   justify-content: space-between;
-  gap: 18rpx;
-  padding: 0 6rpx;
+  gap: 16rpx;
+  padding: 0 4rpx;
 }
 
 .section-edit {
+  display: flex;
+  height: 60rpx;
   flex-shrink: 0;
-  padding: 12rpx 24rpx;
-  border: 0;
-  border-radius: 999rpx;
-  background: var(--primary);
+  align-items: center;
+  justify-content: center;
+  margin: 0;
+  padding: 0 24rpx;
+  border-radius: var(--radius-pill);
+  background: linear-gradient(135deg, var(--cta-from), var(--cta-to));
   color: #fff;
   font-size: 22rpx;
-  font-weight: 600;
+  font-weight: 700;
+  line-height: 1;
   box-shadow: var(--cta-shadow);
 }
 
 .supplement-empty {
   position: relative;
   display: flex;
+  flex-direction: column;
   align-items: center;
-  gap: 16rpx;
-  padding: 28rpx 24rpx;
-  color: var(--text-secondary);
-  font-size: 23rpx;
+  gap: 10rpx;
+  padding: 46rpx 24rpx;
+  border: 1rpx dashed var(--border);
+  text-align: center;
+}
+
+.supplement-empty__title {
+  color: var(--text);
+  font-size: 26rpx;
+  font-weight: 700;
+}
+
+.supplement-empty__desc {
+  color: var(--text-tertiary);
+  font-size: 21rpx;
 }
 
 .supplement-card {
   position: relative;
-  padding: 24rpx;
   overflow: hidden;
+  padding: 24rpx;
+  border: 1rpx solid var(--border-soft);
 }
 
 .supplement-card__head {
+  position: relative;
+  z-index: 2;
   display: flex;
+  align-items: center;
   justify-content: space-between;
+}
+
+.supplement-card__author {
+  padding: 4rpx 14rpx;
+  border-radius: var(--radius-pill);
+  background: var(--paper-warm);
+  color: var(--text-secondary);
+  font-size: 20rpx;
+  font-weight: 700;
+}
+
+.supplement-card__author--mine {
+  background: var(--primary-bg);
+  color: var(--primary-strong);
+}
+
+.supplement-card__time {
   color: var(--text-tertiary);
-  font-size: 21rpx;
   font-family: var(--font-num);
+  font-size: 20rpx;
 }
 
 .supplement-card__note {
+  position: relative;
+  z-index: 2;
   display: block;
   margin-top: 14rpx;
   color: var(--text);
   font-size: 25rpx;
   line-height: 1.65;
-  white-space: pre-wrap;
 }
 
-.editor-overlay {
-  position: fixed;
-  z-index: 80;
-  inset: 0;
+/* 统一底部弹窗内表单 */
+.td-sheet {
   display: flex;
-  align-items: flex-end;
-  background: var(--overlay);
-  animation: sheet-fade-in 0.2s ease-out;
+  flex-direction: column;
+  gap: 18rpx;
 }
 
-.editor-sheet {
-  position: relative;
-  width: 100%;
-  max-height: 82vh;
-  padding: 32rpx 28rpx calc(28rpx + env(safe-area-inset-bottom));
-  overflow-y: auto;
-  border-radius: 32rpx 32rpx 0 0;
-  box-sizing: border-box;
-  animation: sheet-slide-up 0.24s cubic-bezier(0.22, 1, 0.36, 1);
-}
-
-.editor-sheet__head {
+.td-sheet-group {
   display: flex;
-  align-items: flex-start;
+  flex-direction: column;
+  gap: 12rpx;
+  padding: 20rpx;
+  border: 1rpx solid var(--border-soft);
+  border-radius: 22rpx;
+  background: var(--paper);
+}
+
+.td-sheet-head {
+  display: flex;
+  align-items: center;
   justify-content: space-between;
-  gap: 20rpx;
 }
 
-.editor-sheet__title {
-  display: block;
+.td-sheet-group__title {
   color: var(--text);
-  font-size: 30rpx;
+  font-size: 24rpx;
   font-weight: 700;
 }
 
-.editor-sheet__desc {
-  display: block;
-  margin-top: 4rpx;
-  color: var(--text-secondary);
-  font-size: 22rpx;
-}
-
-.editor-sheet__close {
-  width: 64rpx;
-  height: 64rpx;
-  border: 0;
-  background: transparent;
+.td-sheet-count {
+  color: var(--text-tertiary);
+  font-family: var(--font-num);
+  font-size: 20rpx;
 }
 
 .editor-note {
   width: 100%;
-  min-height: 170rpx;
-  margin-top: 22rpx;
-  padding: 20rpx;
-  border: 2rpx solid var(--border-soft);
-  border-radius: 18rpx;
-  background: var(--paper-warm);
+  height: 168rpx;
+  padding: 18rpx 20rpx;
+  border: 1rpx solid var(--border-soft);
+  border-radius: 16rpx;
+  background: var(--card);
   box-sizing: border-box;
   color: var(--text);
   font-size: 25rpx;
+  line-height: 1.55;
 }
 
 .editor-photos {
   display: grid;
-  grid-template-columns: repeat(3, 1fr);
+  grid-template-columns: repeat(3, minmax(0, 1fr));
   gap: 12rpx;
-  margin-top: 18rpx;
 }
 
 .editor-photo {
   position: relative;
   width: 100%;
-  height: 0;
-  padding-bottom: 100%;
+  height: 186rpx;
   overflow: hidden;
-  border-radius: 8rpx;
-  background: var(--gray-bg);
+  border: 1rpx solid var(--border-soft);
+  border-radius: 16rpx;
+  background: var(--card);
 }
 
 .editor-photo__image {
-  position: absolute;
-  left: 0;
-  top: 0;
   width: 100%;
   height: 100%;
 }
 
-.editor-photo > button {
+.editor-photo__remove {
   position: absolute;
-  right: 4rpx;
-  top: 4rpx;
-  z-index: 1;
+  top: 8rpx;
+  right: 8rpx;
   display: flex;
-  width: 42rpx;
-  height: 42rpx;
+  width: 44rpx;
+  height: 44rpx;
   align-items: center;
   justify-content: center;
-  border: 0;
+  margin: 0;
+  padding: 0;
   border-radius: 50%;
-  background: rgba(255, 255, 255, 0.88);
+  background: var(--overlay-strong);
+  color: #fff;
 }
 
 .editor-photo--add {
-  border: 2rpx dashed var(--border);
-  color: var(--primary);
-  font-size: 21rpx;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  margin: 0;
+  padding: 0;
+  border: 1rpx dashed var(--border-strong);
+  background: var(--primary-bg);
 }
 
 .editor-photo__add-inner {
-  position: absolute;
-  left: 0;
-  top: 0;
   display: flex;
-  width: 100%;
-  height: 100%;
   flex-direction: column;
   align-items: center;
-  justify-content: center;
-  gap: 6rpx;
+  gap: 8rpx;
+  color: var(--primary-strong);
+  font-size: 21rpx;
+  font-weight: 600;
+  line-height: 1.2;
 }
 
 .editor-error {
   display: block;
-  margin-top: 14rpx;
+  margin-bottom: 12rpx;
   color: var(--danger);
   font-size: 22rpx;
 }
@@ -876,28 +1136,43 @@ function formatTime (value: string) {
 .editor-actions {
   display: flex;
   gap: 14rpx;
-  margin-top: 22rpx;
-}
-
-.editor-delete,
-.editor-save {
-  min-height: 80rpx;
-  border: 0;
-  border-radius: 999rpx;
-  font-size: 25rpx;
-  font-weight: 600;
 }
 
 .editor-delete {
+  display: flex;
   flex: 1;
-  background: var(--gray-bg);
+  height: 82rpx;
+  align-items: center;
+  justify-content: center;
+  margin: 0;
+  border: 1rpx solid var(--border-soft);
+  border-radius: var(--radius-pill);
+  background: var(--danger-bg);
   color: var(--danger);
+  font-size: 25rpx;
+  font-weight: 700;
+  line-height: 1;
 }
 
 .editor-save {
+  display: flex;
   flex: 2;
-  background: var(--primary);
+  height: 82rpx;
+  align-items: center;
+  justify-content: center;
+  margin: 0;
+  border-radius: var(--radius-pill);
+  background: linear-gradient(135deg, var(--cta-from), var(--cta-to));
   color: #fff;
+  font-size: 26rpx;
+  font-weight: 700;
+  line-height: 1;
   box-shadow: var(--cta-shadow);
+}
+
+.editor-delete[disabled],
+.editor-save[disabled] {
+  opacity: 0.56;
+  box-shadow: none;
 }
 </style>

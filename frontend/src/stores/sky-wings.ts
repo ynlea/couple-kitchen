@@ -7,11 +7,25 @@ import {
   SKY_WINGS_ROUND_CAPACITY,
   SKY_WINGS_STORAGE_KEY,
   findSkyMapChild,
+  normalizeSkyMapChildIds,
+  resolveSkyWingLevel,
   sumSkyMapChildWings
 } from '../constants/sky-wings'
+import { ApiError } from '../services/http'
+import {
+  getSkyWingsState,
+  importSkyWingsState,
+  saveSkyWingsState
+} from '../services/sky-wings'
+import type {
+  SkyWingsLastUpdatedByResponse,
+  SkyWingsStateResponse
+} from '../services/sky-wings'
+import { registerSessionResource } from '../utils/session-resource-registry'
+import { useAuthStore } from './auth'
 
 /**
- * 单个光遇账号的本地状态。第一期只存本地，不接后端、不做云同步。
+ * 单个光遇账号的状态。
  * 翼数只存 baseWings 一个来源，永久翼按 baseWings - 1 推导展示。
  */
 export interface SkyWingAccount {
@@ -40,12 +54,29 @@ export interface SkyWingHistoryEntry {
   accounts: SkyWingAccount[]
 }
 
-interface SkyWingsSnapshot {
+export interface SkyWingsSnapshot {
   accounts: SkyWingAccount[]
   history: SkyWingHistoryEntry[]
 }
 
+export type SkyWingsStorageMode = 'local' | 'cloud'
+
+export interface SkyWingsSyncResult {
+  status: 'local' | 'synced' | 'uploaded' | 'conflict' | 'error'
+  uploadedCount?: number
+}
+
+interface SkyWingsCloudCache {
+  householdId: string
+  version: number
+  accounts: SkyWingAccount[]
+  history: SkyWingHistoryEntry[]
+  lastUpdatedBy: SkyWingsLastUpdatedByResponse | null
+  updatedAt: string | null
+}
+
 const HISTORY_LIMIT = 60
+const SKY_WINGS_CLOUD_CACHE_KEY = 'sky-wings:cloud-cache:v1'
 
 function createId (prefix: string) {
   return `${prefix}-${Date.now().toString(36)}-${Math.random().toString(36).slice(2, 10)}`
@@ -74,17 +105,15 @@ function normalizeAccount (value: unknown): SkyWingAccount | null {
     ? normalizeBaseWings(hasLegacyPermanent ? legacyPermanent + SKY_WINGS_REBIRTH_WING : SKY_WINGS_REBIRTH_WING)
     : normalizeBaseWings(raw.baseWings)
 
-  // 只保留当前地图表里存在的 id，避免旧数据带进不认识的键。
-  const collectedChildIds = Array.isArray(raw.collectedChildIds)
-    ? raw.collectedChildIds.filter((childId): childId is string => typeof childId === 'string' && Boolean(findSkyMapChild(childId)))
-    : []
+  // 规范化已收集的小图 id：把旧版未拆分主图 id 平滑展开为新版小地图，并过滤失效键。
+  const collectedChildIds = normalizeSkyMapChildIds(raw.collectedChildIds)
   const createdAt = Number(raw.createdAt)
 
   return {
     id: raw.id,
     name: typeof raw.name === 'string' && raw.name.trim() ? raw.name.trim() : '未命名',
     baseWings,
-    collectedChildIds: Array.from(new Set(collectedChildIds)),
+    collectedChildIds,
     createdAt: Number.isFinite(createdAt) ? createdAt : Date.now(),
     updatedAt: Number(raw.updatedAt) || Date.now()
   }
@@ -119,62 +148,424 @@ function normalizeHistoryEntry (value: unknown): SkyWingHistoryEntry | null {
   }
 }
 
-function readStoredSnapshot (): SkyWingsSnapshot {
+function normalizeSnapshot (rawAccounts: unknown, rawHistory: unknown): SkyWingsSnapshot {
+  const seenIds = new Set<string>()
+  const accounts = (Array.isArray(rawAccounts) ? rawAccounts : [])
+    .map(normalizeAccount)
+    .filter((account): account is SkyWingAccount => {
+      if (account === null || seenIds.has(account.id)) return false
+      seenIds.add(account.id)
+      return true
+    })
+  const history = Array.isArray(rawHistory)
+    ? rawHistory.map(normalizeHistoryEntry).filter((entry): entry is SkyWingHistoryEntry => entry !== null)
+    : []
+
+  return {
+    accounts,
+    history: history.slice(0, HISTORY_LIMIT)
+  }
+}
+
+function readLegacyLocalSnapshot (): SkyWingsSnapshot {
   try {
     const stored = Taro.getStorageSync(SKY_WINGS_STORAGE_KEY) as unknown
     if (!stored || typeof stored !== 'object' || Array.isArray(stored)) {
       return { accounts: [], history: [] }
     }
-
     const raw = stored as Partial<SkyWingsSnapshot>
-    const seenIds = new Set<string>()
-    const accounts = (Array.isArray(raw.accounts) ? raw.accounts : [])
-      .map(normalizeAccount)
-      .filter((account): account is SkyWingAccount => {
-        if (account === null || seenIds.has(account.id)) return false
-        seenIds.add(account.id)
-        return true
-      })
-    const history = Array.isArray(raw.history)
-      ? raw.history.map(normalizeHistoryEntry).filter((entry): entry is SkyWingHistoryEntry => entry !== null)
-      : []
-
-    return { accounts, history: history.slice(0, HISTORY_LIMIT) }
+    return normalizeSnapshot(raw.accounts, raw.history)
   } catch (error) {
     console.warn('Failed to read sky wings storage.', error)
     return { accounts: [], history: [] }
   }
 }
 
+function persistLegacyLocalSnapshot (snapshot: SkyWingsSnapshot) {
+  try {
+    Taro.setStorageSync(SKY_WINGS_STORAGE_KEY, snapshot)
+  } catch (error) {
+    console.warn('Failed to write sky wings storage.', error)
+  }
+}
+
+function clearLegacyLocalSnapshot () {
+  try {
+    Taro.removeStorageSync(SKY_WINGS_STORAGE_KEY)
+  } catch (error) {
+    console.warn('Failed to clear legacy sky wings storage.', error)
+  }
+}
+
+function readCloudCache (householdId: string): SkyWingsCloudCache | null {
+  try {
+    const stored = Taro.getStorageSync(SKY_WINGS_CLOUD_CACHE_KEY) as unknown
+    if (!stored || typeof stored !== 'object' || Array.isArray(stored)) return null
+    const raw = stored as Partial<SkyWingsCloudCache>
+    if (raw.householdId !== householdId) return null
+    const snapshot = normalizeSnapshot(raw.accounts, raw.history)
+    return {
+      householdId,
+      version: Number.isInteger(raw.version) && (raw.version ?? 0) >= 0 ? Number(raw.version) : 0,
+      accounts: snapshot.accounts,
+      history: snapshot.history,
+      lastUpdatedBy: raw.lastUpdatedBy ?? null,
+      updatedAt: typeof raw.updatedAt === 'string' ? raw.updatedAt : null
+    }
+  } catch (error) {
+    console.warn('Failed to read sky wings cloud cache.', error)
+    return null
+  }
+}
+
+function writeCloudCache (cache: SkyWingsCloudCache) {
+  try {
+    Taro.setStorageSync(SKY_WINGS_CLOUD_CACHE_KEY, cache)
+  } catch (error) {
+    console.warn('Failed to write sky wings cloud cache.', error)
+  }
+}
+
 export const useSkyWingsStore = defineStore('sky-wings', () => {
-  const initial = readStoredSnapshot()
-  const accounts = ref<SkyWingAccount[]>(initial.accounts)
-  const history = ref<SkyWingHistoryEntry[]>(initial.history)
+  const initialLocal = readLegacyLocalSnapshot()
+  const accounts = ref<SkyWingAccount[]>(initialLocal.accounts)
+  const history = ref<SkyWingHistoryEntry[]>(initialLocal.history)
+
+  const storageMode = ref<SkyWingsStorageMode>('local')
+  const cloudHouseholdId = ref<string | null>(null)
+  const cloudVersion = ref(0)
+  const lastUpdatedBy = ref<SkyWingsLastUpdatedByResponse | null>(null)
+  const cloudUpdatedAt = ref<string | null>(null)
+  const isLoading = ref(false)
+  const isSyncing = ref(false)
+  const isResolvingMigration = ref(false)
+  const hasUnsavedChanges = ref(false)
+  const syncError = ref<string | null>(null)
+  const pendingLocalMigration = ref<SkyWingsSnapshot | null>(null)
+
+  let activeSyncPromise: Promise<SkyWingsSyncResult> | null = null
+  let isSaveLoopRunning = false
+  let hasQueuedSave = false
 
   const hasAccounts = computed(() => accounts.value.length > 0)
+  const isCloudMode = computed(() => storageMode.value === 'cloud')
 
-  /** 每个账号的当前翼数与本轮进度，页面直接消费。 */
+  /** 每个账号的当前翼数、翼级与本轮进度，页面直接消费。 */
   const accountViews = computed(() => accounts.value.map(account => {
     const collectedWings = sumSkyMapChildWings(account.collectedChildIds)
+    const currentWings = account.baseWings + collectedWings
     return {
       account,
-      currentWings: account.baseWings + collectedWings,
+      currentWings,
+      wingLevel: resolveSkyWingLevel(currentWings),
       collectedWings,
+      missingWings: Math.max(0, SKY_WINGS_ROUND_CAPACITY - collectedWings),
+      isRoundFull: collectedWings >= SKY_WINGS_ROUND_CAPACITY,
       collectedCount: account.collectedChildIds.length,
       collectedChildIds: new Set(account.collectedChildIds)
     }
   }))
 
-  function persist (snapshot: SkyWingsSnapshot) {
+  registerSessionResource(() => {
+    const localSnapshot = readLegacyLocalSnapshot()
+    accounts.value = localSnapshot.accounts
+    history.value = localSnapshot.history
+    storageMode.value = 'local'
+    cloudHouseholdId.value = null
+    cloudVersion.value = 0
+    lastUpdatedBy.value = null
+    cloudUpdatedAt.value = null
+    isLoading.value = false
+    isSyncing.value = false
+    isResolvingMigration.value = false
+    hasUnsavedChanges.value = false
+    syncError.value = null
+    pendingLocalMigration.value = null
+    activeSyncPromise = null
+    hasQueuedSave = false
+  })
+
+  function applyRemoteState (remote: SkyWingsStateResponse, householdId: string) {
+    const normalized = normalizeSnapshot(remote.accounts, remote.history)
+    accounts.value = normalized.accounts
+    history.value = normalized.history
+    storageMode.value = 'cloud'
+    cloudHouseholdId.value = householdId
+    cloudVersion.value = remote.version
+    lastUpdatedBy.value = remote.lastUpdatedBy
+    cloudUpdatedAt.value = remote.updatedAt
+    writeCloudCache({
+      householdId,
+      version: remote.version,
+      accounts: normalized.accounts,
+      history: normalized.history,
+      lastUpdatedBy: remote.lastUpdatedBy,
+      updatedAt: remote.updatedAt
+    })
+  }
+
+  /**
+   * 同步空间云端状态：
+   * - 未登录或未加入空间时停留在 local 模式；
+   * - 首次进入新版本且本机有旧数据时：云端为空则自动上传，云端已有数据则挂起冲突待用户确认。
+   */
+  async function syncWithCloud (options: { force?: boolean; silent?: boolean } = {}): Promise<SkyWingsSyncResult> {
+    if (activeSyncPromise && !options.force) {
+      return activeSyncPromise
+    }
+
+    const run = async (): Promise<SkyWingsSyncResult> => {
+      const authStore = useAuthStore()
+      if (!authStore.accessToken) {
+        try {
+          await authStore.bootstrap()
+        } catch {
+          // 离线或会话检查失败时保留本机可用状态
+        }
+      }
+
+      const token = authStore.accessToken
+      const householdId = authStore.household?.id ?? null
+      if (!token || !householdId) {
+        storageMode.value = 'local'
+        cloudHouseholdId.value = null
+        pendingLocalMigration.value = null
+        return { status: 'local' }
+      }
+
+      // 首次切入该空间时先用本机云端缓存预填，减少白屏闪烁
+      if (cloudHouseholdId.value !== householdId && !hasUnsavedChanges.value) {
+        const cached = readCloudCache(householdId)
+        if (cached) {
+          accounts.value = cached.accounts
+          history.value = cached.history
+          cloudVersion.value = cached.version
+          lastUpdatedBy.value = cached.lastUpdatedBy
+          cloudUpdatedAt.value = cached.updatedAt
+          storageMode.value = 'cloud'
+          cloudHouseholdId.value = householdId
+        }
+      }
+
+      // 若此前因网络抖动有未落盘的云端修改，优先补传再拉取
+      if (hasUnsavedChanges.value && storageMode.value === 'cloud' && cloudHouseholdId.value === householdId) {
+        await flushCloudSaves({ silent: options.silent })
+        if (hasUnsavedChanges.value) {
+          return { status: 'error' }
+        }
+      }
+
+      isLoading.value = true
+      syncError.value = null
+      try {
+        const remote = await getSkyWingsState(token)
+        const localLegacy = readLegacyLocalSnapshot()
+
+        if (localLegacy.accounts.length > 0) {
+          if (!remote.exists || remote.accounts.length === 0) {
+            const imported = await importSkyWingsState(token, {
+              mode: 'upload_if_empty',
+              accounts: localLegacy.accounts,
+              history: localLegacy.history
+            })
+            applyRemoteState(imported.state, householdId)
+
+            if (imported.outcome === 'uploaded') {
+              clearLegacyLocalSnapshot()
+              pendingLocalMigration.value = null
+              return { status: 'uploaded', uploadedCount: localLegacy.accounts.length }
+            }
+
+            // 极短并发窗口内另一半刚好先传完了，保留本机数据等待确认
+            pendingLocalMigration.value = localLegacy
+            return { status: 'conflict' }
+          }
+
+          // 云端已有数据且本机也有未迁移账号：不覆盖，挂起让用户选择合并或用云端
+          applyRemoteState(remote, householdId)
+          pendingLocalMigration.value = localLegacy
+          return { status: 'conflict' }
+        }
+
+        applyRemoteState(remote, householdId)
+        if (localLegacy.history.length > 0) {
+          clearLegacyLocalSnapshot()
+        }
+        pendingLocalMigration.value = null
+        return { status: 'synced' }
+      } catch (error) {
+        syncError.value = error instanceof Error ? error.message : '拉取空间光翼数据失败'
+        if (!options.silent) {
+          Taro.showToast({
+            title: '云端同步失败，可稍后刷新重试',
+            icon: 'none',
+            duration: 2000
+          })
+        }
+        return { status: 'error' }
+      } finally {
+        isLoading.value = false
+      }
+    }
+
+    const promise = run().finally(() => {
+      if (activeSyncPromise === promise) {
+        activeSyncPromise = null
+      }
+    })
+    activeSyncPromise = promise
+    return promise
+  }
+
+  /** 处理本机旧数据与空间已有云端数据的冲突：合并进空间或放弃本机改用云端。 */
+  async function resolveLocalMigration (action: 'merge' | 'use-cloud'): Promise<boolean> {
+    const pending = pendingLocalMigration.value
+    if (!pending) return true
+
+    if (action === 'use-cloud') {
+      clearLegacyLocalSnapshot()
+      pendingLocalMigration.value = null
+      syncError.value = null
+      return true
+    }
+
+    const authStore = useAuthStore()
+    const token = authStore.accessToken
+    const householdId = authStore.household?.id ?? cloudHouseholdId.value
+    if (!token || !householdId) {
+      syncError.value = '当前未登录或未加入空间，无法合并到云端'
+      return false
+    }
+
+    isResolvingMigration.value = true
+    syncError.value = null
     try {
-      Taro.setStorageSync(SKY_WINGS_STORAGE_KEY, snapshot)
+      const merged = await importSkyWingsState(token, {
+        mode: 'merge',
+        accounts: pending.accounts,
+        history: pending.history
+      })
+      applyRemoteState(merged.state, householdId)
+      clearLegacyLocalSnapshot()
+      pendingLocalMigration.value = null
+      return true
     } catch (error) {
-      console.warn('Failed to write sky wings storage.', error)
+      syncError.value = error instanceof Error ? error.message : '合并到空间失败，请重试'
+      return false
+    } finally {
+      isResolvingMigration.value = false
+    }
+  }
+
+  async function retryCloudSync () {
+    if (storageMode.value === 'cloud' && hasUnsavedChanges.value) {
+      await flushCloudSaves({ silent: false })
+      return
+    }
+    await syncWithCloud({ force: true })
+  }
+
+  async function flushCloudSaves (options: { silent?: boolean } = {}) {
+    if (isSaveLoopRunning) {
+      hasQueuedSave = true
+      return
+    }
+
+    isSaveLoopRunning = true
+    isSyncing.value = true
+    try {
+      do {
+        hasQueuedSave = false
+        if (storageMode.value !== 'cloud') break
+        const authStore = useAuthStore()
+        const token = authStore.accessToken
+        const householdId = cloudHouseholdId.value ?? authStore.household?.id ?? null
+        if (!token || !householdId) {
+          syncError.value = '登录状态已失效，请重新登录后同步'
+          break
+        }
+
+        const payloadAccounts = cloneAccounts()
+        const payloadHistory = history.value.slice(0, HISTORY_LIMIT)
+        const saved = await saveSkyWingsState(token, {
+          accounts: payloadAccounts,
+          history: payloadHistory,
+          expectedVersion: cloudVersion.value
+        })
+
+        cloudVersion.value = saved.version
+        lastUpdatedBy.value = saved.lastUpdatedBy
+        cloudUpdatedAt.value = saved.updatedAt
+        syncError.value = null
+
+        if (!hasQueuedSave) {
+          applyRemoteState(saved, householdId)
+          hasUnsavedChanges.value = false
+        }
+      } while (hasQueuedSave)
+    } catch (error) {
+      if (error instanceof ApiError && error.statusCode === 409) {
+        hasQueuedSave = false
+        hasUnsavedChanges.value = false
+        syncError.value = '空间数据刚被另一半更新，已为你刷新'
+        const token = useAuthStore().accessToken
+        const householdId = cloudHouseholdId.value ?? useAuthStore().household?.id ?? null
+        if (token && householdId) {
+          try {
+            const latest = await getSkyWingsState(token)
+            applyRemoteState(latest, householdId)
+          } catch {
+            // 保持原错误提示
+          }
+        }
+        if (!options.silent) {
+          Taro.showToast({
+            title: '空间数据已由对方更新，已为你刷新',
+            icon: 'none',
+            duration: 2200
+          })
+        }
+      } else {
+        syncError.value = error instanceof Error ? error.message : '云端保存失败，请稍后重试'
+        if (!options.silent) {
+          Taro.showToast({
+            title: '云端保存失败，点顶部可重试同步',
+            icon: 'none',
+            duration: 2000
+          })
+        }
+      }
+    } finally {
+      isSaveLoopRunning = false
+      isSyncing.value = false
     }
   }
 
   function commit () {
-    persist({ accounts: accounts.value, history: history.value.slice(0, HISTORY_LIMIT) })
+    const snapshot: SkyWingsSnapshot = {
+      accounts: accounts.value,
+      history: history.value.slice(0, HISTORY_LIMIT)
+    }
+
+    if (storageMode.value !== 'cloud') {
+      persistLegacyLocalSnapshot(snapshot)
+      return
+    }
+
+    if (cloudHouseholdId.value) {
+      writeCloudCache({
+        householdId: cloudHouseholdId.value,
+        version: cloudVersion.value,
+        accounts: snapshot.accounts,
+        history: snapshot.history,
+        lastUpdatedBy: lastUpdatedBy.value,
+        updatedAt: cloudUpdatedAt.value
+      })
+    }
+
+    hasUnsavedChanges.value = true
+    syncError.value = null
+    void flushCloudSaves()
   }
 
   function cloneAccounts () {
@@ -244,9 +635,109 @@ export const useSkyWingsStore = defineStore('sky-wings', () => {
     commit()
   }
 
+  /** 对账校准基础翼并记入历史，方便误操作后一键撤销。 */
+  function adjustBaseWings (accountId: string, nextBaseWings: number, note?: string) {
+    const account = getAccount(accountId)
+    if (!account) return false
+    const normalized = normalizeBaseWings(nextBaseWings)
+    if (normalized === account.baseWings) return false
+
+    const snapshot = cloneAccounts()
+    const prevBase = account.baseWings
+    account.baseWings = normalized
+    account.updatedAt = Date.now()
+
+    pushHistory('adjust', `${account.name} 基础翼 ${prevBase} → ${normalized}`, snapshot, {
+      accountIds: [account.id],
+      accountNames: [account.name],
+      detail: note || `永久翼 ${Math.max(0, prevBase - SKY_WINGS_REBIRTH_WING)} → ${Math.max(0, normalized - SKY_WINGS_REBIRTH_WING)}`
+    })
+    commit()
+    return true
+  }
+
   function removeAccount (accountId: string) {
     accounts.value = accounts.value.filter(account => account.id !== accountId)
     commit()
+  }
+
+  /**
+   * 单个账号逐图点勾 / 取消勾选（支持直接补记或撤销误点/掉翼的小图）。
+   * 返回净变化的翼数（正数表示新增，负数表示取消）。
+   */
+  function toggleAccountChild (accountId: string, childId: string): number {
+    const child = findSkyMapChild(childId)
+    const target = getAccount(accountId)
+    if (!child || !target) return 0
+
+    const snapshot = cloneAccounts()
+    const isCollected = target.collectedChildIds.includes(childId)
+    const delta = isCollected ? -child.wings : child.wings
+    const mapName = formatMapSummary([childId])
+
+    accounts.value = accounts.value.map(account => {
+      if (account.id !== accountId) return account
+      const nextIds = isCollected
+        ? account.collectedChildIds.filter(id => id !== childId)
+        : [...account.collectedChildIds, childId]
+      return {
+        ...account,
+        collectedChildIds: nextIds,
+        updatedAt: Date.now()
+      }
+    })
+
+    const actionWord = isCollected ? '取消' : '补记'
+    const deltaLabel = delta > 0 ? `+${delta}` : `${delta}`
+    pushHistory(isCollected ? 'adjust' : 'run', `${target.name} ${actionWord} ${deltaLabel} 翼`, snapshot, {
+      accountIds: [target.id],
+      accountNames: [target.name],
+      detail: mapName
+    })
+    commit()
+    return delta
+  }
+
+  /**
+   * 单个账号按大地图整组补齐或取消（例如在详情页直接点“本组全勾”或“本组取消”）。
+   * 返回净变化的翼数。
+   */
+  function toggleAccountGroup (accountId: string, groupId: string, collected: boolean): number {
+    const group = SKY_MAP_GROUPS.find(item => item.id === groupId)
+    const target = getAccount(accountId)
+    if (!group || !target) return 0
+
+    const known = new Set(target.collectedChildIds)
+    const changedIds = group.children
+      .map(child => child.id)
+      .filter(id => (collected ? !known.has(id) : known.has(id)))
+    if (changedIds.length === 0) return 0
+
+    const snapshot = cloneAccounts()
+    const changedWings = sumSkyMapChildWings(changedIds)
+    const delta = collected ? changedWings : -changedWings
+
+    accounts.value = accounts.value.map(account => {
+      if (account.id !== accountId) return account
+      const nextIds = collected
+        ? Array.from(new Set([...account.collectedChildIds, ...changedIds]))
+        : account.collectedChildIds.filter(id => !changedIds.includes(id))
+      return {
+        ...account,
+        collectedChildIds: nextIds,
+        updatedAt: Date.now()
+      }
+    })
+
+    const actionWord = collected ? '补记整组' : '取消整组'
+    const deltaLabel = delta > 0 ? `+${delta}` : `${delta}`
+    pushHistory(collected ? 'run' : 'adjust', `${target.name} ${actionWord} ${deltaLabel} 翼`, snapshot, {
+      accountIds: [target.id],
+      accountNames: [target.name],
+      detail: `${group.name}（${formatMapSummary(changedIds)}）`
+    })
+    commit()
+    return delta
   }
 
   /**
@@ -254,7 +745,7 @@ export const useSkyWingsStore = defineStore('sky-wings', () => {
    * 已经跑过的号只补没跑过的部分，不会重复加分。
    */
   function recordRun (accountIds: string[], childIds: string[]) {
-    const validChildIds = Array.from(new Set(childIds.filter(childId => Boolean(findSkyMapChild(childId)))))
+    const validChildIds = normalizeSkyMapChildIds(childIds)
     if (validChildIds.length === 0 || accountIds.length === 0) return 0
 
     const snapshot = cloneAccounts()
@@ -342,16 +833,23 @@ export const useSkyWingsStore = defineStore('sky-wings', () => {
     return history.value.some(entry => entry.id === entryId)
   }
 
-  /** 撤销一条历史：把账号恢复成那条记录之前的快照。 */
+  /** 返回某条记录之前（更新的）条目数量，用于撤销时提示是否会一并回滚后续记录。 */
+  function getNewerHistoryCount (entryId: string) {
+    const index = history.value.findIndex(item => item.id === entryId)
+    return index > 0 ? index : 0
+  }
+
+  /** 撤销一条历史：将账号恢复成该条记录之前的快照，并一并移除该条及更新的记录以保持时间线一致。 */
   function undoHistory (entryId: string) {
-    const entry = history.value.find(item => item.id === entryId)
-    if (!entry) return
+    const index = history.value.findIndex(item => item.id === entryId)
+    if (index < 0) return
+    const entry = history.value[index]
     accounts.value = entry.accounts.map(account => ({
       ...account,
       collectedChildIds: [...account.collectedChildIds],
       updatedAt: Date.now()
     }))
-    history.value = history.value.filter(item => item.id !== entryId)
+    history.value = history.value.slice(index + 1)
     commit()
   }
 
@@ -373,15 +871,33 @@ export const useSkyWingsStore = defineStore('sky-wings', () => {
   return {
     accounts,
     history,
+    storageMode,
+    isCloudMode,
+    cloudVersion,
+    lastUpdatedBy,
+    cloudUpdatedAt,
+    isLoading,
+    isSyncing,
+    isResolvingMigration,
+    hasUnsavedChanges,
+    syncError,
+    pendingLocalMigration,
     hasAccounts,
     accountViews,
+    syncWithCloud,
+    resolveLocalMigration,
+    retryCloudSync,
     addAccount,
     updateAccount,
+    adjustBaseWings,
     removeAccount,
+    toggleAccountChild,
+    toggleAccountGroup,
     recordRun,
     resetRound,
     undoHistory,
     canUndoHistory,
+    getNewerHistoryCount,
     getAccount,
     getAccountHistory,
     getMissingChildIds,

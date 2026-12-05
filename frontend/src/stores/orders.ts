@@ -126,7 +126,7 @@ export const useOrderStore = defineStore('orders', () => {
     }
   }
 
-  async function submitOrder (cartItems: CartItem[]) {
+  async function submitOrder (cartItems: CartItem[], note?: string) {
     const totalCount = cartItems.reduce((sum, item) => sum + item.quantity, 0)
     if (totalCount <= 0) return null
 
@@ -134,9 +134,11 @@ export const useOrderStore = defineStore('orders', () => {
     lastError.value = null
     try {
       const token = await requireAccessToken()
+      const trimmedNote = note?.trim()
       const response = await createOrder(token, {
         mealLabel: getMealLabelForDate(new Date()),
-        items: toCreateOrderItems(cartItems)
+        items: toCreateOrderItems(cartItems),
+        ...(trimmedNote ? { note: trimmedNote } : {})
       })
       const order = toRuntimeOrder(response)
       replaceOrder(order, { markListFresh: true })

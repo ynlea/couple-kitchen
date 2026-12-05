@@ -6,28 +6,32 @@
     :back-fallback-url="orderId ? buildOrderDetailRoute(orderId) : ORDERS_ROUTE"
     @back="requestPageBack"
   >
-    <view class="order-review-page" :class="{ 'order-review-page--with-action': Boolean(editingItem) }">
-      <view v-if="isLoading" class="review-state">
+    <view class="order-review-page" :class="{ 'order-review-page--with-action': Boolean(editingItem && draft && order?.status === 'done') }">
+      <view v-if="isLoading" class="review-state journal-card">
+        <view class="washi-strip" />
         <line-icon name="deco-rating" size="76rpx" />
         <text class="review-state__title">正在打开菜品评价</text>
         <text class="review-state__desc">稍等一下，正在找这道菜的记录</text>
       </view>
 
-      <view v-else-if="terminalError" class="review-state">
+      <view v-else-if="terminalError" class="review-state journal-card">
+        <view class="washi-strip" />
         <line-icon name="info" size="76rpx" />
         <text class="review-state__title">订单暂时无法查看</text>
         <text class="review-state__desc">{{ terminalError }}</text>
         <button class="review-state__action" @tap="leavePage">返回订单</button>
       </view>
 
-      <view v-else-if="loadError" class="review-state">
+      <view v-else-if="loadError" class="review-state journal-card">
+        <view class="washi-strip" />
         <line-icon name="info" size="76rpx" />
         <text class="review-state__title">订单加载失败</text>
         <text class="review-state__desc">网络似乎不太稳定，请稍后重试</text>
         <button class="review-state__action" :disabled="isLoading" @tap="loadOrder">重新加载</button>
       </view>
 
-      <view v-else-if="order && order.status !== 'done'" class="review-state">
+      <view v-else-if="order && order.status !== 'done'" class="review-state journal-card">
+        <view class="washi-strip" />
         <line-icon name="clock" size="76rpx" />
         <text class="review-state__title">这份订单暂不可评价</text>
         <text class="review-state__desc">订单完成后，就可以为每道菜留下记录</text>
@@ -36,7 +40,7 @@
 
       <template v-else-if="order && editingItem && draft">
         <view class="review-editor">
-          <line-icon class="review-editor__corner-flower" name="deco-cluster" size="112rpx" />
+          <!-- 当前菜品信息卡 -->
           <view class="review-editor__dish journal-card">
             <view class="washi-strip" />
             <view class="petal-corner" />
@@ -48,47 +52,74 @@
               @error="markImageFailed(getItemImageKey(editingItem))"
             />
             <view v-else class="review-editor__dish-image review-editor__dish-image--empty">
-              <line-icon name="file" size="48rpx" />
+              <line-icon name="hot-dish" size="46rpx" />
             </view>
+
             <view class="review-editor__dish-copy">
               <text class="review-editor__dish-name">{{ editingItem.name }}</text>
-              <text class="review-editor__dish-meta">{{ editingItem.quantity }} 份 · {{ editingItem.review ? '修改评价' : '新增评价' }}</text>
+              <text class="review-editor__dish-meta">
+                {{ editingItem.quantity }} 份 · {{ editingItem.review ? '修改评价' : '新增评价' }}
+              </text>
             </view>
+
+            <text v-if="remainingPendingCount > 1" class="review-editor__progress">
+              余 {{ remainingPendingCount }} 道
+            </text>
           </view>
 
-          <view class="review-section">
-            <view class="review-section__head">
-              <line-icon name="photo-frame" size="38rpx" />
-              <text class="review-section__label">实拍照片</text>
+          <!-- 实拍照片 -->
+          <view class="review-card journal-card">
+            <view class="washi-strip" />
+            <view class="review-card__head">
+              <view class="review-section__head">
+                <line-icon name="photo-frame" size="34rpx" />
+                <text class="review-section__label">实拍照片（选填）</text>
+              </view>
+              <button
+                v-if="draft.photoPreviewUrl && !isBusy"
+                class="review-photo-clear"
+                @tap="clearPhoto"
+              >
+                清除照片
+              </button>
             </view>
-            <button
-              class="review-photo"
-              :class="{ 'review-photo--disabled': isBusy }"
-              :disabled="isBusy"
-              aria-label="选择或替换菜品照片"
-              @tap="choosePhoto"
-            >
+
+            <view class="review-photo-stage">
               <image
                 v-if="draft.photoPreviewUrl && !hasImageFailed(getDraftPhotoKey())"
                 class="review-photo__image"
                 :src="getDisplayImageUrl(draft.photoPreviewUrl)"
                 mode="aspectFill"
+                @tap="previewDraftPhoto"
                 @error="markImageFailed(getDraftPhotoKey())"
               />
-              <view v-else class="review-photo__empty">
-                <line-icon :name="draft.photoPreviewUrl ? 'info' : 'plus'" size="42rpx" />
-                <text>{{ draft.photoPreviewUrl ? '照片暂时无法显示，点此替换' : '添加一张照片' }}</text>
-              </view>
-              <view v-if="draft.photoPreviewUrl" class="review-photo__replace">
-                <line-icon name="edit" size="28rpx" />
-                <text>替换</text>
-              </view>
-            </button>
+              <button
+                v-else
+                class="review-photo__empty"
+                :disabled="isBusy"
+                @tap="choosePhoto"
+              >
+                <line-icon :name="draft.photoPreviewUrl ? 'info' : 'plus'" size="44rpx" />
+                <text>{{ draft.photoPreviewUrl ? '照片暂时无法显示，点此替换' : '拍一张或从相册添加实拍图' }}</text>
+              </button>
+
+              <button
+                v-if="draft.photoPreviewUrl"
+                class="review-photo__replace"
+                :disabled="isBusy"
+                @tap="choosePhoto"
+              >
+                <line-icon name="edit" size="24rpx" />
+                <text>替换照片</text>
+              </button>
+            </view>
           </view>
 
-          <view class="review-section">
+          <!-- 味道感受 -->
+          <view class="review-card journal-card">
+            <view class="washi-strip" />
             <view class="review-section__head">
-              <line-icon name="deco-rating" size="42rpx" />
+              <line-icon name="deco-rating" size="36rpx" />
               <text class="review-section__label">这道菜怎么样</text>
             </view>
             <view class="review-ratings" role="radiogroup" aria-label="菜品评价">
@@ -97,26 +128,44 @@
                 :key="option.value"
                 class="review-rating"
                 :class="[`review-rating--${option.value}`, { 'review-rating--active': draft.rating === option.value }]"
+                hover-class="review-btn--pressed"
                 :disabled="isBusy"
                 :aria-checked="draft.rating === option.value"
                 role="radio"
                 @tap="setRating(option.value)"
               >
-                <line-icon class="review-rating__icon" :name="getRatingIcon(option.value)" size="54rpx" />
+                <line-icon class="review-rating__icon" :name="getRatingIcon(option.value)" size="48rpx" />
                 <text class="review-rating__label">{{ option.label }}</text>
                 <text class="review-rating__hint">{{ option.hint }}</text>
               </button>
             </view>
           </view>
 
-          <view class="review-section">
+          <!-- 快捷口味标签 + 文字备注 -->
+          <view class="review-card journal-card">
+            <view class="washi-strip" />
             <view class="review-note-head">
               <view class="review-section__head">
-                <line-icon name="note" size="36rpx" />
+                <line-icon name="note" size="34rpx" />
                 <text class="review-section__label">留一句下次提醒</text>
               </view>
               <text class="review-note-count">{{ draft.note.length }}/80</text>
             </view>
+
+            <view class="review-quick-tags">
+              <button
+                v-for="tag in QUICK_FLAVOR_TAGS"
+                :key="tag"
+                class="review-quick-tag"
+                :class="{ 'review-quick-tag--active': hasQuickTag(tag) }"
+                hover-class="review-btn--pressed"
+                :disabled="isBusy"
+                @tap="toggleQuickTag(tag)"
+              >
+                {{ tag }}
+              </button>
+            </view>
+
             <textarea
               :value="draft.note"
               class="review-note"
@@ -128,23 +177,34 @@
           </view>
 
           <view v-if="saveError" class="review-save-error">
-            <line-icon name="info" size="30rpx" />
+            <line-icon name="info" size="28rpx" />
             <text>{{ saveError }}</text>
           </view>
         </view>
       </template>
     </view>
 
+    <!-- 底部常驻保存栏（多道待评时支持连贯评下一道） -->
     <template v-if="editingItem && draft && order?.status === 'done'" #floating>
       <view class="review-action">
         <button
+          v-if="nextPendingItem"
+          class="review-action__secondary"
+          hover-class="review-btn--pressed"
+          :disabled="isBusy"
+          @tap="saveReview(false)"
+        >
+          保存返回
+        </button>
+        <button
           class="review-action__button"
           :class="{ 'review-action__button--disabled': isBusy }"
+          hover-class="review-btn--pressed"
           :disabled="isBusy"
           :aria-disabled="isBusy"
-          @tap="saveReview"
+          @tap="saveReview(Boolean(nextPendingItem))"
         >
-          <text>{{ isUploading ? '照片上传中' : isSaving ? '评价保存中' : editingItem.review ? '更新评价' : '保存评价' }}</text>
+          <text>{{ submitButtonLabel }}</text>
         </button>
       </view>
     </template>
@@ -168,6 +228,7 @@ import { useThemeStore } from '../../stores/theme'
 import type { DishReview, DishReviewRating } from '../../types/dish-review'
 import type { RuntimeOrder, RuntimeOrderItem } from '../../types/order'
 import { ensureMainPageAccess } from '../../utils/auth-routing'
+import { triggerLightHaptic, triggerMediumHaptic } from '../../utils/haptics'
 import { pickAndCropImages } from '../../utils/image-picker'
 import { getDisplayImageUrl, getImageCacheKey } from '../../utils/image-url'
 import { replaceAppRoute } from '../../utils/navigation'
@@ -188,18 +249,29 @@ interface TextareaInputEvent {
   }
 }
 
+const QUICK_FLAVOR_TAGS = [
+  '下次还点',
+  '火候正好',
+  '超级下饭',
+  '稍微咸了',
+  '少放点辣',
+  '少放点油'
+] as const
+
 const routeParams = Taro.getCurrentInstance().router?.params
 const orderId = parseOrderId(routeParams?.orderId)
-const orderItemId = parseOrderId(routeParams?.orderItemId)
+const currentOrderItemId = ref(parseOrderId(routeParams?.orderItemId))
+
 const authStore = useAuthStore()
 const orderStore = useOrderStore()
 const reviewStore = useDishReviewStore()
 const themeStore = useThemeStore()
 const { hasImageFailed, markImageFailed } = useImageLoadFailures()
 const ratingOptions = DISH_REVIEW_RATING_OPTIONS
+
 const order = ref<RuntimeOrder | null>(null)
 const draft = ref<OrderReviewDraft | null>(null)
-const isLoading = ref(Boolean(orderId && orderItemId))
+const isLoading = ref(Boolean(orderId && currentOrderItemId.value))
 const isUploading = ref(false)
 const isSaving = ref(false)
 const terminalError = ref('')
@@ -208,14 +280,28 @@ const saveError = ref('')
 let requestVersion = 0
 
 const editingItem = computed(() => {
-  return order.value?.items.find(item => item.id === orderItemId) ?? null
+  return order.value?.items.find(item => item.id === currentOrderItemId.value) ?? null
+})
+const remainingPendingCount = computed(() => {
+  if (!order.value) return 0
+  return order.value.items.filter(item => item.review == null).length
+})
+const nextPendingItem = computed(() => {
+  if (!order.value) return null
+  return order.value.items.find(item => item.id !== currentOrderItemId.value && item.review == null) ?? null
 })
 const isBusy = computed(() => isUploading.value || isSaving.value)
+const submitButtonLabel = computed(() => {
+  if (isUploading.value) return '照片上传中…'
+  if (isSaving.value) return '评价保存中…'
+  if (nextPendingItem.value) return '保存并评下一道'
+  return editingItem.value?.review ? '更新评价' : '保存评价'
+})
 
 void initializePage()
 
 async function initializePage () {
-  if (!orderId || !orderItemId) {
+  if (!orderId || !currentOrderItemId.value) {
     terminalError.value = '订单或菜品参数无效'
     isLoading.value = false
     return
@@ -246,7 +332,7 @@ async function loadOrder () {
       return
     }
 
-    const targetItem = loadedOrder.items.find(item => item.id === orderItemId)
+    const targetItem = loadedOrder.items.find(item => item.id === currentOrderItemId.value)
     if (!targetItem) {
       order.value = null
       draft.value = null
@@ -290,6 +376,7 @@ function createDraft (item: RuntimeOrderItem, review: DishReview | null): OrderR
 
 async function choosePhoto () {
   if (!draft.value || isBusy.value) return
+  triggerLightHaptic()
 
   try {
     const paths = await pickAndCropImages({
@@ -307,12 +394,29 @@ async function choosePhoto () {
     draft.value.dirty = true
     saveError.value = ''
   } catch {
-    // 用户取消选图时保持当前草稿不变。
+    // 用户取消选图时保持当前草稿不变
   }
+}
+
+function clearPhoto () {
+  if (!draft.value || isBusy.value) return
+  triggerLightHaptic()
+  draft.value.photoPreviewUrl = ''
+  draft.value.photoObjectKey = null
+  draft.value.photoChanged = true
+  draft.value.dirty = true
+}
+
+function previewDraftPhoto () {
+  if (!draft.value?.photoPreviewUrl) return
+  const src = getDisplayImageUrl(draft.value.photoPreviewUrl)
+  if (!src) return
+  Taro.previewImage({ current: src, urls: [src] })
 }
 
 function setRating (rating: DishReviewRating) {
   if (!draft.value || isBusy.value) return
+  triggerLightHaptic()
   draft.value.rating = rating
   draft.value.dirty = true
   saveError.value = ''
@@ -324,6 +428,28 @@ function getRatingIcon (rating: DishReviewRating): IconName {
   return 'edit'
 }
 
+function hasQuickTag (tag: string) {
+  return Boolean(draft.value?.note.includes(tag))
+}
+
+function toggleQuickTag (tag: string) {
+  if (!draft.value || isBusy.value) return
+  triggerLightHaptic()
+  const current = draft.value.note.trim()
+  if (current.includes(tag)) {
+    const cleaned = current
+      .replace(new RegExp(`(、\\s*)?${tag}|${tag}(\\s*、)?`, 'g'), '')
+      .replace(/^、+|、+$/g, '')
+      .trim()
+    draft.value.note = cleaned
+  } else {
+    const next = current ? `${current}、${tag}` : tag
+    draft.value.note = next.slice(0, 80)
+  }
+  draft.value.dirty = true
+  saveError.value = ''
+}
+
 function updateNote (event: TextareaInputEvent) {
   if (!draft.value || isBusy.value) return
   draft.value.note = event.detail?.value ?? ''
@@ -331,7 +457,7 @@ function updateNote (event: TextareaInputEvent) {
   saveError.value = ''
 }
 
-async function saveReview () {
+async function saveReview (advanceToNext: boolean) {
   const currentOrder = order.value
   const item = editingItem.value
   const currentDraft = draft.value
@@ -348,6 +474,10 @@ async function saveReview () {
   }
 
   if (item.review && !currentDraft.dirty) {
+    if (advanceToNext && nextPendingItem.value) {
+      moveToOrderItem(nextPendingItem.value)
+      return
+    }
     leavePage()
     return
   }
@@ -390,12 +520,22 @@ async function saveReview () {
     }
 
     orderStore.applyDishReview(saved)
-    order.value = {
+    const updatedOrder: RuntimeOrder = {
       ...latestOrder,
       items: latestOrder.items.map(orderItem => orderItem.id === latestItem.id
         ? { ...orderItem, review: saved }
         : orderItem)
     }
+    order.value = updatedOrder
+    triggerMediumHaptic()
+
+    const upcoming = updatedOrder.items.find(orderItem => orderItem.id !== latestItem.id && orderItem.review == null)
+    if (advanceToNext && upcoming) {
+      Taro.showToast({ title: '已保存，继续评下一道', icon: 'success' })
+      moveToOrderItem(upcoming)
+      return
+    }
+
     draft.value = null
     Taro.showToast({ title: '评价已保存', icon: 'success' })
     leavePage()
@@ -418,6 +558,12 @@ async function saveReview () {
     isUploading.value = false
     isSaving.value = false
   }
+}
+
+function moveToOrderItem (nextItem: RuntimeOrderItem) {
+  currentOrderItemId.value = nextItem.id
+  draft.value = createDraft(nextItem, nextItem.review ?? null)
+  saveError.value = ''
 }
 
 async function requestPageBack () {
@@ -463,65 +609,97 @@ function getDraftPhotoKey () {
 <style lang="scss">
 .order-review-page {
   min-height: 100%;
-  padding: 12rpx 30rpx calc(50rpx + env(safe-area-inset-bottom));
+  padding: 16rpx 28rpx calc(50rpx + env(safe-area-inset-bottom));
+  box-sizing: border-box;
   background: var(--bg);
 }
 
 .order-review-page--with-action {
-  padding-bottom: calc(190rpx + env(safe-area-inset-bottom));
+  padding-bottom: calc(176rpx + env(safe-area-inset-bottom));
 }
 
 .review-state {
+  position: relative;
   display: flex;
-  min-height: 620rpx;
   flex-direction: column;
   align-items: center;
   justify-content: center;
   gap: 14rpx;
-  color: var(--text-muted);
+  margin-top: 24rpx;
+  padding: 68rpx 32rpx 54rpx;
+  border: 1rpx solid var(--border-soft);
   text-align: center;
-}
-
-.review-state--compact {
-  min-height: 360rpx;
-}
-
-.review-state__title,
-.review-state__desc {
-  display: block;
 }
 
 .review-state__title {
   color: var(--text);
   font-size: 30rpx;
-  font-weight: 800;
-}
-
-.review-state__desc {
-  max-width: 500rpx;
-  color: var(--text-secondary);
-  font-size: 24rpx;
-  line-height: 1.6;
-}
-
-.review-state__action {
-  min-width: 220rpx;
-  margin-top: 14rpx;
-  padding: 18rpx 30rpx;
-  border: 2rpx solid var(--primary);
-  border-radius: 8rpx;
-  background: var(--card);
-  color: var(--primary-strong);
-  font-size: 25rpx;
   font-weight: 700;
 }
 
+.review-state__desc {
+  max-width: 480rpx;
+  color: var(--text-secondary);
+  font-size: 23rpx;
+  line-height: 1.55;
+}
+
+.review-state__action {
+  display: flex;
+  height: 72rpx;
+  align-items: center;
+  justify-content: center;
+  margin-top: 8rpx;
+  padding: 0 36rpx;
+  border-radius: var(--radius-pill);
+  background: linear-gradient(135deg, var(--cta-from), var(--cta-to));
+  color: #fff;
+  font-size: 24rpx;
+  font-weight: 700;
+  line-height: 1;
+}
+
+.review-state__action::after,
+.review-photo-clear::after,
+.review-photo__empty::after,
+.review-photo__replace::after,
+.review-rating::after,
+.review-quick-tag::after,
+.review-action__secondary::after,
+.review-action__button::after {
+  border: 0;
+}
+
+.review-btn--pressed {
+  transform: scale(0.96);
+  opacity: 0.92;
+}
+
+.review-editor {
+  display: flex;
+  flex-direction: column;
+  gap: 18rpx;
+}
+
+.review-editor__dish {
+  position: relative;
+  display: flex;
+  align-items: center;
+  gap: 18rpx;
+  overflow: hidden;
+  padding: 22rpx;
+  border: 1rpx solid var(--border);
+  background: linear-gradient(135deg, var(--primary-bg) 0%, var(--card) 58%, var(--paper-warm) 100%);
+}
+
 .review-editor__dish-image {
-  width: 92rpx;
-  height: 92rpx;
+  position: relative;
+  z-index: 2;
+  width: 96rpx;
+  height: 96rpx;
   flex-shrink: 0;
-  border: 2rpx solid var(--border);
-  border-radius: 6rpx;
+  border: 1rpx solid var(--border-soft);
+  border-radius: 18rpx;
   background: var(--paper-warm);
 }
 
@@ -529,72 +707,95 @@ function getDraftPhotoKey () {
   display: flex;
   align-items: center;
   justify-content: center;
-  color: var(--text-muted);
-}
-
-.review-photo::after,
-.review-rating::after,
-.review-action__button::after,
-.review-state__action::after {
-  border: 0;
-}
-
-.review-editor__dish {
-  display: flex;
-  align-items: center;
-  gap: 18rpx;
-  padding: 22rpx 0 28rpx;
-  border-bottom: 2rpx solid var(--border);
 }
 
 .review-editor__dish-copy {
+  position: relative;
+  z-index: 2;
   min-width: 0;
-}
-
-.review-editor__dish-name,
-.review-editor__dish-meta {
-  display: block;
+  flex: 1;
 }
 
 .review-editor__dish-name {
+  display: block;
+  overflow: hidden;
   color: var(--text);
-  font-size: 31rpx;
-  font-weight: 800;
+  font-size: 30rpx;
+  font-weight: 700;
+  text-overflow: ellipsis;
+  white-space: nowrap;
 }
 
 .review-editor__dish-meta {
-  margin-top: 7rpx;
+  display: block;
+  margin-top: 6rpx;
   color: var(--text-secondary);
   font-size: 22rpx;
 }
 
-.review-section {
-  padding: 28rpx 0;
-  border-bottom: 2rpx solid var(--border);
-}
-
-.review-section__label {
-  display: block;
-  margin-bottom: 16rpx;
-  color: var(--text);
-  font-size: 25rpx;
+.review-editor__progress {
+  position: relative;
+  z-index: 2;
+  flex-shrink: 0;
+  padding: 5rpx 14rpx;
+  border-radius: var(--radius-pill);
+  background: var(--card);
+  color: var(--primary-strong);
+  font-size: 20rpx;
   font-weight: 700;
 }
 
-.review-photo {
+.review-card {
   position: relative;
-  width: 100%;
-  height: 300rpx;
-  margin: 0;
-  padding: 0;
   overflow: hidden;
-  border: 2rpx dashed var(--border-strong);
-  border-radius: 8rpx;
-  background: var(--paper-warm);
+  padding: 24rpx;
+  border: 1rpx solid var(--border-soft);
 }
 
-.review-photo--disabled {
-  opacity: 0.72;
+.review-card__head {
+  position: relative;
+  z-index: 2;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  margin-bottom: 16rpx;
+}
+
+.review-section__head {
+  position: relative;
+  z-index: 2;
+  display: flex;
+  align-items: center;
+  gap: 10rpx;
+}
+
+.review-section__label {
+  color: var(--text);
+  font-size: 26rpx;
+  font-weight: 700;
+}
+
+.review-photo-clear {
+  height: 46rpx;
+  margin: 0;
+  padding: 0 16rpx;
+  border-radius: var(--radius-pill);
+  background: var(--danger-bg);
+  color: var(--danger);
+  font-size: 20rpx;
+  font-weight: 600;
+  line-height: 46rpx;
+}
+
+.review-photo-stage {
+  position: relative;
+  z-index: 2;
+  width: 100%;
+  height: 360rpx;
+  overflow: hidden;
+  border: 1rpx dashed var(--border);
+  border-radius: 20rpx;
+  background: var(--paper);
 }
 
 .review-photo__image {
@@ -604,290 +805,206 @@ function getDraftPhotoKey () {
 
 .review-photo__empty {
   display: flex;
+  width: 100%;
   height: 100%;
   flex-direction: column;
   align-items: center;
   justify-content: center;
-  gap: 10rpx;
+  gap: 12rpx;
+  margin: 0;
+  background: transparent;
   color: var(--text-secondary);
   font-size: 23rpx;
+  line-height: 1.4;
 }
 
 .review-photo__replace {
   position: absolute;
-  right: 14rpx;
-  bottom: 14rpx;
+  right: 16rpx;
+  bottom: 16rpx;
   display: flex;
+  height: 54rpx;
   align-items: center;
   gap: 6rpx;
-  padding: 10rpx 16rpx;
-  border-radius: 6rpx;
-  background: rgba(255, 255, 255, 0.9);
-  color: var(--text);
+  margin: 0;
+  padding: 0 20rpx;
+  border-radius: var(--radius-pill);
+  background: var(--overlay-strong);
+  color: #fff;
   font-size: 21rpx;
+  font-weight: 600;
+  line-height: 1;
 }
 
 .review-ratings {
+  position: relative;
+  z-index: 2;
   display: grid;
   grid-template-columns: repeat(3, minmax(0, 1fr));
   gap: 12rpx;
+  margin-top: 16rpx;
 }
 
 .review-rating {
   display: flex;
-  min-width: 0;
-  min-height: 112rpx;
   flex-direction: column;
   align-items: center;
-  justify-content: center;
+  gap: 6rpx;
   margin: 0;
-  padding: 12rpx 8rpx;
-  border: 2rpx solid var(--border);
-  border-radius: 8rpx;
-  background: var(--card);
-  color: var(--text-secondary);
+  padding: 20rpx 10rpx 18rpx;
+  border: 1rpx solid var(--border-soft);
+  border-radius: 20rpx;
+  background: var(--paper);
+  line-height: 1.3;
+  text-align: center;
 }
 
 .review-rating--active {
   border-color: var(--primary);
   background: var(--primary-bg);
-  color: var(--primary-strong);
-}
-
-.review-rating__label,
-.review-rating__hint {
-  display: block;
-  max-width: 100%;
-  white-space: normal;
+  box-shadow: var(--card-shadow-sm);
 }
 
 .review-rating__label {
-  font-size: 23rpx;
+  color: var(--text);
+  font-size: 25rpx;
   font-weight: 700;
 }
 
+.review-rating--active .review-rating__label {
+  color: var(--primary-strong);
+}
+
 .review-rating__hint {
-  margin-top: 5rpx;
-  color: var(--text-muted);
-  font-size: 18rpx;
-  line-height: 1.35;
+  color: var(--text-tertiary);
+  font-size: 19rpx;
 }
 
 .review-note-head {
+  position: relative;
+  z-index: 2;
   display: flex;
   align-items: center;
   justify-content: space-between;
+  margin-bottom: 14rpx;
 }
 
 .review-note-count {
-  margin-bottom: 16rpx;
-  color: var(--text-muted);
-  font-size: 20rpx;
+  color: var(--text-tertiary);
+  font-family: var(--font-num);
+  font-size: 21rpx;
+}
+
+.review-quick-tags {
+  position: relative;
+  z-index: 2;
+  display: flex;
+  flex-wrap: wrap;
+  gap: 10rpx;
+  margin-bottom: 14rpx;
+}
+
+.review-quick-tag {
+  display: flex;
+  height: 52rpx;
+  align-items: center;
+  justify-content: center;
+  margin: 0;
+  padding: 0 18rpx;
+  border: 1rpx solid var(--border-soft);
+  border-radius: var(--radius-pill);
+  background: var(--paper);
+  color: var(--text-secondary);
+  font-size: 21rpx;
+  font-weight: 500;
+  line-height: 1;
+}
+
+.review-quick-tag--active {
+  border-color: var(--border-strong);
+  background: var(--primary-bg);
+  color: var(--primary-strong);
+  font-weight: 700;
 }
 
 .review-note {
-  box-sizing: border-box;
+  position: relative;
+  z-index: 2;
   width: 100%;
-  min-height: 190rpx;
-  padding: 22rpx;
-  border: 2rpx solid var(--border);
-  border-radius: 8rpx;
-  background: var(--card);
+  height: 150rpx;
+  padding: 18rpx 20rpx;
+  border: 1rpx solid var(--border-soft);
+  border-radius: 16rpx;
+  background: var(--paper);
+  box-sizing: border-box;
   color: var(--text);
-  font-size: 24rpx;
-  line-height: 1.6;
+  font-size: 25rpx;
+  line-height: 1.5;
 }
 
 .review-save-error {
   display: flex;
-  align-items: flex-start;
-  gap: 10rpx;
-  margin-top: 22rpx;
-  color: var(--accent-strong);
+  align-items: center;
+  gap: 8rpx;
+  padding: 14rpx 18rpx;
+  border-radius: 16rpx;
+  background: var(--danger-bg);
+  color: var(--danger);
   font-size: 22rpx;
-  line-height: 1.5;
+  font-weight: 600;
 }
 
 .review-action {
   position: fixed;
-  left: 0;
   right: 0;
   bottom: 0;
-  z-index: 18;
-  padding: 18rpx 30rpx calc(18rpx + env(safe-area-inset-bottom));
-  border-top: 2rpx solid var(--border);
+  left: 0;
+  z-index: 40;
+  display: flex;
+  align-items: center;
+  gap: 14rpx;
+  padding: 18rpx 28rpx calc(20rpx + env(safe-area-inset-bottom));
+  border-top: 1rpx solid var(--border-soft);
   background: var(--surface);
+  backdrop-filter: blur(14rpx);
+  -webkit-backdrop-filter: blur(14rpx);
+  box-shadow: var(--shadow-lg);
 }
 
-.review-action__button {
+.review-action__secondary {
   display: flex;
-  width: 100%;
-  min-height: 88rpx;
+  height: 82rpx;
+  flex: 1;
   align-items: center;
   justify-content: center;
   margin: 0;
-  border: 2rpx solid var(--primary);
-  border-radius: 8rpx;
-  background: var(--primary);
-  color: white;
-  font-size: 27rpx;
-  font-weight: 800;
-}
-
-.review-action__button--disabled {
-  opacity: 0.7;
-}
-
-/* A light scrapbook composition instead of a form made of rigid panels. */
-.order-review-page {
-  padding: 18rpx 28rpx calc(54rpx + env(safe-area-inset-bottom));
-  background: transparent;
-}
-
-.review-editor {
-  position: relative;
-}
-
-.review-editor__corner-flower {
-  position: absolute;
-  top: 18rpx;
-  right: 18rpx;
-  z-index: 3;
-  opacity: 0.65;
-  pointer-events: none;
-}
-
-.review-editor__dish {
-  position: relative;
-  z-index: 2;
-  gap: 20rpx;
-  margin-top: 10rpx;
-  padding: 24rpx 26rpx;
-  overflow: hidden;
-  border-radius: var(--radius-card);
-  box-shadow: var(--card-shadow);
-}
-
-.review-editor__dish-image {
-  width: 112rpx;
-  height: 112rpx;
-  border-radius: 18rpx;
-  box-shadow: none;
-}
-
-.review-editor__dish-name {
-  font-size: 32rpx;
-  font-weight: 600;
-}
-
-.review-section {
-  padding: 30rpx 2rpx;
-  border-bottom: 2rpx dashed var(--border-soft);
-}
-
-.review-section__head {
-  display: flex;
-  min-width: 0;
-  align-items: center;
-  gap: 10rpx;
-  margin-bottom: 16rpx;
-}
-
-.review-section__head .review-section__label {
-  margin-bottom: 0;
-  font-weight: 600;
-}
-
-.review-photo {
-  height: 320rpx;
-  border: 2rpx dashed var(--border);
-  border-radius: var(--radius-card);
-  background: var(--paper-warm);
-  box-shadow: none;
-}
-
-.review-photo__replace {
-  border: 2rpx solid var(--border-soft);
+  border: 1rpx solid var(--border);
   border-radius: var(--radius-pill);
-  background: var(--surface);
-}
-
-.review-ratings {
-  gap: 14rpx;
-}
-
-.review-rating {
-  min-height: 148rpx;
-  padding: 16rpx 10rpx;
-  border: 2rpx solid var(--border-soft);
-  border-radius: var(--radius-card);
-  background: var(--card);
-  box-shadow: var(--card-shadow-sm);
-  transition: transform 140ms ease, border-color 140ms ease, background-color 140ms ease;
-}
-
-.review-rating--normal {
-  background: var(--card);
-}
-
-.review-rating--adjust {
-  background: var(--card);
-}
-
-.review-rating--active {
-  border-color: var(--primary);
   background: var(--primary-bg);
-  box-shadow: var(--card-shadow);
-  transform: translateY(-2rpx);
-}
-
-.review-rating__icon {
-  margin-bottom: 6rpx;
-}
-
-.review-rating__label {
-  font-size: 24rpx;
-  font-weight: 600;
-}
-
-.review-note-head {
-  align-items: flex-start;
-}
-
-.review-note {
-  min-height: 200rpx;
-  border: 2rpx solid var(--border-soft);
-  border-radius: var(--radius-card);
-  background:
-    repeating-linear-gradient(
-      0deg,
-      transparent,
-      transparent 44rpx,
-      var(--journal-line) 44rpx,
-      var(--journal-line) 46rpx
-    ),
-    var(--card);
-  box-shadow: var(--card-shadow-sm);
-}
-
-.review-save-error {
-  padding: 16rpx 18rpx;
-  border: 2rpx dashed var(--border);
-  border-radius: var(--radius-control);
-  background: var(--primary-bg);
-}
-
-.review-action {
-  border-top-color: var(--border-soft);
-  background: var(--surface);
-  box-shadow: 0 -6rpx 24rpx var(--ink-shadow);
+  color: var(--primary-strong);
+  font-size: 25rpx;
+  font-weight: 700;
+  line-height: 1;
 }
 
 .review-action__button {
-  border: 0;
+  display: flex;
+  height: 82rpx;
+  flex: 2;
+  align-items: center;
+  justify-content: center;
+  margin: 0;
   border-radius: var(--radius-pill);
   background: linear-gradient(135deg, var(--cta-from), var(--cta-to));
-  font-weight: 600;
+  color: #fff;
+  font-size: 26rpx;
+  font-weight: 700;
+  line-height: 1;
   box-shadow: var(--cta-shadow);
+}
+
+.review-action__button--disabled {
+  opacity: 0.56;
+  box-shadow: none;
 }
 </style>

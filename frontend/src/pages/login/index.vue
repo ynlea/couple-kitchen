@@ -2,6 +2,8 @@
   <page-shell>
     <view class="login-page">
       <view class="login-card journal-card">
+        <view class="washi-strip" />
+        <view class="login-card__orb" />
         <line-icon class="login-card__petal" name="deco-petal" size="48rpx" />
         <view class="login-card__mark">
           <line-icon name="heart" size="128rpx" />
@@ -90,9 +92,24 @@ async function handleMockLogin () {
 .login-card {
   position: relative;
   width: 100%;
+  overflow: hidden;
   padding: 56rpx 36rpx 44rpx;
+  border: 1rpx solid var(--border);
   border-radius: 32rpx;
+  background: linear-gradient(145deg, var(--primary-bg) 0%, var(--card) 58%, var(--paper-warm) 100%);
+  box-shadow: var(--card-shadow);
   text-align: center;
+}
+
+.login-card__orb {
+  position: absolute;
+  top: -60rpx;
+  left: -40rpx;
+  width: 220rpx;
+  height: 220rpx;
+  border-radius: 50%;
+  background: radial-gradient(circle, var(--deco-petal-soft) 0%, transparent 72%);
+  pointer-events: none;
 }
 
 .login-card__petal {
@@ -161,11 +178,16 @@ async function handleMockLogin () {
 
 .login-secondary {
   margin-top: 18rpx;
-  border: 2rpx solid var(--border-soft);
-  background: var(--paper-warm);
+  border: 1rpx solid var(--border-soft);
+  background: var(--card);
   color: var(--text-secondary);
   font-size: 25rpx;
-  font-weight: 500;
+  font-weight: 600;
+}
+
+.login-primary::after,
+.login-secondary::after {
+  border: 0;
 }
 
 .login-primary[disabled],

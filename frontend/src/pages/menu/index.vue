@@ -157,99 +157,143 @@
     </view>
 
     <template #floating>
-      <view v-if="isCartOpen && hasCartItems" class="cart-dismiss-layer" @tap.stop="closeCart" />
-
-      <view v-if="hasCartItems" class="cart-zone">
+      <view v-if="hasCartItems && !isCartOpen" class="cart-zone">
         <view class="cart-bar">
           <view class="cart-icon" @tap.stop="toggleCart">
-            <line-icon class="cart-icon__glyph" name="cart" size="52rpx" />
+            <line-icon class="cart-icon__glyph" name="cart" size="50rpx" />
             <text class="cart-count" :class="{ 'cart-count--bump': isCartBumping }">{{ cartStore.totalCount }}</text>
           </view>
           <view class="cart-summary" @tap.stop="toggleCart">
             <text class="cart-total">已选 {{ cartStore.totalCount }} 道菜</text>
-            <text class="cart-hint">点开查看清单</text>
+            <text class="cart-hint">{{ orderNote.trim() ? `备注：${orderNote.trim()}` : '点开看清单或写备注' }}</text>
           </view>
           <button
             class="btn-submit"
             :class="{ 'btn-submit--disabled': cartStore.totalCount <= 0 || orderStore.isSubmitting }"
             @tap="submitOrder"
           >
-            提交订单
+            {{ orderStore.isSubmitting ? '提交中…' : '提交订单' }}
           </button>
-        </view>
-
-        <view v-if="isCartOpen" class="cart-panel journal-card">
-          <view class="cart-panel__handle" />
-          <view class="panel-header">
-            <text class="panel-header__title">已选菜品</text>
-            <button class="clear-btn" @tap="confirmClearCart">清空</button>
-          </view>
-          <view class="cart-list">
-            <view v-for="item in cartStore.cartItems" :key="item.id" class="cart-item">
-              <image
-                v-if="getCartImageSrc(item.imageUrl, item.id)"
-                class="cart-item__thumb"
-                :src="getCartImageSrc(item.imageUrl, item.id)"
-                mode="aspectFill"
-                :lazy-load="true"
-                @error="markCartImageFailed(item.imageUrl, item.id)"
-              />
-              <view v-else class="cart-item__thumb cart-item__thumb--empty">
-                <line-icon name="hot-dish" size="42rpx" />
-              </view>
-              <view class="cart-item__info">
-                <text class="cart-item__name">{{ item.name }}</text>
-              </view>
-              <view class="cart-item__actions">
-                <view class="qty-btn" @tap.stop="changeCartItemQuantity(item.id, -1)">
-                  <line-icon name="quantity-minus-deco" size="44rpx" />
-                </view>
-                <text class="qty-num">{{ item.quantity }}</text>
-                <view class="qty-btn" @tap.stop="changeCartItemQuantity(item.id, 1)">
-                  <line-icon name="quantity-add-deco" size="44rpx" />
-                </view>
-              </view>
-            </view>
-          </view>
-          <view class="panel-footer">
-            <text class="panel-footer__label">共 {{ cartStore.totalCount }} 道菜</text>
-            <text class="panel-footer__price">约 ¥{{ cartStore.estimatedTotalPrice }}</text>
-          </view>
         </view>
       </view>
 
-      <view v-if="isRandomPickerOpen" class="random-overlay" @tap="closeRandomPicker">
-        <view class="random-dialog journal-card" @tap.stop>
-          <view class="random-dialog__head">
-            <view class="random-dialog__eyebrow">
-              <line-icon name="star" size="30rpx" />
-              <text>今天吃什么</text>
+      <!-- 统一全局底部弹窗：已选菜篮 + 订单备注 -->
+      <app-bottom-sheet
+        :open="isCartOpen && hasCartItems"
+        title="今晚的菜篮"
+        :description="`已选 ${cartStore.totalCount} 道菜 · 可顺手给主厨留一句备注`"
+        icon="cart"
+        height="74vh"
+        :busy="orderStore.isSubmitting"
+        @close="closeCart"
+      >
+        <view class="cart-sheet">
+          <view class="cart-sheet-group">
+            <view class="panel-header">
+              <text class="panel-header__title">已选菜品</text>
+              <button class="clear-btn" @tap="confirmClearCart">清空菜篮</button>
             </view>
-            <button class="random-dialog__close" aria-label="关闭" @tap="closeRandomPicker">
-              <line-icon name="close" size="28rpx" />
-            </button>
-          </view>
-
-          <view v-if="randomPickedDish" class="random-dish" :class="{ 'random-dish--rolling': isRollingRandom }">
-            <view class="random-dish__media">
-              <image
-                v-if="getRandomDishImageSrc(randomPickedDish)"
-                class="random-dish__img"
-                :src="getRandomDishImageSrc(randomPickedDish)"
-                mode="aspectFill"
-                @error="markCartImageFailed(randomPickedDish.imageUrl, randomPickedDish.id)"
-              />
-              <view v-else class="random-dish__empty">
-                <line-icon name="hot-dish" size="76rpx" />
+            <view class="cart-list">
+              <view v-for="item in cartStore.cartItems" :key="item.id" class="cart-item">
+                <image
+                  v-if="getCartImageSrc(item.imageUrl, item.id)"
+                  class="cart-item__thumb"
+                  :src="getCartImageSrc(item.imageUrl, item.id)"
+                  mode="aspectFill"
+                  :lazy-load="true"
+                  @error="markCartImageFailed(item.imageUrl, item.id)"
+                />
+                <view v-else class="cart-item__thumb cart-item__thumb--empty">
+                  <line-icon name="hot-dish" size="42rpx" />
+                </view>
+                <view class="cart-item__info">
+                  <text class="cart-item__name">{{ item.name }}</text>
+                </view>
+                <view class="cart-item__actions">
+                  <view class="qty-btn" @tap.stop="changeCartItemQuantity(item.id, -1)">
+                    <line-icon name="quantity-minus-deco" size="44rpx" />
+                  </view>
+                  <text class="qty-num">{{ item.quantity }}</text>
+                  <view class="qty-btn" @tap.stop="changeCartItemQuantity(item.id, 1)">
+                    <line-icon name="quantity-add-deco" size="44rpx" />
+                  </view>
+                </view>
               </view>
             </view>
-            <text class="random-dish__name">{{ randomPickedDish.name }}</text>
-            <view v-if="randomPickedDish.tags.length > 0" class="random-dish__tags">
-              <text v-for="tag in randomPickedDish.tags.slice(0, 2)" :key="tag" class="random-dish__tag">{{ tag }}</text>
-            </view>
-            <text v-if="randomPickedDish.description" class="random-dish__desc">{{ randomPickedDish.description }}</text>
           </view>
 
+          <!-- 餐次备注输入 + 快捷口味标签 -->
+          <view class="cart-sheet-group">
+            <view class="panel-header">
+              <text class="panel-header__title">给主厨留个备注（选填）</text>
+              <text class="cart-note__count">{{ orderNote.length }}/80</text>
+            </view>
+            <view class="cart-note-chips">
+              <button
+                v-for="tag in ORDER_NOTE_PRESETS"
+                :key="tag"
+                :class="['cart-note-chip', { 'cart-note-chip--active': orderNote.includes(tag) }]"
+                @tap="toggleOrderNoteTag(tag)"
+              >
+                {{ tag }}
+              </button>
+            </view>
+            <input
+              v-model="orderNote"
+              class="cart-note-input"
+              maxlength="80"
+              placeholder="比如：微辣少盐、七点左右开饭"
+            />
+          </view>
+        </view>
+
+        <template #footer>
+          <view class="cart-sheet-footer">
+            <view class="cart-sheet-footer__info">
+              <text class="panel-footer__label">共 {{ cartStore.totalCount }} 份菜品</text>
+              <text class="panel-footer__price">约 ¥{{ cartStore.estimatedTotalPrice }}</text>
+            </view>
+            <button
+              class="cart-sheet-footer__submit"
+              :disabled="cartStore.totalCount <= 0 || orderStore.isSubmitting"
+              @tap="submitOrder"
+            >
+              {{ orderStore.isSubmitting ? '提交中…' : '确认提交订单' }}
+            </button>
+          </view>
+        </template>
+      </app-bottom-sheet>
+
+      <!-- 统一全局底部弹窗：今天吃什么随机抽菜签 -->
+      <app-bottom-sheet
+        :open="isRandomPickerOpen"
+        title="今天吃什么"
+        description="抽一张菜签试试灵感，不满意可以继续换"
+        icon="star"
+        height="66vh"
+        @close="closeRandomPicker"
+      >
+        <view v-if="randomPickedDish" class="random-dish" :class="{ 'random-dish--rolling': isRollingRandom }">
+          <view class="random-dish__media">
+            <image
+              v-if="getRandomDishImageSrc(randomPickedDish)"
+              class="random-dish__img"
+              :src="getRandomDishImageSrc(randomPickedDish)"
+              mode="aspectFill"
+              @error="markCartImageFailed(randomPickedDish.imageUrl, randomPickedDish.id)"
+            />
+            <view v-else class="random-dish__empty">
+              <line-icon name="hot-dish" size="76rpx" />
+            </view>
+          </view>
+          <text class="random-dish__name">{{ randomPickedDish.name }}</text>
+          <view v-if="randomPickedDish.tags.length > 0" class="random-dish__tags">
+            <text v-for="tag in randomPickedDish.tags.slice(0, 3)" :key="tag" class="random-dish__tag">{{ tag }}</text>
+          </view>
+          <text v-if="randomPickedDish.description" class="random-dish__desc">{{ randomPickedDish.description }}</text>
+        </view>
+
+        <template #footer>
           <view class="random-dialog__actions">
             <button class="random-dialog__reroll" :disabled="isRollingRandom" @tap="rollRandomDish">
               换一道
@@ -258,8 +302,8 @@
               加入今晚菜单
             </button>
           </view>
-        </view>
-      </view>
+        </template>
+      </app-bottom-sheet>
     </template>
   </page-shell>
 </template>
@@ -267,6 +311,7 @@
 <script setup lang="ts">
 import Taro, { useDidShow } from '@tarojs/taro'
 import { computed, nextTick, onUnmounted, ref, watch } from 'vue'
+import AppBottomSheet from '../../components/app-bottom-sheet/index.vue'
 import DishCard from '../../components/dish-card/index.vue'
 import { useVariantImage } from '../../hooks/use-variant-image'
 import LineIcon from '../../components/line-icon/index.vue'
@@ -666,6 +711,22 @@ function updateRpxRatio () {
   }
 }
 
+const ORDER_NOTE_PRESETS = ['少盐少油', '微辣就好', '多放点葱', '不要香菜'] as const
+const orderNote = ref('')
+
+function toggleOrderNoteTag (tag: string) {
+  triggerLightHaptic()
+  const current = orderNote.value.trim()
+  if (current.includes(tag)) {
+    orderNote.value = current
+      .replace(new RegExp(`(、\\s*)?${tag}|${tag}(\\s*、)?`, 'g'), '')
+      .replace(/^、+|、+$/g, '')
+      .trim()
+    return
+  }
+  orderNote.value = (current ? `${current}、${tag}` : tag).slice(0, 80)
+}
+
 function toggleCart () {
   triggerLightHaptic()
   isCartOpen.value = !isCartOpen.value
@@ -685,6 +746,7 @@ function confirmClearCart () {
   }).then(({ confirm }) => {
     if (!confirm) return
     cartStore.clearCart()
+    orderNote.value = ''
     isCartOpen.value = false
   })
 }
@@ -707,10 +769,11 @@ async function submitOrder () {
   topUpSubscriptionsOnUserGesture()
 
   try {
-    const order = await orderStore.submitOrder([...cartStore.cartItems])
+    const order = await orderStore.submitOrder([...cartStore.cartItems], orderNote.value)
     if (!order) return
 
     cartStore.clearCart()
+    orderNote.value = ''
     isCartOpen.value = false
     triggerMediumHaptic()
     Taro.showToast({
@@ -1291,74 +1354,73 @@ async function submitOrder () {
   box-shadow: none;
 }
 
-.cart-panel {
-  position: absolute;
-  right: 0;
-  bottom: calc(100% + 16rpx);
-  left: 0;
-  max-height: 720rpx;
-  overflow-y: auto;
-  border-radius: 28rpx;
-  box-shadow: var(--shadow-lg);
-  animation: sheet-slide-up 200ms cubic-bezier(0.22, 1, 0.36, 1);
+.cart-sheet {
+  display: flex;
+  flex-direction: column;
+  gap: 18rpx;
 }
 
-.cart-panel__handle {
-  width: 60rpx;
-  height: 8rpx;
-  margin: 16rpx auto 0;
-  border-radius: 999rpx;
-  background: var(--border);
-}
-
-.panel-header,
-.cart-list,
-.panel-footer {
-  position: relative;
-  z-index: 2;
+.cart-sheet-group {
+  padding: 20rpx;
+  border: 1rpx solid var(--border-soft);
+  border-radius: 22rpx;
+  background: var(--paper);
 }
 
 .panel-header {
   display: flex;
-  justify-content: flex-start;
+  justify-content: space-between;
   align-items: center;
-  padding: 20rpx 28rpx 18rpx;
+  padding-bottom: 14rpx;
   border-bottom: 1rpx dashed var(--border-soft);
 }
 
 .panel-header__title {
-  font-size: 28rpx;
-  font-weight: 600;
+  font-size: 25rpx;
+  font-weight: 700;
   color: var(--text);
 }
 
 .clear-btn {
-  margin-left: auto;
-  margin-right: 0;
-  flex-shrink: 0;
-  font-size: 22rpx;
-  color: var(--text-muted);
+  margin: 0;
+  padding: 6rpx 16rpx;
+  border-radius: var(--radius-pill);
+  background: var(--danger-bg);
+  font-size: 20rpx;
+  font-weight: 600;
+  color: var(--danger);
+  line-height: 1.2;
+}
+
+.clear-btn::after,
+.cart-note-chip::after,
+.cart-sheet-footer__submit::after,
+.random-dialog__reroll::after,
+.random-dialog__pick::after {
+  border: 0;
 }
 
 .cart-list {
-  padding: 6rpx 28rpx;
+  padding-top: 4rpx;
 }
 
 .cart-item {
   display: flex;
   align-items: center;
-  gap: 18rpx;
-  padding: 18rpx 0;
+  gap: 16rpx;
+  padding: 16rpx 0;
   border-bottom: 1rpx dashed var(--border-soft);
 }
 
 .cart-item:last-child {
+  padding-bottom: 4rpx;
   border-bottom: none;
 }
 
 .cart-item__thumb {
-  width: 82rpx;
-  height: 82rpx;
+  width: 78rpx;
+  height: 78rpx;
+  border: 1rpx solid var(--border-soft);
   border-radius: 16rpx;
   background: var(--paper-warm);
   flex-shrink: 0;
@@ -1380,7 +1442,7 @@ async function submitOrder () {
   display: block;
   overflow: hidden;
   font-size: 26rpx;
-  font-weight: 500;
+  font-weight: 600;
   color: var(--text);
   text-overflow: ellipsis;
   white-space: nowrap;
@@ -1407,89 +1469,119 @@ async function submitOrder () {
   color: var(--text);
   font-family: var(--font-num);
   font-size: 27rpx;
-  font-weight: 600;
+  font-weight: 700;
   font-variant-numeric: tabular-nums;
   line-height: 48rpx;
   text-align: center;
 }
 
-.panel-footer {
+.cart-note__count {
+  color: var(--text-tertiary);
+  font-family: var(--font-num);
+  font-size: 20rpx;
+}
+
+.cart-note-chips {
   display: flex;
-  justify-content: space-between;
+  flex-wrap: wrap;
+  gap: 10rpx;
+  margin-top: 14rpx;
+}
+
+.cart-note-chip {
+  display: flex;
+  height: 50rpx;
   align-items: center;
-  padding: 20rpx 28rpx 24rpx;
-  border-top: 1rpx solid var(--border-soft);
-  background: var(--paper-warm);
+  justify-content: center;
+  margin: 0;
+  padding: 0 18rpx;
+  border: 1rpx solid var(--border-soft);
+  border-radius: var(--radius-pill);
+  background: var(--card);
+  color: var(--text-secondary);
+  font-size: 21rpx;
+  font-weight: 500;
+  line-height: 1;
+}
+
+.cart-note-chip--active {
+  border-color: var(--border-strong);
+  background: var(--primary-bg);
+  color: var(--primary-strong);
+  font-weight: 700;
+}
+
+.cart-note-input {
+  width: 100%;
+  height: 76rpx;
+  margin-top: 14rpx;
+  padding: 0 20rpx;
+  border: 1rpx solid var(--border-soft);
+  border-radius: 16rpx;
+  background: var(--card);
+  color: var(--text);
+  font-size: 24rpx;
+  box-sizing: border-box;
+}
+
+.cart-sheet-footer {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 16rpx;
+}
+
+.cart-sheet-footer__info {
+  display: flex;
+  flex-direction: column;
+  gap: 2rpx;
 }
 
 .panel-footer__label {
-  font-size: 23rpx;
+  font-size: 21rpx;
   color: var(--text-secondary);
 }
 
 .panel-footer__price {
   font-family: var(--font-num);
-  font-size: 31rpx;
-  font-weight: 600;
+  font-size: 32rpx;
+  font-weight: 700;
   font-variant-numeric: tabular-nums;
-  color: var(--primary);
+  color: var(--primary-strong);
+  line-height: 1.1;
+}
+
+.cart-sheet-footer__submit {
+  display: flex;
+  height: 80rpx;
+  flex: 1;
+  max-width: 360rpx;
+  align-items: center;
+  justify-content: center;
+  margin: 0;
+  border-radius: var(--radius-pill);
+  background: linear-gradient(135deg, var(--cta-from), var(--cta-to));
+  color: #fff;
+  font-size: 26rpx;
+  font-weight: 700;
+  line-height: 1;
+  box-shadow: var(--cta-shadow);
+}
+
+.cart-sheet-footer__submit[disabled] {
+  opacity: 0.55;
+  box-shadow: none;
 }
 
 // ── 「今天吃什么」随机抽菜签 ──
-.random-overlay {
-  position: fixed;
-  inset: 0;
-  z-index: 120;
-  display: flex;
-  align-items: center;
-  justify-content: center;
-  padding: 0 44rpx;
-  background: var(--overlay);
-  animation: sheet-fade-in 180ms ease-out;
-}
-
-.random-dialog {
-  width: 100%;
-  padding: 28rpx 28rpx 30rpx;
-  border-radius: 32rpx;
-  box-shadow: var(--shadow-lg);
-  animation: dialog-pop-in 220ms cubic-bezier(0.22, 1, 0.36, 1);
-}
-
-.random-dialog__head {
-  display: flex;
-  align-items: center;
-  justify-content: space-between;
-  margin-bottom: 22rpx;
-}
-
-.random-dialog__eyebrow {
-  display: inline-flex;
-  align-items: center;
-  gap: 8rpx;
-  padding: 6rpx 16rpx;
-  border-radius: var(--radius-pill);
-  background: var(--primary-bg);
-  color: var(--primary-strong);
-  font-size: 22rpx;
-  font-weight: 600;
-}
-
-.random-dialog__close {
-  display: flex;
-  width: 56rpx;
-  height: 56rpx;
-  align-items: center;
-  justify-content: center;
-  border-radius: 50%;
-  background: var(--paper-warm);
-  color: var(--text-secondary);
-}
-
 .random-dish {
   display: flex;
   flex-direction: column;
   align-items: center;
+  padding: 28rpx 22rpx;
+  border: 1rpx solid var(--border-soft);
+  border-radius: 24rpx;
+  background: var(--paper);
   text-align: center;
   transition: opacity 120ms ease, transform 120ms ease;
 }
@@ -1500,8 +1592,8 @@ async function submitOrder () {
 }
 
 .random-dish__media {
-  width: 240rpx;
-  height: 240rpx;
+  width: 260rpx;
+  height: 260rpx;
   overflow: hidden;
   border: 1rpx solid var(--border-soft);
   border-radius: 28rpx;
@@ -1529,7 +1621,7 @@ async function submitOrder () {
   margin-top: 22rpx;
   color: var(--text);
   font-size: 34rpx;
-  font-weight: 600;
+  font-weight: 700;
   line-height: 1.3;
 }
 
@@ -1542,12 +1634,12 @@ async function submitOrder () {
 }
 
 .random-dish__tag {
-  padding: 4rpx 16rpx;
+  padding: 5rpx 16rpx;
   border-radius: var(--radius-pill);
   background: var(--primary-bg);
   color: var(--primary-strong);
   font-size: 20rpx;
-  font-weight: 500;
+  font-weight: 600;
 }
 
 .random-dish__desc {
@@ -1564,17 +1656,20 @@ async function submitOrder () {
 
 .random-dialog__actions {
   display: flex;
-  gap: 16rpx;
-  margin-top: 28rpx;
+  gap: 14rpx;
 }
 
 .random-dialog__reroll,
 .random-dialog__pick {
-  height: 78rpx;
+  display: flex;
+  height: 82rpx;
+  align-items: center;
+  justify-content: center;
+  margin: 0;
   border-radius: var(--radius-pill);
-  font-size: 25rpx;
-  font-weight: 600;
-  line-height: 78rpx;
+  font-size: 26rpx;
+  font-weight: 700;
+  line-height: 1;
 }
 
 .random-dialog__reroll {
@@ -1585,7 +1680,7 @@ async function submitOrder () {
 }
 
 .random-dialog__pick {
-  flex: 1.4;
+  flex: 1.6;
   background: linear-gradient(135deg, var(--cta-from), var(--cta-to));
   color: #fff;
   box-shadow: var(--cta-shadow);
@@ -1593,6 +1688,7 @@ async function submitOrder () {
 
 .random-dialog__reroll[disabled],
 .random-dialog__pick[disabled] {
-  opacity: 0.6;
+  opacity: 0.56;
+  box-shadow: none;
 }
 </style>

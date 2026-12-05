@@ -1,62 +1,69 @@
 <template>
   <page-shell show-back back-title="健康周期" :back-fallback-url="DISCOVER_ROUTE">
     <view class="hc-page">
-      <view class="hc-hero journal-card">
-        <view class="washi-strip" />
+      <!-- 顶部柔雾渐变周期横幅：手绘阶段插画 + 衬线大数字 + 独立趋势/设置页入口 -->
+      <view class="hc-hero">
+        <view class="hc-hero__orb hc-hero__orb--left" />
+        <view class="hc-hero__orb hc-hero__orb--right" />
         <view class="hc-hero__body">
+          <view class="hc-hero__emblem">
+            <health-cycle-icon :name="heroPhaseIcon" size="56rpx" />
+          </view>
+
           <view class="hc-hero__copy">
-            <view class="hc-hero__top-row">
-              <text :class="['hc-hero__badge', `hc-hero__badge--${heroSummary.statusKey}`]">
-                {{ heroStatusLabel }}
-              </text>
-              <text v-if="heroSummary.statusKey !== 'empty'" class="hc-hero__meta">
-                周期 {{ heroSummary.averageCycleDays }} 天 · 经期 {{ heroSummary.averagePeriodDays }} 天
+            <view class="hc-hero__kicker">
+              <text :class="['hc-hero__badge', `hc-hero__badge--${heroSummary.statusKey}`]">{{ heroStatusLabel }}</text>
+              <text v-if="heroSummary.statusKey !== 'empty'" class="hc-hero__cycle-meta">
+                周期 {{ heroSummary.averageCycleDays }}天 · 经期 {{ heroSummary.averagePeriodDays }}天
               </text>
             </view>
-            <text class="hc-hero__headline">{{ heroSummary.headline }}</text>
-            <text class="hc-hero__subtext">{{ heroSummary.subtext }}</text>
+            <view class="hc-hero__metric">
+              <text v-if="heroDisplay.prefix" class="hc-hero__label">{{ heroDisplay.prefix }}</text>
+              <text class="hc-hero__num">{{ heroDisplay.highlight }}</text>
+              <text v-if="heroDisplay.suffix" class="hc-hero__label">{{ heroDisplay.suffix }}</text>
+            </view>
+            <text class="hc-hero__caption">{{ heroDisplay.caption }}</text>
           </view>
-          <health-cycle-icon class="hc-hero__icon" :name="heroIconName" size="64rpx" />
+
+          <view class="hc-hero__tools">
+            <button class="hc-tool-pill" @tap="openTrendsPage">
+              <health-cycle-icon name="hc-trend-cycle" size="24rpx" />
+              <text>趋势</text>
+            </button>
+            <button class="hc-tool-pill" @tap="openSettingsPage">
+              <health-cycle-icon name="hc-settings-smart" size="24rpx" />
+              <text>设置</text>
+            </button>
+          </view>
         </view>
       </view>
 
+      <!-- 中央手账月历卡：大号圆角方格 + 无限循环翻月 + 始末与选中反馈 -->
       <view class="hc-calendar journal-card">
         <view class="washi-strip" />
         <view class="hc-calendar__toolbar">
-          <button class="hc-icon-btn" aria-label="上个月" @tap="stepMonth(-1)">
-            <line-icon name="arrow-left" size="38rpx" />
-          </button>
-          <picker class="hc-calendar__picker" mode="date" fields="month" :value="displayMonth" @change="handleMonthPickerChange">
-            <view class="hc-calendar__title">
+          <view class="hc-calendar__nav">
+            <button class="hc-icon-btn" aria-label="上个月" @tap="stepMonth(-1)">
+              <line-icon name="arrow-left" size="34rpx" />
+            </button>
+            <picker class="hc-calendar__picker" mode="date" fields="month" :value="displayMonth" @change="handleMonthPickerChange">
               <view class="hc-calendar__month-row">
                 <text class="hc-calendar__month">{{ monthTitle }}</text>
-                <line-icon name="calendar-date" size="24rpx" />
+                <line-icon name="calendar-date" size="22rpx" />
               </view>
-              <text class="hc-calendar__sub">{{ selectedDateContext }}</text>
-            </view>
-          </picker>
-          <button class="hc-icon-btn" aria-label="下个月" @tap="stepMonth(1)">
-            <line-icon class="hc-icon--mirror" name="arrow-left" size="38rpx" />
-          </button>
-        </view>
+            </picker>
+            <button class="hc-icon-btn" aria-label="下个月" @tap="stepMonth(1)">
+              <line-icon class="hc-icon--mirror" name="arrow-left" size="34rpx" />
+            </button>
+          </view>
 
-        <view class="hc-calendar__quick">
-          <button :class="['hc-soft-btn', { 'hc-soft-btn--accent': !isViewingToday }]" @tap="goToday">
-            <line-icon name="calendar-date" size="28rpx" />
-            <text>{{ isViewingToday ? '今天' : '回到今天' }}</text>
-          </button>
-          <button :class="['hc-soft-btn', { 'hc-soft-btn--active': activeSheet === 'trends' }]" :disabled="isOpeningSheet" @tap="openSheet('trends')">
-            <health-cycle-icon name="hc-trend-cycle" size="28rpx" />
-            <text>趋势</text>
-          </button>
-          <button :class="['hc-soft-btn', { 'hc-soft-btn--active': activeSheet === 'settings' }]" :disabled="isOpeningSheet" @tap="openSheet('settings')">
-            <health-cycle-icon name="hc-settings-smart" size="28rpx" />
-            <text>设置</text>
+          <button :class="['hc-today-pill', { 'hc-today-pill--active': !isViewingToday }]" @tap="goToday">
+            <text>{{ isViewingToday ? `今日 · ${shortTodayLabel}` : '回到今天' }}</text>
           </button>
         </view>
 
         <view v-if="healthStore.lastError && !currentCalendar" class="hc-state">
-          <health-cycle-icon name="hc-record-status" size="68rpx" />
+          <health-cycle-icon name="hc-record-status" size="64rpx" />
           <text>{{ healthStore.lastError }}</text>
           <button class="hc-primary hc-state__action" @tap="loadCalendar">重试</button>
         </view>
@@ -81,82 +88,95 @@
         </view>
       </view>
 
-      <view :class="['hc-selected', 'journal-card', { 'hc-selected--pulse': selectionPulse }]">
+      <!-- 底部伴随手账卡：自适应填满剩余空间 -->
+      <view :class="['hc-dock', 'journal-card', { 'hc-dock--pulse': selectionPulse }]">
         <view class="washi-strip" />
-        <view class="hc-selected__head">
-          <view class="hc-selected__title-wrap">
-            <view class="hc-selected__date-row">
-              <text class="hc-selected__date">{{ selectedDateContext }}</text>
-              <text class="hc-selected__phase-pill">{{ selectedPhaseHeadline }}</text>
+        <view class="hc-dock__top">
+          <view class="hc-dock__info">
+            <view class="hc-dock__date-row">
+              <text class="hc-dock__date">{{ selectedShortDate }}</text>
+              <text class="hc-dock__relative">{{ selectedRelativeLabel }}</text>
+              <text class="hc-dock__phase">{{ selectedPhaseCompact }}</text>
             </view>
-            <text v-if="selectedPeriodBoundaryLabel" class="hc-selected__period-start">{{ selectedPeriodBoundaryLabel }}</text>
-            <text v-if="selectedPhaseDescription" class="hc-selected__desc">{{ selectedPhaseDescription }}</text>
+            <text class="hc-dock__hint">{{ selectedDockHint }}</text>
           </view>
-          <health-cycle-icon :name="selectedDay?.hasDailyLog ? 'hc-logged' : 'hc-unlogged'" size="52rpx" />
+
+          <button
+            :class="['hc-pill-cta', primaryActionToneClass]"
+            :disabled="healthStore.isSaving || !selectedPrimaryAction"
+            @tap="submitPrimaryAction"
+          >
+            <text>{{ primaryActionCompactLabel }}</text>
+          </button>
         </view>
 
-        <button
-          :class="['hc-primary', 'hc-selected__primary', primaryActionToneClass]"
-          :disabled="healthStore.isSaving || !selectedPrimaryAction"
-          @tap="submitPrimaryAction"
-        >
-          <health-cycle-icon name="hc-record-status" size="32rpx" />
-          <text>{{ primaryActionLabel }}</text>
-        </button>
-
-        <view class="hc-status">
-          <view class="hc-status__row">
-            <view class="hc-status__label">
-              <health-cycle-icon name="hc-flow-level" size="24rpx" />
-              <text>流量</text>
-            </view>
-            <text>{{ flowLabel(selectedDay?.dailyLog?.flowLevel) }}</text>
+        <view class="hc-tiles">
+          <view
+            :class="['hc-tile', { 'hc-tile--filled': Boolean(selectedDay?.dailyLog?.flowLevel) }]"
+            @tap="openSheet('record')"
+          >
+            <health-cycle-icon name="hc-flow-level" size="28rpx" />
+            <text class="hc-tile__label">流量</text>
+            <text class="hc-tile__val">{{ shortFlowLabel(selectedDay?.dailyLog?.flowLevel) }}</text>
           </view>
-          <view class="hc-status__row">
-            <view class="hc-status__label">
-              <health-cycle-icon name="hc-flow-color" size="24rpx" />
-              <text>颜色</text>
-            </view>
-            <text>{{ colorLabel(selectedDay?.dailyLog?.flowColor) }}</text>
+          <view
+            :class="['hc-tile', { 'hc-tile--filled': Boolean(selectedDay?.dailyLog?.flowColor) }]"
+            @tap="openSheet('record')"
+          >
+            <health-cycle-icon name="hc-flow-color" size="28rpx" />
+            <text class="hc-tile__label">颜色</text>
+            <text class="hc-tile__val">{{ shortColorLabel(selectedDay?.dailyLog?.flowColor) }}</text>
           </view>
-          <view class="hc-status__row">
-            <view class="hc-status__label">
-              <health-cycle-icon name="hc-pain" size="24rpx" />
-              <text>痛经</text>
-            </view>
-            <text>{{ painLabel(selectedDay?.dailyLog?.painLevel) }}</text>
+          <view
+            :class="['hc-tile', { 'hc-tile--filled': Boolean(selectedDay?.dailyLog?.painLevel) }]"
+            @tap="openSheet('record')"
+          >
+            <health-cycle-icon name="hc-pain" size="28rpx" />
+            <text class="hc-tile__label">痛经</text>
+            <text class="hc-tile__val">{{ shortPainLabel(selectedDay?.dailyLog?.painLevel) }}</text>
           </view>
-          <view class="hc-status__row hc-status__row--wide">
-            <view class="hc-status__label">
-              <health-cycle-icon name="hc-note" size="24rpx" />
-              <text>备注</text>
-            </view>
-            <text>{{ selectedDay?.dailyLog?.note || '暂无' }}</text>
+          <view
+            :class="['hc-tile', { 'hc-tile--filled': Boolean(selectedDay?.dailyLog?.mood) }]"
+            @tap="openSheet('more')"
+          >
+            <health-cycle-icon name="hc-mood" size="28rpx" />
+            <text class="hc-tile__label">心情</text>
+            <text class="hc-tile__val">{{ selectedDay?.dailyLog?.mood ? moodLabel(selectedDay.dailyLog.mood) : '待记' }}</text>
           </view>
         </view>
 
-        <view v-if="selectedExtraTags.length" class="hc-extra-tags">
-          <text v-for="tag in selectedExtraTags" :key="tag" class="hc-extra-tag">{{ tag }}</text>
+        <scroll-view v-if="selectedExtraChips.length" class="hc-extra-scroll" :scroll-x="true" :show-scrollbar="false">
+          <view class="hc-extra-strip">
+            <text v-for="chip in selectedExtraChips" :key="chip" class="hc-extra-chip">{{ chip }}</text>
+          </view>
+        </scroll-view>
+        <view v-else class="hc-note-bar" @tap="openSheet('record')">
+          <health-cycle-icon name="hc-note" size="24rpx" />
+          <text class="hc-note-bar__text">{{ selectedDay?.dailyLog?.note || '写一句今日小记，或点下方补充症状与体温…' }}</text>
         </view>
 
-        <view class="hc-actions">
+        <view class="hc-dock__actions">
           <button class="hc-record-btn hc-record-btn--main" :disabled="isOpeningSheet" @tap="openSheet('record')">
-            <health-cycle-icon name="hc-record-status" size="32rpx" />
+            <health-cycle-icon name="hc-record-status" size="28rpx" />
             <text>记录状态</text>
+            <view v-if="hasMainLog" class="hc-record-btn__dot" />
           </button>
           <button class="hc-record-btn" :disabled="isOpeningSheet" @tap="openSheet('more')">
-            <health-cycle-icon name="hc-more-record" size="32rpx" />
+            <health-cycle-icon name="hc-more-record" size="28rpx" />
             <text>更多记录</text>
+            <view v-if="hasMoreLog" class="hc-record-btn__dot" />
           </button>
         </view>
       </view>
     </view>
 
+    <!-- 统一全局底部弹窗：仅承载「记录状态」与「更多记录」两个快捷记录面板 -->
     <template #floating>
       <app-bottom-sheet
         :open="activeSheet !== 'none'"
         :title="activeSheetTitle"
         :description="activeSheetDescription"
+        :height="activeSheetHeight"
         :busy="healthStore.isSaving"
         @close="requestCloseActiveSheet"
       >
@@ -164,195 +184,108 @@
           <health-cycle-icon
             v-if="activeSheetIcon"
             :name="activeSheetIcon"
-            size="44rpx"
+            size="40rpx"
           />
         </template>
 
-        <view v-if="activeSheet === 'trends'" class="hc-sheet-content">
-          <view class="hc-grid">
-            <view class="hc-metric">
-              <health-cycle-icon class="hc-metric__icon" name="hc-trend-cycle" size="30rpx" />
-              <text class="hc-metric__label">平均周期</text>
-              <text class="hc-metric__value">{{ trend?.cycleTrend.averageCycleDays ? `${trend.cycleTrend.averageCycleDays} 天` : '暂无' }}</text>
-            </view>
-            <view class="hc-metric">
-              <health-cycle-icon class="hc-metric__icon" name="hc-trend-period" size="30rpx" />
-              <text class="hc-metric__label">平均经期</text>
-              <text class="hc-metric__value">{{ trend?.cycleTrend.averagePeriodDays ? `${trend.cycleTrend.averagePeriodDays} 天` : '暂无' }}</text>
-            </view>
-            <view class="hc-metric">
-              <health-cycle-icon class="hc-metric__icon" name="hc-trend-recent" size="30rpx" />
-              <text class="hc-metric__label">近 30 天记录</text>
-              <text class="hc-metric__value">{{ trend?.loggingSummary.last30Days ?? 0 }} 天</text>
-            </view>
-            <view class="hc-metric">
-              <health-cycle-icon class="hc-metric__icon" name="hc-trend-pain" size="30rpx" />
-              <text class="hc-metric__label">痛经记录</text>
-              <text class="hc-metric__value">{{ trend?.painTrend.loggedDays ?? 0 }} 次</text>
-            </view>
-          </view>
-
-          <view class="hc-symptom-summary">
-            <view class="hc-field__label-row">
-              <health-cycle-icon name="hc-symptom" size="26rpx" />
-              <text class="hc-field__label">症状频次</text>
-            </view>
-            <view class="hc-tags">
-              <text v-for="item in trend?.symptomFrequency ?? []" :key="item.symptom" class="hc-tag">{{ symptomLabel(item.symptom) }} {{ item.count }}</text>
-              <text v-if="!(trend?.symptomFrequency?.length)" class="hc-sheet-empty">暂无症状记录</text>
-            </view>
-          </view>
-
-          <view class="hc-history">
-            <view class="hc-field__label-row">
-              <health-cycle-icon name="hc-cycle-complete" size="26rpx" />
-              <text class="hc-field__label">历史经期记录</text>
-            </view>
-            <view v-if="recentPeriods.length" class="hc-history__list">
-              <view v-for="(item, index) in recentPeriods" :key="item.id" class="hc-history__item">
-                <view class="hc-history__info" @tap="jumpToHistoryPeriod(item)">
-                  <text class="hc-history__range">{{ formatPeriodRange(item) }}</text>
-                  <text class="hc-history__meta">
-                    经期 {{ item.periodDays }} 天{{ index > 0 ? ` · 周期 ${item.cycleDays} 天` : ' · 最近一次' }}
-                  </text>
-                </view>
-                <button
-                  class="hc-history__delete"
-                  :disabled="healthStore.isSaving"
-                  @tap="confirmDeleteHistoryPeriod(item)"
-                >
-                  删除
-                </button>
-              </view>
-            </view>
-            <text v-else class="hc-sheet-empty">还没有经期记录，点日历上某天即可开始记录</text>
-          </view>
-        </view>
-
-        <view v-else-if="activeSheet === 'settings'" class="hc-sheet-content">
-          <view class="hc-field hc-field--first">
-            <view class="hc-field__label-row">
-              <health-cycle-icon name="hc-settings-timezone" size="28rpx" />
-              <text class="hc-field__label">业务时区</text>
-            </view>
-            <input v-model="settingsForm.timezone" class="hc-input" placeholder="Asia/Shanghai" />
-          </view>
-          <view class="hc-field hc-field--split">
-            <view>
-              <view class="hc-field__label-row">
-                <health-cycle-icon name="hc-trend-cycle" size="28rpx" />
-                <text class="hc-field__label">平均周期（天）</text>
-              </view>
-              <input v-model="settingsForm.averageCycleDays" class="hc-input" type="number" placeholder="28" />
-            </view>
-            <view>
-              <view class="hc-field__label-row">
-                <health-cycle-icon name="hc-trend-period" size="28rpx" />
-                <text class="hc-field__label">平均经期（天）</text>
-              </view>
-              <input v-model="settingsForm.averagePeriodDays" class="hc-input" type="number" placeholder="5" />
-            </view>
-          </view>
-          <button :class="['hc-toggle', { 'hc-toggle--on': settingsForm.smartPredictionEnabled }]" @tap="settingsForm.smartPredictionEnabled = !settingsForm.smartPredictionEnabled">
-            <health-cycle-icon name="hc-settings-smart" size="28rpx" />
-            <text>智能预测</text>
-            <text class="hc-toggle__status">{{ settingsForm.smartPredictionEnabled ? '开' : '关' }}</text>
-          </button>
-          <text class="hc-field__hint">根据历史真实记录自动加权推算未来多轮经期与排卵日；预测日始终保持参考态，不会自动写入真实记录。</text>
-          <button :class="['hc-toggle', { 'hc-toggle--on': settingsForm.periodStartEnabled }]" @tap="settingsForm.periodStartEnabled = !settingsForm.periodStartEnabled">
-            <health-cycle-icon name="hc-settings-period-bell" size="28rpx" />
-            <text>经期提醒</text>
-            <text class="hc-toggle__status">{{ settingsForm.periodStartEnabled ? '开' : '关' }}</text>
-          </button>
-          <button :class="['hc-toggle', { 'hc-toggle--on': settingsForm.dailySummaryEnabled }]" @tap="settingsForm.dailySummaryEnabled = !settingsForm.dailySummaryEnabled">
-            <health-cycle-icon name="hc-settings-daily-bell" size="28rpx" />
-            <text>每日记录提醒</text>
-            <text class="hc-toggle__status">{{ settingsForm.dailySummaryEnabled ? '开' : '关' }}</text>
-          </button>
-          <view class="hc-sheet-actions">
-            <text v-if="formError" class="hc-error">{{ formError }}</text>
-            <button class="hc-primary" :disabled="healthStore.isSaving" @tap="submitSettings">
-              <line-icon name="check" size="32rpx" />
-              <text>{{ healthStore.isSaving ? '保存中…' : '保存设置' }}</text>
-            </button>
-          </view>
-        </view>
-
-        <view v-else-if="activeSheet === 'record'" class="hc-sheet-content">
-          <view class="hc-field hc-field--first">
+        <view v-if="activeSheet === 'record'" class="hc-sheet-body">
+          <view class="hc-sheet-group">
             <view class="hc-field__label-row">
               <health-cycle-icon name="hc-flow-level" size="26rpx" />
               <text class="hc-field__label">流量</text>
             </view>
             <view class="hc-chips hc-chips--five">
-              <button v-for="flow in flowOptions" :key="flow" :class="['hc-chip', { 'hc-chip--active': mainForm.flowLevel === flow }]" @tap="mainForm.flowLevel = mainForm.flowLevel === flow ? '' : flow">
+              <button
+                v-for="flow in flowOptions"
+                :key="flow"
+                :class="['hc-chip', { 'hc-chip--active': mainForm.flowLevel === flow }]"
+                @tap="toggleMainFlow(flow)"
+              >
                 {{ flowLabel(flow) }}
               </button>
             </view>
           </view>
-          <view class="hc-field">
+
+          <view class="hc-sheet-group">
             <view class="hc-field__label-row">
               <health-cycle-icon name="hc-flow-color" size="26rpx" />
               <text class="hc-field__label">经血颜色</text>
             </view>
             <view class="hc-chips hc-chips--five">
-              <button v-for="color in colorOptions" :key="color" :class="['hc-chip', 'hc-chip--color', { 'hc-chip--active': mainForm.flowColor === color }]" @tap="mainForm.flowColor = mainForm.flowColor === color ? '' : color">
+              <button
+                v-for="color in colorOptions"
+                :key="color"
+                :class="['hc-chip', 'hc-chip--color', { 'hc-chip--active': mainForm.flowColor === color }]"
+                @tap="toggleMainColor(color)"
+              >
                 <text :class="['hc-color-swatch', `hc-color-swatch--${color}`]" />
                 {{ colorLabel(color) }}
               </button>
             </view>
           </view>
-          <view class="hc-field">
+
+          <view class="hc-sheet-group">
             <view class="hc-field__label-row">
               <health-cycle-icon name="hc-pain" size="26rpx" />
-              <text class="hc-field__label">痛经</text>
+              <text class="hc-field__label">痛经程度</text>
             </view>
             <view class="hc-chips hc-chips--five">
-              <button v-for="pain in painOptions" :key="pain" :class="['hc-chip', { 'hc-chip--active': mainForm.painLevel === pain }]" @tap="mainForm.painLevel = mainForm.painLevel === pain ? '' : pain">
+              <button
+                v-for="pain in painOptions"
+                :key="pain"
+                :class="['hc-chip', { 'hc-chip--active': mainForm.painLevel === pain }]"
+                @tap="toggleMainPain(pain)"
+              >
                 {{ painLabel(pain) }}
               </button>
             </view>
           </view>
-          <view class="hc-field">
+
+          <view class="hc-sheet-group">
             <view class="hc-field__label-row">
               <health-cycle-icon name="hc-note" size="26rpx" />
-              <text class="hc-field__label">备注</text>
+              <text class="hc-field__label">今日备注</text>
             </view>
-            <input v-model="mainForm.note" class="hc-input" placeholder="今天的状态" />
-          </view>
-          <view class="hc-sheet-actions">
-            <text v-if="formError" class="hc-error">{{ formError }}</text>
-            <button class="hc-primary" :disabled="healthStore.isSaving" @tap="saveMainRecord">
-              <line-icon name="check" size="32rpx" />
-              <text>{{ healthStore.isSaving ? '保存中…' : '保存记录' }}</text>
-            </button>
+            <input v-model="mainForm.note" class="hc-input" placeholder="记一句今天的感受或小事…" />
           </view>
         </view>
 
-        <view v-else-if="activeSheet === 'more'" class="hc-sheet-content">
-          <view class="hc-field hc-field--first">
+        <view v-else-if="activeSheet === 'more'" class="hc-sheet-body">
+          <view class="hc-sheet-group">
             <view class="hc-field__label-row">
               <health-cycle-icon name="hc-mood" size="26rpx" />
               <text class="hc-field__label">心情</text>
             </view>
             <view class="hc-chips hc-chips--four">
-              <button v-for="mood in moodOptions" :key="mood" :class="['hc-chip', { 'hc-chip--active': moreForm.mood === mood }]" @tap="moreForm.mood = moreForm.mood === mood ? '' : mood">
+              <button
+                v-for="mood in moodOptions"
+                :key="mood"
+                :class="['hc-chip', { 'hc-chip--active': moreForm.mood === mood }]"
+                @tap="toggleMoreMood(mood)"
+              >
                 {{ moodLabel(mood) }}
               </button>
             </view>
           </view>
-          <view class="hc-field">
+
+          <view class="hc-sheet-group">
             <view class="hc-field__label-row">
               <health-cycle-icon name="hc-symptom" size="26rpx" />
-              <text class="hc-field__label">症状</text>
+              <text class="hc-field__label">身体症状（可多选）</text>
             </view>
             <view class="hc-chips hc-chips--three">
-              <button v-for="symptom in symptomOptions" :key="symptom" :class="['hc-chip', { 'hc-chip--active': moreForm.symptoms.includes(symptom) }]" @tap="toggleSymptom(symptom)">
+              <button
+                v-for="symptom in symptomOptions"
+                :key="symptom"
+                :class="['hc-chip', { 'hc-chip--active': moreForm.symptoms.includes(symptom) }]"
+                @tap="toggleSymptom(symptom)"
+              >
                 {{ symptomLabel(symptom) }}
               </button>
             </view>
           </view>
-          <view class="hc-field hc-field--split">
+
+          <view class="hc-sheet-group hc-sheet-group--split">
             <view>
               <view class="hc-field__label-row">
                 <health-cycle-icon name="hc-weight" size="26rpx" />
@@ -368,35 +301,51 @@
               <input v-model="moreForm.bbt" class="hc-input" type="digit" placeholder="36.6" />
             </view>
           </view>
-          <view class="hc-field">
+
+          <view class="hc-sheet-group">
             <view class="hc-field__label-row">
               <health-cycle-icon name="hc-discharge" size="26rpx" />
               <text class="hc-field__label">分泌物</text>
             </view>
             <view class="hc-chips hc-chips--three">
-              <button v-for="discharge in dischargeOptions" :key="discharge" :class="['hc-chip', { 'hc-chip--active': moreForm.dischargeType === discharge }]" @tap="moreForm.dischargeType = moreForm.dischargeType === discharge ? '' : discharge">
+              <button
+                v-for="discharge in dischargeOptions"
+                :key="discharge"
+                :class="['hc-chip', { 'hc-chip--active': moreForm.dischargeType === discharge }]"
+                @tap="toggleDischarge(discharge)"
+              >
                 {{ dischargeLabel(discharge) }}
               </button>
             </view>
           </view>
-          <view class="hc-inline-switch">
-            <view class="hc-field__label-row">
-              <health-cycle-icon name="hc-sexual-activity" size="26rpx" />
-              <text class="hc-field__label">同房</text>
+
+          <view class="hc-sheet-group hc-sheet-switch-row">
+            <view class="hc-sheet-switch-copy">
+              <view class="hc-field__label-row">
+                <health-cycle-icon name="hc-sexual-activity" size="26rpx" />
+                <text class="hc-field__label">同房记录</text>
+              </view>
+              <text class="hc-sheet-switch-sub">{{ moreForm.sexualActivity === 'true' ? '已标记当天记录' : '开启后将标记在当日状态中' }}</text>
             </view>
-            <view class="hc-inline-switch__row">
-              <text class="hc-inline-switch__value">{{ moreForm.sexualActivity === 'true' ? '已记录' : '未记录' }}</text>
-              <switch :color="themeStore.chrome.switchOn" :checked="moreForm.sexualActivity === 'true'" @change="handleSexualActivityChange" />
-            </view>
-          </view>
-          <view class="hc-sheet-actions">
-            <text v-if="formError" class="hc-error">{{ formError }}</text>
-            <button class="hc-primary" :disabled="healthStore.isSaving" @tap="saveMoreRecord">
-              <line-icon name="check" size="32rpx" />
-              <text>{{ healthStore.isSaving ? '保存中…' : '保存更多' }}</text>
-            </button>
+            <switch
+              :color="themeStore.chrome.switchOn"
+              :checked="moreForm.sexualActivity === 'true'"
+              @change="handleSexualActivityChange"
+            />
           </view>
         </view>
+
+        <template #footer>
+          <text v-if="formError" class="hc-error">{{ formError }}</text>
+          <button
+            class="hc-primary"
+            :disabled="healthStore.isSaving"
+            @tap="activeSheet === 'record' ? saveMainRecord() : saveMoreRecord()"
+          >
+            <line-icon name="check" size="30rpx" />
+            <text>{{ healthStore.isSaving ? '保存中…' : activeSheet === 'record' ? '保存当日状态' : '保存更多记录' }}</text>
+          </button>
+        </template>
       </app-bottom-sheet>
     </template>
   </page-shell>
@@ -404,14 +353,18 @@
 
 <script setup lang="ts">
 import Taro, { useDidShow } from '@tarojs/taro'
-import { computed, reactive, ref, watch } from 'vue'
+import { computed, reactive, ref } from 'vue'
 import AppBottomSheet from '../../components/app-bottom-sheet/index.vue'
 import LineIcon from '../../components/line-icon/index.vue'
 import PageShell from '../../components/page-shell/index.vue'
 import CycleCalendar from './components/cycle-calendar.vue'
 import HealthCycleIcon from './components/health-cycle-icon.vue'
 import type { HealthCycleIconName } from './health-cycle-icons'
-import { DISCOVER_ROUTE } from '../../constants/navigation'
+import {
+  DISCOVER_ROUTE,
+  HEALTH_CYCLE_SETTINGS_ROUTE,
+  HEALTH_CYCLE_TRENDS_ROUTE
+} from '../../constants/navigation'
 import { formatHealthDate, useHealthCycleStore } from '../../stores/health-cycle'
 import { useThemeStore } from '../../stores/theme'
 import { ensureMainPageAccess } from '../../utils/auth-routing'
@@ -426,11 +379,10 @@ import type {
   HealthCycleFlowColor,
   HealthCycleFlowLevel,
   HealthCyclePainLevel,
-  HealthCyclePeriodResponse,
   UpsertHealthCycleDailyLogRequest
 } from '../../services/health-cycle'
 
-type HealthCycleSheet = 'none' | 'trends' | 'settings' | 'record' | 'more'
+type HealthCycleSheet = 'none' | 'record' | 'more'
 type MonthPickerChangeEvent = { detail: { value: string } }
 type SwitchChangeEvent = { detail: { value: boolean } }
 
@@ -455,7 +407,6 @@ let hasBootstrapped = false
 const activeSheet = ref<HealthCycleSheet>('none')
 const isOpeningSheet = ref(false)
 const formError = ref('')
-const settingsSnapshot = ref('')
 const mainFormSnapshot = ref('')
 const moreFormSnapshot = ref('')
 
@@ -473,19 +424,10 @@ const moreForm = reactive({
   sexualActivity: '' as '' | 'true' | 'false',
   bbt: ''
 })
-const settingsForm = reactive({
-  timezone: 'Asia/Shanghai',
-  averageCycleDays: '28',
-  averagePeriodDays: '5',
-  smartPredictionEnabled: true,
-  periodStartEnabled: true,
-  dailySummaryEnabled: true
-})
 
-const trend = computed(() => healthStore.trendSummary)
-const recentPeriods = computed(() => trend.value?.recentPeriods ?? [])
 const currentCalendar = computed(() => healthStore.getCachedCalendar(getCalendarQueryForMonth(calendarMonth.value)))
 const businessToday = computed(() => currentCalendar.value?.today || healthStore.today || todayValue)
+const shortTodayLabel = computed(() => formatHealthDate(businessToday.value))
 const isViewingToday = computed(() => selectedDate.value === businessToday.value && calendarMonth.value === toMonthStart(businessToday.value))
 
 const heroSummary = computed<HealthCycleCalendarSummary>(() => {
@@ -493,8 +435,8 @@ const heroSummary = computed<HealthCycleCalendarSummary>(() => {
   if (fromCalendar) return fromCalendar
   return {
     statusKey: 'empty',
-    headline: '正在同步周期概览',
-    subtext: '点击日历上的日期即可记录经期与当日状态',
+    headline: '记录第一次经期',
+    subtext: '点选日历日期开启周期预测',
     nextPeriodStart: null,
     daysUntilNextPeriod: null,
     delayedDays: null,
@@ -502,6 +444,15 @@ const heroSummary = computed<HealthCycleCalendarSummary>(() => {
     averageCycleDays: healthStore.settings?.averageCycleDays ?? 28,
     averagePeriodDays: healthStore.settings?.averagePeriodDays ?? 5
   }
+})
+
+const heroPhaseIcon = computed<HealthCycleIconName>(() => {
+  const key = heroSummary.value.statusKey
+  if (key === 'menstrual') return 'hc-phase-period'
+  if (key === 'predicted_period' || key === 'delayed') return 'hc-phase-predicted'
+  if (key === 'ovulation') return 'hc-phase-ovulation'
+  if (key === 'fertile_window') return 'hc-phase-fertile'
+  return 'hc-cycle-complete'
 })
 
 const heroStatusLabel = computed(() => {
@@ -514,37 +465,77 @@ const heroStatusLabel = computed(() => {
     follicular: '卵泡期',
     luteal: '黄体期',
     premenstrual: '经前期',
-    empty: '周期概览'
+    empty: '周期手账'
   }
   return map[heroSummary.value.statusKey]
 })
 
-const heroIconName = computed<HealthCycleIconName>(() => {
-  const key = heroSummary.value.statusKey
-  if (key === 'menstrual' || key === 'predicted_period' || key === 'delayed') return 'hc-record-status'
-  if (key === 'ovulation' || key === 'fertile_window') return 'hc-trend-period'
-  return 'hc-trend-cycle'
+const heroDisplay = computed(() => {
+  const summary = heroSummary.value
+  const nextDateText = summary.nextPeriodStart ? formatHealthDate(summary.nextPeriodStart) : ''
+
+  if (summary.statusKey === 'menstrual' && summary.currentPeriodDay) {
+    return {
+      prefix: '经期第',
+      highlight: String(summary.currentPeriodDay),
+      suffix: '天',
+      caption: summary.subtext
+    }
+  }
+  if (summary.statusKey === 'delayed' && summary.delayedDays) {
+    return {
+      prefix: '已推迟',
+      highlight: String(summary.delayedDays),
+      suffix: '天',
+      caption: nextDateText ? `原预计 ${nextDateText} · 来了记得记一笔` : summary.subtext
+    }
+  }
+  if (summary.statusKey === 'predicted_period') {
+    return {
+      prefix: '预计',
+      highlight: '今日',
+      suffix: '开始',
+      caption: `平均经期 ${summary.averagePeriodDays} 天 · 记得提前准备`
+    }
+  }
+  if (summary.statusKey === 'ovulation') {
+    return {
+      prefix: '今日',
+      highlight: '排卵日',
+      suffix: '',
+      caption: summary.daysUntilNextPeriod !== null
+        ? `距下次经期还有 ${summary.daysUntilNextPeriod} 天`
+        : summary.subtext
+    }
+  }
+  if (summary.statusKey !== 'empty' && summary.daysUntilNextPeriod !== null) {
+    return {
+      prefix: '距下次经期',
+      highlight: String(summary.daysUntilNextPeriod),
+      suffix: '天',
+      caption: nextDateText ? `预计 ${nextDateText} 开始 · 温柔照顾自己` : summary.subtext
+    }
+  }
+  return {
+    prefix: '记录',
+    highlight: '第一次',
+    suffix: '经期',
+    caption: '选中日期后点下方按钮即可开启预测'
+  }
 })
 
 const activeSheetTitle = computed(() => ({
   none: '',
-  trends: '趋势与历史',
-  settings: '周期设置',
-  record: '记录状态',
-  more: '更多记录'
+  record: '记录当日状态',
+  more: '更多身体记录'
 })[activeSheet.value])
 
-const activeSheetDescription = computed(() => {
-  if (activeSheet.value === 'record' || activeSheet.value === 'more') return selectedDateContext.value
-  if (activeSheet.value === 'settings') return '调整周期参数和提醒偏好'
-  if (activeSheet.value === 'trends') return '查看周期统计与历史经期记录'
-  return ''
-})
+const activeSheetDescription = computed(() => (activeSheet.value === 'none' ? '' : selectedDateContext.value))
+
+const activeSheetHeight = computed(() => (activeSheet.value === 'record' ? '68vh' : '80vh'))
 
 const activeSheetIcon = computed<HealthCycleIconName | undefined>(() => ({
   none: undefined,
-  trends: 'hc-trend-cycle',
-  settings: 'hc-settings-smart',
   record: 'hc-record-status',
   more: 'hc-more-record'
 })[activeSheet.value] as HealthCycleIconName | undefined)
@@ -557,6 +548,15 @@ const monthTitle = computed(() => {
 const selectedDay = computed(() => currentCalendar.value?.days.find(day => day.date === selectedDate.value) ?? null)
 const selectedPrimaryAction = computed(() => selectedDay.value?.primaryAction ?? null)
 const selectedDateContext = computed(() => formatHealthDateContext(selectedDate.value, businessToday.value))
+const selectedShortDate = computed(() => formatHealthDate(selectedDate.value))
+
+const selectedRelativeLabel = computed(() => {
+  const offset = dateOnlyEpochDay(selectedDate.value) - dateOnlyEpochDay(businessToday.value)
+  if (offset === 0) return '今天'
+  if (offset === -1) return '昨天'
+  if (offset === 1) return '明天'
+  return offset < 0 ? `${Math.abs(offset)}天前` : `${offset}天后`
+})
 
 const selectedPeriodBoundaryLabel = computed(() => {
   if (!selectedDay.value) return ''
@@ -566,50 +566,74 @@ const selectedPeriodBoundaryLabel = computed(() => {
   return labels.join(' · ')
 })
 
-const selectedPhaseHeadline = computed(() => {
+const selectedPhaseCompact = computed(() => {
   const cyclePhase = selectedDay.value?.cyclePhase
   if (cyclePhase) {
-    if (cyclePhase.key === 'menstrual' && cyclePhase.cycleDay) {
-      return `月经期 · 第 ${cyclePhase.cycleDay} 天`
-    }
-    if (cyclePhase.key === 'predicted_period' && cyclePhase.cycleDay) {
-      return `预计经期 · 第 ${cyclePhase.cycleDay} 天`
-    }
-    if (cyclePhase.cycleDay) {
-      return `${cyclePhase.label} · 周期第 ${cyclePhase.cycleDay} 天`
+    if ((cyclePhase.key === 'menstrual' || cyclePhase.key === 'predicted_period') && cyclePhase.cycleDay) {
+      return `${cyclePhase.label} 第${cyclePhase.cycleDay}天`
     }
     return cyclePhase.label
   }
   return phaseLabel(selectedDay.value?.phase)
 })
 
-const selectedPhaseDescription = computed(() => selectedDay.value?.cyclePhase?.description ?? '')
+const selectedDockHint = computed(() => {
+  if (selectedPeriodBoundaryLabel.value) {
+    if (selectedPrimaryAction.value?.type === 'delete_period') {
+      return `${selectedPeriodBoundaryLabel.value} · 点右侧可取消记录`
+    }
+    return selectedPeriodBoundaryLabel.value
+  }
+  return selectedDay.value?.cyclePhase?.description || '普通参考日，点下方四格可随时记录体感'
+})
 
-const primaryActionLabel = computed(() => {
-  if (!selectedPrimaryAction.value) return '加载中…'
+const primaryActionCompactLabel = computed(() => {
+  if (!selectedPrimaryAction.value) return '加载中'
   if (healthStore.isSaving) return '保存中…'
+  if (selectedPrimaryAction.value.type === 'delete_period') return '取消经期'
+  if (selectedPrimaryAction.value.type === 'none') {
+    if (selectedPrimaryAction.value.label === '已是经期最后一天') return '经期末日'
+    return selectedPrimaryAction.value.label
+  }
   return selectedPrimaryAction.value.label
 })
 
 const primaryActionToneClass = computed(() => {
   const type = selectedPrimaryAction.value?.type
-  if (!type || type === 'none') return 'hc-primary--muted'
-  if (type === 'delete_period') return 'hc-primary--danger'
-  if (PERIOD_END_ACTION_TYPES.includes(type)) return 'hc-primary--end'
+  if (!type || type === 'none') return 'hc-pill-cta--muted'
+  if (type === 'delete_period') return 'hc-pill-cta--danger'
+  if (PERIOD_END_ACTION_TYPES.includes(type)) return 'hc-pill-cta--end'
   return ''
 })
 
-const selectedExtraTags = computed(() => {
+const hasMainLog = computed(() => {
+  const log = selectedDay.value?.dailyLog
+  return Boolean(log && (log.flowLevel || log.flowColor || log.painLevel || log.note))
+})
+
+const hasMoreLog = computed(() => {
+  const log = selectedDay.value?.dailyLog
+  return Boolean(log && (
+    log.mood ||
+    log.symptoms.length > 0 ||
+    log.weight !== null ||
+    log.bbt !== null ||
+    log.dischargeType ||
+    log.sexualActivity
+  ))
+})
+
+const selectedExtraChips = computed(() => {
   const log = selectedDay.value?.dailyLog
   if (!log) return []
-  const tags: string[] = []
-  if (log.mood) tags.push(`心情 · ${moodLabel(log.mood)}`)
-  if (log.symptoms.length) tags.push(`症状 · ${log.symptoms.map(symptomLabel).join('、')}`)
-  if (log.weight !== null && log.weight !== undefined) tags.push(`体重 ${log.weight}kg`)
-  if (log.bbt !== null && log.bbt !== undefined) tags.push(`体温 ${log.bbt}℃`)
-  if (log.dischargeType) tags.push(`分泌物 · ${dischargeLabel(log.dischargeType)}`)
-  if (log.sexualActivity) tags.push('已记同房')
-  return tags
+  const chips: string[] = []
+  if (log.symptoms.length) chips.push(`症状·${log.symptoms.map(symptomLabel).join('、')}`)
+  if (log.weight !== null && log.weight !== undefined) chips.push(`体重 ${log.weight}kg`)
+  if (log.bbt !== null && log.bbt !== undefined) chips.push(`体温 ${log.bbt}℃`)
+  if (log.dischargeType) chips.push(`分泌物·${dischargeLabel(log.dischargeType)}`)
+  if (log.sexualActivity) chips.push('已记同房')
+  if (log.note) chips.push(`备注：${log.note}`)
+  return chips
 })
 
 const flowOptions = computed(() => healthStore.options?.flowLevels ?? ['very_light', 'light', 'medium', 'heavy', 'very_heavy'])
@@ -631,20 +655,31 @@ const symptomOptions = computed(() => healthStore.options?.symptoms ?? [
 const dischargeOptions = computed(() => healthStore.options?.dischargeTypes ?? ['none', 'dry', 'sticky', 'creamy', 'watery', 'egg_white'])
 
 const isActiveSheetDirty = computed(() => {
-  if (activeSheet.value === 'settings') return settingsSnapshot.value !== serializeSettingsForm()
   if (activeSheet.value === 'record') return mainFormSnapshot.value !== serializeMainForm()
   if (activeSheet.value === 'more') return moreFormSnapshot.value !== serializeMoreForm()
   return false
 })
 
-watch(() => healthStore.settings, settings => {
-  if (!settings) return
-  populateSettingsForm()
-})
-
 useDidShow(() => {
+  const focusDate = healthStore.consumePendingFocusDate()
+  if (focusDate) {
+    const targetMonth = toMonthStart(focusDate)
+    calendarMonth.value = targetMonth
+    displayMonth.value = targetMonth
+    selectedDate.value = focusDate
+  }
   void loadCalendar()
 })
+
+function openTrendsPage () {
+  triggerLightHaptic()
+  Taro.navigateTo({ url: HEALTH_CYCLE_TRENDS_ROUTE })
+}
+
+function openSettingsPage () {
+  triggerLightHaptic()
+  Taro.navigateTo({ url: HEALTH_CYCLE_SETTINGS_ROUTE })
+}
 
 function getMonthDays (month: string) {
   return healthStore.getCachedCalendar(getCalendarQueryForMonth(month))?.days ?? null
@@ -710,7 +745,7 @@ function triggerSelectionPulse () {
     selectionPulse.value = true
     selectionPulseTimer = setTimeout(() => {
       selectionPulse.value = false
-    }, 220)
+    }, 200)
   }, 16)
 }
 
@@ -732,34 +767,6 @@ function jumpToMonth (month: string, selectedValue = clampSelectedDateToMonth(se
   triggerSelectionPulse()
   void activateCalendarMonth(month)
   void prefetchAdjacentMonths(month)
-}
-
-function jumpToHistoryPeriod (period: HealthCyclePeriodResponse) {
-  triggerLightHaptic()
-  closeActiveSheet()
-  jumpToMonth(toMonthStart(period.startDate), period.startDate)
-}
-
-async function confirmDeleteHistoryPeriod (period: HealthCyclePeriodResponse) {
-  if (healthStore.isSaving) return
-  const { confirm } = await Taro.showModal({
-    title: '删除经期记录',
-    content: `确定删除 ${formatPeriodRange(period)} 这段经期记录吗？删除后会重新计算周期预测。`,
-    confirmText: '确认删除',
-    confirmColor: themeStore.chrome.confirm,
-    cancelText: '再想想'
-  })
-  if (!confirm) return
-
-  try {
-    await healthStore.deletePeriod(period.id)
-    await healthStore.loadTrends(true)
-    void prefetchAdjacentMonths(calendarMonth.value)
-    triggerMediumHaptic()
-    Taro.showToast({ title: '已删除记录', icon: 'success' })
-  } catch (error) {
-    Taro.showToast({ title: getErrorMessage(error), icon: 'none' })
-  }
 }
 
 async function activateCalendarMonth (month: string) {
@@ -794,30 +801,21 @@ function getCalendarQuery (month: string): HealthCycleCalendarQuery {
   }
 }
 
-async function openSheet (sheet: Exclude<HealthCycleSheet, 'none'>) {
+function openSheet (sheet: Exclude<HealthCycleSheet, 'none'>) {
   if (isOpeningSheet.value || healthStore.isSaving) return
   triggerLightHaptic()
   isOpeningSheet.value = true
   formError.value = ''
 
   try {
-    if (sheet === 'trends') {
-      await healthStore.loadTrends(!healthStore.trendSummary)
-    } else if (sheet === 'settings') {
-      if (!healthStore.settings) await healthStore.loadSettings()
-      populateSettingsForm()
-      settingsSnapshot.value = serializeSettingsForm()
-    } else if (sheet === 'record') {
+    if (sheet === 'record') {
       populateMainForm()
       mainFormSnapshot.value = serializeMainForm()
     } else if (sheet === 'more') {
       populateMoreForm()
       moreFormSnapshot.value = serializeMoreForm()
     }
-
     activeSheet.value = sheet
-  } catch (error) {
-    Taro.showToast({ title: getErrorMessage(error), icon: 'none' })
   } finally {
     isOpeningSheet.value = false
   }
@@ -843,22 +841,8 @@ async function requestCloseActiveSheet () {
 function closeActiveSheet () {
   activeSheet.value = 'none'
   formError.value = ''
-  settingsSnapshot.value = ''
   mainFormSnapshot.value = ''
   moreFormSnapshot.value = ''
-}
-
-function populateSettingsForm () {
-  const settings = healthStore.settings
-  if (!settings) return
-  Object.assign(settingsForm, {
-    timezone: settings.timezone,
-    averageCycleDays: String(settings.averageCycleDays),
-    averagePeriodDays: String(settings.averagePeriodDays),
-    smartPredictionEnabled: settings.smartPredictionEnabled,
-    periodStartEnabled: settings.reminders.periodStartEnabled,
-    dailySummaryEnabled: settings.reminders.dailySummaryEnabled
-  })
 }
 
 function populateMainForm () {
@@ -883,17 +867,6 @@ function populateMoreForm () {
   })
 }
 
-function serializeSettingsForm () {
-  return JSON.stringify({
-    timezone: settingsForm.timezone,
-    averageCycleDays: settingsForm.averageCycleDays,
-    averagePeriodDays: settingsForm.averagePeriodDays,
-    smartPredictionEnabled: settingsForm.smartPredictionEnabled,
-    periodStartEnabled: settingsForm.periodStartEnabled,
-    dailySummaryEnabled: settingsForm.dailySummaryEnabled
-  })
-}
-
 function serializeMainForm () {
   return JSON.stringify({
     flowLevel: mainForm.flowLevel,
@@ -912,6 +885,45 @@ function serializeMoreForm () {
     sexualActivity: moreForm.sexualActivity,
     bbt: moreForm.bbt
   })
+}
+
+function toggleMainFlow (flow: HealthCycleFlowLevel) {
+  triggerLightHaptic()
+  mainForm.flowLevel = mainForm.flowLevel === flow ? '' : flow
+}
+
+function toggleMainColor (color: HealthCycleFlowColor) {
+  triggerLightHaptic()
+  mainForm.flowColor = mainForm.flowColor === color ? '' : color
+}
+
+function toggleMainPain (pain: HealthCyclePainLevel) {
+  triggerLightHaptic()
+  mainForm.painLevel = mainForm.painLevel === pain ? '' : pain
+}
+
+function toggleMoreMood (mood: string) {
+  triggerLightHaptic()
+  moreForm.mood = moreForm.mood === mood ? '' : mood
+}
+
+function toggleDischarge (discharge: string) {
+  triggerLightHaptic()
+  moreForm.dischargeType = moreForm.dischargeType === discharge ? '' : discharge
+}
+
+function toggleSymptom (symptom: string) {
+  triggerLightHaptic()
+  if (moreForm.symptoms.includes(symptom)) {
+    moreForm.symptoms = moreForm.symptoms.filter(item => item !== symptom)
+    return
+  }
+  moreForm.symptoms = [...moreForm.symptoms, symptom]
+}
+
+function handleSexualActivityChange (event: SwitchChangeEvent) {
+  triggerLightHaptic()
+  moreForm.sexualActivity = event.detail.value ? 'true' : ''
 }
 
 async function submitPrimaryAction () {
@@ -1037,42 +1049,6 @@ function preservedMorePayload (): UpsertHealthCycleDailyLogRequest {
   }
 }
 
-function toggleSymptom (symptom: string) {
-  if (moreForm.symptoms.includes(symptom)) {
-    moreForm.symptoms = moreForm.symptoms.filter(item => item !== symptom)
-    return
-  }
-  moreForm.symptoms = [...moreForm.symptoms, symptom]
-}
-
-function handleSexualActivityChange (event: SwitchChangeEvent) {
-  moreForm.sexualActivity = event.detail.value ? 'true' : ''
-}
-
-async function submitSettings () {
-  topUpSubscriptionsOnUserGesture()
-  formError.value = ''
-  try {
-    await healthStore.updateSettings({
-      timezone: settingsForm.timezone.trim() || 'Asia/Shanghai',
-      averageCycleDays: parseRequiredNumber(settingsForm.averageCycleDays, '平均周期'),
-      averagePeriodDays: parseRequiredNumber(settingsForm.averagePeriodDays, '平均经期'),
-      smartPredictionEnabled: settingsForm.smartPredictionEnabled,
-      autoFillEnabled: false,
-      reminders: {
-        periodStartEnabled: settingsForm.periodStartEnabled,
-        dailySummaryEnabled: settingsForm.dailySummaryEnabled
-      }
-    })
-    void prefetchAdjacentMonths(calendarMonth.value)
-    closeActiveSheet()
-    triggerMediumHaptic()
-    Taro.showToast({ title: '已保存', icon: 'success' })
-  } catch (error) {
-    formError.value = getErrorMessage(error)
-  }
-}
-
 function isActualPeriodDay (day: HealthCycleCalendarDay) {
   return day.phase === 'period' &&
     Boolean(day.periodId) &&
@@ -1089,18 +1065,6 @@ function isPeriodEnd (day: HealthCycleCalendarDay) {
     day.cyclePhase?.endDate === day.date
 }
 
-function formatPeriodRange (period: HealthCyclePeriodResponse) {
-  const start = parseDateOnly(period.startDate)
-  const startText = `${start.getFullYear()}年${start.getMonth() + 1}月${start.getDate()}日`
-  if (!period.endDate) return `${startText}起`
-  const end = parseDateOnly(period.endDate)
-  const sameYear = end.getFullYear() === start.getFullYear()
-  const endText = sameYear
-    ? `${end.getMonth() + 1}月${end.getDate()}日`
-    : `${end.getFullYear()}年${end.getMonth() + 1}月${end.getDate()}日`
-  return `${startText} ~ ${endText}`
-}
-
 function phaseLabel (value: HealthCycleCalendarPhase | undefined) {
   const labels: Record<HealthCycleCalendarPhase, string> = {
     period: '月经期',
@@ -1115,37 +1079,49 @@ function phaseLabel (value: HealthCycleCalendarPhase | undefined) {
 function flowLabel (value: HealthCycleFlowLevel | null | undefined | '') {
   if (!value) return '未记录'
   const labels: Record<HealthCycleFlowLevel, string> = {
-    very_light: '非常少量',
+    very_light: '极少',
     light: '少量',
     medium: '中量',
     heavy: '大量',
-    very_heavy: '非常大量'
+    very_heavy: '极多'
   }
   return labels[value]
+}
+
+function shortFlowLabel (value: HealthCycleFlowLevel | null | undefined | '') {
+  return value ? flowLabel(value) : '待记'
 }
 
 function colorLabel (value: HealthCycleFlowColor | null | undefined | '') {
   if (!value) return '未记录'
   const labels: Record<HealthCycleFlowColor, string> = {
-    light_red: '浅红色',
-    bright_red: '鲜红色',
-    dark_red: '深红色',
+    light_red: '浅红',
+    bright_red: '鲜红',
+    dark_red: '深红',
     brown: '褐色',
-    black: '黑色'
+    black: '偏黑'
   }
   return labels[value]
+}
+
+function shortColorLabel (value: HealthCycleFlowColor | null | undefined | '') {
+  return value ? colorLabel(value) : '待记'
 }
 
 function painLabel (value: HealthCyclePainLevel | null | undefined | '') {
   if (!value) return '未记录'
   const labels: Record<HealthCyclePainLevel, string> = {
-    none: '完全不痛',
-    mild: '轻微痛',
-    moderate: '比较痛',
-    severe: '非常痛',
-    extreme: '痛到极致'
+    none: '不痛',
+    mild: '轻微',
+    moderate: '较痛',
+    severe: '很痛',
+    extreme: '剧痛'
   }
   return labels[value]
+}
+
+function shortPainLabel (value: HealthCyclePainLevel | null | undefined | '') {
+  return value ? painLabel(value) : '待记'
 }
 
 function moodLabel (value: string) {
@@ -1179,7 +1155,7 @@ function symptomLabel (value: string) {
 
 function dischargeLabel (value: string) {
   const labels: Record<string, string> = {
-    none: '无',
+    none: '无分泌物',
     dry: '干燥',
     sticky: '黏稠',
     creamy: '乳霜状',
@@ -1263,26 +1239,66 @@ function dateOnlyEpochDay (value: string) {
 <style lang="scss">
 .hc-page {
   display: flex;
+  min-height: calc(100vh - var(--status-safe-top) - 96rpx - env(safe-area-inset-bottom));
   flex-direction: column;
-  gap: 20rpx;
-  padding: 20rpx 28rpx 56rpx;
+  gap: 16rpx;
+  padding: 10rpx 24rpx 20rpx;
+  box-sizing: border-box;
 }
 
-.hc-hero,
-.hc-calendar,
-.hc-selected {
-  position: relative;
-}
-
+/* 顶部丝绸柔雾周期横幅 */
 .hc-hero {
-  padding: 24rpx 28rpx;
+  position: relative;
+  overflow: hidden;
+  padding: 18rpx 20rpx;
+  border: 1rpx solid var(--border);
+  border-radius: 30rpx;
+  background: linear-gradient(135deg, var(--primary-bg) 0%, var(--card) 58%, var(--paper-warm) 100%);
+  box-shadow: var(--card-shadow);
+  flex-shrink: 0;
+}
+
+.hc-hero__orb {
+  position: absolute;
+  border-radius: 50%;
+  pointer-events: none;
+}
+
+.hc-hero__orb--left {
+  top: -42rpx;
+  left: -30rpx;
+  width: 170rpx;
+  height: 170rpx;
+  background: radial-gradient(circle, var(--deco-petal) 0%, transparent 72%);
+}
+
+.hc-hero__orb--right {
+  right: -36rpx;
+  bottom: -48rpx;
+  width: 190rpx;
+  height: 190rpx;
+  background: radial-gradient(circle, var(--deco-petal-soft) 0%, transparent 70%);
 }
 
 .hc-hero__body {
+  position: relative;
+  z-index: 1;
   display: flex;
   align-items: center;
-  justify-content: space-between;
-  gap: 18rpx;
+  gap: 14rpx;
+}
+
+.hc-hero__emblem {
+  display: flex;
+  width: 82rpx;
+  height: 82rpx;
+  flex-shrink: 0;
+  align-items: center;
+  justify-content: center;
+  border: 2rpx solid var(--card);
+  border-radius: 24rpx;
+  background: linear-gradient(145deg, var(--card), var(--paper-warm));
+  box-shadow: 0 8rpx 20rpx var(--hc-selected-glow);
 }
 
 .hc-hero__copy {
@@ -1290,139 +1306,153 @@ function dateOnlyEpochDay (value: string) {
   min-width: 0;
   flex: 1;
   flex-direction: column;
-  gap: 8rpx;
+  gap: 4rpx;
 }
 
-.hc-hero__top-row {
+.hc-hero__kicker {
   display: flex;
-  flex-wrap: wrap;
   align-items: center;
-  gap: 12rpx;
+  gap: 8rpx;
 }
 
 .hc-hero__badge {
   display: inline-flex;
+  height: 34rpx;
   align-items: center;
-  height: 38rpx;
-  padding: 0 14rpx;
+  padding: 0 12rpx;
+  border: 1rpx solid var(--border-soft);
   border-radius: var(--radius-pill);
-  background: var(--primary-bg);
+  background: var(--card);
   color: var(--primary-strong);
-  font-size: 20rpx;
+  font-size: 19rpx;
   font-weight: 600;
+  flex-shrink: 0;
 }
 
 .hc-hero__badge--menstrual,
 .hc-hero__badge--delayed {
+  border-color: var(--hc-period-border);
   background: var(--hc-period-bg);
-  color: var(--primary-strong);
-}
-
-.hc-hero__badge--predicted_period {
-  border: 1rpx dashed var(--hc-predicted-border);
-  background: var(--hc-predicted-bg);
-  color: var(--primary);
 }
 
 .hc-hero__badge--ovulation,
 .hc-hero__badge--fertile_window {
+  border-color: var(--hc-ovulation-border);
   background: var(--hc-ovulation-bg);
   color: var(--text);
 }
 
-.hc-hero__meta {
-  color: var(--text-muted);
-  font-size: 21rpx;
+.hc-hero__cycle-meta {
+  color: var(--text-tertiary);
+  font-size: 19rpx;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
 }
 
-.hc-hero__headline {
-  color: var(--text);
-  font-family: var(--font-num);
-  font-size: 34rpx;
-  font-weight: 700;
-  line-height: 1.3;
-}
-
-.hc-hero__subtext {
-  color: var(--text-secondary);
-  font-size: 22rpx;
-  line-height: 1.45;
-}
-
-.hc-hero__icon {
-  flex-shrink: 0;
-  opacity: 0.9;
-}
-
-.hc-calendar,
-.hc-selected {
-  padding: 26rpx 26rpx 24rpx;
-}
-
-.hc-selected {
-  transition: transform 180ms ease, box-shadow 180ms ease;
-}
-
-.hc-selected--pulse {
-  transform: translateY(-2rpx);
-}
-
-.hc-calendar__toolbar,
-.hc-calendar__quick,
-.hc-selected__head,
-.hc-actions,
-.hc-status__row {
+.hc-hero__metric {
   display: flex;
-  align-items: center;
+  align-items: baseline;
+  gap: 6rpx;
+  margin-top: 2rpx;
 }
 
-.hc-calendar__toolbar,
-.hc-selected__head,
-.hc-status__row {
-  justify-content: space-between;
+.hc-hero__label {
+  color: var(--text);
+  font-size: 26rpx;
+  font-weight: 600;
+}
+
+.hc-hero__num {
+  color: var(--primary-strong);
+  font-family: var(--font-num);
+  font-size: 46rpx;
+  font-weight: 700;
+  line-height: 1;
+  font-variant-numeric: tabular-nums;
+}
+
+.hc-hero__caption {
+  color: var(--text-secondary);
+  font-size: 20rpx;
+  line-height: 1.3;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.hc-hero__tools {
+  display: flex;
+  flex-direction: column;
+  flex-shrink: 0;
+  gap: 8rpx;
+}
+
+.hc-tool-pill {
+  display: flex;
+  height: 48rpx;
+  align-items: center;
+  justify-content: center;
+  gap: 6rpx;
+  padding: 0 16rpx;
+  border: 1rpx solid var(--border-soft);
+  border-radius: var(--radius-pill);
+  background: var(--card);
+  color: var(--text-secondary);
+  font-size: 21rpx;
+  font-weight: 500;
+  box-shadow: var(--card-shadow-sm);
+}
+
+.hc-record-btn[disabled] {
+  opacity: 0.52;
+}
+
+/* 中央大号手账月历卡片 */
+.hc-calendar {
+  position: relative;
+  padding: 20rpx 18rpx 16rpx;
+  flex-shrink: 0;
 }
 
 .hc-calendar__toolbar {
-  gap: 14rpx;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12rpx;
+  padding: 0 4rpx;
+}
+
+.hc-calendar__nav {
+  display: flex;
+  align-items: center;
+  gap: 4rpx;
 }
 
 .hc-calendar__picker {
-  min-width: 0;
-  flex: 1;
-}
-
-.hc-calendar__title {
-  display: flex;
-  width: 100%;
-  min-width: 0;
-  flex-direction: column;
-  align-items: center;
-  gap: 4rpx;
+  flex-shrink: 0;
 }
 
 .hc-calendar__month-row {
   display: flex;
   align-items: center;
-  justify-content: center;
-  gap: 8rpx;
-}
-
-.hc-calendar__month,
-.hc-selected__date {
+  gap: 6rpx;
+  padding: 4rpx 10rpx;
   color: var(--text);
-  font-size: 30rpx;
-  font-weight: 600;
 }
 
-.hc-calendar__sub {
-  color: var(--text-secondary);
-  font-size: 22rpx;
+.hc-calendar__month {
+  color: var(--text);
+  font-family: var(--font-num);
+  font-size: 31rpx;
+  font-weight: 700;
+  letter-spacing: 0.4rpx;
 }
 
 .hc-icon-btn {
   display: flex;
-  width: 68rpx;
-  height: 68rpx;
+  width: 56rpx;
+  height: 56rpx;
   align-items: center;
   justify-content: center;
   padding: 0;
@@ -1440,54 +1470,34 @@ function dateOnlyEpochDay (value: string) {
   transform: scaleX(-1);
 }
 
-.hc-calendar__quick {
-  gap: 12rpx;
-  margin-top: 18rpx;
-}
-
-.hc-soft-btn {
-  display: flex;
-  flex: 1;
-  min-height: 60rpx;
+.hc-today-pill {
+  display: inline-flex;
+  height: 48rpx;
   align-items: center;
   justify-content: center;
-  gap: 8rpx;
+  padding: 0 18rpx;
   border: 1rpx solid var(--border-soft);
   border-radius: var(--radius-pill);
-  background: var(--card);
+  background: var(--paper);
   color: var(--text-secondary);
-  font-size: 22rpx;
+  font-size: 21rpx;
   font-weight: 500;
 }
 
-.hc-soft-btn--accent,
-.hc-soft-btn--active {
+.hc-today-pill--active {
   border-color: transparent;
   background: var(--primary-bg);
   color: var(--primary-strong);
   font-weight: 600;
 }
 
-.hc-soft-btn[disabled],
-.hc-record-btn[disabled] {
-  opacity: 0.52;
-}
-
-.hc-legend,
-.hc-chips,
-.hc-tags {
-  display: flex;
-  flex-wrap: wrap;
-  gap: 12rpx;
-}
-
 .hc-legend {
   display: grid;
   width: 100%;
   grid-template-columns: repeat(5, minmax(0, 1fr));
-  gap: 8rpx;
-  margin-top: 16rpx;
-  padding-top: 16rpx;
+  gap: 6rpx;
+  margin-top: 12rpx;
+  padding-top: 12rpx;
   border-top: 1rpx dashed var(--border-soft);
 }
 
@@ -1496,9 +1506,9 @@ function dateOnlyEpochDay (value: string) {
   min-width: 0;
   align-items: center;
   justify-content: center;
-  gap: 6rpx;
+  gap: 5rpx;
   color: var(--text-secondary);
-  font-size: 20rpx;
+  font-size: 19rpx;
   white-space: nowrap;
 }
 
@@ -1508,7 +1518,7 @@ function dateOnlyEpochDay (value: string) {
   height: 18rpx;
   flex-shrink: 0;
   border: 1rpx solid transparent;
-  border-radius: 999rpx;
+  border-radius: 6rpx;
   box-sizing: border-box;
 }
 
@@ -1539,46 +1549,62 @@ function dateOnlyEpochDay (value: string) {
   background: var(--hc-ordinary-bg);
 }
 
-.hc-state {
+/* 底部伴随手账卡：自适应铺满首屏剩余空间 */
+.hc-dock {
+  position: relative;
   display: flex;
-  min-height: 320rpx;
-  align-items: center;
-  justify-content: center;
+  flex: 1;
+  min-height: 318rpx;
   flex-direction: column;
-  gap: 18rpx;
-  color: var(--text-secondary);
-  font-size: 25rpx;
+  justify-content: space-between;
+  gap: 12rpx;
+  padding: 20rpx 22rpx 18rpx;
+  transition: transform 160ms ease;
 }
 
-.hc-state__action {
-  width: 220rpx;
+.hc-dock--pulse {
+  transform: translateY(-2rpx);
 }
 
-.hc-selected__head {
-  align-items: flex-start;
-  gap: 16rpx;
+.hc-dock__top {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 14rpx;
 }
 
-.hc-selected__title-wrap {
+.hc-dock__info {
   display: flex;
   min-width: 0;
   flex: 1;
   flex-direction: column;
-  gap: 6rpx;
+  gap: 4rpx;
 }
 
-.hc-selected__date-row {
+.hc-dock__date-row {
   display: flex;
   flex-wrap: wrap;
   align-items: center;
-  gap: 10rpx;
+  gap: 8rpx;
 }
 
-.hc-selected__phase-pill {
+.hc-dock__date {
+  color: var(--text);
+  font-family: var(--font-num);
+  font-size: 30rpx;
+  font-weight: 700;
+}
+
+.hc-dock__relative {
+  color: var(--text-tertiary);
+  font-size: 21rpx;
+}
+
+.hc-dock__phase {
   display: inline-flex;
+  height: 36rpx;
   align-items: center;
-  height: 38rpx;
-  padding: 0 14rpx;
+  padding: 0 12rpx;
   border-radius: var(--radius-pill);
   background: var(--primary-bg);
   color: var(--primary-strong);
@@ -1586,167 +1612,166 @@ function dateOnlyEpochDay (value: string) {
   font-weight: 600;
 }
 
-.hc-selected__period-start {
-  color: var(--primary);
-  font-size: 22rpx;
-  font-weight: 600;
-}
-
-.hc-selected__desc {
+.hc-dock__hint {
   color: var(--text-secondary);
-  font-size: 22rpx;
-  line-height: 1.45;
+  font-size: 21rpx;
+  line-height: 1.35;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
 }
 
-.hc-primary {
-  display: flex;
-  width: 100%;
-  min-height: 78rpx;
+.hc-pill-cta {
+  display: inline-flex;
+  min-width: 170rpx;
+  height: 64rpx;
+  flex-shrink: 0;
   align-items: center;
   justify-content: center;
-  gap: 10rpx;
+  padding: 0 24rpx;
   border-radius: var(--radius-pill);
   background: linear-gradient(135deg, var(--cta-from), var(--cta-to));
   color: #fff;
-  font-size: 26rpx;
+  font-size: 24rpx;
   font-weight: 600;
   box-shadow: var(--cta-shadow);
+  white-space: nowrap;
 }
 
-.hc-primary--end {
+.hc-pill-cta--end {
   border: 1rpx solid var(--primary-light);
   background: var(--primary-bg);
   color: var(--primary-strong);
   box-shadow: none;
 }
 
-.hc-primary--danger {
+.hc-pill-cta--danger {
   border: 1rpx solid var(--hc-period-border);
   background: var(--paper-warm);
   color: var(--danger);
   box-shadow: none;
 }
 
-.hc-primary--muted {
+.hc-pill-cta--muted {
   border: 1rpx solid var(--border-soft);
-  background: var(--paper-warm);
+  background: var(--paper);
   color: var(--text-muted);
   box-shadow: none;
 }
 
-.hc-primary[disabled] {
-  opacity: 0.52;
+.hc-pill-cta[disabled] {
+  opacity: 0.55;
 }
 
-.hc-selected__primary {
-  margin-top: 18rpx;
-}
-
-.hc-status {
+.hc-tiles {
   display: grid;
-  grid-template-columns: repeat(3, minmax(0, 1fr));
-  margin-top: 20rpx;
-  padding-top: 12rpx;
-  border-top: 1rpx dashed var(--border);
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+  gap: 10rpx;
 }
 
-.hc-status__row {
-  min-width: 0;
-  min-height: 80rpx;
+.hc-tile {
+  display: flex;
   flex-direction: column;
-  align-items: flex-start;
+  align-items: center;
   justify-content: center;
   gap: 4rpx;
-  padding: 4rpx 14rpx 10rpx;
-  border-right: 1rpx solid var(--border-soft);
-  color: var(--text-secondary);
-  font-size: 20rpx;
+  padding: 12rpx 6rpx;
+  border: 1rpx solid var(--border-soft);
+  border-radius: 18rpx;
+  background: var(--paper);
   box-sizing: border-box;
 }
 
-.hc-status__row > text:last-child {
-  display: block;
-  width: 100%;
-  min-width: 0;
-  color: var(--text);
+.hc-tile--filled {
+  border-color: var(--border);
+  background: var(--primary-bg);
+}
+
+.hc-tile__label {
+  color: var(--text-tertiary);
+  font-size: 19rpx;
+}
+
+.hc-tile__val {
+  max-width: 100%;
   overflow: hidden;
-  font-size: 23rpx;
+  color: var(--text);
+  font-size: 22rpx;
   font-weight: 600;
   text-overflow: ellipsis;
   white-space: nowrap;
 }
 
-.hc-status__row:nth-child(3) {
-  border-right: 0;
+.hc-tile--filled .hc-tile__val {
+  color: var(--primary-strong);
 }
 
-.hc-status__row--wide {
-  min-height: 62rpx;
-  grid-column: 1 / -1;
-  flex-direction: row;
-  align-items: center;
-  justify-content: space-between;
-  gap: 18rpx;
-  padding: 12rpx 14rpx 2rpx;
-  border-top: 1rpx solid var(--border-soft);
-  border-right: 0;
+.hc-extra-scroll {
+  width: 100%;
+  white-space: nowrap;
 }
 
-.hc-status__row--wide > text:last-child {
-  width: auto;
-  flex: 1;
-  text-align: right;
-}
-
-.hc-status__label {
-  display: flex;
-  min-width: 0;
-  align-items: center;
-  gap: 6rpx;
-  color: var(--text-secondary);
-}
-
-.hc-extra-tags {
-  display: flex;
-  flex-wrap: wrap;
-  gap: 10rpx;
-  margin-top: 14rpx;
-  padding-top: 14rpx;
-  border-top: 1rpx solid var(--border-soft);
-}
-
-.hc-extra-tag {
+.hc-extra-strip {
   display: inline-flex;
   align-items: center;
-  min-height: 44rpx;
-  padding: 4rpx 14rpx;
+  gap: 10rpx;
+  height: 46rpx;
+}
+
+.hc-extra-chip {
+  display: inline-flex;
+  height: 42rpx;
+  align-items: center;
+  padding: 0 14rpx;
   border: 1rpx solid var(--border-soft);
   border-radius: var(--radius-pill);
   background: var(--paper-warm);
   color: var(--text-secondary);
   font-size: 21rpx;
+  white-space: nowrap;
 }
 
-.hc-actions {
+.hc-note-bar {
+  display: flex;
+  height: 48rpx;
+  align-items: center;
+  gap: 10rpx;
+  padding: 0 16rpx;
+  border: 1rpx dashed var(--border-soft);
+  border-radius: 16rpx;
+  background: var(--paper);
+}
+
+.hc-note-bar__text {
+  min-width: 0;
+  flex: 1;
+  overflow: hidden;
+  color: var(--text-secondary);
+  font-size: 21rpx;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.hc-dock__actions {
   display: grid;
   grid-template-columns: repeat(2, minmax(0, 1fr));
-  gap: 14rpx;
-  margin-top: 18rpx;
+  gap: 12rpx;
 }
 
 .hc-record-btn {
+  position: relative;
   display: flex;
   width: 100%;
-  min-height: 74rpx;
+  height: 66rpx;
   align-items: center;
   justify-content: center;
-  gap: 10rpx;
-  padding: 0 18rpx;
+  gap: 8rpx;
+  padding: 0 14rpx;
   border: 1rpx solid var(--border-soft);
   border-radius: var(--radius-control);
-  background: var(--paper-warm);
+  background: var(--paper);
   color: var(--text-secondary);
-  font-size: 24rpx;
+  font-size: 23rpx;
   font-weight: 600;
   box-sizing: border-box;
 }
@@ -1757,210 +1782,68 @@ function dateOnlyEpochDay (value: string) {
   color: var(--primary-strong);
 }
 
+.hc-record-btn__dot {
+  width: 10rpx;
+  height: 10rpx;
+  border-radius: 999rpx;
+  background: var(--primary-strong);
+}
+
 .hc-record-btn::after {
   border: 0;
 }
 
-.hc-grid {
-  display: grid;
-  gap: 16rpx;
-  grid-template-columns: repeat(2, minmax(0, 1fr));
-}
-
-.hc-metric {
+.hc-state {
   display: flex;
-  min-height: 112rpx;
-  flex-direction: column;
-  justify-content: center;
-  gap: 8rpx;
-  padding: 18rpx 20rpx;
-  border: 1rpx solid var(--border-soft);
-  border-radius: var(--radius-control);
-  background: var(--paper-warm);
-}
-
-.hc-metric__icon {
-  display: block;
-  color: var(--primary);
-  opacity: 0.72;
-}
-
-.hc-metric__label,
-.hc-field__label {
-  color: var(--text-secondary);
-  font-size: 22rpx;
-}
-
-.hc-metric__value {
-  color: var(--text);
-  font-family: var(--font-num);
-  font-size: 30rpx;
-  font-weight: 600;
-  font-variant-numeric: tabular-nums;
-}
-
-.hc-tag,
-.hc-chip,
-.hc-toggle {
-  min-height: 58rpx;
-  padding: 0 20rpx;
-  border: 1rpx solid var(--border-soft);
-  border-radius: var(--radius-pill);
-  background: var(--card);
-  color: var(--text-secondary);
-  font-size: 23rpx;
-}
-
-.hc-history {
-  margin-top: 22rpx;
-  padding-top: 18rpx;
-  border-top: 1rpx solid var(--border-soft);
-}
-
-.hc-history__list {
-  display: flex;
-  flex-direction: column;
-  gap: 12rpx;
-  margin-top: 12rpx;
-}
-
-.hc-history__item {
-  display: flex;
+  min-height: 360rpx;
   align-items: center;
-  justify-content: space-between;
-  gap: 14rpx;
-  padding: 16rpx 18rpx;
-  border: 1rpx solid var(--border-soft);
-  border-radius: var(--radius-control);
-  background: var(--paper-warm);
-}
-
-.hc-history__info {
-  display: flex;
-  min-width: 0;
-  flex: 1;
+  justify-content: center;
   flex-direction: column;
-  gap: 4rpx;
-}
-
-.hc-history__range {
-  color: var(--text);
-  font-family: var(--font-num);
+  gap: 16rpx;
+  color: var(--text-secondary);
   font-size: 24rpx;
-  font-weight: 600;
 }
 
-.hc-history__meta {
-  color: var(--text-secondary);
-  font-size: 21rpx;
+.hc-state__action {
+  width: 220rpx;
 }
 
-.hc-history__delete {
-  display: inline-flex;
-  min-height: 52rpx;
-  align-items: center;
-  justify-content: center;
-  padding: 0 20rpx;
-  border: 1rpx solid var(--border-soft);
-  border-radius: var(--radius-pill);
-  background: var(--card);
-  color: var(--danger);
-  font-size: 22rpx;
-  font-weight: 500;
-  flex-shrink: 0;
-}
-
-.hc-field {
-  margin-top: 22rpx;
-}
-
-.hc-field--split {
-  display: grid;
+/* 统一弹窗内部柔和分组卡片 */
+.hc-sheet-body {
+  display: flex;
+  flex-direction: column;
   gap: 16rpx;
-  grid-template-columns: repeat(2, minmax(0, 1fr));
 }
 
-.hc-field__label {
-  display: block;
-  margin-bottom: 10rpx;
-}
-
-.hc-input {
-  height: 76rpx;
-  padding: 0 22rpx;
+.hc-sheet-group {
+  padding: 20rpx;
   border: 1rpx solid var(--border-soft);
-  border-radius: var(--radius-control);
-  background: var(--paper-warm);
-  color: var(--text);
-  font-size: 26rpx;
+  border-radius: 22rpx;
+  background: var(--paper);
 }
 
-.hc-chip {
-  display: flex;
-  align-items: center;
-  justify-content: center;
-  gap: 8rpx;
-}
-
-.hc-chip--active,
-.hc-toggle--on {
-  border-color: transparent;
-  background: var(--primary-bg);
-  color: var(--primary-strong);
-  font-weight: 700;
-}
-
-.hc-color-swatch {
-  width: 20rpx;
-  height: 20rpx;
-  border-radius: 999rpx;
-  border: 2rpx solid rgba(255, 255, 255, 0.82);
-}
-
-.hc-color-swatch--light_red { background: #f29aa4; }
-.hc-color-swatch--bright_red { background: #e8445c; }
-.hc-color-swatch--dark_red { background: #9d2235; }
-.hc-color-swatch--brown { background: #8b5b3f; }
-.hc-color-swatch--black { background: #2f2b2c; }
-
-.hc-toggle {
-  display: flex;
-  width: 100%;
-  align-items: center;
-  gap: 12rpx;
-  margin-top: 16rpx;
-  color: var(--text);
-  font-weight: 600;
-  text-align: left;
-}
-
-.hc-toggle__status {
-  margin-left: auto;
-  color: var(--text-secondary);
-  font-size: 22rpx;
-  font-weight: 400;
+.hc-sheet-group--split {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 16rpx;
 }
 
 .hc-field__label-row {
   display: flex;
   align-items: center;
   gap: 8rpx;
-  margin-bottom: 10rpx;
+  margin-bottom: 14rpx;
 }
 
-.hc-field__label-row .hc-field__label {
-  margin-bottom: 0;
+.hc-field__label {
+  color: var(--text);
+  font-size: 24rpx;
+  font-weight: 600;
 }
 
-.hc-error {
-  display: block;
-  margin: 16rpx 0;
-  color: var(--danger);
-  font-size: 23rpx;
-}
-
-.hc-sheet-content .hc-chip::after {
-  border: 0;
+.hc-chips {
+  display: grid;
+  gap: 10rpx;
 }
 
 .hc-chips--five {
@@ -1975,97 +1858,108 @@ function dateOnlyEpochDay (value: string) {
   grid-template-columns: repeat(3, minmax(0, 1fr));
 }
 
-.hc-sheet-content .hc-field {
-  margin-top: 18rpx;
-  padding-top: 18rpx;
-  border-top: 1rpx solid var(--border-soft);
-}
-
-.hc-sheet-content .hc-field--first {
-  margin-top: 0;
-  padding-top: 0;
-  border-top: 0;
-}
-
-.hc-sheet-content .hc-chips {
-  display: grid;
-  gap: 10rpx;
-}
-
-.hc-sheet-content .hc-chip {
+.hc-chip {
+  display: flex;
   width: 100%;
   min-height: 64rpx;
+  align-items: center;
+  justify-content: center;
+  gap: 6rpx;
   padding: 0 8rpx;
-  border-radius: 14rpx;
-  background: var(--paper-warm);
-  font-size: 21rpx;
-  white-space: nowrap;
-  box-sizing: border-box;
-}
-
-.hc-sheet-content .hc-chip--active {
-  border-color: var(--border-strong);
-  background: var(--primary-bg);
-  box-shadow: inset 0 0 0 1rpx var(--hc-selected-glow);
-}
-
-.hc-sheet-content .hc-input {
-  width: 100%;
-  background: var(--paper-warm);
-  box-sizing: border-box;
-}
-
-.hc-sheet-actions {
-  margin-top: 22rpx;
-  padding-top: 16rpx;
-  border-top: 1rpx solid var(--border-soft);
-}
-
-.hc-sheet-actions .hc-error {
-  margin: 0 0 12rpx;
-}
-
-.hc-symptom-summary {
-  margin-top: 22rpx;
-  padding-top: 18rpx;
-  border-top: 1rpx solid var(--border-soft);
-}
-
-.hc-symptom-summary .hc-tags {
-  margin-top: 0;
-}
-
-.hc-sheet-empty {
-  color: var(--text-secondary);
-  font-size: 23rpx;
-}
-
-.hc-field__hint {
-  display: block;
-  margin-top: 12rpx;
+  border: 1rpx solid var(--border-soft);
+  border-radius: 16rpx;
+  background: var(--card);
   color: var(--text-secondary);
   font-size: 22rpx;
-  line-height: 1.5;
+  font-weight: 500;
+  white-space: nowrap;
+  box-sizing: border-box;
+  transition: background-color 120ms ease, border-color 120ms ease, color 120ms ease;
 }
 
-.hc-inline-switch {
+.hc-chip::after {
+  border: 0;
+}
+
+.hc-chip--active {
+  border-color: var(--primary);
+  background: var(--primary-bg);
+  color: var(--primary-strong);
+  font-weight: 700;
+  box-shadow: 0 4rpx 12rpx var(--hc-selected-glow);
+}
+
+.hc-color-swatch {
+  width: 18rpx;
+  height: 18rpx;
+  border-radius: 999rpx;
+  border: 2rpx solid rgba(255, 255, 255, 0.85);
+  flex-shrink: 0;
+}
+
+.hc-color-swatch--light_red { background: #f29aa4; }
+.hc-color-swatch--bright_red { background: #e8445c; }
+.hc-color-swatch--dark_red { background: #9d2235; }
+.hc-color-swatch--brown { background: #8b5b3f; }
+.hc-color-swatch--black { background: #2f2b2c; }
+
+.hc-input {
+  width: 100%;
+  height: 76rpx;
+  padding: 0 22rpx;
+  border: 1rpx solid var(--border-soft);
+  border-radius: 16rpx;
+  background: var(--card);
+  color: var(--text);
+  font-size: 26rpx;
+  box-sizing: border-box;
+}
+
+.hc-sheet-switch-row {
   display: flex;
   align-items: center;
   justify-content: space-between;
-  margin-top: 18rpx;
-  padding-top: 18rpx;
-  border-top: 1rpx solid var(--border-soft);
+  gap: 16rpx;
 }
 
-.hc-inline-switch__row {
-  display: flex;
-  align-items: center;
-  gap: 12rpx;
+.hc-sheet-switch-copy {
+  min-width: 0;
+  flex: 1;
 }
 
-.hc-inline-switch__value {
-  color: var(--text);
+.hc-sheet-switch-copy .hc-field__label-row {
+  margin-bottom: 4rpx;
+}
+
+.hc-sheet-switch-sub {
+  display: block;
+  color: var(--text-secondary);
+  font-size: 21rpx;
+}
+
+.hc-error {
+  display: block;
+  margin-bottom: 12rpx;
+  color: var(--danger);
   font-size: 23rpx;
+}
+
+.hc-primary {
+  display: flex;
+  width: 100%;
+  min-height: 82rpx;
+  align-items: center;
+  justify-content: center;
+  gap: 10rpx;
+  border-radius: var(--radius-pill);
+  background: linear-gradient(135deg, var(--cta-from), var(--cta-to));
+  color: #fff;
+  font-size: 27rpx;
   font-weight: 600;
+  box-shadow: var(--cta-shadow);
+}
+
+.hc-primary[disabled] {
+  opacity: 0.52;
 }
 </style>

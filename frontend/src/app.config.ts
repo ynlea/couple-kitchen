@@ -18,7 +18,9 @@
     {
       root: 'pages-health',
       pages: [
-        'health-cycle/index'
+        'health-cycle/index',
+        'health-cycle/trends/index',
+        'health-cycle/settings/index'
       ]
     },
     {

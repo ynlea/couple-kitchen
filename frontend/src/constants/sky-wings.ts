@@ -1,4 +1,4 @@
-// 光遇光翼统计的静态数据表：数值与线上「光翼助手」保持一致，不要随意调整。
+// 光遇光翼统计的静态数据表：主图按 2026-12-04 最终拆分表按跑图自然段细分，总翼数与线上口径一致。
 export const SKY_WINGS_STORAGE_KEY = 'sky-wings:v1'
 
 /** 重生门自带的那 1 个翼，已经算在基础翼里，不能再勾选。 */
@@ -11,6 +11,8 @@ export type SkyMapChild = {
   id: string
   name: string
   wings: number
+  /** 合并或易混淆分区的简短范围提示（如「含大厅 1」「神庙后圣池」）。 */
+  hint?: string
 }
 
 export type SkyMapGroup = {
@@ -20,7 +22,7 @@ export type SkyMapGroup = {
   children: SkyMapChild[]
 }
 
-/** 大地图分组，云巢和远古回忆各自单独一组。 */
+/** 大地图分组，云巢和远古回忆各自单独一组；主图按跑图顺序拆分为小地图。 */
 export const SKY_MAP_GROUPS: SkyMapGroup[] = [
   {
     id: 'dawn',
@@ -36,7 +38,11 @@ export const SKY_MAP_GROUPS: SkyMapGroup[] = [
     name: '云野',
     wings: 24,
     children: [
-      { id: 'prairie-main', name: '主图', wings: 13 },
+      { id: 'prairie-butterfly', name: '蝴蝶平原', hint: '含大厅 1', wings: 3 },
+      { id: 'prairie-cave', name: '幽光山洞', wings: 2 },
+      { id: 'prairie-bird-nest', name: '云顶浮石', wings: 2 },
+      { id: 'prairie-village', name: '三塔图', hint: '含神庙上 2 翼', wings: 5 },
+      { id: 'prairie-eight-player', name: '八人门', wings: 1 },
       { id: 'prairie-sanctuary', name: '圣岛', wings: 8 },
       { id: 'prairie-peak', name: '云峰', wings: 3 }
     ]
@@ -46,7 +52,12 @@ export const SKY_MAP_GROUPS: SkyMapGroup[] = [
     name: '雨林',
     wings: 21,
     children: [
-      { id: 'forest-main', name: '主图', wings: 16 },
+      { id: 'forest-courtyard', name: '静谧庭院', wings: 2 },
+      { id: 'forest-brook', name: '荧光森林', wings: 4 },
+      { id: 'forest-boneyard', name: '密林遗迹', wings: 3 },
+      { id: 'forest-clearing', name: '秘密花园', wings: 2 },
+      { id: 'forest-cavern', name: '地下溶洞', wings: 4 },
+      { id: 'forest-temple', name: '神庙', hint: '神庙后圣池', wings: 1 },
       { id: 'forest-treehouse', name: '大树屋', wings: 2 },
       { id: 'forest-wind-path', name: '风行网道', wings: 2 },
       { id: 'forest-bird', name: '青鸟', wings: 1 }
@@ -57,7 +68,12 @@ export const SKY_MAP_GROUPS: SkyMapGroup[] = [
     name: '霞谷',
     wings: 17,
     children: [
-      { id: 'valley-main', name: '主图', wings: 11 },
+      { id: 'valley-rink', name: '溜冰场', hint: '含大厅斜坡 1', wings: 3 },
+      { id: 'valley-sliding-race', name: '滑行赛道', wings: 1 },
+      { id: 'valley-citadel', name: '霞光城', wings: 2 },
+      { id: 'valley-flying-race', name: '飞行赛道', wings: 2 },
+      { id: 'valley-coliseum', name: '竞技场', hint: '路中央 1 + 神庙门口金像 1', wings: 2 },
+      { id: 'valley-temple', name: '神庙', hint: '神庙内迷宫 1', wings: 1 },
       { id: 'valley-dream-village', name: '圆梦村', wings: 3 },
       { id: 'valley-snow-peak', name: '雪隐峰', wings: 2 },
       { id: 'valley-theater', name: '圆梦村剧场', wings: 1 }
@@ -68,7 +84,12 @@ export const SKY_MAP_GROUPS: SkyMapGroup[] = [
     name: '墓土',
     wings: 18,
     children: [
-      { id: 'wasteland-main', name: '主图', wings: 14 },
+      { id: 'wasteland-bailey', name: '边陲荒野', wings: 2 },
+      { id: 'wasteland-one-krill', name: '一龙图', wings: 2 },
+      { id: 'wasteland-four-krill', name: '四龙图', wings: 4 },
+      { id: 'wasteland-shipwreck', name: '沉船', wings: 3 },
+      { id: 'wasteland-battlefield', name: '远古战场', wings: 2 },
+      { id: 'wasteland-temple', name: '神庙', hint: '神庙内污水池边', wings: 1 },
       { id: 'wasteland-ark', name: '方舟', wings: 2 },
       { id: 'wasteland-abyss', name: '潜海季', wings: 2 }
     ]
@@ -78,7 +99,11 @@ export const SKY_MAP_GROUPS: SkyMapGroup[] = [
     name: '禁阁',
     wings: 16,
     children: [
-      { id: 'vault-main', name: '主图', wings: 8 },
+      { id: 'vault-f1', name: '一层', wings: 1 },
+      { id: 'vault-f3-f4', name: '三四层', hint: '三层 1 + 四层 2', wings: 3 },
+      { id: 'vault-f5', name: '五层', wings: 1 },
+      { id: 'vault-top', name: '顶层', wings: 1 },
+      { id: 'vault-archive', name: '档案阁', wings: 2 },
       { id: 'vault-starlight', name: '星光沙漠', wings: 3 },
       { id: 'vault-shelter', name: '庇护所', wings: 1 },
       { id: 'vault-crescent', name: '月牙绿洲', wings: 3 },
@@ -90,7 +115,7 @@ export const SKY_MAP_GROUPS: SkyMapGroup[] = [
     name: '伊甸',
     wings: 10,
     children: [
-      { id: 'eden-storm', name: '暴风眼', wings: 10 }
+      { id: 'eden-storm', name: '暴风眼', hint: '一图 1 + 二图 9', wings: 10 }
     ]
   },
   {
@@ -111,6 +136,48 @@ export const SKY_MAP_GROUPS: SkyMapGroup[] = [
   }
 ]
 
+/** 旧版未拆分的「主图」id 对应的细分小地图列表，用于本机存档平滑迁移。 */
+export const LEGACY_SKY_MAP_CHILD_EXPANSIONS: Record<string, readonly string[]> = {
+  'prairie-main': [
+    'prairie-butterfly',
+    'prairie-cave',
+    'prairie-bird-nest',
+    'prairie-village',
+    'prairie-eight-player'
+  ],
+  'forest-main': [
+    'forest-courtyard',
+    'forest-brook',
+    'forest-boneyard',
+    'forest-clearing',
+    'forest-cavern',
+    'forest-temple'
+  ],
+  'valley-main': [
+    'valley-rink',
+    'valley-sliding-race',
+    'valley-citadel',
+    'valley-flying-race',
+    'valley-coliseum',
+    'valley-temple'
+  ],
+  'wasteland-main': [
+    'wasteland-bailey',
+    'wasteland-one-krill',
+    'wasteland-four-krill',
+    'wasteland-shipwreck',
+    'wasteland-battlefield',
+    'wasteland-temple'
+  ],
+  'vault-main': [
+    'vault-f1',
+    'vault-f3-f4',
+    'vault-f5',
+    'vault-top',
+    'vault-archive'
+  ]
+}
+
 /** 全部可勾选的小图，用于把「已跑的 id」还原成名字和翼数。 */
 export const SKY_MAP_CHILDREN: SkyMapChild[] = SKY_MAP_GROUPS.flatMap(group => group.children)
 
@@ -120,6 +187,61 @@ export function findSkyMapChild (childId: string): SkyMapChild | undefined {
   return SKY_MAP_CHILD_MAP.get(childId)
 }
 
+/** 规范化已收集的小图 id：展开旧版未拆分主图 id、过滤失效键并保持去重。 */
+export function normalizeSkyMapChildIds (rawIds: unknown): string[] {
+  if (!Array.isArray(rawIds)) return []
+  const result: string[] = []
+  const seen = new Set<string>()
+
+  for (const item of rawIds) {
+    if (typeof item !== 'string') continue
+    const expanded = LEGACY_SKY_MAP_CHILD_EXPANSIONS[item] ?? [item]
+    for (const childId of expanded) {
+      if (!seen.has(childId) && SKY_MAP_CHILD_MAP.has(childId)) {
+        seen.add(childId)
+        result.push(childId)
+      }
+    }
+  }
+
+  return result
+}
+
 export function sumSkyMapChildWings (childIds: string[]): number {
   return childIds.reduce((sum, childId) => sum + (SKY_MAP_CHILD_MAP.get(childId)?.wings ?? 0), 0)
+}
+
+/** 光遇斗篷翼级（星级）所需光翼阈值：1翼~13翼。 */
+export const SKY_WING_LEVEL_THRESHOLDS = [1, 2, 5, 10, 20, 35, 55, 75, 100, 120, 150, 200, 250] as const
+
+export interface SkyWingLevelInfo {
+  level: number
+  nextLevel: number | null
+  nextThreshold: number | null
+  missingForNext: number
+}
+
+/** 根据当前总光翼数计算斗篷翼级与距下一翼的差值。 */
+export function resolveSkyWingLevel (wings: number): SkyWingLevelInfo {
+  const safeWings = Math.max(0, Math.floor(wings))
+  let level = 0
+  for (let index = 0; index < SKY_WING_LEVEL_THRESHOLDS.length; index += 1) {
+    if (safeWings >= SKY_WING_LEVEL_THRESHOLDS[index]) {
+      level = index + 1
+    } else {
+      const nextThreshold = SKY_WING_LEVEL_THRESHOLDS[index]
+      return {
+        level,
+        nextLevel: index + 1,
+        nextThreshold,
+        missingForNext: Math.max(0, nextThreshold - safeWings)
+      }
+    }
+  }
+  return {
+    level,
+    nextLevel: null,
+    nextThreshold: null,
+    missingForNext: 0
+  }
 }

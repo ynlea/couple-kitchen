@@ -159,9 +159,14 @@ function handleLogout () {
 }
 
 .household-card {
+  position: relative;
   width: 100%;
-  padding: 36rpx 32rpx 30rpx;
-  border-radius: var(--radius-card);
+  overflow: hidden;
+  padding: 36rpx 30rpx 30rpx;
+  border: 1rpx solid var(--border);
+  border-radius: 30rpx;
+  background: linear-gradient(145deg, var(--primary-bg) 0%, var(--card) 58%, var(--paper-warm) 100%);
+  box-shadow: var(--card-shadow);
 }
 
 .household-card__head,
@@ -201,49 +206,63 @@ function handleLogout () {
 .household-tabs {
   display: grid;
   grid-template-columns: repeat(2, minmax(0, 1fr));
-  gap: 12rpx;
-  margin-top: 34rpx;
+  gap: 10rpx;
+  margin-top: 30rpx;
   padding: 6rpx;
-  border: 2rpx solid var(--border);
-  border-radius: 16rpx;
-  background: var(--gray-bg);
+  border: 1rpx solid var(--border-soft);
+  border-radius: var(--radius-pill);
+  background: var(--paper-warm);
 }
 
 .household-tab {
+  display: flex;
   height: 64rpx;
+  align-items: center;
+  justify-content: center;
+  margin: 0;
   border-radius: var(--radius-pill);
+  background: transparent;
   color: var(--text-secondary);
   font-size: 25rpx;
+  font-weight: 600;
   font-family: var(--font-body);
+  line-height: 1;
+}
+
+.household-tab::after,
+.household-submit::after,
+.household-logout::after {
+  border: 0;
 }
 
 .household-tab--active {
   background: var(--card);
   color: var(--primary-strong);
-  font-weight: 600;
+  font-weight: 700;
   box-shadow: var(--card-shadow-sm);
 }
 
 .household-form {
-  margin-top: 30rpx;
+  margin-top: 28rpx;
 }
 
 .household-label {
-  margin-bottom: 14rpx;
+  margin-bottom: 12rpx;
   color: var(--text);
-  font-size: 25rpx;
-  font-weight: 600;
+  font-size: 24rpx;
+  font-weight: 700;
 }
 
 .household-input {
   width: 100%;
-  height: 84rpx;
-  padding: 0 24rpx;
-  border: 2rpx solid var(--border-soft);
-  border-radius: var(--radius-control);
-  background: var(--paper-warm);
+  height: 82rpx;
+  padding: 0 22rpx;
+  border: 1rpx solid var(--border-soft);
+  border-radius: 18rpx;
+  background: var(--card);
+  box-sizing: border-box;
   color: var(--text);
-  font-size: 27rpx;
+  font-size: 26rpx;
 }
 
 .household-input--code {

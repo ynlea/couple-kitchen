@@ -7,18 +7,19 @@
     :compact-title-threshold="heroCompactThreshold"
   >
     <view v-if="isDishLoading" class="detail-state detail-state--hero">
-      <line-icon name="hot-dish" size="96rpx" />
+      <line-icon name="hot-dish" size="92rpx" />
       <text class="detail-state__title">菜品详情加载中</text>
     </view>
 
     <view v-else-if="dishError || !dish" class="detail-state detail-state--hero">
-      <line-icon name="info" size="96rpx" />
+      <line-icon name="info" size="92rpx" />
       <text class="detail-state__title">这道菜暂时无法查看</text>
       <text class="detail-state__desc">{{ dishError || '菜品可能已下架或不存在' }}</text>
       <button class="detail-state__action" @tap="retryDish">重新加载</button>
     </view>
 
     <view v-else class="dish-detail-page">
+      <!-- 顶部画廊 -->
       <view class="dish-hero">
         <swiper
           v-if="gallery.length > 0"
@@ -51,6 +52,7 @@
         <text v-if="gallery.length > 1" class="dish-hero__counter">{{ activeImageIndex + 1 }} / {{ gallery.length }}</text>
       </view>
 
+      <!-- 缩略图条 -->
       <scroll-view v-if="gallery.length > 1" class="dish-thumbnails" :scroll-x="true" :show-scrollbar="false">
         <view class="dish-thumbnails__row">
           <view
@@ -61,7 +63,7 @@
             :aria-label="`查看第 ${index + 1} 张菜品图片`"
             :aria-selected="index === activeImageIndex"
             role="button"
-            @tap="activeImageIndex = index"
+            @tap="selectGalleryIndex(index)"
           >
             <image
               v-if="!hasImageFailed(getOfficialImageKey(imageItem))"
@@ -75,19 +77,27 @@
         </view>
       </scroll-view>
 
-      <view class="dish-intro">
-        <line-icon class="dish-intro__flower" name="deco-dish" size="112rpx" />
-        <line-icon class="dish-intro__petal" name="deco-petal" size="38rpx" />
-        <text class="dish-intro__name">{{ dish.name }}</text>
+      <!-- 菜品介绍卡 -->
+      <view class="dish-intro journal-card">
+        <view class="washi-strip" />
+        <line-icon class="dish-intro__flower" name="deco-dish" size="108rpx" />
+        <line-icon class="dish-intro__petal" name="deco-petal" size="36rpx" />
+
+        <view class="dish-intro__head">
+          <text class="dish-intro__name">{{ dish.name }}</text>
+          <text v-if="dishCount > 0" class="dish-intro__in-cart">已选 {{ dishCount }} 份</text>
+        </view>
         <view v-if="dish.tags.length > 0" class="dish-intro__tags">
           <text v-for="tag in dish.tags" :key="tag" class="dish-intro__tag">{{ tag }}</text>
         </view>
         <text class="dish-intro__description">{{ dish.description || '还没有添加菜品介绍' }}</text>
       </view>
 
-      <view v-if="isSampleDish && sampleDetailInfo" class="sample-recipe">
+      <!-- 游客示例做法 -->
+      <view v-if="isSampleDish && sampleDetailInfo" class="sample-recipe journal-card">
+        <view class="washi-strip" />
         <view class="sample-recipe__head">
-          <line-icon name="note" size="40rpx" />
+          <line-icon name="note" size="36rpx" />
           <text class="sample-recipe__title">示例做法</text>
         </view>
         <view class="sample-recipe__steps">
@@ -95,24 +105,56 @@
             v-for="(step, index) in sampleDetailInfo.steps"
             :key="step"
             class="sample-recipe__step"
-          >{{ index + 1 }}. {{ step }}</text>
+          >
+            {{ index + 1 }}. {{ step }}
+          </text>
         </view>
         <text class="sample-recipe__tips">小贴士：{{ sampleDetailInfo.tips }}</text>
       </view>
 
-      <view class="review-section">
+      <!-- 历史评价与好评分布卡 -->
+      <view class="review-section journal-card">
+        <view class="washi-strip" />
         <view class="review-section__head">
           <view class="review-section__heading-copy">
-            <line-icon name="deco-rating" size="48rpx" />
+            <line-icon name="deco-rating" size="44rpx" />
             <view>
               <text class="review-section__title">历史评价</text>
-              <text v-if="reviewSummary" class="review-section__total">共 {{ reviewSummary.summary.total }} 条</text>
+              <text v-if="reviewSummary" class="review-section__total">
+                共 {{ reviewSummary.summary.total }} 条记录
+                <template v-if="reviewSummary.summary.total > 0"> · 喜欢率 {{ likePercent }}%</template>
+              </text>
             </view>
           </view>
-          <view v-if="reviewSummary && reviewSummary.summary.total > 3" class="review-section__all" aria-label="查看全部历史评价" role="button" @tap="openAllReviews()">
-            <text>查看全部</text>
-            <line-icon name="arrow-right" size="32rpx" />
+          <view
+            v-if="reviewSummary && reviewSummary.summary.total > 0"
+            class="review-section__all"
+            aria-label="查看全部历史评价"
+            role="button"
+            @tap="openAllReviews()"
+          >
+            <text>全部评价</text>
+            <line-icon name="arrow-right" size="26rpx" />
           </view>
+        </view>
+
+        <!-- 比例进度条 -->
+        <view v-if="reviewSummary && reviewSummary.summary.total > 0" class="review-ratio-bar">
+          <view
+            v-if="ratingRatios.like > 0"
+            class="review-ratio-bar__seg review-ratio-bar__seg--like"
+            :style="{ width: `${ratingRatios.like}%` }"
+          />
+          <view
+            v-if="ratingRatios.normal > 0"
+            class="review-ratio-bar__seg review-ratio-bar__seg--normal"
+            :style="{ width: `${ratingRatios.normal}%` }"
+          />
+          <view
+            v-if="ratingRatios.adjust > 0"
+            class="review-ratio-bar__seg review-ratio-bar__seg--adjust"
+            :style="{ width: `${ratingRatios.adjust}%` }"
+          />
         </view>
 
         <view v-if="reviewSummary" class="review-stats">
@@ -120,25 +162,26 @@
             v-for="item in ratingStats"
             :key="item.rating"
             class="review-stat"
+            hover-class="review-stat--pressed"
             :aria-label="`${item.label} ${item.count} 条，查看对应评价`"
             role="button"
             @tap="openAllReviews(item.rating)"
           >
-            <line-icon :name="getRatingIcon(item.rating)" size="42rpx" />
+            <line-icon :name="getRatingIcon(item.rating)" size="38rpx" />
             <text class="review-stat__count">{{ item.count }}</text>
             <text class="review-stat__label">{{ item.label }}</text>
           </view>
         </view>
 
         <view v-if="isSampleDish" class="review-state review-state--empty">
-          <line-icon name="deco-cluster" size="84rpx" />
+          <line-icon name="deco-cluster" size="78rpx" />
           <text>登录后可以看到你们的真实评价</text>
         </view>
         <view v-else-if="isReviewLoading" class="review-state">
           <text>正在加载最近评价…</text>
         </view>
         <view v-else-if="reviewError" class="review-state">
-          <line-icon name="info" size="56rpx" />
+          <line-icon name="info" size="52rpx" />
           <text>{{ reviewError }}</text>
           <button class="review-state__action" @tap="retryReviewSummary">重试</button>
         </view>
@@ -151,12 +194,13 @@
           />
         </view>
         <view v-else class="review-state review-state--empty">
-          <line-icon name="deco-cluster" size="84rpx" />
-          <text>还没有这道菜的评价</text>
+          <line-icon name="deco-cluster" size="78rpx" />
+          <text>还没有这道菜的评价，做完记得来写一句</text>
         </view>
       </view>
     </view>
 
+    <!-- 底部常驻加菜与菜篮直达栏 -->
     <template v-if="dish" #floating>
       <view class="detail-cart-action">
         <view class="detail-stepper">
@@ -168,15 +212,30 @@
             role="button"
             @tap="decreaseDish"
           >
-            <line-icon name="quantity-minus-deco" size="58rpx" />
+            <line-icon name="quantity-minus-deco" size="54rpx" />
           </view>
           <text class="detail-stepper__count" :aria-label="`当前数量 ${dishCount}`">{{ dishCount }}</text>
           <view class="detail-stepper__button" aria-label="增加一份" role="button" @tap="addDish">
-            <line-icon name="quantity-add-deco" size="58rpx" />
+            <line-icon name="quantity-add-deco" size="54rpx" />
           </view>
         </view>
-        <button class="detail-cart-action__button" @tap="addDish">
-          {{ dishCount > 0 ? '再加一份' : '加入菜单' }}
+
+        <button
+          v-if="cartStore.totalCount > 0 && !isSampleDish"
+          class="detail-cart-action__basket"
+          hover-class="detail-btn--pressed"
+          @tap="goToMenuBasket"
+        >
+          <line-icon name="cart" size="28rpx" />
+          <text>菜篮({{ cartStore.totalCount }})</text>
+        </button>
+
+        <button
+          class="detail-cart-action__button"
+          hover-class="detail-btn--pressed"
+          @tap="addDish"
+        >
+          {{ dishCount > 0 ? '再加一份' : '加入菜篮' }}
         </button>
       </view>
     </template>
@@ -197,10 +256,12 @@ import { ApiError } from '../../services/http'
 import { useAuthStore } from '../../stores/auth'
 import { useCartStore } from '../../stores/cart'
 import { useDishContentStore } from '../../stores/dish-content'
-import type { DishReview, DishReviewRating, DishReviewSummary } from '../../types/dish-review'
 import type { DishDetail, DishImage } from '../../types/dish'
+import type { DishReview, DishReviewRating, DishReviewSummary } from '../../types/dish-review'
 import { ensureMainPageAccess } from '../../utils/auth-routing'
+import { triggerLightHaptic } from '../../utils/haptics'
 import { getDisplayImageUrl, getImageCacheKey } from '../../utils/image-url'
+import { switchPrimaryTab } from '../../utils/navigation'
 import { requireLogin } from '../../utils/require-login'
 import DishReviewItem from '../components/dish-review-item.vue'
 
@@ -208,6 +269,7 @@ const cartStore = useCartStore()
 const authStore = useAuthStore()
 const dishContentStore = useDishContentStore()
 const { hasImageFailed, markImageFailed } = useImageLoadFailures()
+
 const dishId = getDishIdFromRoute()
 const dish = ref<DishDetail | null>(dishId ? dishContentStore.getCachedDish(dishId) : null)
 const reviewSummary = ref<DishReviewSummary | null>(dishId ? dishContentStore.getCachedSummary(dishId, 3) : null)
@@ -216,7 +278,7 @@ const isReviewLoading = ref(Boolean(dishId) && !reviewSummary.value)
 const dishError = ref('')
 const reviewError = ref('')
 const activeImageIndex = ref(0)
-// 游客浏览示例菜品时展示内置做法/贴士
+
 const isSampleDish = computed(() => Boolean(dish.value?.id.startsWith('sample-')))
 const sampleDetailInfo = computed<SampleDishDetailInfo | null>(() => {
   return isSampleDish.value && dish.value ? SAMPLE_DISH_DETAILS[dish.value.id] ?? null : null
@@ -244,6 +306,19 @@ const ratingStats = computed(() => {
     count: summary?.[rating] ?? 0
   }))
 })
+
+const ratingRatios = computed(() => {
+  const summary = reviewSummary.value?.summary
+  const total = summary?.total ?? 0
+  if (total <= 0) return { like: 0, normal: 0, adjust: 0 }
+  return {
+    like: Math.round(((summary?.like ?? 0) / total) * 100),
+    normal: Math.round(((summary?.normal ?? 0) / total) * 100),
+    adjust: Math.round(((summary?.adjust ?? 0) / total) * 100)
+  }
+})
+
+const likePercent = computed(() => ratingRatios.value.like)
 
 void initializePage()
 
@@ -311,7 +386,6 @@ function retryDish () {
   void loadDish(true)
 }
 
-/** 游客态:从本地示例数据构建菜品详情,不发任何请求 */
 function loadSampleDish () {
   if (!dishId) return
   const category = SAMPLE_MENU_CATEGORIES.find(item => item.dishes.some(dishItem => dishItem.id === dishId))
@@ -358,6 +432,11 @@ function handleSwiperChange (event: { detail?: { current?: number } }) {
   if (typeof current === 'number') activeImageIndex.value = current
 }
 
+function selectGalleryIndex (index: number) {
+  triggerLightHaptic()
+  activeImageIndex.value = index
+}
+
 function getOfficialImageKey (imageItem: DishImage) {
   return getImageCacheKey('dish-image', imageItem.id, imageItem.imageUrl)
 }
@@ -382,6 +461,7 @@ function previewReviewPhoto (review: DishReview) {
 
 function openAllReviews (rating?: DishReviewRating) {
   if (!dish.value) return
+  triggerLightHaptic()
   if (isSampleDish.value) {
     void requireLogin('查看评价')
     return
@@ -397,126 +477,91 @@ function getRatingIcon (rating: DishReviewRating): IconName {
 
 async function addDish () {
   if (!dish.value) return
-
+  triggerLightHaptic()
   const wasGuest = !authStore.isAuthenticated
   if (wasGuest && !(await requireLogin('点单'))) return
-  // 游客登录成功后示例菜品不写入真实购物车
   if (wasGuest) return
   cartStore.addDish(dish.value)
 }
 
 function decreaseDish () {
-  if (dish.value && dishCount.value > 0) cartStore.changeQuantity(dish.value.id, -1)
+  if (dish.value && dishCount.value > 0) {
+    triggerLightHaptic()
+    cartStore.changeQuantity(dish.value.id, -1)
+  }
+}
+
+function goToMenuBasket () {
+  triggerLightHaptic()
+  void switchPrimaryTab(MENU_ROUTE)
 }
 </script>
 
 <style lang="scss">
-.dish-detail-page {
-  min-height: 100%;
-  padding-bottom: calc(190rpx + env(safe-area-inset-bottom));
-  background: var(--bg);
-}
-
-.sample-recipe {
-  display: flex;
-  flex-direction: column;
-  gap: 16rpx;
-  margin: 0 32rpx 24rpx;
-  padding: 28rpx 30rpx;
-  border: 2rpx solid var(--border);
-  border-radius: var(--radius);
-  background: var(--card);
-}
-
-.sample-recipe__head {
-  display: flex;
-  align-items: center;
-  gap: 12rpx;
-}
-
-.sample-recipe__title {
-  color: var(--text);
-  font-size: 28rpx;
-  font-weight: bold;
-}
-
-.sample-recipe__steps {
-  display: flex;
-  flex-direction: column;
-  gap: 10rpx;
-}
-
-.sample-recipe__step {
-  color: var(--text-secondary);
-  font-size: 24rpx;
-  line-height: 1.6;
-}
-
-.sample-recipe__tips {
-  padding-top: 12rpx;
-  border-top: 2rpx dashed var(--border);
-  color: var(--text-muted);
-  font-size: 22rpx;
-  line-height: 1.5;
-}
-
 .detail-state {
   display: flex;
-  min-height: 100vh;
+  min-height: 62vh;
   flex-direction: column;
   align-items: center;
   justify-content: center;
-  gap: 16rpx;
-  padding: 180rpx 56rpx;
-  color: var(--text-muted);
+  gap: 14rpx;
+  padding: 40rpx 36rpx;
   text-align: center;
 }
 
-.detail-state__title,
-.detail-state__desc {
-  display: block;
+.detail-state--hero {
+  padding-top: 200rpx;
 }
 
 .detail-state__title {
   color: var(--text);
-  font-size: 32rpx;
+  font-size: 30rpx;
   font-weight: 700;
 }
 
 .detail-state__desc {
   color: var(--text-secondary);
-  font-size: 24rpx;
+  font-size: 23rpx;
   line-height: 1.5;
 }
 
-.detail-state__action,
-.review-state__action {
-  margin-top: 12rpx;
-  padding: 14rpx 36rpx;
-  border: 0;
+.detail-state__action {
+  display: flex;
+  height: 70rpx;
+  align-items: center;
+  justify-content: center;
+  margin-top: 8rpx;
+  padding: 0 36rpx;
   border-radius: var(--radius-pill);
   background: linear-gradient(135deg, var(--cta-from), var(--cta-to));
   color: #fff;
   font-size: 24rpx;
-  font-weight: 600;
-  box-shadow: var(--cta-shadow);
+  font-weight: 700;
+  line-height: 1;
 }
 
-.dish-hero,
-.dish-hero__swiper,
-.dish-hero__empty {
-  width: 100%;
-  height: 75vw;
-  min-height: 500rpx;
-  max-height: 620rpx;
+.detail-state__action::after,
+.review-state__action::after,
+.detail-cart-action__basket::after,
+.detail-cart-action__button::after {
+  border: 0;
+}
+
+.dish-detail-page {
+  min-height: 100%;
+  padding-bottom: calc(180rpx + env(safe-area-inset-bottom));
+  background: var(--bg);
 }
 
 .dish-hero {
   position: relative;
+  width: 100%;
+  height: 600rpx;
   overflow: hidden;
   background: var(--paper-warm);
 }
 
+.dish-hero__swiper,
 .dish-hero__image {
   width: 100%;
   height: 100%;
@@ -524,62 +569,58 @@ function decreaseDish () {
 
 .dish-hero__empty {
   display: flex;
+  width: 100%;
+  height: 100%;
   flex-direction: column;
   align-items: center;
   justify-content: center;
   gap: 14rpx;
-  color: var(--text-muted);
+  color: var(--text-tertiary);
   font-size: 24rpx;
 }
 
 .dish-hero__counter {
   position: absolute;
-  right: 28rpx;
-  bottom: 24rpx;
-  min-width: 76rpx;
-  padding: 8rpx 18rpx;
+  right: 24rpx;
+  bottom: 48rpx;
+  padding: 6rpx 16rpx;
   border-radius: var(--radius-pill);
   background: var(--overlay-strong);
   color: #fff;
   font-family: var(--font-num);
-  font-size: 22rpx;
-  font-variant-numeric: tabular-nums;
-  text-align: center;
+  font-size: 21rpx;
+  font-weight: 600;
 }
 
 .dish-thumbnails {
-  width: 100%;
-  padding: 18rpx 0;
-  border-bottom: 2rpx dashed var(--border-soft);
-  background: var(--card);
+  margin: 16rpx 28rpx 0;
   white-space: nowrap;
 }
 
 .dish-thumbnails__row {
   display: inline-flex;
-  gap: 14rpx;
-  padding: 0 28rpx;
+  gap: 12rpx;
+  padding: 4rpx 0;
 }
 
 .dish-thumbnail {
   display: flex;
   width: 104rpx;
-  height: 82rpx;
+  height: 104rpx;
   flex-shrink: 0;
   align-items: center;
   justify-content: center;
   overflow: hidden;
-  border: 3rpx solid transparent;
-  border-radius: 14rpx;
-  background: var(--paper-warm);
-  color: var(--text-muted);
-  transition: border-color 140ms ease, transform 140ms ease;
+  border: 2rpx solid transparent;
+  border-radius: 16rpx;
+  background: var(--card);
+  opacity: 0.72;
 }
 
 .dish-thumbnail--active {
   border-color: var(--primary);
+  opacity: 1;
   box-shadow: var(--card-shadow-sm);
-  transform: translateY(-2rpx);
 }
 
 .dish-thumbnail__image {
@@ -587,43 +628,56 @@ function decreaseDish () {
   height: 100%;
 }
 
-.dish-intro,
-.review-section {
-  padding: 34rpx 30rpx;
-}
-
 .dish-intro {
   position: relative;
+  z-index: 3;
+  margin: -28rpx 28rpx 20rpx;
+  padding: 28rpx 26rpx 26rpx;
   overflow: hidden;
-  padding-top: 38rpx;
-  border-bottom: 2rpx dashed var(--border-soft);
-  background: var(--card);
+  border: 1rpx solid var(--border-soft);
+  box-shadow: var(--card-shadow);
 }
 
 .dish-intro__flower {
-  display: none;
+  position: absolute;
+  right: -12rpx;
+  bottom: -14rpx;
+  opacity: 0.22;
+  pointer-events: none;
 }
 
 .dish-intro__petal {
   position: absolute;
-  top: 22rpx;
-  right: 32rpx;
-  opacity: 0.72;
+  top: 20rpx;
+  right: 22rpx;
+  opacity: 0.75;
   pointer-events: none;
 }
 
-.dish-intro__name,
-.dish-intro__description {
-  display: block;
+.dish-intro__head {
+  position: relative;
+  z-index: 2;
+  display: flex;
+  align-items: center;
+  gap: 12rpx;
+  padding-right: 48rpx;
 }
 
 .dish-intro__name {
-  position: relative;
-  z-index: 2;
   color: var(--text);
-  font-size: 40rpx;
-  font-weight: 600;
+  font-size: 36rpx;
+  font-weight: 700;
   line-height: 1.3;
+}
+
+.dish-intro__in-cart {
+  flex-shrink: 0;
+  padding: 4rpx 14rpx;
+  border-radius: var(--radius-pill);
+  background: var(--primary-bg);
+  color: var(--primary-strong);
+  font-size: 20rpx;
+  font-weight: 700;
 }
 
 .dish-intro__tags {
@@ -632,194 +686,315 @@ function decreaseDish () {
   display: flex;
   flex-wrap: wrap;
   gap: 10rpx;
-  margin-top: 18rpx;
+  margin-top: 14rpx;
 }
 
 .dish-intro__tag {
-  padding: 6rpx 18rpx;
-  border: 0;
+  padding: 5rpx 14rpx;
   border-radius: var(--radius-pill);
-  background: var(--primary-bg);
+  background: var(--paper-warm);
   color: var(--primary-strong);
   font-size: 21rpx;
-  font-weight: 500;
+  font-weight: 600;
 }
 
 .dish-intro__description {
   position: relative;
   z-index: 2;
-  margin-top: 22rpx;
+  display: block;
+  margin-top: 16rpx;
   color: var(--text-secondary);
-  font-size: 26rpx;
-  line-height: 1.72;
-  word-break: break-word;
+  font-size: 25rpx;
+  line-height: 1.65;
 }
 
+.sample-recipe {
+  position: relative;
+  display: flex;
+  flex-direction: column;
+  gap: 14rpx;
+  margin: 0 28rpx 20rpx;
+  padding: 24rpx 26rpx;
+  overflow: hidden;
+  border: 1rpx solid var(--border-soft);
+}
+
+.sample-recipe__head {
+  position: relative;
+  z-index: 2;
+  display: flex;
+  align-items: center;
+  gap: 10rpx;
+}
+
+.sample-recipe__title {
+  color: var(--text);
+  font-size: 27rpx;
+  font-weight: 700;
+}
+
+.sample-recipe__steps {
+  position: relative;
+  z-index: 2;
+  display: flex;
+  flex-direction: column;
+  gap: 10rpx;
+}
+
+.sample-recipe__step {
+  color: var(--text-secondary);
+  font-size: 24rpx;
+  line-height: 1.55;
+}
+
+.sample-recipe__tips {
+  position: relative;
+  z-index: 2;
+  padding: 14rpx 16rpx;
+  border-radius: 14rpx;
+  background: var(--paper-warm);
+  color: var(--primary-strong);
+  font-size: 22rpx;
+  line-height: 1.5;
+}
+
+/* 历史评价区 */
 .review-section {
-  padding-top: 36rpx;
-  background: transparent;
+  position: relative;
+  margin: 0 28rpx;
+  padding: 26rpx 24rpx;
+  overflow: hidden;
+  border: 1rpx solid var(--border-soft);
 }
 
 .review-section__head {
+  position: relative;
+  z-index: 2;
   display: flex;
   align-items: center;
   justify-content: space-between;
-  gap: 24rpx;
+  gap: 14rpx;
 }
 
 .review-section__heading-copy {
   display: flex;
-  min-width: 0;
   align-items: center;
   gap: 12rpx;
 }
 
-.review-section__heading-copy > view {
-  min-width: 0;
+.review-section__title {
+  display: block;
+  color: var(--text);
+  font-size: 28rpx;
+  font-weight: 700;
 }
 
-.review-section__title,
 .review-section__total {
   display: block;
-}
-
-.review-section__title {
-  color: var(--text);
-  font-size: 30rpx;
-  font-weight: 600;
-}
-
-.review-section__total {
   margin-top: 4rpx;
-  color: var(--text-muted);
+  color: var(--text-secondary);
   font-family: var(--font-num);
-  font-size: 22rpx;
+  font-size: 21rpx;
 }
 
 .review-section__all {
-  display: flex;
-  min-height: 64rpx;
+  display: inline-flex;
   align-items: center;
   gap: 4rpx;
+  padding: 8rpx 16rpx;
+  border: 1rpx solid var(--border-soft);
+  border-radius: var(--radius-pill);
+  background: var(--primary-bg);
   color: var(--primary-strong);
-  font-size: 24rpx;
+  font-size: 21rpx;
+  font-weight: 700;
+}
+
+.review-ratio-bar {
+  position: relative;
+  z-index: 2;
+  display: flex;
+  height: 12rpx;
+  gap: 4rpx;
+  margin-top: 18rpx;
+  overflow: hidden;
+  border-radius: var(--radius-pill);
+  background: var(--paper-warm);
+}
+
+.review-ratio-bar__seg {
+  height: 100%;
+  border-radius: var(--radius-pill);
+}
+
+.review-ratio-bar__seg--like {
+  background: linear-gradient(90deg, var(--cta-from), var(--cta-to));
+}
+
+.review-ratio-bar__seg--normal {
+  background: var(--primary-light);
+}
+
+.review-ratio-bar__seg--adjust {
+  background: var(--accent);
 }
 
 .review-stats {
+  position: relative;
+  z-index: 2;
   display: grid;
   grid-template-columns: repeat(3, minmax(0, 1fr));
-  gap: 14rpx;
-  margin-top: 24rpx;
+  gap: 12rpx;
+  margin-top: 16rpx;
 }
 
 .review-stat {
   display: flex;
-  min-width: 0;
-  min-height: 132rpx;
   flex-direction: column;
   align-items: center;
-  justify-content: center;
-  padding: 14rpx 8rpx;
-  border: 2rpx solid var(--border-soft);
-  border-radius: var(--radius-card);
-  background: var(--card);
-  box-shadow: var(--card-shadow-sm);
-}
-
-.review-stat__count {
-  margin-top: 4rpx;
-  color: var(--primary-strong);
-  font-family: var(--font-num);
-  font-size: 34rpx;
-  font-weight: 600;
-  font-variant-numeric: tabular-nums;
-}
-
-.review-stat__label {
-  margin-top: 4rpx;
-  overflow: hidden;
-  color: var(--text-secondary);
-  font-size: 21rpx;
-  text-overflow: ellipsis;
-  white-space: nowrap;
-}
-
-.review-list {
-  margin-top: 24rpx;
-}
-
-.review-state {
-  display: flex;
-  min-height: 200rpx;
-  flex-direction: column;
-  align-items: center;
-  justify-content: center;
-  gap: 12rpx;
-  color: var(--text-secondary);
-  font-size: 24rpx;
+  gap: 6rpx;
+  padding: 16rpx 10rpx;
+  border: 1rpx solid var(--border-soft);
+  border-radius: 18rpx;
+  background: var(--paper);
   text-align: center;
 }
 
-.review-state--empty {
-  color: var(--text-muted);
+.review-stat--pressed {
+  transform: scale(0.97);
+  background: var(--primary-bg);
 }
 
+.review-stat__count {
+  color: var(--primary-strong);
+  font-family: var(--font-num);
+  font-size: 30rpx;
+  font-weight: 700;
+  line-height: 1.1;
+}
+
+.review-stat__label {
+  color: var(--text-secondary);
+  font-size: 21rpx;
+}
+
+.review-list {
+  position: relative;
+  z-index: 2;
+  display: flex;
+  flex-direction: column;
+  gap: 16rpx;
+  margin-top: 20rpx;
+}
+
+.review-state {
+  position: relative;
+  z-index: 2;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 12rpx;
+  padding: 40rpx 20rpx 24rpx;
+  color: var(--text-tertiary);
+  font-size: 23rpx;
+  text-align: center;
+}
+
+.review-state__action {
+  height: 58rpx;
+  padding: 0 28rpx;
+  border: 1rpx solid var(--border-strong);
+  border-radius: var(--radius-pill);
+  background: var(--primary-bg);
+  color: var(--primary-strong);
+  font-size: 22rpx;
+  font-weight: 700;
+  line-height: 56rpx;
+}
+
+/* 底部常驻加菜栏 */
 .detail-cart-action {
   position: fixed;
-  left: 0;
   right: 0;
   bottom: 0;
-  z-index: 30;
+  left: 0;
+  z-index: 40;
   display: flex;
-  min-height: 126rpx;
   align-items: center;
-  gap: 22rpx;
-  padding: 18rpx 28rpx calc(18rpx + env(safe-area-inset-bottom));
-  border-top: 2rpx solid var(--border-soft);
+  gap: 14rpx;
+  padding: 18rpx 28rpx calc(20rpx + env(safe-area-inset-bottom));
+  border-top: 1rpx solid var(--border-soft);
   background: var(--surface);
-  box-shadow: 0 -6rpx 24rpx var(--ink-shadow);
+  backdrop-filter: blur(14rpx);
+  -webkit-backdrop-filter: blur(14rpx);
+  box-shadow: var(--shadow-lg);
 }
 
 .detail-stepper {
   display: flex;
-  min-width: 210rpx;
   align-items: center;
-  justify-content: space-between;
+  gap: 8rpx;
+  padding: 6rpx 10rpx;
+  border: 1rpx solid var(--border-soft);
+  border-radius: var(--radius-pill);
+  background: var(--card);
 }
 
 .detail-stepper__button {
   display: flex;
-  width: 64rpx;
-  height: 64rpx;
   align-items: center;
   justify-content: center;
 }
 
 .detail-stepper__button--disabled {
-  opacity: 0.36;
+  opacity: 0.35;
 }
 
 .detail-stepper__count {
-  min-width: 52rpx;
+  min-width: 44rpx;
   color: var(--text);
   font-family: var(--font-num);
-  font-size: 32rpx;
-  font-weight: 600;
-  font-variant-numeric: tabular-nums;
+  font-size: 30rpx;
+  font-weight: 700;
   text-align: center;
 }
 
-.detail-cart-action__button {
-  flex: 1;
-  min-width: 0;
+.detail-cart-action__basket {
+  display: flex;
   height: 78rpx;
-  border: 0;
+  flex-shrink: 0;
+  align-items: center;
+  justify-content: center;
+  gap: 8rpx;
+  margin: 0;
+  padding: 0 22rpx;
+  border: 1rpx solid var(--border);
+  border-radius: var(--radius-pill);
+  background: var(--primary-bg);
+  color: var(--primary-strong);
+  font-size: 23rpx;
+  font-weight: 700;
+  line-height: 1;
+}
+
+.detail-cart-action__button {
+  display: flex;
+  height: 78rpx;
+  flex: 1;
+  align-items: center;
+  justify-content: center;
+  margin: 0;
   border-radius: var(--radius-pill);
   background: linear-gradient(135deg, var(--cta-from), var(--cta-to));
   color: #fff;
-  font-size: 27rpx;
-  font-weight: 600;
-  line-height: 78rpx;
+  font-size: 26rpx;
+  font-weight: 700;
+  line-height: 1;
   box-shadow: var(--cta-shadow);
+}
+
+.detail-btn--pressed {
+  transform: scale(0.96);
+  opacity: 0.92;
 }
 </style>

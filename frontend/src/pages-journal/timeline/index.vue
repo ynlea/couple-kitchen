@@ -1,26 +1,36 @@
 <template>
   <page-shell show-back back-title="我们的时光线" @scrolltolower="journalStore.loadMore">
     <view class="timeline-page">
-      <view class="timeline-heading">
-        <line-icon name="journal-timeline" size="96rpx" />
+      <!-- 顶部樱花丝绒概览 -->
+      <view class="timeline-heading journal-card">
+        <view class="washi-strip" />
+        <view class="timeline-heading__orb" />
+        <view class="timeline-heading__icon">
+          <line-icon name="journal-timeline" size="64rpx" />
+        </view>
         <view class="timeline-heading__copy">
           <text class="timeline-heading__title">一起生活的痕迹</text>
-          <text class="timeline-heading__desc">真实发生的小事，会慢慢长成回忆</text>
+          <text class="timeline-heading__desc">
+            {{ journalStore.items.length > 0 ? `已翻开 ${journalStore.items.length} 页回忆，按月份慢慢珍藏` : '真实发生的小事，会慢慢长成回忆' }}
+          </text>
         </view>
       </view>
 
+      <!-- 历史上的今天 -->
       <view v-if="onThisDayCards.length" class="memory-strip journal-card">
         <view class="washi-strip" />
         <view class="memory-strip__head">
-          <line-icon name="calendar-date" size="42rpx" />
-          <text>历史上的今天</text>
+          <line-icon name="calendar-date" size="36rpx" />
+          <text class="memory-strip__title">历史上的今天</text>
+          <text class="memory-strip__count">{{ onThisDayCards.length }} 页</text>
         </view>
-        <scroll-view class="memory-strip__scroll" :scroll-x="true">
+        <scroll-view class="memory-strip__scroll" :scroll-x="true" :show-scrollbar="false">
           <view class="memory-strip__row">
-            <button
+            <view
               v-for="card in onThisDayCards"
               :key="card.id"
               :class="['memory-chip', card.coverUrl ? 'memory-chip--polaroid' : 'memory-chip--note']"
+              hover-class="tl-card--pressed"
               @tap="openEvent(card.id)"
             >
               <view v-if="getCardImageSrc(card)" class="memory-chip__stage">
@@ -35,19 +45,21 @@
               <view v-else class="memory-chip__icon">
                 <line-icon :name="card.icon" size="36rpx" />
               </view>
-              <text class="memory-chip__year">{{ card.yearLabel }}</text>
+              <text class="memory-chip__year">{{ card.yearLabel }} 年</text>
               <text class="memory-chip__title">{{ card.title }}</text>
-            </button>
+            </view>
           </view>
         </scroll-view>
       </view>
 
-      <scroll-view class="timeline-filters" :scroll-x="true">
+      <!-- 筛选胶囊 -->
+      <scroll-view class="timeline-filters" :scroll-x="true" :show-scrollbar="false">
         <view class="timeline-filters__row">
           <button
             v-for="filter in JOURNAL_EVENT_FILTERS"
             :key="filter.key || 'all'"
             :class="['timeline-filter', { 'timeline-filter--active': journalStore.activeFilter === filter.key }]"
+            hover-class="tl-btn--pressed"
             @tap="selectFilter(filter.key)"
           >
             {{ filter.label }}
@@ -55,34 +67,39 @@
         </view>
       </scroll-view>
 
+      <!-- 状态卡片 -->
       <view v-if="journalStore.isLoading" class="timeline-state journal-card">
         <view class="washi-strip" />
-        <line-icon name="journal-timeline" size="80rpx" />
-        <text>正在整理时光线</text>
+        <line-icon name="journal-timeline" size="76rpx" />
+        <text class="timeline-state__title">正在整理时光线…</text>
       </view>
 
       <view v-else-if="journalStore.error && !journalStore.items.length" class="timeline-state journal-card">
         <view class="washi-strip" />
-        <line-icon name="info" size="76rpx" />
-        <text>{{ journalStore.error }}</text>
+        <line-icon name="info" size="72rpx" />
+        <text class="timeline-state__title">{{ journalStore.error }}</text>
         <button class="timeline-state__action" @tap="retryPage">重新加载</button>
       </view>
 
       <view v-else-if="!journalStore.items.length" class="timeline-state journal-card">
         <view class="washi-strip" />
-        <line-icon name="photo-frame" size="86rpx" />
+        <line-icon name="photo-frame" size="82rpx" />
         <text class="timeline-state__title">第一页还留着空白</text>
-        <text class="timeline-state__desc">完成一次点餐或写下菜品评价后，回忆会自动来到这里</text>
+        <text class="timeline-state__desc">完成一次点餐、写下菜品评价或纪念日后，回忆会自动来到这里</text>
       </view>
 
+      <!-- 单列拍立得手帐墙 -->
       <view v-else class="timeline-list">
         <view v-for="section in monthSections" :key="section.key" class="timeline-month">
-          <view class="timeline-month__label">
-            <line-icon name="deco-journal-tape" size="42rpx" />
-            <text>{{ section.label }}</text>
+          <view class="timeline-month__head">
+            <view class="timeline-month__label">
+              <line-icon name="deco-journal-tape" size="38rpx" />
+              <text>{{ section.label }}</text>
+            </view>
+            <text class="timeline-month__count">{{ section.cards.length }} 页</text>
           </view>
 
-          <button
+          <view
             v-for="card in section.cards"
             :key="card.id"
             :class="[
@@ -90,66 +107,88 @@
               'journal-card',
               card.coverUrl ? 'timeline-card--polaroid' : 'timeline-card--note'
             ]"
+            hover-class="tl-card--pressed"
             @tap="openEvent(card.id)"
           >
             <view class="washi-strip" />
 
+            <!-- 拍立得照片卡 -->
             <view v-if="getCardImageSrc(card)" class="polaroid">
-              <view class="polaroid__stage">
-                <image
-                  class="polaroid__photo"
-                  :src="getCardImageSrc(card)"
-                  mode="aspectFill"
-                  :lazy-load="true"
-                  @error="markCardImageFailed(card)"
-                />
-                <text v-if="card.extraCount > 0" class="polaroid__badge">+{{ card.extraCount }}</text>
+              <view class="polaroid__frame">
+                <view class="polaroid__stage">
+                  <image
+                    class="polaroid__photo"
+                    :src="getCardImageSrc(card)"
+                    mode="aspectFill"
+                    :lazy-load="true"
+                    @error="markCardImageFailed(card)"
+                  />
+                  <text v-if="card.extraCount > 0" class="polaroid__badge">+{{ card.extraCount }}</text>
+                </view>
               </view>
+
               <view class="polaroid__body">
                 <view class="timeline-card__meta">
                   <view class="timeline-card__kind">
-                    <line-icon :name="card.icon" size="34rpx" />
+                    <line-icon :name="card.icon" size="28rpx" />
                     <text>{{ card.kindLabel }}</text>
                   </view>
-                  <text>{{ card.dateLabel }}</text>
+                  <text class="timeline-card__date">{{ card.dateLabel }}</text>
                 </view>
                 <text class="timeline-card__title">{{ card.title }}</text>
-                <text v-if="card.summary" class="timeline-card__summary timeline-card__summary--one">{{ card.summary }}</text>
+                <text v-if="card.summary" class="timeline-card__summary timeline-card__summary--one">
+                  {{ card.summary }}
+                </text>
                 <view class="timeline-card__foot">
-                  <text v-if="card.supplementCount">{{ card.supplementCount }} 份补充</text>
-                  <text v-if="card.reactionCount">{{ card.reactionCount }} 个回应</text>
-                  <line-icon name="arrow-right" size="32rpx" />
+                  <view class="timeline-card__pills">
+                    <text v-if="card.supplementCount" class="timeline-card__pill">
+                      {{ card.supplementCount }} 份补充
+                    </text>
+                    <text v-if="card.reactionCount" class="timeline-card__pill timeline-card__pill--accent">
+                      {{ card.reactionCount }} 个回应
+                    </text>
+                  </view>
+                  <line-icon class="timeline-card__arrow" name="arrow-right" size="26rpx" />
                 </view>
               </view>
             </view>
 
+            <!-- 纯文字小记卡 -->
             <view v-else class="note-card">
               <view class="note-card__icon">
-                <line-icon :name="card.icon" size="44rpx" />
+                <line-icon :name="card.icon" size="42rpx" />
               </view>
               <view class="note-card__body">
                 <view class="timeline-card__meta">
                   <view class="timeline-card__kind">
                     <text>{{ card.kindLabel }}</text>
                   </view>
-                  <text>{{ card.dateLabel }}</text>
+                  <text class="timeline-card__date">{{ card.dateLabel }}</text>
                 </view>
                 <text class="timeline-card__title">{{ card.title }}</text>
                 <text v-if="card.summary" class="timeline-card__summary">{{ card.summary }}</text>
                 <view class="timeline-card__foot">
-                  <text v-if="card.supplementCount">{{ card.supplementCount }} 份补充</text>
-                  <text v-if="card.reactionCount">{{ card.reactionCount }} 个回应</text>
-                  <line-icon name="arrow-right" size="32rpx" />
+                  <view class="timeline-card__pills">
+                    <text v-if="card.supplementCount" class="timeline-card__pill">
+                      {{ card.supplementCount }} 份补充
+                    </text>
+                    <text v-if="card.reactionCount" class="timeline-card__pill timeline-card__pill--accent">
+                      {{ card.reactionCount }} 个回应
+                    </text>
+                  </view>
+                  <line-icon class="timeline-card__arrow" name="arrow-right" size="26rpx" />
                 </view>
               </view>
             </view>
-          </button>
+          </view>
         </view>
 
         <view class="timeline-more">
-          <text v-if="journalStore.isLoadingMore">正在翻下一页...</text>
-          <button v-else-if="journalStore.error" @tap="journalStore.loadMore">加载失败，点此重试</button>
-          <text v-else-if="!journalStore.hasMore">已经看到这里啦</text>
+          <text v-if="journalStore.isLoadingMore">正在翻下一页…</text>
+          <button v-else-if="journalStore.error" class="timeline-more__retry" @tap="journalStore.loadMore">
+            加载失败，点此重试
+          </button>
+          <text v-else-if="!journalStore.hasMore">已经翻到最早的一页啦</text>
         </view>
       </view>
     </view>
@@ -161,14 +200,15 @@ import Taro, { useDidShow } from '@tarojs/taro'
 import { computed, ref } from 'vue'
 import LineIcon from '../../components/line-icon/index.vue'
 import PageShell from '../../components/page-shell/index.vue'
-import { buildJournalTimelineDetailRoute } from '../../constants/navigation'
-import { useJournalEventsStore } from '../../stores/journal-events'
 import type { IconName } from '../../constants/icons'
+import { buildJournalTimelineDetailRoute } from '../../constants/navigation'
+import { useVariantImage } from '../../hooks/use-variant-image'
+import { useJournalEventsStore } from '../../stores/journal-events'
 import type { JournalEvent, JournalEventFilter, JournalEventKind } from '../../types/journal-event'
 import { JOURNAL_EVENT_FILTERS } from '../../types/journal-event'
 import { ensureMainPageAccess } from '../../utils/auth-routing'
+import { triggerLightHaptic } from '../../utils/haptics'
 import { topUpSubscriptionsOnUserGesture } from '../../utils/subscription-topup'
-import { useVariantImage } from '../../hooks/use-variant-image'
 
 interface TimelineCardView {
   id: string
@@ -245,10 +285,12 @@ function retryPage () {
 
 function selectFilter (filter: JournalEventFilter) {
   if (journalStore.activeFilter === filter) return
+  triggerLightHaptic()
   void journalStore.reload(filter)
 }
 
 function openEvent (eventId: string) {
+  triggerLightHaptic()
   topUpSubscriptionsOnUserGesture()
   Taro.navigateTo({ url: buildJournalTimelineDetailRoute(eventId) })
 }
@@ -331,10 +373,7 @@ function getReactionCount (event: JournalEvent) {
 function getMonthMeta (value: string) {
   const date = new Date(value)
   if (Number.isNaN(date.getTime())) {
-    return {
-      key: 'unknown',
-      label: '日期待定'
-    }
+    return { key: 'unknown', label: '日期待定' }
   }
 
   const year = date.getFullYear()
@@ -361,7 +400,7 @@ function getYear (value: string) {
 <style lang="scss">
 .timeline-page {
   min-height: 100%;
-  padding: 12rpx 28rpx calc(52rpx + env(safe-area-inset-bottom));
+  padding: 16rpx 28rpx calc(56rpx + env(safe-area-inset-bottom));
   box-sizing: border-box;
 }
 
@@ -370,10 +409,42 @@ function getYear (value: string) {
   display: flex;
   align-items: center;
   gap: 18rpx;
-  padding: 4rpx 8rpx 20rpx;
+  margin-bottom: 18rpx;
+  padding: 24rpx 22rpx;
+  overflow: hidden;
+  border: 1rpx solid var(--border);
+  background: linear-gradient(135deg, var(--primary-bg) 0%, var(--card) 58%, var(--paper-warm) 100%);
+  box-shadow: var(--card-shadow);
+}
+
+.timeline-heading__orb {
+  position: absolute;
+  top: -54rpx;
+  right: -34rpx;
+  width: 190rpx;
+  height: 190rpx;
+  border-radius: 50%;
+  background: radial-gradient(circle, var(--deco-petal-soft) 0%, transparent 72%);
+  pointer-events: none;
+}
+
+.timeline-heading__icon {
+  position: relative;
+  z-index: 2;
+  display: flex;
+  width: 84rpx;
+  height: 84rpx;
+  flex-shrink: 0;
+  align-items: center;
+  justify-content: center;
+  border: 1rpx solid var(--border-soft);
+  border-radius: 24rpx;
+  background: var(--card);
 }
 
 .timeline-heading__copy {
+  position: relative;
+  z-index: 2;
   min-width: 0;
   flex: 1;
 }
@@ -381,7 +452,7 @@ function getYear (value: string) {
 .timeline-heading__title {
   display: block;
   color: var(--text);
-  font-size: 36rpx;
+  font-size: 32rpx;
   font-weight: 700;
 }
 
@@ -389,24 +460,38 @@ function getYear (value: string) {
   display: block;
   margin-top: 6rpx;
   color: var(--text-secondary);
-  font-size: 23rpx;
+  font-size: 22rpx;
 }
 
+/* 历史上的今天 */
 .memory-strip {
   position: relative;
-  margin-bottom: 22rpx;
-  padding: 24rpx 0 18rpx;
+  margin-bottom: 18rpx;
+  padding: 22rpx 0 18rpx;
   overflow: hidden;
+  border: 1rpx solid var(--border-soft);
 }
 
 .memory-strip__head {
+  position: relative;
+  z-index: 2;
   display: flex;
   align-items: center;
   gap: 10rpx;
-  padding: 0 24rpx 14rpx;
+  padding: 0 22rpx 14rpx;
+}
+
+.memory-strip__title {
   color: var(--text);
   font-size: 25rpx;
   font-weight: 700;
+}
+
+.memory-strip__count {
+  margin-left: auto;
+  color: var(--text-tertiary);
+  font-family: var(--font-num);
+  font-size: 20rpx;
 }
 
 .memory-strip__scroll {
@@ -417,70 +502,51 @@ function getYear (value: string) {
 .memory-strip__row {
   display: inline-flex;
   gap: 14rpx;
-  padding: 0 24rpx 8rpx;
+  padding: 2rpx 22rpx 6rpx;
 }
 
 .memory-chip {
-  width: 196rpx;
+  display: inline-flex;
+  width: 210rpx;
+  flex-shrink: 0;
+  flex-direction: column;
   padding: 12rpx 12rpx 14rpx;
-  border: 2rpx solid var(--border-soft);
+  border: 1rpx solid var(--border-soft);
   border-radius: 18rpx;
   background: var(--paper);
-  box-shadow: var(--card-shadow-sm);
-  text-align: left;
-}
-
-.memory-chip::after,
-.timeline-filter::after,
-.timeline-card::after,
-.timeline-state__action::after {
-  border: 0;
-}
-
-.memory-chip--polaroid {
-  background: var(--paper);
-}
-
-.memory-chip--note {
-  background: var(--paper-warm);
+  box-sizing: border-box;
+  white-space: normal;
 }
 
 .memory-chip__stage {
-  position: relative;
   width: 100%;
-  height: 132rpx;
+  height: 136rpx;
   overflow: hidden;
   border-radius: 12rpx;
-  background: var(--gray-bg);
+  background: var(--paper-warm);
 }
 
 .memory-chip__photo {
-  position: absolute;
-  inset: 0;
   width: 100%;
   height: 100%;
 }
 
 .memory-chip__icon {
   display: flex;
-  height: 72rpx;
+  width: 68rpx;
+  height: 68rpx;
   align-items: center;
   justify-content: center;
-  border-radius: 12rpx;
+  border-radius: 16rpx;
   background: var(--primary-bg);
-}
-
-.memory-chip__year,
-.memory-chip__title {
-  display: block;
 }
 
 .memory-chip__year {
   margin-top: 10rpx;
-  color: var(--primary);
+  color: var(--primary-strong);
+  font-family: var(--font-num);
   font-size: 20rpx;
   font-weight: 700;
-  font-family: var(--font-num);
 }
 
 .memory-chip__title {
@@ -488,37 +554,61 @@ function getYear (value: string) {
   overflow: hidden;
   color: var(--text);
   font-size: 22rpx;
+  font-weight: 600;
   text-overflow: ellipsis;
   white-space: nowrap;
 }
 
+/* 筛选条 */
 .timeline-filters {
   width: 100%;
-  margin-bottom: 22rpx;
+  margin-bottom: 18rpx;
   white-space: nowrap;
 }
 
 .timeline-filters__row {
   display: inline-flex;
   gap: 12rpx;
-  padding: 0 4rpx 6rpx;
+  padding: 4rpx 2rpx;
 }
 
 .timeline-filter {
-  padding: 12rpx 24rpx;
-  border: 2rpx solid var(--border-soft);
-  border-radius: 999rpx;
+  display: inline-flex;
+  height: 58rpx;
+  flex-shrink: 0;
+  align-items: center;
+  justify-content: center;
+  margin: 0;
+  padding: 0 24rpx;
+  border: 1rpx solid var(--border-soft);
+  border-radius: var(--radius-pill);
   background: var(--card);
   color: var(--text-secondary);
-  font-size: 24rpx;
-  box-shadow: var(--card-shadow-sm);
+  font-size: 22rpx;
+  font-weight: 600;
+  line-height: 1;
 }
 
 .timeline-filter--active {
   border-color: var(--border-strong);
   background: var(--primary-bg);
-  color: var(--primary);
+  color: var(--primary-strong);
   font-weight: 700;
+}
+
+.timeline-filter::after,
+.timeline-state__action::after,
+.timeline-more__retry::after {
+  border: 0;
+}
+
+.tl-btn--pressed {
+  transform: scale(0.96);
+}
+
+.tl-card--pressed {
+  transform: scale(0.99);
+  opacity: 0.94;
 }
 
 .timeline-state {
@@ -527,115 +617,125 @@ function getYear (value: string) {
   flex-direction: column;
   align-items: center;
   gap: 12rpx;
-  padding: 60rpx 32rpx 44rpx;
-  color: var(--text-secondary);
+  padding: 64rpx 28rpx 50rpx;
+  border: 1rpx solid var(--border-soft);
   text-align: center;
 }
 
 .timeline-state__title {
   color: var(--text);
-  font-size: 29rpx;
+  font-size: 28rpx;
   font-weight: 700;
 }
 
 .timeline-state__desc {
-  max-width: 500rpx;
-  font-size: 23rpx;
-  line-height: 1.6;
+  max-width: 480rpx;
+  color: var(--text-secondary);
+  font-size: 22rpx;
+  line-height: 1.5;
 }
 
 .timeline-state__action {
-  margin-top: 10rpx;
-  padding: 14rpx 36rpx;
-  border: 0;
-  border-radius: 999rpx;
-  background: var(--primary);
+  height: 66rpx;
+  margin-top: 8rpx;
+  padding: 0 34rpx;
+  border-radius: var(--radius-pill);
+  background: linear-gradient(135deg, var(--cta-from), var(--cta-to));
   color: #fff;
-  font-size: 24rpx;
-  font-weight: 600;
-  box-shadow: var(--cta-shadow);
+  font-size: 23rpx;
+  font-weight: 700;
+  line-height: 66rpx;
 }
 
+/* 月份拍立得墙 */
 .timeline-list {
-  position: relative;
   display: flex;
   flex-direction: column;
-  gap: 8rpx;
+  gap: 24rpx;
 }
 
 .timeline-month {
   display: flex;
   flex-direction: column;
-  gap: 18rpx;
-  margin-bottom: 10rpx;
+  gap: 16rpx;
+}
+
+.timeline-month__head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  padding: 0 6rpx;
 }
 
 .timeline-month__label {
   display: flex;
   align-items: center;
   gap: 8rpx;
-  padding: 4rpx 8rpx;
   color: var(--text);
+  font-family: var(--font-num);
   font-size: 26rpx;
   font-weight: 700;
+}
+
+.timeline-month__count {
+  color: var(--text-tertiary);
   font-family: var(--font-num);
+  font-size: 20rpx;
 }
 
 .timeline-card {
   position: relative;
-  width: 100%;
-  min-width: 0;
   overflow: hidden;
-  color: var(--text);
-  text-align: left;
+  padding: 20rpx;
+  border: 1rpx solid var(--border-soft);
+  box-shadow: var(--card-shadow-sm);
 }
 
-.timeline-card--polaroid {
-  padding: 20rpx 18rpx 18rpx;
-  background: var(--card);
-}
-
-.timeline-card--note {
-  padding: 24rpx 22rpx 20rpx;
+.polaroid__frame {
+  position: relative;
+  z-index: 2;
+  padding: 10rpx 10rpx 14rpx;
+  border: 1rpx solid var(--border-soft);
+  border-radius: 18rpx;
+  background: var(--paper);
 }
 
 .polaroid__stage {
   position: relative;
   width: 100%;
-  height: 360rpx;
+  height: 356rpx;
   overflow: hidden;
-  border: 2rpx solid var(--border-soft);
-  border-radius: 16rpx;
-  background: var(--gray-bg);
-  box-shadow: inset 0 0 0 8rpx rgba(255, 255, 255, 0.55);
+  border-radius: 12rpx;
+  background: var(--paper-warm);
 }
 
 .polaroid__photo {
-  position: absolute;
-  inset: 0;
   width: 100%;
   height: 100%;
 }
 
 .polaroid__badge {
   position: absolute;
-  right: 14rpx;
-  bottom: 14rpx;
-  z-index: 1;
-  padding: 6rpx 14rpx;
-  border-radius: 999rpx;
-  background: var(--overlay);
+  right: 12rpx;
+  bottom: 12rpx;
+  padding: 5rpx 14rpx;
+  border-radius: var(--radius-pill);
+  background: var(--overlay-strong);
   color: #fff;
-  font-size: 20rpx;
-  font-weight: 600;
   font-family: var(--font-num);
+  font-size: 20rpx;
+  font-weight: 700;
 }
 
 .polaroid__body {
+  position: relative;
+  z-index: 2;
   padding: 16rpx 6rpx 2rpx;
 }
 
 .note-card {
+  position: relative;
+  z-index: 2;
   display: flex;
   align-items: flex-start;
   gap: 16rpx;
@@ -643,12 +743,13 @@ function getYear (value: string) {
 
 .note-card__icon {
   display: flex;
-  width: 72rpx;
-  height: 72rpx;
+  width: 78rpx;
+  height: 78rpx;
   flex-shrink: 0;
   align-items: center;
   justify-content: center;
-  border-radius: 18rpx;
+  border: 1rpx solid var(--border-soft);
+  border-radius: 20rpx;
   background: var(--primary-bg);
 }
 
@@ -662,24 +763,33 @@ function getYear (value: string) {
   align-items: center;
   justify-content: space-between;
   gap: 12rpx;
-  color: var(--text-tertiary);
-  font-size: 21rpx;
-  font-family: var(--font-num);
 }
 
 .timeline-card__kind {
-  display: flex;
+  display: inline-flex;
   align-items: center;
-  gap: 8rpx;
-  color: var(--primary);
-  font-weight: 600;
+  gap: 6rpx;
+  padding: 4rpx 14rpx;
+  border-radius: var(--radius-pill);
+  background: var(--primary-bg);
+  color: var(--primary-strong);
+  font-size: 20rpx;
+  font-weight: 700;
+}
+
+.timeline-card__date {
+  color: var(--text-tertiary);
+  font-family: var(--font-num);
+  font-size: 21rpx;
 }
 
 .timeline-card__title {
   display: block;
-  margin-top: 10rpx;
+  margin-top: 12rpx;
+  color: var(--text);
   font-size: 29rpx;
   font-weight: 700;
+  line-height: 1.35;
 }
 
 .timeline-card__summary {
@@ -700,25 +810,55 @@ function getYear (value: string) {
 .timeline-card__foot {
   display: flex;
   align-items: center;
-  justify-content: flex-end;
-  gap: 14rpx;
-  margin-top: 12rpx;
-  color: var(--text-tertiary);
-  font-size: 20rpx;
+  justify-content: space-between;
+  gap: 12rpx;
+  margin-top: 14rpx;
+  padding-top: 12rpx;
+  border-top: 1rpx dashed var(--border-soft);
+}
+
+.timeline-card__pills {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8rpx;
+}
+
+.timeline-card__pill {
+  padding: 3rpx 12rpx;
+  border-radius: var(--radius-pill);
+  background: var(--paper-warm);
+  color: var(--text-secondary);
+  font-size: 19rpx;
+  font-weight: 600;
+}
+
+.timeline-card__pill--accent {
+  background: var(--accent-bg);
+  color: var(--accent-strong);
+}
+
+.timeline-card__arrow {
+  margin-left: auto;
+  opacity: 0.55;
 }
 
 .timeline-more {
-  min-height: 64rpx;
-  margin-top: 8rpx;
+  padding: 12rpx 0 8rpx;
   color: var(--text-tertiary);
   font-size: 22rpx;
   text-align: center;
 }
 
-.timeline-more button {
-  border: 0;
-  background: transparent;
-  color: var(--primary);
-  font-size: 22rpx;
+.timeline-more__retry {
+  display: inline-flex;
+  height: 54rpx;
+  align-items: center;
+  justify-content: center;
+  padding: 0 24rpx;
+  border-radius: var(--radius-pill);
+  background: var(--primary-bg);
+  color: var(--primary-strong);
+  font-size: 21rpx;
+  font-weight: 700;
 }
 </style>

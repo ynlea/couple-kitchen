@@ -1,28 +1,39 @@
 <template>
   <page-shell show-back back-title="小事备忘录">
     <template #headerAction>
-      <button class="notes-header-add" aria-label="记下一件小事" @tap="openEditor(null)">
-        <line-icon name="plus" size="46rpx" />
+      <button
+        class="notes-header-add"
+        hover-class="notes-btn--pressed"
+        aria-label="记下一件小事"
+        @tap="openEditor(null)"
+      >
+        <line-icon name="plus" size="42rpx" />
       </button>
     </template>
 
     <view class="notes-page">
+      <!-- 顶部概览 -->
       <view class="notes-heading">
-        <line-icon name="note" size="92rpx" />
+        <view class="notes-heading__icon">
+          <line-icon name="note" size="64rpx" />
+        </view>
         <view class="notes-heading__copy">
           <text class="notes-heading__title">记住关于你的事</text>
-          <text class="notes-heading__desc">喜欢的味道、重要尺寸，也可以藏一份惊喜</text>
+          <text class="notes-heading__desc">
+            {{ notes.length > 0 ? `已收集 ${notes.length} 张小纸条 · 置顶 ${pinnedNotes.length} 张` : '喜欢的味道、重要尺寸，也可以藏一份惊喜' }}
+          </text>
         </view>
       </view>
 
+      <!-- 搜索 + 分类 + 快捷状态筛选 -->
       <view class="notes-toolbar journal-card">
         <view class="washi-strip" />
         <view class="notes-search">
-          <line-icon name="search" size="34rpx" />
+          <line-icon name="search" size="30rpx" />
           <input
             v-model="search"
             class="notes-search__input"
-            placeholder="搜索备忘"
+            placeholder="搜索备忘标题或内容"
             confirm-type="search"
             @confirm="load"
           />
@@ -36,13 +47,14 @@
             <line-icon name="close" size="22rpx" />
           </view>
         </view>
-        <scroll-view class="notes-filters" :scroll-x="true">
+
+        <scroll-view class="notes-filters" :scroll-x="true" :show-scrollbar="false">
           <view class="notes-filters__row">
             <button
               :class="['notes-filter', { 'notes-filter--active': !category }]"
               @tap="selectCategory(null)"
             >
-              全部
+              全部分类
             </button>
             <button
               v-for="item in COUPLE_NOTE_CATEGORIES"
@@ -54,268 +66,381 @@
             </button>
           </view>
         </scroll-view>
-      </view>
 
-      <view v-if="loading" class="state journal-card">
-        <view class="washi-strip" />
-        <line-icon name="note" size="72rpx" />
-        <text>正在整理小纸条</text>
-      </view>
-      <view v-else-if="error" class="state journal-card">
-        <view class="washi-strip" />
-        <line-icon name="info" size="72rpx" />
-        <text>{{ error }}</text>
-        <view class="state-action" role="button" @tap="refresh">重试</view>
-      </view>
-      <view v-else-if="!notes.length" class="state journal-card">
-        <view class="washi-strip" />
-        <line-icon name="gift" size="80rpx" />
-        <text class="state-title">还没有写下小事</text>
-        <text class="state-desc">下一次注意到 TA 的喜好，就收进这里</text>
-      </view>
-
-      <view v-else class="notes-wall">
-        <view v-if="pinnedNotes.length" class="wall-section">
-          <view class="section-head">
-            <line-icon name="deco-journal-tape" size="36rpx" />
-            <text>置顶便签</text>
-          </view>
+        <!-- 快捷状态过滤：全部 / 有提醒 / 仅自己 -->
+        <view class="notes-quick-tabs">
           <button
-            v-for="(note, index) in pinnedNotes"
-            :key="note.id"
-            :class="['note-card', 'journal-card', paperTone(index), { overdue: isOverdue(note) }]"
-            @tap="openEditor(note)"
+            :class="['notes-quick-tab', { 'notes-quick-tab--active': quickScope === 'all' }]"
+            @tap="selectQuickScope('all')"
           >
-            <view class="washi-strip" />
-            <line-icon v-if="index === 0" class="note-card__tape" name="deco-journal-tape" size="92rpx" />
-            <view class="note-meta">
-              <text class="note-tag">{{ categoryLabel(note.category) }}</text>
-              <view class="visibility">
-                <line-icon :name="note.visibility === 'private' ? 'settings' : 'heart'" size="28rpx" />
-                <text>{{ note.visibility === 'private' ? '仅自己' : '双方可见' }}</text>
-              </view>
-            </view>
-            <text class="note-title">{{ note.title }}</text>
-            <text class="note-content">{{ note.content }}</text>
-            <view class="note-foot">
-              <view v-if="hasReminder(note)" :class="['remind-chip', { overdue: isOverdue(note) }]">
-                <line-icon name="clock" size="26rpx" />
-                <text>{{ reminderLabel(note) }}</text>
-              </view>
-              <text v-else class="note-author">{{ note.authorUserId === currentUserId ? '我写的' : 'TA 写的' }}</text>
-              <text v-if="hasReminder(note)" class="note-author">{{ note.authorUserId === currentUserId ? '我写的' : 'TA 写的' }}</text>
-            </view>
+            全部 ({{ notes.length }})
+          </button>
+          <button
+            :class="['notes-quick-tab', { 'notes-quick-tab--active': quickScope === 'reminder' }]"
+            @tap="selectQuickScope('reminder')"
+          >
+            有提醒 ({{ reminderNotesCount }})
+          </button>
+          <button
+            :class="['notes-quick-tab', { 'notes-quick-tab--active': quickScope === 'private' }]"
+            @tap="selectQuickScope('private')"
+          >
+            仅自己 ({{ privateNotesCount }})
           </button>
         </view>
+      </view>
 
-        <view v-if="regularNotes.length" class="wall-section">
-          <view v-if="pinnedNotes.length" class="section-head muted">
-            <line-icon name="note" size="32rpx" />
-            <text>其他便签</text>
+      <!-- 状态态 -->
+      <view v-if="loading" class="notes-state journal-card">
+        <view class="washi-strip" />
+        <line-icon name="note" size="72rpx" />
+        <text class="notes-state__title">正在整理小纸条…</text>
+      </view>
+
+      <view v-else-if="error" class="notes-state journal-card">
+        <view class="washi-strip" />
+        <line-icon name="info" size="72rpx" />
+        <text class="notes-state__title">{{ error }}</text>
+        <button class="notes-state__action" @tap="refresh">重试</button>
+      </view>
+
+      <view v-else-if="!notes.length" class="notes-state journal-card">
+        <view class="washi-strip" />
+        <line-icon name="gift" size="78rpx" />
+        <text class="notes-state__title">还没有写下小事</text>
+        <text class="notes-state__desc">下一次注意到 TA 的喜好或尺码，就收进这里</text>
+        <button class="notes-state__action" @tap="openEditor(null)">写第一张便签</button>
+      </view>
+
+      <view v-else-if="!filteredNotes.length" class="notes-state journal-card">
+        <view class="washi-strip" />
+        <line-icon name="deco-petal" size="68rpx" />
+        <text class="notes-state__title">这个筛选下暂时没有便签</text>
+        <button class="notes-state__action notes-state__action--soft" @tap="selectQuickScope('all')">
+          查看全部
+        </button>
+      </view>
+
+      <!-- 单列便签墙 -->
+      <view v-else class="notes-wall">
+        <view v-if="visiblePinnedNotes.length" class="wall-section">
+          <view class="section-head">
+            <line-icon name="deco-journal-tape" size="34rpx" />
+            <text>置顶便签 · {{ visiblePinnedNotes.length }}</text>
           </view>
-          <button
-            v-for="(note, index) in regularNotes"
+
+          <view
+            v-for="(note, index) in visiblePinnedNotes"
             :key="note.id"
-            :class="['note-card', 'journal-card', paperTone(index + pinnedNotes.length), { overdue: isOverdue(note) }]"
+            :class="['note-card', 'journal-card', paperTone(index), { 'note-card--overdue': isOverdue(note) }]"
+            hover-class="note-card--pressed"
             @tap="openEditor(note)"
           >
             <view class="washi-strip" />
+            <line-icon v-if="index === 0" class="note-card__tape" name="deco-journal-tape" size="88rpx" />
+
             <view class="note-meta">
-              <text class="note-tag">{{ categoryLabel(note.category) }}</text>
-              <view class="visibility">
-                <line-icon :name="note.visibility === 'private' ? 'settings' : 'heart'" size="28rpx" />
-                <text>{{ note.visibility === 'private' ? '仅自己' : '双方可见' }}</text>
+              <view class="note-meta__left">
+                <text class="note-tag">{{ categoryLabel(note.category) }}</text>
+                <view :class="['visibility', { 'visibility--private': note.visibility === 'private' }]">
+                  <line-icon :name="note.visibility === 'private' ? 'password-lock' : 'heart'" size="22rpx" />
+                  <text>{{ note.visibility === 'private' ? '仅自己' : '双方可见' }}</text>
+                </view>
               </view>
+              <button
+                v-if="note.authorUserId === currentUserId"
+                class="note-pin-btn note-pin-btn--active"
+                hover-class="notes-btn--pressed"
+                :disabled="pinningNoteId === note.id"
+                @tap.stop="quickTogglePin(note)"
+              >
+                已置顶
+              </button>
             </view>
+
             <text class="note-title">{{ note.title }}</text>
             <text class="note-content">{{ note.content }}</text>
+
             <view class="note-foot">
-              <view v-if="hasReminder(note)" :class="['remind-chip', { overdue: isOverdue(note) }]">
-                <line-icon name="clock" size="26rpx" />
+              <view v-if="hasReminder(note)" :class="['remind-chip', { 'remind-chip--overdue': isOverdue(note) }]">
+                <line-icon name="clock" size="24rpx" />
                 <text>{{ reminderLabel(note) }}</text>
               </view>
-              <text v-else class="note-author">{{ note.authorUserId === currentUserId ? '我写的' : 'TA 写的' }}</text>
-              <text v-if="hasReminder(note)" class="note-author">{{ note.authorUserId === currentUserId ? '我写的' : 'TA 写的' }}</text>
+              <view v-else />
+              <text class="note-author">{{ note.authorUserId === currentUserId ? '我写的' : 'TA 写的' }}</text>
             </view>
-          </button>
+          </view>
+        </view>
+
+        <view v-if="visibleRegularNotes.length" class="wall-section">
+          <view v-if="visiblePinnedNotes.length" class="section-head section-head--muted">
+            <line-icon name="note" size="30rpx" />
+            <text>其他便签 · {{ visibleRegularNotes.length }}</text>
+          </view>
+
+          <view
+            v-for="(note, index) in visibleRegularNotes"
+            :key="note.id"
+            :class="['note-card', 'journal-card', paperTone(index + visiblePinnedNotes.length), { 'note-card--overdue': isOverdue(note) }]"
+            hover-class="note-card--pressed"
+            @tap="openEditor(note)"
+          >
+            <view class="washi-strip" />
+
+            <view class="note-meta">
+              <view class="note-meta__left">
+                <text class="note-tag">{{ categoryLabel(note.category) }}</text>
+                <view :class="['visibility', { 'visibility--private': note.visibility === 'private' }]">
+                  <line-icon :name="note.visibility === 'private' ? 'password-lock' : 'heart'" size="22rpx" />
+                  <text>{{ note.visibility === 'private' ? '仅自己' : '双方可见' }}</text>
+                </view>
+              </view>
+              <button
+                v-if="note.authorUserId === currentUserId"
+                class="note-pin-btn"
+                hover-class="notes-btn--pressed"
+                :disabled="pinningNoteId === note.id"
+                @tap.stop="quickTogglePin(note)"
+              >
+                置顶
+              </button>
+            </view>
+
+            <text class="note-title">{{ note.title }}</text>
+            <text class="note-content">{{ note.content }}</text>
+
+            <view class="note-foot">
+              <view v-if="hasReminder(note)" :class="['remind-chip', { 'remind-chip--overdue': isOverdue(note) }]">
+                <line-icon name="clock" size="24rpx" />
+                <text>{{ reminderLabel(note) }}</text>
+              </view>
+              <view v-else />
+              <text class="note-author">{{ note.authorUserId === currentUserId ? '我写的' : 'TA 写的' }}</text>
+            </view>
+          </view>
         </view>
       </view>
     </view>
 
+    <!-- 统一全局底部弹窗（TA 写的展示温馨阅读卡；自己写的可编辑） -->
     <template #floating>
-      <view v-if="editorOpen" class="overlay" @tap="closeEditor">
-        <view class="editor" @tap.stop>
-          <view class="editor-paper">
-            <view class="washi-strip" />
-
-            <view class="editor-head">
-              <view>
-                <text class="editor-title">
-                  {{ isPartnerReadonly ? '查看小事' : (editing ? '编辑小事' : '新备忘') }}
-                </text>
-              </view>
-              <view class="editor-close" role="button" aria-label="关闭" @tap="closeEditor">
-                <line-icon name="close" size="42rpx" />
+      <app-bottom-sheet
+        :open="editorOpen"
+        :title="sheetTitle"
+        :description="sheetDescription"
+        icon="note"
+        :height="isPartnerReadonly ? '68vh' : '86vh'"
+        :busy="isSaving"
+        @close="requestCloseEditor"
+      >
+        <!-- 对方写的便签：温馨阅读视图 + 一键复制 -->
+        <view v-if="isPartnerReadonly && editing" class="note-reader">
+          <view class="note-reader__card">
+            <view class="note-reader__pills">
+              <text class="note-tag">{{ categoryLabel(editing.category) }}</text>
+              <text class="note-reader__badge">TA 写的 · 双方可见</text>
+              <view v-if="hasReminder(editing)" :class="['remind-chip', { 'remind-chip--overdue': isOverdue(editing) }]">
+                <line-icon name="clock" size="22rpx" />
+                <text>{{ reminderLabel(editing) }}</text>
               </view>
             </view>
-            <view class="editor-divider" />
 
-            <text class="field-label">标题</text>
-            <input
-              v-model="form.title"
-              class="field-input"
-              maxlength="80"
-              placeholder="例如：咖啡不要加糖"
-              :disabled="isPartnerReadonly"
-            />
+            <text class="note-reader__title">{{ editing.title }}</text>
+            <text class="note-reader__body" user-select="true">{{ editing.content }}</text>
+          </view>
+          <text class="note-reader__hint">这张纸条由 TA 记录，仅作者可编辑或修改提醒。</text>
+        </view>
 
-            <text class="field-label">内容</text>
-            <textarea
-              v-model="form.content"
-              class="field-textarea"
-              maxlength="2000"
-              placeholder="把具体的小细节写在这里"
-              :disabled="isPartnerReadonly"
-            />
+        <!-- 自己新建/编辑便签 -->
+        <view v-else class="note-sheet">
+          <view class="note-sheet-group">
+            <text class="note-sheet-group__title">便签内容</text>
+            <view class="note-field">
+              <text class="note-field__label">标题</text>
+              <input
+                v-model="form.title"
+                class="note-field__input"
+                maxlength="80"
+                placeholder="例如：咖啡不要加糖、鞋码 37"
+              />
+            </view>
+            <view class="note-field">
+              <text class="note-field__label">具体细节</text>
+              <textarea
+                v-model="form.content"
+                class="note-field__textarea"
+                maxlength="2000"
+                placeholder="把想记住的小细节写在这里"
+              />
+            </view>
+          </view>
 
-            <text class="field-label">分类</text>
-            <picker
-              :range="categoryLabels"
-              :value="categoryIndex"
-              :disabled="isPartnerReadonly"
-              @change="changeCategory"
-            >
-              <view class="field-input">{{ categoryLabel(form.category) }}</view>
-            </picker>
+          <!-- 分类直点胶囊 -->
+          <view class="note-sheet-group">
+            <text class="note-sheet-group__title">分类标签</text>
+            <view class="note-cat-chips">
+              <button
+                v-for="item in COUPLE_NOTE_CATEGORIES"
+                :key="item.key"
+                :class="['note-cat-chip', { 'note-cat-chip--active': form.category === item.key }]"
+                hover-class="notes-btn--pressed"
+                @tap="selectFormCategory(item.key)"
+              >
+                {{ item.label }}
+              </button>
+            </view>
+          </view>
 
-            <text class="field-label">谁可以看见</text>
+          <!-- 可见范围与置顶 -->
+          <view class="note-sheet-group">
+            <text class="note-sheet-group__title">可见范围与置顶</text>
             <view class="choice-grid">
               <view
-                :class="['choice-card', { active: form.visibility === 'shared' }]"
+                :class="['choice-card', { 'choice-card--active': form.visibility === 'shared' }]"
                 role="button"
-                @tap="!isPartnerReadonly && setVisibility('shared')"
+                @tap="setVisibility('shared')"
               >
-                <line-icon name="heart" size="40rpx" />
+                <line-icon name="heart" size="36rpx" />
                 <text class="choice-card__title">双方可见</text>
-                <text class="choice-card__desc">共同生活线索</text>
+                <text class="choice-card__desc">共享生活线索</text>
               </view>
               <view
-                :class="['choice-card', { active: form.visibility === 'private' }]"
+                :class="['choice-card', { 'choice-card--active': form.visibility === 'private' }]"
                 role="button"
-                @tap="!isPartnerReadonly && setVisibility('private')"
+                @tap="setVisibility('private')"
               >
-                <line-icon name="settings" size="40rpx" />
+                <line-icon name="password-lock" size="36rpx" />
                 <text class="choice-card__title">仅自己可见</text>
-                <text class="choice-card__desc">适合准备惊喜</text>
+                <text class="choice-card__desc">适合藏小惊喜</text>
               </view>
             </view>
 
-            <view class="pin-row" role="button" @tap="!isPartnerReadonly && (form.pinned = !form.pinned)">
-              <view :class="['pin-check', { active: form.pinned }]">
-                <line-icon v-if="form.pinned" name="heart" size="26rpx" />
+            <view class="note-switch-row">
+              <view class="note-switch-row__copy">
+                <text class="note-switch-row__title">置顶这张纸条</text>
+                <text class="note-switch-row__sub">置顶后会固定展示在便签墙最上方</text>
               </view>
-              <text>置顶这张纸条</text>
+              <switch
+                :checked="form.pinned"
+                :color="themeStore.chrome.switchOn"
+                @change="togglePinnedSwitch"
+              />
+            </view>
+          </view>
+
+          <!-- 微信提醒设置 -->
+          <view class="note-sheet-group">
+            <view class="note-switch-row note-switch-row--plain">
+              <view class="note-switch-row__copy">
+                <text class="note-sheet-group__title note-sheet-group__title--inline">设置到期提醒</text>
+                <text class="note-switch-row__sub">可选；只填日期时默认当天 09:00 发送</text>
+              </view>
+              <switch
+                :checked="reminderEnabled"
+                :color="themeStore.chrome.switchOn"
+                @change="toggleReminder"
+              />
             </view>
 
-            <view class="remind-block">
-              <view class="remind-head">
-                <view>
-                  <text class="remind-title">提醒</text>
-                  <text class="remind-hint">
-                    {{ isPartnerReadonly ? '仅作者可修改提醒' : '可选。仅日期时默认当天 09:00' }}
-                  </text>
-                </view>
-                <switch
-                  :checked="reminderEnabled"
-                  :color="themeStore.chrome.switchOn"
-                  :disabled="isPartnerReadonly"
-                  @change="toggleReminder"
-                />
-              </view>
-
-              <view v-if="reminderEnabled" class="remind-fields">
-                <view class="field-grid">
-                  <view>
-                    <text class="field-label">日期</text>
-                    <picker
-                      mode="date"
-                      :value="form.remindDate || todayKey"
-                      :disabled="isPartnerReadonly"
-                      @change="changeRemindDate"
-                    >
-                      <view :class="['field-input', { placeholder: !form.remindDate }]">
-                        {{ form.remindDate || '选择日期' }}
-                      </view>
-                    </picker>
-                  </view>
-                  <view>
-                    <text class="field-label">时间</text>
-                    <picker
-                      mode="time"
-                      :value="form.remindTime || '09:00'"
-                      :disabled="isPartnerReadonly"
-                      @change="changeRemindTime"
-                    >
-                      <view :class="['field-input', { placeholder: !form.remindTime }]">
-                        {{ form.remindTime || '默认 09:00' }}
-                      </view>
-                    </picker>
-                  </view>
-                </view>
-                <view
-                  v-if="form.remindTime && !isPartnerReadonly"
-                  class="clear-time"
-                  role="button"
-                  @tap="form.remindTime = null"
-                >
-                  清除时间，改用默认 09:00
-                </view>
-
-                <view v-if="form.visibility === 'shared'" class="audience-block">
-                  <text class="field-label">提醒谁</text>
-                  <view class="segmented">
-                    <view
-                      :class="{ active: form.remindAudience === 'self' }"
-                      role="button"
-                      @tap="!isPartnerReadonly && (form.remindAudience = 'self')"
-                    >
-                      提醒我
+            <view v-if="reminderEnabled" class="remind-fields">
+              <view class="remind-grid">
+                <view class="note-field">
+                  <text class="note-field__label">提醒日期</text>
+                  <picker
+                    mode="date"
+                    :value="form.remindDate || todayKey"
+                    @change="changeRemindDate"
+                  >
+                    <view :class="['note-field__picker', { 'note-field__picker--empty': !form.remindDate }]">
+                      <text>{{ form.remindDate || '选择日期' }}</text>
+                      <line-icon name="calendar-date" size="26rpx" />
                     </view>
-                    <view
-                      :class="{ active: form.remindAudience === 'both' }"
-                      role="button"
-                      @tap="!isPartnerReadonly && (form.remindAudience = 'both')"
-                    >
-                      提醒我们
+                  </picker>
+                </view>
+                <view class="note-field">
+                  <text class="note-field__label">提醒时间</text>
+                  <picker
+                    mode="time"
+                    :value="form.remindTime || '09:00'"
+                    @change="changeRemindTime"
+                  >
+                    <view :class="['note-field__picker', { 'note-field__picker--empty': !form.remindTime }]">
+                      <text>{{ form.remindTime || '默认 09:00' }}</text>
+                      <line-icon name="clock" size="26rpx" />
                     </view>
+                  </picker>
+                </view>
+              </view>
+
+              <button
+                v-if="form.remindTime"
+                class="clear-time"
+                @tap="clearRemindTime"
+              >
+                清除时间，改回默认 09:00
+              </button>
+
+              <view v-if="form.visibility === 'shared'" class="note-field">
+                <text class="note-field__label">提醒对象</text>
+                <view class="note-segmented">
+                  <view
+                    :class="['note-segmented__item', { 'note-segmented__item--active': form.remindAudience === 'self' }]"
+                    role="button"
+                    @tap="selectAudience('self')"
+                  >
+                    只提醒我
+                  </view>
+                  <view
+                    :class="['note-segmented__item', { 'note-segmented__item--active': form.remindAudience === 'both' }]"
+                    role="button"
+                    @tap="selectAudience('both')"
+                  >
+                    提醒我们俩
                   </view>
                 </view>
-                <text v-else class="remind-hint private">私密备忘只会提醒你自己</text>
               </view>
-            </view>
-
-            <text v-if="editorError" class="editor-error">{{ editorError }}</text>
-            <view class="editor-actions">
-              <view
-                v-if="editing && !isPartnerReadonly"
-                class="delete"
-                role="button"
-                @tap="remove"
-              >
-                删除
-              </view>
-              <view
-                class="save"
-                :class="{ disabled: isPartnerReadonly }"
-                role="button"
-                @tap="save"
-              >
-                {{ isPartnerReadonly ? '只能查看 TA 的备忘' : (editing ? '保存修改' : '收进便签') }}
-              </view>
+              <text v-else class="remind-private-note">私密备忘只会提醒你自己</text>
             </view>
           </view>
         </view>
-      </view>
+
+        <template #footer>
+          <template v-if="isPartnerReadonly && editing">
+            <view class="note-sheet-actions">
+              <button
+                class="note-sheet-btn note-sheet-btn--save"
+                hover-class="notes-btn--pressed"
+                @tap="copyPartnerNote"
+              >
+                复制便签内容
+              </button>
+            </view>
+          </template>
+
+          <template v-else>
+            <text v-if="editorError" class="note-sheet-error">{{ editorError }}</text>
+            <view class="note-sheet-actions">
+              <button
+                v-if="editing"
+                class="note-sheet-btn note-sheet-btn--delete"
+                hover-class="notes-btn--pressed"
+                :disabled="isSaving"
+                @tap="remove"
+              >
+                删除
+              </button>
+              <button
+                class="note-sheet-btn note-sheet-btn--save"
+                hover-class="notes-btn--pressed"
+                :disabled="isSaving"
+                @tap="save"
+              >
+                {{ isSaving ? '保存中…' : (editing ? '保存修改' : '收进便签') }}
+              </button>
+            </view>
+          </template>
+        </template>
+      </app-bottom-sheet>
     </template>
   </page-shell>
 </template>
@@ -323,6 +448,7 @@
 <script setup lang="ts">
 import Taro, { useDidShow } from '@tarojs/taro'
 import { computed, reactive, ref } from 'vue'
+import AppBottomSheet from '../../components/app-bottom-sheet/index.vue'
 import LineIcon from '../../components/line-icon/index.vue'
 import PageShell from '../../components/page-shell/index.vue'
 import { CACHE_STALE_TIME } from '../../constants/cache'
@@ -334,15 +460,18 @@ import {
   type NotificationKind
 } from '../../services/notifications'
 import { useAuthStore } from '../../stores/auth'
-import { useThemeStore } from '../../stores/theme'
 import { useSessionQueryStore } from '../../stores/session-queries'
+import { useThemeStore } from '../../stores/theme'
 import type { CoupleNote, CoupleNoteCategory, CoupleNoteInput, CoupleNoteRemindAudience } from '../../types/couple-note'
 import { COUPLE_NOTE_CATEGORIES } from '../../types/couple-note'
 import { ensureMainPageAccess } from '../../utils/auth-routing'
-import { triggerLightHaptic } from '../../utils/haptics'
+import { triggerLightHaptic, triggerMediumHaptic } from '../../utils/haptics'
 import { topUpSubscriptionsOnUserGesture } from '../../utils/subscription-topup'
 
+type QuickScope = 'all' | 'reminder' | 'private'
+
 const category = ref<CoupleNoteCategory | null>(null)
+const quickScope = ref<QuickScope>('all')
 const search = ref('')
 const queryStore = useSessionQueryStore()
 const notes = ref<CoupleNote[]>(queryStore.peek<CoupleNote[]>(queryKeys.notes(category.value, search.value)) ?? [])
@@ -350,8 +479,11 @@ const loading = ref(false)
 const error = ref('')
 const editorOpen = ref(false)
 const editing = ref<CoupleNote | null>(null)
+const isSaving = ref(false)
+const pinningNoteId = ref<string | null>(null)
 const editorError = ref('')
 const reminderEnabled = ref(false)
+const initialSnapshot = ref('')
 
 const form = reactive<CoupleNoteInput>({
   title: '',
@@ -367,11 +499,26 @@ const form = reactive<CoupleNoteInput>({
 const auth = useAuthStore()
 const themeStore = useThemeStore()
 const currentUserId = computed(() => auth.user?.id ?? '')
-const categoryLabels = COUPLE_NOTE_CATEGORIES.map(item => item.label)
-const categoryIndex = computed(() => Math.max(0, COUPLE_NOTE_CATEGORIES.findIndex(item => item.key === form.category)))
 const pinnedNotes = computed(() => notes.value.filter(note => note.pinned))
-const regularNotes = computed(() => notes.value.filter(note => !note.pinned))
+const reminderNotesCount = computed(() => notes.value.filter(hasReminder).length)
+const privateNotesCount = computed(() => notes.value.filter(note => note.visibility === 'private').length)
+
+const filteredNotes = computed(() => {
+  if (quickScope.value === 'reminder') return notes.value.filter(hasReminder)
+  if (quickScope.value === 'private') return notes.value.filter(note => note.visibility === 'private')
+  return notes.value
+})
+const visiblePinnedNotes = computed(() => filteredNotes.value.filter(note => note.pinned))
+const visibleRegularNotes = computed(() => filteredNotes.value.filter(note => !note.pinned))
 const isPartnerReadonly = computed(() => Boolean(editing.value && editing.value.authorUserId !== currentUserId.value))
+const sheetTitle = computed(() => {
+  if (isPartnerReadonly.value) return 'TA 留下的纸条'
+  return editing.value ? '编辑小事' : '写一张新便签'
+})
+const sheetDescription = computed(() => {
+  if (isPartnerReadonly.value) return '支持一键复制内容，方便买东西或核对细节'
+  return '可设置仅自己可见，也能在需要时定时提醒'
+})
 const todayKey = computed(() => {
   const now = new Date()
   return `${now.getFullYear()}-${String(now.getMonth() + 1).padStart(2, '0')}-${String(now.getDate()).padStart(2, '0')}`
@@ -393,7 +540,12 @@ async function load (force = false) {
   error.value = ''
   try {
     if (!await ensureMainPageAccess()) return
-    notes.value = await queryStore.ensure(key, CACHE_STALE_TIME.journal, async () => listCoupleNotes(await token(), { category: category.value, search: search.value }), { force })
+    notes.value = await queryStore.ensure(
+      key,
+      CACHE_STALE_TIME.journal,
+      async () => listCoupleNotes(await token(), { category: category.value, search: search.value }),
+      { force }
+    )
   } catch (reason) {
     error.value = message(reason)
   } finally {
@@ -411,13 +563,27 @@ function selectCategory (value: CoupleNoteCategory | null) {
   void load()
 }
 
+function selectQuickScope (scope: QuickScope) {
+  if (quickScope.value === scope) return
+  triggerLightHaptic()
+  quickScope.value = scope
+}
+
 function clearSearch () {
   triggerLightHaptic()
   search.value = ''
   void load()
 }
 
+function snapshotForm () {
+  return JSON.stringify({
+    ...buildPayload(),
+    reminderEnabled: reminderEnabled.value
+  })
+}
+
 function openEditor (note: CoupleNote | null) {
+  triggerLightHaptic()
   topUpSubscriptionsOnUserGesture()
   editing.value = note
   const has = Boolean(note?.remindDate)
@@ -434,23 +600,42 @@ function openEditor (note: CoupleNote | null) {
   })
   if (form.visibility === 'private') form.remindAudience = 'self'
   editorError.value = ''
+  initialSnapshot.value = snapshotForm()
   editorOpen.value = true
 }
 
-function closeEditor () {
+async function requestCloseEditor () {
+  if (isSaving.value) return
+  if (!isPartnerReadonly.value && snapshotForm() !== initialSnapshot.value) {
+    const { confirm } = await Taro.showModal({
+      title: '放弃未保存的改动？',
+      content: '这张小纸条的改动尚未保存，关闭后不会保留。',
+      confirmText: '放弃',
+      confirmColor: themeStore.chrome.danger
+    })
+    if (!confirm) return
+  }
   editorOpen.value = false
 }
 
-function changeCategory (event: { detail: { value: string } }) {
-  form.category = COUPLE_NOTE_CATEGORIES[Number(event.detail.value)]?.key ?? 'other'
+function selectFormCategory (value: CoupleNoteCategory) {
+  triggerLightHaptic()
+  form.category = value
 }
 
 function setVisibility (value: CoupleNoteInput['visibility']) {
+  triggerLightHaptic()
   form.visibility = value
   if (value === 'private') form.remindAudience = 'self'
 }
 
+function togglePinnedSwitch (event: { detail?: { value?: boolean } }) {
+  triggerLightHaptic()
+  form.pinned = event.detail?.value === true
+}
+
 function toggleReminder (event: { detail?: { value?: boolean } }) {
+  triggerLightHaptic()
   const enabled = event.detail?.value === true
   reminderEnabled.value = enabled
   if (!enabled) {
@@ -470,6 +655,53 @@ function changeRemindDate (event: { detail: { value: string } }) {
 
 function changeRemindTime (event: { detail: { value: string } }) {
   form.remindTime = String(event.detail.value || '') || null
+}
+
+function clearRemindTime () {
+  triggerLightHaptic()
+  form.remindTime = null
+}
+
+function selectAudience (audience: CoupleNoteRemindAudience) {
+  triggerLightHaptic()
+  form.remindAudience = audience
+}
+
+function copyPartnerNote () {
+  if (!editing.value) return
+  triggerLightHaptic()
+  const text = `${editing.value.title}\n${editing.value.content}`.trim()
+  void Taro.setClipboardData({
+    data: text,
+    success: () => {
+      Taro.showToast({ title: '已复制便签内容', icon: 'success' })
+    }
+  })
+}
+
+async function quickTogglePin (note: CoupleNote) {
+  if (pinningNoteId.value || note.authorUserId !== currentUserId.value) return
+  triggerLightHaptic()
+  pinningNoteId.value = note.id
+  try {
+    await updateCoupleNote(await token(), note.id, {
+      title: note.title,
+      content: note.content,
+      category: note.category,
+      visibility: note.visibility,
+      pinned: !note.pinned,
+      remindDate: note.remindDate ?? null,
+      remindTime: note.remindTime ?? null,
+      remindAudience: note.remindAudience ?? null
+    })
+    queryStore.invalidatePrefix(QUERY_PREFIX.notes)
+    await load(true)
+    Taro.showToast({ title: note.pinned ? '已取消置顶' : '已置顶便签', icon: 'none' })
+  } catch (reason) {
+    Taro.showToast({ title: message(reason), icon: 'none' })
+  } finally {
+    pinningNoteId.value = null
+  }
 }
 
 function buildPayload (): CoupleNoteInput {
@@ -501,43 +733,67 @@ async function maybeRequestNoteSubscription () {
       status === 'accept' ? 'accepted' : 'rejected'
     )
   } catch {
-    // Template missing / user cancel should never block note save.
+    // 模板未配置或用户取消不阻塞保存
   }
 }
 
 async function save () {
-  if (isPartnerReadonly.value) return
+  if (isPartnerReadonly.value || isSaving.value) return
   if (!form.title.trim() || !form.content.trim()) {
-    editorError.value = '请填写标题和内容'
+    editorError.value = '请填写标题和具体内容'
     return
   }
   if (reminderEnabled.value && !form.remindDate) {
-    editorError.value = '请选择提醒日期，或关闭提醒'
+    editorError.value = '请选择提醒日期，或关闭提醒开关'
     return
   }
   if (editing.value && editing.value.authorUserId !== currentUserId.value) return
 
+  isSaving.value = true
+  editorError.value = ''
   try {
     const payload = buildPayload()
+    const isEditing = Boolean(editing.value)
     if (editing.value) await updateCoupleNote(await token(), editing.value.id, payload)
     else await createCoupleNote(await token(), payload)
     if (payload.remindDate) await maybeRequestNoteSubscription()
     queryStore.invalidatePrefix(QUERY_PREFIX.notes)
     editorOpen.value = false
+    triggerMediumHaptic()
+    Taro.showToast({ title: isEditing ? '已保存修改' : '已收进便签', icon: 'success' })
     await load(true)
   } catch (reason) {
     editorError.value = message(reason)
+  } finally {
+    isSaving.value = false
   }
 }
 
 async function remove () {
-  if (!editing.value || isPartnerReadonly.value) return
-  const { confirm } = await Taro.showModal({ title: '删除这张备忘？', content: '删除后无法恢复。' })
+  if (!editing.value || isPartnerReadonly.value || isSaving.value) return
+  triggerLightHaptic()
+  const { confirm } = await Taro.showModal({
+    title: '删除这张备忘？',
+    content: '删除后无法恢复，如有提醒也会停止发送。',
+    confirmText: '确认删除',
+    confirmColor: themeStore.chrome.danger
+  })
   if (!confirm) return
-  await deleteCoupleNote(await token(), editing.value.id)
-  queryStore.invalidatePrefix(QUERY_PREFIX.notes)
-  editorOpen.value = false
-  await load(true)
+
+  isSaving.value = true
+  editorError.value = ''
+  try {
+    await deleteCoupleNote(await token(), editing.value.id)
+    queryStore.invalidatePrefix(QUERY_PREFIX.notes)
+    editorOpen.value = false
+    triggerMediumHaptic()
+    Taro.showToast({ title: '已删除便签', icon: 'none' })
+    await load(true)
+  } catch (reason) {
+    editorError.value = message(reason)
+  } finally {
+    isSaving.value = false
+  }
 }
 
 function categoryLabel (value: CoupleNoteCategory) {
@@ -578,38 +834,60 @@ function message (reason: unknown) {
 <style lang="scss">
 .notes-page {
   min-height: 100%;
-  padding: 12rpx 28rpx calc(42rpx + env(safe-area-inset-bottom));
+  padding: 12rpx 28rpx calc(52rpx + env(safe-area-inset-bottom));
   box-sizing: border-box;
 }
 
 .notes-header-add {
   display: flex;
-  width: 76rpx;
-  height: 76rpx;
+  width: 68rpx;
+  height: 68rpx;
   flex-shrink: 0;
   align-items: center;
   justify-content: center;
-  margin: 0 20rpx 0 12rpx;
+  margin: 0 18rpx 0 12rpx;
   padding: 0;
-  border: 0;
+  border: 1rpx solid var(--border-soft);
   border-radius: 50%;
   background: var(--primary-bg);
-  color: var(--primary);
+  color: var(--primary-strong);
   line-height: 1;
 }
 
 .notes-header-add::after,
 .notes-filter::after,
-.note-card::after {
+.notes-quick-tab::after,
+.notes-state__action::after,
+.note-pin-btn::after,
+.note-cat-chip::after,
+.clear-time::after,
+.note-sheet-btn::after {
   border: 0;
 }
 
+.notes-btn--pressed {
+  transform: scale(0.96);
+  opacity: 0.9;
+}
+
 .notes-heading {
-  position: relative;
   display: flex;
   align-items: center;
   gap: 18rpx;
-  padding: 4rpx 8rpx 20rpx;
+  padding: 6rpx 6rpx 18rpx;
+}
+
+.notes-heading__icon {
+  display: flex;
+  width: 84rpx;
+  height: 84rpx;
+  flex-shrink: 0;
+  align-items: center;
+  justify-content: center;
+  border: 1rpx solid var(--border-soft);
+  border-radius: 24rpx;
+  background: linear-gradient(135deg, var(--primary-bg) 0%, var(--card) 100%);
+  box-shadow: var(--card-shadow-sm);
 }
 
 .notes-heading__copy {
@@ -620,7 +898,7 @@ function message (reason: unknown) {
 .notes-heading__title {
   display: block;
   color: var(--text);
-  font-size: 36rpx;
+  font-size: 34rpx;
   font-weight: 700;
 }
 
@@ -628,32 +906,33 @@ function message (reason: unknown) {
   display: block;
   margin-top: 6rpx;
   color: var(--text-secondary);
-  font-size: 23rpx;
+  font-size: 22rpx;
 }
 
 .notes-toolbar {
   position: relative;
-  padding: 20rpx 20rpx 18rpx;
-  margin-bottom: 22rpx;
   overflow: hidden;
+  padding: 20rpx 20rpx 18rpx;
+  border: 1rpx solid var(--border-soft);
 }
 
 .notes-search {
+  position: relative;
+  z-index: 2;
   display: flex;
+  height: 70rpx;
   align-items: center;
   gap: 12rpx;
-  min-height: 76rpx;
-  padding: 0 20rpx 0 22rpx;
+  padding: 0 18rpx 0 22rpx;
   border: 1rpx solid var(--border-soft);
-  border-radius: 999rpx;
-  background: var(--paper-warm);
-  box-sizing: border-box;
+  border-radius: var(--radius-pill);
+  background: var(--paper);
 }
 
 .notes-search__input {
   min-width: 0;
   flex: 1;
-  height: 72rpx;
+  color: var(--text);
   font-size: 24rpx;
 }
 
@@ -661,15 +940,17 @@ function message (reason: unknown) {
   display: flex;
   width: 40rpx;
   height: 40rpx;
-  flex-shrink: 0;
   align-items: center;
   justify-content: center;
   border-radius: 50%;
-  background: var(--primary-bg);
-  color: var(--primary-strong);
+  background: var(--paper-warm);
+  color: var(--text-secondary);
 }
 
 .notes-filters {
+  position: relative;
+  z-index: 2;
+  width: 100%;
   margin-top: 14rpx;
   white-space: nowrap;
 }
@@ -677,67 +958,117 @@ function message (reason: unknown) {
 .notes-filters__row {
   display: inline-flex;
   gap: 10rpx;
-  padding-right: 8rpx;
+  padding: 2rpx 0;
 }
 
 .notes-filter {
-  flex: 0 0 auto;
-  min-width: 0;
-  height: 60rpx;
-  padding: 0 22rpx;
+  display: inline-flex;
+  height: 54rpx;
+  flex-shrink: 0;
+  align-items: center;
+  justify-content: center;
+  margin: 0;
+  padding: 0 20rpx;
   border: 1rpx solid var(--border-soft);
-  border-radius: 999rpx;
-  background: var(--paper-warm);
+  border-radius: var(--radius-pill);
+  background: var(--paper);
   color: var(--text-secondary);
   font-size: 22rpx;
-  line-height: 58rpx;
+  font-weight: 500;
+  line-height: 1;
 }
 
 .notes-filter--active {
   border-color: var(--border-strong);
   background: var(--primary-bg);
-  color: var(--primary);
+  color: var(--primary-strong);
   font-weight: 700;
 }
 
-.state {
+.notes-quick-tabs {
+  position: relative;
+  z-index: 2;
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 8rpx;
+  margin-top: 14rpx;
+  padding: 6rpx;
+  border-radius: var(--radius-pill);
+  background: var(--paper-warm);
+}
+
+.notes-quick-tab {
+  display: flex;
+  height: 52rpx;
+  align-items: center;
+  justify-content: center;
+  margin: 0;
+  padding: 0 8rpx;
+  border-radius: var(--radius-pill);
+  background: transparent;
+  color: var(--text-secondary);
+  font-size: 21rpx;
+  font-weight: 600;
+  line-height: 1;
+}
+
+.notes-quick-tab--active {
+  background: var(--card);
+  color: var(--primary-strong);
+  font-weight: 700;
+  box-shadow: var(--shadow-sm);
+}
+
+.notes-state {
   position: relative;
   display: flex;
   flex-direction: column;
   align-items: center;
-  gap: 12rpx;
-  padding: 60rpx 26rpx 42rpx;
-  color: var(--text-secondary);
+  gap: 14rpx;
+  margin-top: 20rpx;
+  padding: 62rpx 28rpx 48rpx;
+  border: 1rpx solid var(--border-soft);
   text-align: center;
 }
 
-.state-title {
+.notes-state__title {
   color: var(--text);
   font-size: 28rpx;
   font-weight: 700;
 }
 
-.state-desc {
-  max-width: 460rpx;
+.notes-state__desc {
+  color: var(--text-secondary);
   font-size: 22rpx;
-  line-height: 1.55;
 }
 
-.state-action {
-  margin-top: 8rpx;
-  padding: 14rpx 36rpx;
-  border-radius: 999rpx;
-  background: var(--primary);
-  box-shadow: var(--cta-shadow);
+.notes-state__action {
+  display: flex;
+  height: 68rpx;
+  align-items: center;
+  justify-content: center;
+  margin-top: 6rpx;
+  padding: 0 34rpx;
+  border-radius: var(--radius-pill);
+  background: linear-gradient(135deg, var(--cta-from), var(--cta-to));
   color: #fff;
   font-size: 24rpx;
-  font-weight: 600;
+  font-weight: 700;
+  line-height: 1;
+  box-shadow: var(--cta-shadow);
+}
+
+.notes-state__action--soft {
+  background: var(--primary-bg);
+  color: var(--primary-strong);
+  box-shadow: none;
 }
 
 .notes-wall {
   display: flex;
   flex-direction: column;
   gap: 24rpx;
+  margin-top: 22rpx;
 }
 
 .wall-section {
@@ -750,24 +1081,22 @@ function message (reason: unknown) {
   display: flex;
   align-items: center;
   gap: 8rpx;
-  padding: 0 8rpx;
-  color: var(--text);
-  font-size: 24rpx;
+  padding: 0 6rpx;
+  color: var(--primary-strong);
+  font-size: 23rpx;
   font-weight: 700;
 }
 
-.section-head.muted {
+.section-head--muted {
   color: var(--text-secondary);
-  font-weight: 600;
 }
 
 .note-card {
   position: relative;
-  width: 100%;
-  padding: 26rpx 24rpx 22rpx;
   overflow: hidden;
-  color: var(--text);
-  text-align: left;
+  padding: 24rpx 24rpx 20rpx;
+  border: 1rpx solid var(--border-soft);
+  box-shadow: var(--card-shadow-sm);
 }
 
 .note-card.tone-a {
@@ -775,58 +1104,111 @@ function message (reason: unknown) {
 }
 
 .note-card.tone-b {
-  background: var(--paper-warm);
+  background: var(--paper);
 }
 
 .note-card.tone-c {
-  background: var(--primary-bg);
+  background: linear-gradient(145deg, var(--primary-bg) 0%, var(--card) 68%);
 }
 
-.note-card.overdue {
+.note-card--overdue {
   border-color: var(--danger);
+}
+
+.note-card--pressed {
+  transform: scale(0.99);
+  opacity: 0.94;
 }
 
 .note-card__tape {
   position: absolute;
-  left: 50%;
-  top: -10rpx;
-  z-index: 2;
-  transform: translateX(-50%) rotate(-3deg);
-  opacity: 0.72;
+  top: -12rpx;
+  left: 24rpx;
+  opacity: 0.68;
+  transform: rotate(-6deg);
   pointer-events: none;
 }
 
-.note-meta,
-.note-foot {
+.note-meta {
+  position: relative;
+  z-index: 2;
   display: flex;
   align-items: center;
   justify-content: space-between;
   gap: 12rpx;
 }
 
+.note-meta__left {
+  display: flex;
+  align-items: center;
+  gap: 10rpx;
+  min-width: 0;
+}
+
 .note-tag {
-  color: var(--primary);
+  padding: 4rpx 14rpx;
+  border-radius: var(--radius-pill);
+  background: var(--primary-bg);
+  color: var(--primary-strong);
   font-size: 20rpx;
   font-weight: 700;
 }
 
 .visibility {
-  display: flex;
+  display: inline-flex;
   align-items: center;
   gap: 6rpx;
+  padding: 4rpx 12rpx;
+  border-radius: var(--radius-pill);
+  background: var(--paper-warm);
   color: var(--text-secondary);
-  font-size: 20rpx;
+  font-size: 19rpx;
+  font-weight: 600;
+}
+
+.visibility--private {
+  background: var(--gray-bg);
+  color: var(--text-tertiary);
+}
+
+.note-pin-btn {
+  display: flex;
+  height: 44rpx;
+  flex-shrink: 0;
+  align-items: center;
+  justify-content: center;
+  margin: 0;
+  padding: 0 16rpx;
+  border: 1rpx solid var(--border-soft);
+  border-radius: var(--radius-pill);
+  background: var(--card);
+  color: var(--text-tertiary);
+  font-size: 19rpx;
+  font-weight: 600;
+  line-height: 1;
+}
+
+.note-pin-btn--active {
+  border-color: var(--border-strong);
+  background: var(--primary-bg);
+  color: var(--primary-strong);
+  font-weight: 700;
 }
 
 .note-title {
+  position: relative;
+  z-index: 2;
   display: block;
-  margin-top: 10rpx;
+  margin-top: 14rpx;
+  color: var(--text);
   font-size: 29rpx;
   font-weight: 700;
-  line-height: 1.3;
+  line-height: 1.35;
 }
 
 .note-content {
+  position: relative;
+  z-index: 2;
   display: -webkit-box;
   margin-top: 8rpx;
   overflow: hidden;
@@ -838,339 +1220,374 @@ function message (reason: unknown) {
 }
 
 .note-foot {
+  position: relative;
+  z-index: 2;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12rpx;
   margin-top: 16rpx;
-}
-
-.note-author {
-  flex-shrink: 0;
-  color: var(--text-tertiary);
-  font-size: 20rpx;
+  padding-top: 12rpx;
+  border-top: 1rpx dashed var(--border-soft);
 }
 
 .remind-chip {
   display: inline-flex;
-  max-width: 68%;
   align-items: center;
   gap: 6rpx;
-  padding: 6rpx 14rpx;
-  border: 2rpx solid var(--border-soft);
-  border-radius: 999rpx;
-  background: var(--card);
-  color: var(--primary);
-  font-size: 20rpx;
-  font-weight: 600;
+  padding: 4rpx 14rpx;
+  border-radius: var(--radius-pill);
+  background: var(--accent-bg);
+  color: var(--accent-strong);
   font-family: var(--font-num);
+  font-size: 20rpx;
+  font-weight: 700;
 }
 
-.remind-chip.overdue {
-  border-color: var(--danger);
+.remind-chip--overdue {
   background: var(--danger-bg);
   color: var(--danger);
 }
 
-.overlay {
-  position: fixed;
-  z-index: 80;
-  inset: 0;
+.note-author {
+  color: var(--text-tertiary);
+  font-size: 20rpx;
+}
+
+/* 对方纸条阅读卡 */
+.note-reader {
   display: flex;
-  align-items: flex-end;
-  background: var(--overlay);
-  animation: sheet-fade-in 0.2s ease-out;
+  flex-direction: column;
+  gap: 16rpx;
 }
 
-.editor {
-  width: 100%;
-  max-height: 91vh;
-  overflow-y: auto;
-  box-sizing: border-box;
-  animation: sheet-slide-up 0.24s cubic-bezier(0.22, 1, 0.36, 1);
+.note-reader__card {
+  padding: 26rpx 24rpx;
+  border: 1rpx solid var(--border-soft);
+  border-radius: 22rpx;
+  background: var(--paper);
 }
 
-.editor-paper {
-  position: relative;
-  width: 100%;
-  padding: 32rpx 30rpx calc(30rpx + env(safe-area-inset-bottom));
-  overflow: hidden;
-  border-radius: 32rpx 32rpx 0 0;
-  background: var(--card);
-  box-shadow: var(--card-shadow);
-  box-sizing: border-box;
-}
-
-.editor-head {
-  position: relative;
-  z-index: 1;
+.note-reader__pills {
   display: flex;
-  min-height: 60rpx;
+  flex-wrap: wrap;
   align-items: center;
-  justify-content: space-between;
+  gap: 10rpx;
 }
 
-.editor-title {
+.note-reader__badge {
+  padding: 4rpx 12rpx;
+  border-radius: var(--radius-pill);
+  background: var(--paper-warm);
+  color: var(--text-secondary);
+  font-size: 20rpx;
+  font-weight: 600;
+}
+
+.note-reader__title {
   display: block;
+  margin-top: 18rpx;
   color: var(--text);
-  font-size: 30rpx;
+  font-size: 32rpx;
+  font-weight: 700;
+  line-height: 1.35;
+}
+
+.note-reader__body {
+  display: block;
+  margin-top: 14rpx;
+  color: var(--text-secondary);
+  font-size: 26rpx;
+  line-height: 1.7;
+  white-space: pre-wrap;
+}
+
+.note-reader__hint {
+  padding: 0 6rpx;
+  color: var(--text-tertiary);
+  font-size: 21rpx;
+}
+
+/* 编辑器表单 */
+.note-sheet {
+  display: flex;
+  flex-direction: column;
+  gap: 18rpx;
+}
+
+.note-sheet-group {
+  display: flex;
+  flex-direction: column;
+  gap: 14rpx;
+  padding: 22rpx;
+  border: 1rpx solid var(--border-soft);
+  border-radius: 22rpx;
+  background: var(--paper);
+}
+
+.note-sheet-group__title {
+  color: var(--text);
+  font-size: 25rpx;
   font-weight: 700;
 }
 
-.editor-close {
-  display: flex;
-  width: 68rpx;
-  height: 68rpx;
-  align-items: center;
-  justify-content: center;
-  padding: 0;
-  border: 0;
-  background: transparent;
-  line-height: 1;
-}
-
-.editor-divider {
-  height: 0;
-  margin: 14rpx 0 4rpx;
-  border-top: 2rpx dashed var(--border-soft);
-}
-
-.field-label {
+.note-sheet-group__title--inline {
   display: block;
-  margin: 18rpx 0 8rpx;
+}
+
+.note-field {
+  display: flex;
+  flex-direction: column;
+  gap: 8rpx;
+}
+
+.note-field__label {
   color: var(--text-secondary);
   font-size: 22rpx;
   font-weight: 600;
-  line-height: 1.4;
 }
 
-.field-input,
-.field-textarea {
+.note-field__input,
+.note-field__picker,
+.note-field__textarea {
   width: 100%;
-  border: 2rpx solid var(--border-soft);
+  border: 1rpx solid var(--border-soft);
   border-radius: 16rpx;
-  background: var(--paper-warm);
+  background: var(--card);
   box-sizing: border-box;
   color: var(--text);
   font-size: 25rpx;
 }
 
-.field-input {
-  height: 82rpx;
+.note-field__input {
+  height: 78rpx;
   padding: 0 20rpx;
-  line-height: 82rpx;
 }
 
-input.field-input {
-  line-height: normal;
-}
-
-.field-input.placeholder {
-  color: var(--text-tertiary);
-}
-
-.field-textarea {
-  height: 150rpx;
-  min-height: 150rpx;
+.note-field__textarea {
+  height: 160rpx;
+  min-height: 160rpx;
   padding: 18rpx 20rpx;
-  line-height: 1.5;
+  line-height: 1.55;
 }
 
-.field-grid {
-  display: grid;
-  grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
-  gap: 14rpx;
+.note-field__picker {
+  display: flex;
+  height: 76rpx;
+  align-items: center;
+  justify-content: space-between;
+  padding: 0 18rpx;
+  font-family: var(--font-num);
+  font-weight: 600;
+}
+
+.note-field__picker--empty {
+  color: var(--text-tertiary);
+  font-family: var(--font-body);
+  font-weight: 400;
+}
+
+.note-cat-chips {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 10rpx;
+}
+
+.note-cat-chip {
+  display: flex;
+  height: 56rpx;
+  align-items: center;
+  justify-content: center;
+  margin: 0;
+  padding: 0 22rpx;
+  border: 1rpx solid var(--border-soft);
+  border-radius: var(--radius-pill);
+  background: var(--card);
+  color: var(--text-secondary);
+  font-size: 22rpx;
+  font-weight: 500;
+  line-height: 1;
+}
+
+.note-cat-chip--active {
+  border-color: var(--border-strong);
+  background: var(--primary-bg);
+  color: var(--primary-strong);
+  font-weight: 700;
 }
 
 .choice-grid {
   display: grid;
-  grid-template-columns: 1fr 1fr;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
   gap: 12rpx;
 }
 
 .choice-card {
   display: flex;
-  min-width: 0;
   flex-direction: column;
-  align-items: flex-start;
-  gap: 4rpx;
-  padding: 18rpx;
-  border: 2rpx solid var(--border-soft);
+  align-items: center;
+  gap: 6rpx;
+  padding: 18rpx 14rpx;
+  border: 1rpx solid var(--border-soft);
   border-radius: 18rpx;
-  background: var(--paper-warm);
-  color: var(--text);
+  background: var(--card);
+  text-align: center;
 }
 
-.choice-card.active {
-  border-color: var(--border-strong);
+.choice-card--active {
+  border-color: var(--primary);
   background: var(--primary-bg);
 }
 
 .choice-card__title {
+  color: var(--text);
   font-size: 24rpx;
   font-weight: 700;
 }
 
+.choice-card--active .choice-card__title {
+  color: var(--primary-strong);
+}
+
 .choice-card__desc {
   color: var(--text-tertiary);
-  font-size: 19rpx;
+  font-size: 20rpx;
 }
 
-.pin-row {
-  display: flex;
-  align-items: center;
-  gap: 12rpx;
-  margin-top: 20rpx;
-  color: var(--text-secondary);
-  font-size: 23rpx;
-}
-
-.pin-check {
-  display: flex;
-  width: 38rpx;
-  height: 38rpx;
-  align-items: center;
-  justify-content: center;
-  border: 2rpx solid var(--border-soft);
-  border-radius: 10rpx;
-  background: var(--paper-warm);
-  box-sizing: border-box;
-}
-
-.pin-check.active {
-  border-color: var(--border-strong);
-  background: var(--primary-bg);
-}
-
-.remind-block {
-  margin-top: 22rpx;
-  padding: 18rpx;
-  border: 2rpx dashed var(--border-soft);
-  border-radius: 18rpx;
-  background: var(--paper);
-}
-
-.remind-head {
+.note-switch-row {
   display: flex;
   align-items: center;
   justify-content: space-between;
-  gap: 12rpx;
+  gap: 16rpx;
+  padding-top: 12rpx;
+  border-top: 1rpx dashed var(--border-soft);
 }
 
-.remind-title {
+.note-switch-row--plain {
+  padding-top: 0;
+  border-top: 0;
+}
+
+.note-switch-row__copy {
+  flex: 1;
+  min-width: 0;
+}
+
+.note-switch-row__title {
   display: block;
   color: var(--text);
   font-size: 24rpx;
   font-weight: 700;
 }
 
-.remind-hint {
+.note-switch-row__sub {
   display: block;
   margin-top: 4rpx;
-  color: var(--text-tertiary);
+  color: var(--text-secondary);
   font-size: 20rpx;
   line-height: 1.4;
 }
 
-.remind-hint.private {
-  margin-top: 12rpx;
+.remind-fields {
+  display: flex;
+  flex-direction: column;
+  gap: 14rpx;
+  padding-top: 6rpx;
 }
 
-.remind-fields {
-  margin-top: 4rpx;
+.remind-grid {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 12rpx;
 }
 
 .clear-time {
-  margin-top: 12rpx;
-  color: var(--primary);
-  font-size: 21rpx;
+  align-self: flex-start;
+  height: 46rpx;
+  margin: 0;
+  padding: 0 18rpx;
+  border-radius: var(--radius-pill);
+  background: var(--paper-warm);
+  color: var(--primary-strong);
+  font-size: 20rpx;
   font-weight: 600;
+  line-height: 46rpx;
 }
 
-.audience-block {
-  margin-top: 4rpx;
-}
-
-.segmented {
+.note-segmented {
   display: grid;
-  height: 82rpx;
+  height: 72rpx;
   grid-template-columns: 1fr 1fr;
   overflow: hidden;
-  border: 2rpx solid var(--border-soft);
+  border: 1rpx solid var(--border-soft);
   border-radius: 16rpx;
-  box-sizing: border-box;
+  background: var(--card);
 }
 
-.segmented > view {
+.note-segmented__item {
   display: flex;
-  min-width: 0;
   align-items: center;
   justify-content: center;
-  padding: 0 8rpx;
-  background: var(--paper-warm);
   color: var(--text-secondary);
-  font-size: 22rpx;
-  line-height: 1;
-  box-sizing: border-box;
+  font-size: 23rpx;
+  font-weight: 500;
 }
 
-.segmented > view + view {
-  border-left: 2rpx solid var(--border-soft);
+.note-segmented__item + .note-segmented__item {
+  border-left: 1rpx solid var(--border-soft);
 }
 
-.segmented > view.active {
+.note-segmented__item--active {
   background: var(--primary-bg);
-  color: var(--primary);
+  color: var(--primary-strong);
   font-weight: 700;
 }
 
-.editor-error {
+.remind-private-note {
+  color: var(--text-tertiary);
+  font-size: 21rpx;
+}
+
+.note-sheet-error {
   display: block;
-  margin-top: 14rpx;
+  margin-bottom: 12rpx;
   color: var(--danger);
   font-size: 22rpx;
 }
 
-.editor-actions {
+.note-sheet-actions {
   display: flex;
-  gap: 12rpx;
-  margin-top: 24rpx;
+  gap: 14rpx;
 }
 
-.editor-actions > view {
+.note-sheet-btn {
   display: flex;
-  height: 80rpx;
+  height: 82rpx;
   align-items: center;
   justify-content: center;
-  border-radius: 999rpx;
-  font-size: 25rpx;
-  font-weight: 600;
+  margin: 0;
+  border-radius: var(--radius-pill);
+  font-size: 26rpx;
+  font-weight: 700;
   line-height: 1;
-  box-sizing: border-box;
 }
 
-.editor-actions .delete {
+.note-sheet-btn--delete {
   flex: 1;
-  background: var(--gray-bg);
+  border: 1rpx solid var(--border-soft);
+  background: var(--danger-bg);
   color: var(--danger);
 }
 
-.editor-actions .save {
+.note-sheet-btn--save {
   flex: 2;
-  background: var(--primary);
-  box-shadow: var(--cta-shadow);
+  background: linear-gradient(135deg, var(--cta-from), var(--cta-to));
   color: #fff;
+  box-shadow: var(--cta-shadow);
 }
 
-.editor-actions .save.disabled {
-  opacity: 0.65;
-}
-
-@media (max-width: 360px) {
-  .notes-page {
-    padding-right: 24rpx;
-    padding-left: 24rpx;
-  }
-
-  .editor-paper {
-    padding-right: 24rpx;
-    padding-left: 24rpx;
-  }
+.note-sheet-btn[disabled] {
+  opacity: 0.56;
+  box-shadow: none;
 }
 </style>

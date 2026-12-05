@@ -99,69 +99,23 @@
 
 /* Keep in sync with themes/warm-cream/chrome.ts tab + tokens.scss */
 .tab-theme-warm-cream {
-  color: #8a796b;
+  color: #8c705e;
 }
 
 .tab-theme-warm-cream .tab-bar {
-  background: rgba(255, 254, 250, 0.96);
-  border-top: 1rpx solid rgba(216, 192, 170, 0.34);
-  box-shadow: 0 -6rpx 24rpx rgba(118, 76, 44, 0.045);
+  background: rgba(255, 252, 248, 0.96);
+  border-top: 1rpx solid rgba(239, 174, 128, 0.25);
+  box-shadow: 0 -6rpx 24rpx rgba(214, 132, 76, 0.065);
 }
 
 .tab-theme-warm-cream .tab-item {
-  color: #8a796b;
+  color: #8c705e;
 }
 
 .tab-theme-warm-cream .tab-item--active {
-  color: #d6844b;
+  color: #ef8a52;
 }
 
 .tab-theme-warm-cream .tab-item--active .tab-item__halo {
-  background: rgba(235, 176, 132, 0.28);
-}
-
-/* Keep in sync with themes/suzukaze/chrome.ts tab + tokens.scss */
-.tab-theme-suzukaze {
-  color: #6c8088;
-}
-
-.tab-theme-suzukaze .tab-bar {
-  background: rgba(252, 254, 254, 0.96);
-  border-top: 1rpx solid rgba(176, 204, 214, 0.30);
-  box-shadow: 0 -6rpx 24rpx rgba(58, 92, 108, 0.045);
-}
-
-.tab-theme-suzukaze .tab-item {
-  color: #6c8088;
-}
-
-.tab-theme-suzukaze .tab-item--active {
-  color: #52879b;
-}
-
-.tab-theme-suzukaze .tab-item--active .tab-item__halo {
-  background: rgba(162, 199, 212, 0.28);
-}
-
-/* Keep in sync with themes/moon-tuantuan/chrome.ts tab + tokens.scss */
-.tab-theme-moon-tuantuan {
-  color: #876e60;
-}
-
-.tab-theme-moon-tuantuan .tab-bar {
-  background: rgba(255, 254, 250, 0.96);
-  border-top: 1rpx solid rgba(224, 198, 184, 0.32);
-  box-shadow: 0 -6rpx 24rpx rgba(114, 74, 54, 0.045);
-}
-
-.tab-theme-moon-tuantuan .tab-item {
-  color: #876e60;
-}
-
-.tab-theme-moon-tuantuan .tab-item--active {
-  color: #d07f92;
-}
-
-.tab-theme-moon-tuantuan .tab-item--active .tab-item__halo {
-  background: rgba(244, 205, 214, 0.32);
+  background: rgba(252, 198, 158, 0.36);
 }

@@ -8,7 +8,7 @@
       class="hc-cal__swiper"
       :current="activeSlot"
       :duration="SWIPER_DURATION"
-      circular
+      :circular="true"
       @change="handleSwiperChange"
       @animationfinish="handleSwiperAnimationFinish"
     >
@@ -29,21 +29,8 @@
               :hover-stay-time="70"
               @tap="handleCellTap(cell)"
             >
-              <view
-                v-if="cell.bandKind"
-                :class="[
-                  'hc-day__band',
-                  `hc-day__band--${cell.bandKind}`,
-                  {
-                    'hc-day__band--cap-left': cell.capLeft,
-                    'hc-day__band--cap-right': cell.capRight
-                  }
-                ]"
-              />
-              <view class="hc-day__core">
-                <text class="hc-day__num">{{ cell.dayNumber }}</text>
-              </view>
-              <text v-if="cell.marker" class="hc-day__period-badge">
+              <text class="hc-day__num">{{ cell.dayNumber }}</text>
+              <text v-if="cell.marker" class="hc-day__period-marker">
                 {{ cell.marker === 'both' ? '始末' : cell.marker === 'start' ? '始' : '末' }}
               </text>
               <text v-if="cell.isToday" class="hc-day__today">今</text>
@@ -62,7 +49,6 @@ import type { HealthCycleCalendarDay, HealthCycleCalendarPhase } from '../../../
 import { triggerLightHaptic } from '../../../utils/haptics'
 
 type SlotIndex = 0 | 1 | 2
-type BandKind = 'period' | 'predicted_period' | 'fertile_window' | null
 type SwiperEvent = { detail: { current: number; source?: string } }
 
 interface GridCell {
@@ -74,9 +60,6 @@ interface GridCell {
   phase: HealthCycleCalendarPhase
   hasDailyLog: boolean
   marker: 'start' | 'end' | 'both' | null
-  bandKind: BandKind
-  capLeft: boolean
-  capRight: boolean
   baseClass: Array<string | Record<string, boolean>>
 }
 
@@ -96,7 +79,7 @@ const emit = defineEmits<{
 const SWIPER_DURATION = 220
 const weekdays = ['一', '二', '三', '四', '五', '六', '日']
 
-// 3 槽循环原生 swiper：不动态扩缩数组、不归零 duration，滑到邻月后仅静默更新不可见的对侧槽位。
+// 3 槽循环原生 swiper（显式绑定 :circular="true"，支持无限前后平滑翻月）。
 const activeSlot = ref<SlotIndex>(1)
 const visualSlot = ref<SlotIndex>(1)
 const slotMonths = ref<[string, string, string]>([
@@ -128,7 +111,7 @@ watch(() => props.month, nextMonth => {
     return
   }
 
-  // 远距离跳转（如选年月、点历史记录或“回到今天”）：原地重填 3 槽，不触发 swiper current 跳闪。
+  // 远距离跳转：原地重填 3 槽，避免触发 swiper current 跳闪。
   const nextSlots: [string, string, string] = [...slotMonths.value] as [string, string, string]
   nextSlots[currentSlot] = nextMonth
   nextSlots[leftSlot] = addMonths(nextMonth, -1)
@@ -161,7 +144,6 @@ function handleSwiperChange (event: SwiperEvent) {
   visualSlot.value = nextSlot
   emit('preview-month', nextMonth)
 
-  // 仅更新完全处于屏外的对侧槽位，既不打断当前滑动动画，也能保证连续快滑时月份始终连续。
   const offscreenSlot = nextSlotIndex(nextSlot, direction)
   const expectedOffscreenMonth = addMonths(nextMonth, direction)
   if (slotMonths.value[offscreenSlot] !== expectedOffscreenMonth) {
@@ -217,13 +199,12 @@ function buildMonthWeeks (
   const dates = buildLocalCalendarDates(month)
   const monthPrefix = month.slice(0, 7)
 
-  const rawCells = dates.map(date => {
+  const cells: GridCell[] = dates.map(date => {
     const serverDay = daysByDate.get(date) ?? null
     const inCurrentMonth = serverDay ? serverDay.inCurrentMonth : date.startsWith(monthPrefix)
     const phase: HealthCycleCalendarPhase = serverDay?.phase ?? 'ordinary_reference'
     const isToday = serverDay ? serverDay.isToday : date === today
     const isFuture = date > today
-    const bandKind: BandKind = resolveBandKind(phase)
     const marker = serverDay ? resolvePeriodMarker(serverDay) : null
 
     return {
@@ -235,47 +216,30 @@ function buildMonthWeeks (
       phase,
       hasDailyLog: serverDay?.hasDailyLog ?? false,
       marker,
-      bandKind
+      baseClass: [
+        'hc-day',
+        `hc-day--${phase}`,
+        {
+          'hc-day--muted': !inCurrentMonth,
+          'hc-day--today': isToday,
+          'hc-day--future': isFuture && inCurrentMonth,
+          'hc-day--period-start': marker === 'start' || marker === 'both',
+          'hc-day--period-end': marker === 'end' || marker === 'both',
+          'hc-day--logged': serverDay?.hasDailyLog ?? false
+        }
+      ]
     }
   })
 
   const weeks: Array<{ key: string; cells: GridCell[] }> = []
-  for (let rowStart = 0; rowStart < rawCells.length; rowStart += 7) {
-    const row = rawCells.slice(rowStart, rowStart + 7)
+  for (let rowStart = 0; rowStart < cells.length; rowStart += 7) {
+    const row = cells.slice(rowStart, rowStart + 7)
     weeks.push({
       key: row[0]?.date ?? `${month}-${rowStart}`,
-      cells: row.map((item, columnIndex) => {
-        const prev = columnIndex > 0 ? row[columnIndex - 1] : null
-        const next = columnIndex < row.length - 1 ? row[columnIndex + 1] : null
-        const capLeft = Boolean(item.bandKind) && (!prev || prev.bandKind !== item.bandKind)
-        const capRight = Boolean(item.bandKind) && (!next || next.bandKind !== item.bandKind)
-
-        return {
-          ...item,
-          capLeft,
-          capRight,
-          baseClass: [
-            'hc-day',
-            `hc-day--${item.phase}`,
-            {
-              'hc-day--muted': !item.inCurrentMonth,
-              'hc-day--today': item.isToday,
-              'hc-day--future': item.isFuture && item.inCurrentMonth,
-              'hc-day--logged': item.hasDailyLog
-            }
-          ]
-        }
-      })
+      cells: row
     })
   }
   return weeks
-}
-
-function resolveBandKind (phase: HealthCycleCalendarPhase): BandKind {
-  if (phase === 'period') return 'period'
-  if (phase === 'predicted_period') return 'predicted_period'
-  if (phase === 'fertile_window' || phase === 'ovulation') return 'fertile_window'
-  return null
 }
 
 function resolvePeriodMarker (day: HealthCycleCalendarDay): 'start' | 'end' | 'both' | null {
@@ -336,30 +300,32 @@ defineExpose({
 }
 
 .hc-weekdays {
-  margin-top: 20rpx;
-  margin-bottom: 6rpx;
+  margin-top: 14rpx;
+  margin-bottom: 8rpx;
 }
 
 .hc-weekday {
-  color: var(--text-muted);
+  color: var(--text-tertiary);
   font-size: 21rpx;
   font-weight: 500;
   text-align: center;
 }
 
 .hc-cal__swiper {
-  height: 516rpx;
+  height: 546rpx;
 }
 
 .hc-month-grid {
   display: flex;
   height: 100%;
   flex-direction: column;
-  justify-content: space-between;
+  gap: 10rpx;
+  padding: 2rpx;
+  box-sizing: border-box;
 }
 
 .hc-week-row {
-  height: 82rpx;
+  gap: 10rpx;
 }
 
 .hc-day {
@@ -370,120 +336,68 @@ defineExpose({
   min-width: 0;
   align-items: center;
   justify-content: center;
-  box-sizing: border-box;
-}
-
-.hc-day--muted {
-  opacity: 0.34;
-}
-
-.hc-day--future .hc-day__num {
-  opacity: 0.72;
-}
-
-.hc-day__band {
-  position: absolute;
-  top: 10rpx;
-  right: 0;
-  bottom: 10rpx;
-  left: 0;
-  pointer-events: none;
-  box-sizing: border-box;
-}
-
-.hc-day__band--period {
-  border-top: 1rpx solid var(--hc-period-border);
-  border-bottom: 1rpx solid var(--hc-period-border);
-  background: var(--hc-period-bg);
-}
-
-.hc-day__band--period.hc-day__band--cap-left {
-  left: 6rpx;
-  border-left: 1rpx solid var(--hc-period-border);
-  border-top-left-radius: 999rpx;
-  border-bottom-left-radius: 999rpx;
-}
-
-.hc-day__band--period.hc-day__band--cap-right {
-  right: 6rpx;
-  border-right: 1rpx solid var(--hc-period-border);
-  border-top-right-radius: 999rpx;
-  border-bottom-right-radius: 999rpx;
-}
-
-.hc-day__band--predicted_period {
-  border-top: 2rpx dashed var(--hc-predicted-border);
-  border-bottom: 2rpx dashed var(--hc-predicted-border);
-  background: var(--hc-predicted-bg);
-}
-
-.hc-day__band--predicted_period.hc-day__band--cap-left {
-  left: 6rpx;
-  border-left: 2rpx dashed var(--hc-predicted-border);
-  border-top-left-radius: 999rpx;
-  border-bottom-left-radius: 999rpx;
-}
-
-.hc-day__band--predicted_period.hc-day__band--cap-right {
-  right: 6rpx;
-  border-right: 2rpx dashed var(--hc-predicted-border);
-  border-top-right-radius: 999rpx;
-  border-bottom-right-radius: 999rpx;
-}
-
-.hc-day__band--fertile_window {
-  background: var(--hc-fertile-bg);
-}
-
-.hc-day__band--fertile_window.hc-day__band--cap-left {
-  left: 6rpx;
-  border-top-left-radius: 999rpx;
-  border-bottom-left-radius: 999rpx;
-}
-
-.hc-day__band--fertile_window.hc-day__band--cap-right {
-  right: 6rpx;
-  border-top-right-radius: 999rpx;
-  border-bottom-right-radius: 999rpx;
-}
-
-.hc-day__core {
-  position: relative;
-  z-index: 2;
-  display: flex;
-  width: 60rpx;
-  height: 60rpx;
-  align-items: center;
-  justify-content: center;
   border: 2rpx solid transparent;
-  border-radius: 999rpx;
+  border-radius: 18rpx;
+  background: var(--paper);
   color: var(--text);
   box-sizing: border-box;
-  transition: transform 150ms ease, background-color 150ms ease, border-color 150ms ease, box-shadow 150ms ease;
+  transition: transform 130ms ease, background-color 140ms ease, border-color 140ms ease, box-shadow 140ms ease;
 }
 
-.hc-day--ovulation .hc-day__core {
-  border-color: var(--hc-ovulation-border);
-  background: var(--hc-ovulation-bg);
-}
-
-.hc-day--today .hc-day__core {
-  border-color: var(--primary);
+.hc-day--period {
+  border-color: var(--hc-period-border);
+  background: var(--hc-period-bg);
   color: var(--primary-strong);
 }
 
-.hc-day--pressed .hc-day__core {
-  transform: scale(0.9);
+.hc-day--predicted_period {
+  border-color: var(--hc-predicted-border);
+  border-style: dashed;
+  background: var(--hc-predicted-bg);
 }
 
-.hc-day--selected .hc-day__core {
-  border-color: transparent;
-  background: linear-gradient(135deg, var(--cta-from), var(--cta-to));
+.hc-day--fertile_window {
+  background: var(--hc-fertile-bg);
+}
+
+.hc-day--ovulation {
+  border-color: var(--hc-ovulation-border);
+  background: var(--hc-ovulation-bg);
+  box-shadow: inset 0 0 0 1rpx var(--hc-ovulation-border);
+}
+
+.hc-day--ordinary_reference {
+  background: var(--hc-ordinary-bg);
+}
+
+.hc-day--muted {
+  opacity: 0.36;
+}
+
+.hc-day--future .hc-day__num {
+  opacity: 0.76;
+}
+
+.hc-day--today {
+  border-color: var(--primary-strong);
+  box-shadow: inset 0 0 0 1rpx var(--primary-strong);
+  color: var(--primary-strong);
+}
+
+.hc-day--pressed {
+  transform: scale(0.92);
+}
+
+.hc-day--selected {
+  z-index: 2;
+  border-color: var(--primary-strong);
+  border-style: solid;
+  background: linear-gradient(145deg, var(--cta-from), var(--cta-to));
   color: #fff;
   box-shadow:
     0 6rpx 16rpx var(--hc-selected-glow),
-    0 0 0 4rpx var(--hc-selected-glow);
-  transform: scale(1.06);
+    0 0 0 3rpx var(--hc-selected-glow);
+  transform: scale(1.04);
 }
 
 .hc-day--selected .hc-day__num {
@@ -494,56 +408,76 @@ defineExpose({
 .hc-day__num {
   color: inherit;
   font-family: var(--font-num);
-  font-size: 27rpx;
+  font-size: 29rpx;
   font-weight: 600;
   line-height: 1;
   font-variant-numeric: tabular-nums;
 }
 
-.hc-day__today {
+.hc-day__period-marker {
   position: absolute;
-  top: 2rpx;
-  right: 6rpx;
+  top: 4rpx;
+  left: 4rpx;
   z-index: 3;
+  display: inline-flex;
+  min-width: 26rpx;
+  height: 24rpx;
+  align-items: center;
+  justify-content: center;
+  padding: 0 5rpx;
+  border: 1rpx solid var(--hc-period-border);
+  border-radius: 8rpx;
+  background: var(--card);
   color: var(--primary-strong);
   font-size: 16rpx;
   font-weight: 700;
   line-height: 1;
   pointer-events: none;
+  box-sizing: border-box;
+}
+
+.hc-day__today {
+  position: absolute;
+  top: 4rpx;
+  right: 4rpx;
+  z-index: 3;
+  display: inline-flex;
+  min-width: 26rpx;
+  height: 24rpx;
+  align-items: center;
+  justify-content: center;
+  padding: 0 5rpx;
+  border-radius: 8rpx;
+  background: var(--primary-strong);
+  color: #fff;
+  font-size: 16rpx;
+  font-weight: 700;
+  line-height: 1;
+  pointer-events: none;
+  box-sizing: border-box;
 }
 
 .hc-day--selected .hc-day__today {
+  background: rgba(255, 255, 255, 0.92);
   color: var(--primary-strong);
-}
-
-.hc-day__period-badge {
-  position: absolute;
-  top: 2rpx;
-  left: 6rpx;
-  z-index: 3;
-  color: var(--primary);
-  font-size: 16rpx;
-  font-weight: 700;
-  line-height: 1;
-  pointer-events: none;
 }
 
 .hc-day__log {
   position: absolute;
-  bottom: 4rpx;
+  bottom: 5rpx;
   left: 50%;
   z-index: 3;
-  width: 9rpx;
-  height: 9rpx;
+  width: 8rpx;
+  height: 8rpx;
   border-radius: 999rpx;
-  background: var(--primary);
-  opacity: 0.82;
+  background: var(--primary-strong);
+  opacity: 0.86;
   pointer-events: none;
   transform: translateX(-50%);
 }
 
 .hc-day--selected .hc-day__log {
-  background: var(--primary-strong);
-  opacity: 1;
+  background: #fff;
+  opacity: 0.95;
 }
 </style>

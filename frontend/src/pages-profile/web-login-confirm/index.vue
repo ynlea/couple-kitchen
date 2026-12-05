@@ -1,9 +1,10 @@
 <template>
   <page-shell show-back back-title="确认 Web 登录">
     <view class="web-login-page">
-      <view class="web-login-heading">
+      <view class="web-login-heading journal-card">
+        <view class="washi-strip" />
         <view class="web-login-heading__icon">
-          <line-icon name="web-login-confirm" size="86rpx" />
+          <line-icon name="web-login-confirm" size="64rpx" />
         </view>
         <view class="web-login-heading__copy">
           <text class="web-login-heading__title">确认网页登录</text>
@@ -136,26 +137,36 @@ void ensureMainPageAccess()
 }
 
 .web-login-heading {
+  position: relative;
   display: flex;
   align-items: center;
-  gap: 20rpx;
-  padding: 10rpx 4rpx 28rpx;
+  gap: 18rpx;
+  margin-bottom: 20rpx;
+  padding: 24rpx 22rpx;
+  overflow: hidden;
+  border: 1rpx solid var(--border);
+  background: linear-gradient(135deg, var(--primary-bg) 0%, var(--card) 58%, var(--paper-warm) 100%);
+  box-shadow: var(--card-shadow);
 }
 
 .web-login-heading__icon {
+  position: relative;
+  z-index: 2;
   display: flex;
-  width: 112rpx;
-  height: 112rpx;
+  width: 84rpx;
+  height: 84rpx;
   flex-shrink: 0;
   align-items: center;
   justify-content: center;
-  border: 0;
-  border-radius: 26rpx;
-  background: var(--primary-bg);
+  border: 1rpx solid var(--border-soft);
+  border-radius: 24rpx;
+  background: var(--card);
   color: var(--primary);
 }
 
 .web-login-heading__copy {
+  position: relative;
+  z-index: 2;
   min-width: 0;
   display: flex;
   flex: 1;
@@ -165,22 +176,25 @@ void ensureMainPageAccess()
 
 .web-login-heading__title {
   color: var(--text);
-  font-size: 36rpx;
-  font-weight: 600;
+  font-size: 32rpx;
+  font-weight: 700;
 }
 
 .web-login-heading__desc {
   color: var(--text-secondary);
-  font-size: 24rpx;
+  font-size: 22rpx;
   line-height: 1.45;
 }
 
 .web-login-card {
+  position: relative;
   display: flex;
   flex-direction: column;
   gap: 14rpx;
-  padding: 28rpx 24rpx 32rpx;
+  padding: 28rpx 24rpx 30rpx;
   overflow: hidden;
+  border: 1rpx solid var(--border-soft);
+  box-shadow: var(--card-shadow-sm);
 }
 
 .web-login-card__label {
@@ -230,7 +244,7 @@ void ensureMainPageAccess()
 .web-login-cancel {
   background: var(--paper-warm);
   color: var(--text-secondary);
-  border: 2rpx solid var(--border-soft);
+  border: 1rpx solid var(--border-soft);
 }
 
 .web-login-submit::after,

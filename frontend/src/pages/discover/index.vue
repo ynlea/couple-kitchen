@@ -1,8 +1,16 @@
 <template>
   <page-shell current-tab="discover" page-title="百宝箱">
     <view class="discover-page">
-      <view class="discover-intro">
-        <text class="discover-intro__text">把生活里的小关心和回忆收在一起</text>
+      <view class="discover-intro journal-card">
+        <view class="washi-strip" />
+        <view class="discover-intro__orb" />
+        <view class="discover-intro__icon">
+          <line-icon name="toolbox" size="56rpx" />
+        </view>
+        <view class="discover-intro__copy">
+          <text class="discover-intro__title">小家百宝箱</text>
+          <text class="discover-intro__text">把生活里的小关心和回忆收在一起</text>
+        </view>
         <line-icon class="discover-intro__petal" name="deco-petal" size="38rpx" />
       </view>
       <view v-if="isGuestMode" class="guest-banner">
@@ -20,12 +28,13 @@
           <text class="tool-section__hint">{{ group.subtitle }}</text>
         </view>
 
-        <button
-          v-if="group.featured"
-          class="tool-wide journal-card"
-          hover-class="tool-card--pressed"
-          @tap="openTool(group.featured)"
-        >
+          <button
+            v-if="group.featured"
+            class="tool-wide journal-card"
+            hover-class="tool-card--pressed"
+            @tap="openTool(group.featured)"
+          >
+            <view class="washi-strip" />
           <view class="tool-wide__icon">
             <line-icon :name="group.featured.icon" size="64rpx" />
           </view>
@@ -92,6 +101,7 @@ import { useHealthCycleStore } from '../../stores/health-cycle'
 import { useHouseholdSpaceStore } from '../../stores/household-space'
 import { useMedicineStore } from '../../stores/medicines'
 import { useSessionQueryStore } from '../../stores/session-queries'
+import { useSkyWingsStore } from '../../stores/sky-wings'
 import type { Anniversary } from '../../types/anniversary'
 import type { CoupleNote } from '../../types/couple-note'
 import { ensureMainPageAccess } from '../../utils/auth-routing'
@@ -143,6 +153,7 @@ const queryStore = useSessionQueryStore()
 const householdSpaceStore = useHouseholdSpaceStore()
 const healthCycleStore = useHealthCycleStore()
 const medicineStore = useMedicineStore()
+const skyWingsStore = useSkyWingsStore()
 const isGuestMode = computed(() => !authStore.isAuthenticated)
 
 const anniversaryList = ref<Anniversary[]>(queryStore.peek<Anniversary[]>(queryKeys.anniversaries()) ?? [])
@@ -215,6 +226,16 @@ const toolWhispers = computed<Record<string, ToolWhisper | null>>(() => {
     }
   }
 
+  if (skyWingsStore.accountViews.length > 0) {
+    const top = skyWingsStore.accountViews.reduce((best, item) => (
+      item.currentWings > best.currentWings ? item : best
+    ), skyWingsStore.accountViews[0])
+    whispers['sky-wings'] = {
+      text: `${top.currentWings} 翼 · ${top.wingLevel.level}翼`,
+      tone: 'soft'
+    }
+  }
+
   return whispers
 })
 
@@ -252,7 +273,8 @@ async function loadDashboardWhispers () {
     healthCycleStore
       .prefetchCalendar({ startDate: today, endDate: today })
       .then(cal => { todayCycleCalendar.value = cal }),
-    medicineStore.loadMedicines()
+    medicineStore.loadMedicines(),
+    skyWingsStore.syncWithCloud({ silent: true })
   ])
 }
 
@@ -275,24 +297,73 @@ function handleGuestLogin () {
 
 <style lang="scss">
 .discover-page {
-  padding: 12rpx 0 40rpx;
+  padding: 16rpx 0 calc(var(--tab-height) + 36rpx + env(safe-area-inset-bottom));
 }
 
 .discover-intro {
+  position: relative;
   display: flex;
   align-items: center;
-  justify-content: space-between;
-  margin: 0 32rpx 22rpx;
-  padding: 4rpx 4rpx;
+  gap: 18rpx;
+  margin: 0 28rpx 22rpx;
+  padding: 24rpx 22rpx;
+  overflow: hidden;
+  border: 1rpx solid var(--border);
+  background: linear-gradient(135deg, var(--primary-bg) 0%, var(--card) 58%, var(--paper-warm) 100%);
+  box-shadow: var(--card-shadow);
+}
+
+.discover-intro__orb {
+  position: absolute;
+  top: -54rpx;
+  right: -34rpx;
+  width: 180rpx;
+  height: 180rpx;
+  border-radius: 50%;
+  background: radial-gradient(circle, var(--deco-petal-soft) 0%, transparent 72%);
+  pointer-events: none;
+}
+
+.discover-intro__icon {
+  position: relative;
+  z-index: 2;
+  display: flex;
+  width: 78rpx;
+  height: 78rpx;
+  flex-shrink: 0;
+  align-items: center;
+  justify-content: center;
+  border: 1rpx solid var(--border-soft);
+  border-radius: 22rpx;
+  background: var(--card);
+}
+
+.discover-intro__copy {
+  position: relative;
+  z-index: 2;
+  min-width: 0;
+  flex: 1;
+}
+
+.discover-intro__title {
+  display: block;
+  color: var(--text);
+  font-size: 31rpx;
+  font-weight: 700;
+  line-height: 1.25;
 }
 
 .discover-intro__text {
+  display: block;
+  margin-top: 6rpx;
   color: var(--text-secondary);
-  font-size: 24rpx;
+  font-size: 22rpx;
   line-height: 1.45;
 }
 
 .discover-intro__petal {
+  position: relative;
+  z-index: 2;
   flex-shrink: 0;
   opacity: 0.78;
 }
@@ -361,12 +432,21 @@ function handleGuestLogin () {
   display: flex;
   width: 100%;
   align-items: center;
-  gap: 22rpx;
-  margin-bottom: 18rpx;
-  padding: 26rpx 24rpx;
+  gap: 20rpx;
+  margin: 0 0 18rpx;
+  padding: 24rpx 22rpx;
+  overflow: hidden;
+  border: 1rpx solid var(--border-soft);
   color: var(--text);
   text-align: left;
+  box-shadow: var(--card-shadow-sm);
   transition: background-color 140ms ease, transform 140ms ease;
+}
+
+.tool-wide::after,
+.tool-tile::after,
+.guest-banner__action::after {
+  border: 0;
 }
 
 .tool-wide__icon {
@@ -449,13 +529,16 @@ function handleGuestLogin () {
 .tool-tile {
   display: flex;
   width: 100%;
-  min-height: 220rpx;
+  min-height: 214rpx;
   flex-direction: column;
   align-items: stretch;
   justify-content: flex-start;
-  padding: 24rpx 22rpx;
+  margin: 0;
+  padding: 22rpx 20rpx;
+  border: 1rpx solid var(--border-soft);
   color: var(--text);
   text-align: left;
+  box-shadow: var(--card-shadow-sm);
   transition: background-color 140ms ease, transform 140ms ease;
 }
 

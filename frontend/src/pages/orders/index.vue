@@ -3,7 +3,7 @@
     <view class="orders-page">
       <view class="orders-toolbar">
         <view class="orders-search">
-          <line-icon class="orders-search__icon" name="search" size="32rpx" />
+          <line-icon class="orders-search__icon" name="search" size="30rpx" />
           <input
             v-model="searchKeyword"
             class="orders-search__input"
@@ -32,9 +32,10 @@
             :aria-selected="activeView === tab.key"
             @tap="selectTab(tab.key)"
           >
-            <text>{{ tab.label }}</text>
-            <text class="orders-tab__count">{{ getTabCount(tab.key) }}</text>
-            <view v-if="activeView === tab.key" class="orders-tab__indicator" />
+            <text class="orders-tab__label">{{ tab.label }}</text>
+            <text v-if="getTabCount(tab.key) > 0" class="orders-tab__count">
+              {{ getTabCount(tab.key) }}
+            </text>
           </view>
         </view>
       </view>
@@ -60,7 +61,8 @@
               </button>
             </view>
 
-            <view v-if="isGuestMode" class="orders-state">
+            <view v-if="isGuestMode" class="orders-state journal-card">
+              <view class="washi-strip" />
               <line-icon name="deco-cluster" size="92rpx" />
               <text class="orders-state__title">记录你们的每一餐</text>
               <text class="orders-state__desc">登录后，点过的每顿饭都会自动记在这里，还能互相评价</text>
@@ -79,7 +81,8 @@
               </view>
             </view>
 
-            <view v-else-if="showBlockingError" class="orders-state">
+            <view v-else-if="showBlockingError" class="orders-state journal-card">
+              <view class="washi-strip" />
               <line-icon name="info" size="74rpx" />
               <text class="orders-state__title">订单加载失败</text>
               <text class="orders-state__desc">网络可能开了小差，请重新加载</text>
@@ -88,7 +91,8 @@
               </button>
             </view>
 
-            <view v-else-if="emptyState" class="orders-state">
+            <view v-else-if="emptyState" class="orders-state journal-card">
+              <view class="washi-strip" />
               <line-icon name="deco-cluster" size="92rpx" />
               <text class="orders-state__title">{{ emptyState.title }}</text>
               <text class="orders-state__desc">{{ emptyState.description }}</text>
@@ -101,6 +105,8 @@
                 :order="order"
                 :pending-review-count="getPendingReviewItemCount(order)"
                 @open="openOrderDetail"
+                @review="openFirstPendingReview"
+                @reorder="handleReorder"
               />
             </template>
           </view>
@@ -116,24 +122,32 @@ import { computed, ref, watch } from 'vue'
 import LineIcon from '../../components/line-icon/index.vue'
 import OrderSummaryItem from '../../components/order-summary-item/index.vue'
 import PageShell from '../../components/page-shell/index.vue'
-import { buildOrderDetailRoute, ORDERS_ROUTE } from '../../constants/navigation'
+import {
+  buildOrderDetailRoute,
+  buildOrderReviewRoute,
+  MENU_ROUTE,
+  ORDERS_ROUTE
+} from '../../constants/navigation'
 import {
   ORDER_LIST_TABS,
   type OrderListTabKey
 } from '../../constants/orders'
 import { useAuthStore } from '../../stores/auth'
+import { useCartStore } from '../../stores/cart'
 import { useOrderStore } from '../../stores/orders'
 import { usePageSessionStore } from '../../stores/page-session'
+import type { RuntimeOrder } from '../../types/order'
 import { ensureMainPageAccess } from '../../utils/auth-routing'
-import { requireLogin } from '../../utils/require-login'
-import { syncCustomTabBar } from '../../utils/navigation'
-import { prefetchSubscriptionGrants, topUpSubscriptionsOnUserGesture } from '../../utils/subscription-topup'
-import { triggerLightHaptic } from '../../utils/haptics'
+import { triggerLightHaptic, triggerMediumHaptic } from '../../utils/haptics'
+import { switchPrimaryTab, syncCustomTabBar } from '../../utils/navigation'
 import {
   getOrderSearchText,
   getPendingReviewItemCount,
+  isOrderActive,
   isOrderPendingReview
 } from '../../utils/order-view'
+import { requireLogin } from '../../utils/require-login'
+import { prefetchSubscriptionGrants, topUpSubscriptionsOnUserGesture } from '../../utils/subscription-topup'
 
 interface EmptyStateContent {
   title: string
@@ -142,20 +156,24 @@ interface EmptyStateContent {
 
 const orderStore = useOrderStore()
 const authStore = useAuthStore()
+const cartStore = useCartStore()
 const pageSessionStore = usePageSessionStore()
 const restoredPageState = pageSessionStore.get(ORDERS_ROUTE)
-// 游客态:不请求订单数据,展示功能介绍空态
+
 const isGuestMode = computed(() => !authStore.isAuthenticated)
 const searchKeyword = ref(restoredPageState.search ?? '')
-const activeView = ref<OrderListTabKey>(restoredPageState.filter === 'pending-review' ? 'pending-review' : 'all')
+const activeView = ref<OrderListTabKey>(resolveInitialTab(restoredPageState.filter))
 const requestError = ref(false)
 const isRefreshing = ref(false)
 const isPullRefreshing = ref(false)
 
 const orderList = computed(() => orderStore.runtimeOrders)
+const activeOrders = computed(() => orderList.value.filter(isOrderActive))
 const pendingOrders = computed(() => orderList.value.filter(isOrderPendingReview))
 const activeTabOrders = computed(() => {
-  return activeView.value === 'pending-review' ? pendingOrders.value : orderList.value
+  if (activeView.value === 'active') return activeOrders.value
+  if (activeView.value === 'pending-review') return pendingOrders.value
+  return orderList.value
 })
 const normalizedSearchKeyword = computed(() => searchKeyword.value.trim().toLocaleLowerCase())
 const visibleOrders = computed(() => {
@@ -178,9 +196,14 @@ const emptyState = computed<EmptyStateContent | null>(() => {
   if (normalizedSearchKeyword.value) {
     return {
       title: '没有找到相关订单',
-      description: activeView.value === 'pending-review'
-        ? '当前待评价订单中没有匹配结果'
-        : '换个订单号、菜品或日期试试'
+      description: '换个订单号、菜品名或日期再试试吧'
+    }
+  }
+
+  if (activeView.value === 'active') {
+    return {
+      title: '暂时没有进行中的订单',
+      description: '当前没有待接单或制作中的餐食'
     }
   }
 
@@ -206,6 +229,11 @@ watch([searchKeyword, activeView], ([search, filter]) => {
   pageSessionStore.patch(ORDERS_ROUTE, { search, filter })
 })
 
+function resolveInitialTab (value?: string): OrderListTabKey {
+  if (value === 'active' || value === 'pending-review') return value
+  return 'all'
+}
+
 async function loadOrders (force = false) {
   if (isRefreshing.value) return
 
@@ -215,7 +243,6 @@ async function loadOrders (force = false) {
   try {
     const allowed = await ensureMainPageAccess({ allowGuest: true })
     if (!allowed) return
-    // 游客态不发任何鉴权请求
     if (isGuestMode.value) return
 
     await orderStore.loadOrders({ force })
@@ -257,12 +284,39 @@ function handleGuestLogin () {
 }
 
 function getTabCount (tab: OrderListTabKey) {
-  return tab === 'pending-review' ? pendingOrders.value.length : orderList.value.length
+  if (tab === 'active') return activeOrders.value.length
+  if (tab === 'pending-review') return pendingOrders.value.length
+  return orderList.value.length
 }
 
 function openOrderDetail (orderId: string) {
+  triggerLightHaptic()
   topUpSubscriptionsOnUserGesture()
   Taro.navigateTo({ url: buildOrderDetailRoute(orderId) })
+}
+
+function openFirstPendingReview (order: RuntimeOrder) {
+  const firstPending = order.items.find(item => item.review == null)
+  if (!firstPending) {
+    openOrderDetail(order.id)
+    return
+  }
+  triggerLightHaptic()
+  topUpSubscriptionsOnUserGesture()
+  Taro.navigateTo({ url: buildOrderReviewRoute(order.id, firstPending.id) })
+}
+
+function handleReorder (order: RuntimeOrder) {
+  const added = cartStore.addOrderItems(order.items)
+  if (added <= 0) {
+    Taro.showToast({ title: '这份订单没有可加入的菜品', icon: 'none' })
+    return
+  }
+  triggerMediumHaptic()
+  Taro.showToast({ title: `已加入 ${added} 份菜品到菜篮`, icon: 'success' })
+  setTimeout(() => {
+    void switchPrimaryTab(MENU_ROUTE)
+  }, 450)
 }
 </script>
 
@@ -278,13 +332,13 @@ function openOrderDetail (orderId: string) {
   position: relative;
   z-index: 3;
   flex-shrink: 0;
-  padding: 20rpx 28rpx 0;
+  padding: 18rpx 28rpx 14rpx;
   background: transparent;
 }
 
 .orders-search {
   display: flex;
-  height: 72rpx;
+  height: 74rpx;
   align-items: center;
   gap: 12rpx;
   padding: 0 20rpx 0 24rpx;
@@ -309,78 +363,64 @@ function openOrderDetail (orderId: string) {
 
 .orders-search__clear {
   display: flex;
-  width: 40rpx;
-  height: 40rpx;
+  width: 44rpx;
+  height: 44rpx;
   flex-shrink: 0;
   align-items: center;
   justify-content: center;
   border-radius: 50%;
-  background: var(--primary-bg);
-  color: var(--primary-strong);
+  background: var(--paper-warm);
+  color: var(--text-secondary);
 }
 
 .orders-tabs {
   display: grid;
-  grid-template-columns: repeat(2, minmax(0, 1fr));
-  margin-top: 12rpx;
-  border-bottom: 1rpx solid var(--border-soft);
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 8rpx;
+  margin-top: 16rpx;
+  padding: 6rpx;
+  border: 1rpx solid var(--border-soft);
+  border-radius: var(--radius-pill);
+  background: var(--paper-warm);
 }
 
 .orders-tab {
-  position: relative;
   display: flex;
-  min-width: 0;
-  height: 78rpx;
+  height: 60rpx;
   align-items: center;
   justify-content: center;
   gap: 8rpx;
+  border-radius: var(--radius-pill);
   color: var(--text-secondary);
-  font-size: 25rpx;
-  font-weight: 500;
-}
-
-.orders-tab::after {
-  content: none;
+  font-size: 24rpx;
+  font-weight: 600;
+  transition: background-color 160ms ease, color 160ms ease;
 }
 
 .orders-tab--active {
-  color: var(--text);
-  font-weight: 600;
+  background: var(--card);
+  color: var(--primary-strong);
+  font-weight: 700;
+  box-shadow: var(--shadow-sm);
 }
 
 .orders-tab__count {
-  padding: 2rpx 12rpx;
+  min-width: 30rpx;
+  height: 30rpx;
+  padding: 0 8rpx;
   border-radius: var(--radius-pill);
-  background: var(--paper-warm);
-  color: var(--text-muted);
-  font-family: var(--font-num);
-  font-size: 20rpx;
-  font-weight: 500;
-  font-variant-numeric: tabular-nums;
-}
-
-.orders-tab--active .orders-tab__count {
   background: var(--primary-bg);
   color: var(--primary-strong);
-  font-weight: 600;
+  font-family: var(--font-num);
+  font-size: 19rpx;
+  font-weight: 700;
+  line-height: 30rpx;
+  text-align: center;
 }
 
-.orders-tab__indicator {
-  position: absolute;
-  bottom: 0;
-  left: 50%;
-  width: 48rpx;
-  height: 6rpx;
-  border-radius: 999rpx;
-  background: var(--primary);
-  pointer-events: none;
-  transform: translateX(-50%);
-}
-
-.orders-content,
-.orders-list {
-  flex: 1;
+.orders-content {
   min-height: 0;
+  flex: 1;
 }
 
 .orders-list {
@@ -391,49 +431,94 @@ function openOrderDetail (orderId: string) {
   display: flex;
   flex-direction: column;
   gap: 18rpx;
-  padding: 24rpx 28rpx 40rpx;
+  padding: 8rpx 28rpx calc(var(--tab-height) + 40rpx + env(safe-area-inset-bottom));
+  box-sizing: border-box;
 }
 
 .orders-refresh-error {
   display: flex;
-  min-height: 78rpx;
   align-items: center;
   justify-content: space-between;
-  gap: 20rpx;
-  padding: 16rpx 20rpx;
+  gap: 16rpx;
+  padding: 18rpx 22rpx;
   border: 1rpx solid var(--border);
-  border-radius: var(--radius-control);
-  background: var(--primary-bg);
-}
-
-.orders-refresh-error__title,
-.orders-refresh-error__desc {
-  display: block;
+  border-radius: 20rpx;
+  background: var(--danger-bg);
 }
 
 .orders-refresh-error__title {
-  color: var(--text);
-  font-size: 23rpx;
-  font-weight: 600;
+  display: block;
+  color: var(--danger);
+  font-size: 24rpx;
+  font-weight: 700;
 }
 
 .orders-refresh-error__desc {
-  margin-top: 6rpx;
+  display: block;
+  margin-top: 4rpx;
   color: var(--text-secondary);
-  font-size: 20rpx;
+  font-size: 21rpx;
 }
 
 .orders-refresh-error__action {
-  flex-shrink: 0;
-  min-width: 108rpx;
+  display: flex;
   height: 56rpx;
-  border: 1rpx solid var(--border);
+  align-items: center;
+  justify-content: center;
+  margin: 0;
+  padding: 0 22rpx;
   border-radius: var(--radius-pill);
   background: var(--card);
-  color: var(--primary-strong);
+  color: var(--danger);
   font-size: 22rpx;
-  font-weight: 600;
-  line-height: 54rpx;
+  font-weight: 700;
+  line-height: 1;
+}
+
+.orders-refresh-error__action::after,
+.orders-state__action::after {
+  border: 0;
+}
+
+.orders-state {
+  position: relative;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 14rpx;
+  margin-top: 16rpx;
+  padding: 68rpx 36rpx 56rpx;
+  border: 1rpx solid var(--border-soft);
+  text-align: center;
+}
+
+.orders-state__title {
+  color: var(--text);
+  font-size: 30rpx;
+  font-weight: 700;
+}
+
+.orders-state__desc {
+  max-width: 460rpx;
+  color: var(--text-secondary);
+  font-size: 23rpx;
+  line-height: 1.5;
+}
+
+.orders-state__action {
+  display: flex;
+  height: 74rpx;
+  align-items: center;
+  justify-content: center;
+  margin-top: 8rpx;
+  padding: 0 40rpx;
+  border-radius: var(--radius-pill);
+  background: linear-gradient(135deg, var(--cta-from), var(--cta-to));
+  color: #fff;
+  font-size: 25rpx;
+  font-weight: 700;
+  line-height: 1;
+  box-shadow: var(--cta-shadow);
 }
 
 .orders-skeleton {
@@ -444,112 +529,45 @@ function openOrderDetail (orderId: string) {
 
 .orders-skeleton__card {
   display: flex;
-  gap: 22rpx;
+  gap: 20rpx;
   padding: 22rpx;
+  border: 1rpx solid var(--border-soft);
 }
 
 .orders-skeleton__media {
-  width: 148rpx;
-  height: 148rpx;
+  width: 152rpx;
+  height: 152rpx;
   flex-shrink: 0;
-  border-radius: 18rpx;
+  border-radius: 20rpx;
 }
 
 .orders-skeleton__body {
   display: flex;
   flex: 1;
-  min-width: 0;
   flex-direction: column;
-  gap: 12rpx;
-  padding-top: 4rpx;
+  gap: 14rpx;
 }
 
 .orders-skeleton__line {
-  height: 22rpx;
+  height: 24rpx;
+  border-radius: 12rpx;
 }
 
 .orders-skeleton__line--head {
-  width: 60%;
-  height: 28rpx;
+  width: 58%;
+  height: 30rpx;
 }
 
 .orders-skeleton__line--date {
-  width: 42%;
+  width: 46%;
 }
 
 .orders-skeleton__line--dishes {
-  width: 88%;
+  width: 84%;
 }
 
 .orders-skeleton__line--foot {
-  width: 50%;
-  margin-top: 6rpx;
-}
-
-.orders-state__action {
-  flex-shrink: 0;
-  min-width: 210rpx;
-  height: 76rpx;
-  margin-top: 28rpx;
-  padding: 0 38rpx;
-  border: 0;
-  border-radius: var(--radius-pill);
-  background: linear-gradient(135deg, var(--cta-from), var(--cta-to));
-  color: #fff;
-  font-size: 25rpx;
-  font-weight: 600;
-  line-height: 76rpx;
-  box-shadow: var(--cta-shadow);
-}
-
-.orders-state {
-  display: flex;
-  min-height: 440rpx;
-  align-items: center;
-  justify-content: center;
-  flex-direction: column;
-  padding: 56rpx 38rpx;
-  color: var(--text-muted);
-  text-align: center;
-}
-
-.orders-state__loader {
-  width: 56rpx;
-  height: 56rpx;
-  border: 4rpx solid var(--border);
-  border-top-color: var(--primary);
-  border-radius: 50%;
-  animation: orders-loading 780ms linear infinite;
-}
-
-.orders-state__title,
-.orders-state__desc {
-  display: block;
-}
-
-.orders-state__title {
-  margin-top: 24rpx;
-  color: var(--text);
-  font-size: 29rpx;
-  font-weight: 600;
-}
-
-.orders-state__desc {
-  max-width: 480rpx;
-  margin-top: 12rpx;
-  color: var(--text-secondary);
-  font-size: 23rpx;
-  line-height: 1.6;
-}
-
-.orders-refresh-error__action[disabled],
-.orders-state__action[disabled] {
-  opacity: 0.56;
-}
-
-@keyframes orders-loading {
-  to {
-    transform: rotate(360deg);
-  }
+  width: 38%;
+  margin-top: auto;
 }
 </style>

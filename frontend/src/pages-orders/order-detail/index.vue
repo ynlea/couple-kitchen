@@ -5,53 +5,86 @@
     :back-fallback-url="ORDERS_ROUTE"
   >
     <view v-if="pageState === 'loading'" class="order-state">
-      <line-icon name="file" size="88rpx" />
-      <text class="order-state__title">订单详情加载中</text>
-      <text class="order-state__desc">正在整理这次点餐记录</text>
+      <view class="order-state__card journal-card">
+        <view class="washi-strip" />
+        <line-icon name="file" size="84rpx" />
+        <text class="order-state__title">订单详情加载中</text>
+        <text class="order-state__desc">正在整理这次点餐记录</text>
+      </view>
     </view>
 
     <view v-else-if="pageState === 'unavailable'" class="order-state">
-      <line-icon name="info" size="88rpx" />
-      <text class="order-state__title">这份订单暂时无法查看</text>
-      <text class="order-state__desc">订单可能已失效，或当前账号没有查看权限</text>
+      <view class="order-state__card journal-card">
+        <view class="washi-strip" />
+        <line-icon name="info" size="84rpx" />
+        <text class="order-state__title">这份订单暂时无法查看</text>
+        <text class="order-state__desc">订单可能已失效，或当前账号没有查看权限</text>
+      </view>
     </view>
 
     <view v-else-if="pageState === 'retryable'" class="order-state">
-      <line-icon name="info" size="88rpx" />
-      <text class="order-state__title">订单加载失败</text>
-      <text class="order-state__desc">{{ loadError || '网络似乎开了小差，请稍后重试' }}</text>
-      <button class="order-state__action" @tap="retryLoad">重新加载</button>
+      <view class="order-state__card journal-card">
+        <view class="washi-strip" />
+        <line-icon name="info" size="84rpx" />
+        <text class="order-state__title">订单加载失败</text>
+        <text class="order-state__desc">{{ loadError || '网络似乎开了小差，请稍后重试' }}</text>
+        <button class="order-state__action" @tap="retryLoad">重新加载</button>
+      </view>
     </view>
 
-    <view v-else-if="order" class="order-detail" :class="{ 'order-detail--with-action': showContinueAction }">
+    <view v-else-if="order" class="order-detail" :class="{ 'order-detail--with-action': showBottomBar }">
       <view v-if="refreshError" class="refresh-notice">
         <view class="refresh-notice__copy">
-          <line-icon name="info" size="34rpx" />
+          <line-icon name="info" size="32rpx" />
           <text>最新信息同步失败，当前展示上次加载结果</text>
         </view>
         <button class="refresh-notice__action" @tap="retryLoad">重试</button>
       </view>
 
+      <!-- 顶部樱花丝绒状态大卡 + 进度节点 -->
       <view class="status-summary journal-card">
+        <view class="washi-strip" />
+        <view class="status-summary__orb" />
         <line-icon class="status-summary__flower" name="deco-petal" size="46rpx" />
+
         <view class="status-summary__top">
           <view class="status-summary__badge" :class="`status-summary__badge--${order.status}`">
-            <line-icon :name="statusIcon" size="36rpx" />
+            <line-icon :name="statusIcon" size="30rpx" />
             <text>{{ ORDER_STATUS_LABELS[order.status] }}</text>
           </view>
           <text class="status-summary__meal">{{ mealLabel }}</text>
         </view>
+
         <text class="status-summary__title">{{ statusTitle }}</text>
         <text class="status-summary__time">{{ formatOrderDateTime(order.submittedAt) }} 提交</text>
+
+        <!-- 三阶段可视化进度条（非取消状态展示） -->
+        <view v-if="order.status !== 'cancelled'" class="status-steps">
+          <view
+            v-for="(step, idx) in ORDER_PROGRESS_STEPS"
+            :key="step.key"
+            class="status-step"
+            :class="{
+              'status-step--done': idx < currentStepIndex,
+              'status-step--current': idx === currentStepIndex
+            }"
+          >
+            <view class="status-step__dot" />
+            <text class="status-step__label">{{ step.label }}</text>
+            <view v-if="idx < ORDER_PROGRESS_STEPS.length - 1" class="status-step__line" />
+          </view>
+        </view>
       </view>
 
-      <view class="detail-section">
+      <!-- 菜品明细（点菜品可跳菜单详情） -->
+      <view class="detail-section journal-card">
+        <view class="washi-strip" />
         <view class="section-heading">
           <view class="section-heading__title-group">
             <line-icon name="deco-dish" size="34rpx" />
             <view>
-            <text class="section-heading__title">本次菜品</text>
-            <text class="section-heading__meta">共 {{ totalQuantity }} 份</text>
+              <text class="section-heading__title">本次菜品</text>
+              <text class="section-heading__meta">共 {{ totalQuantity }} 份 · 点菜品可看做法与评价</text>
             </view>
           </view>
           <text v-if="order.status === 'done' && pendingReviewCount > 0" class="section-heading__pending">
@@ -61,7 +94,11 @@
 
         <view v-if="order.items.length > 0" class="order-items">
           <view v-for="item in order.items" :key="item.id" class="order-item">
-            <view class="order-item__main">
+            <view
+              class="order-item__main"
+              hover-class="order-item__main--pressed"
+              @tap="openDishDetail(item.dishId)"
+            >
               <view class="order-item__image-wrap">
                 <image
                   v-if="canShowItemImage(item)"
@@ -72,12 +109,15 @@
                   @error="markImageFailed(getItemImageKey(item))"
                 />
                 <view v-else class="order-item__image-empty">
-                  <line-icon name="hot-dish" size="48rpx" />
+                  <line-icon name="hot-dish" size="46rpx" />
                 </view>
               </view>
 
               <view class="order-item__content">
-                <text class="order-item__name">{{ item.name }}</text>
+                <view class="order-item__name-row">
+                  <text class="order-item__name">{{ item.name }}</text>
+                  <line-icon class="order-item__link-arrow" name="arrow-right" size="22rpx" />
+                </view>
                 <view class="order-item__pricing">
                   <text>数量 x{{ item.quantity }}</text>
                   <text v-if="typeof item.unitPrice === 'number'">单价 {{ formatAmount(item.unitPrice) }}</text>
@@ -103,7 +143,7 @@
                   @error="markImageFailed(getReviewPhotoKey(item))"
                 />
                 <view v-else-if="item.review.photoUrl" class="item-review__photo item-review__photo--empty">
-                  <line-icon name="photo-frame" size="38rpx" />
+                  <line-icon name="photo-frame" size="36rpx" />
                 </view>
 
                 <view class="item-review__copy">
@@ -118,13 +158,15 @@
                 </view>
               </view>
               <view v-else class="item-review__empty-copy">
-                <line-icon name="note" size="32rpx" />
+                <line-icon name="note" size="28rpx" />
                 <text>{{ getEmptyReviewText() }}</text>
               </view>
 
               <button
                 v-if="order.status === 'done'"
                 class="item-review__action"
+                :class="{ 'item-review__action--primary': !item.review }"
+                hover-class="order-btn--pressed"
                 :aria-label="`${item.review ? '编辑' : '评价'}${item.name}`"
                 @tap="openItemReview(item.id)"
               >
@@ -140,27 +182,34 @@
         </view>
       </view>
 
-      <view v-if="order.note" class="detail-section detail-section--compact">
+      <!-- 备注 -->
+      <view v-if="order.note" class="detail-section journal-card detail-section--compact">
+        <view class="washi-strip" />
         <view class="section-heading">
           <view class="section-heading__title-group">
-            <line-icon name="note" size="34rpx" />
+            <line-icon name="note" size="32rpx" />
             <text class="section-heading__title">订单备注</text>
           </view>
         </view>
         <text class="order-note">{{ order.note }}</text>
       </view>
 
-      <view class="detail-section detail-section--compact">
+      <!-- 订单信息 -->
+      <view class="detail-section journal-card detail-section--compact">
+        <view class="washi-strip" />
         <view class="section-heading">
           <view class="section-heading__title-group">
-            <line-icon name="file" size="34rpx" />
+            <line-icon name="file" size="32rpx" />
             <text class="section-heading__title">订单信息</text>
           </view>
         </view>
         <view class="order-info">
-          <view class="order-info__row">
+          <view class="order-info__row" @tap="copyOrderId">
             <text>订单号</text>
-            <text class="order-info__value order-info__value--id" selectable>{{ order.id }}</text>
+            <view class="order-info__id-wrap">
+              <text class="order-info__value order-info__value--id">{{ order.id }}</text>
+              <text class="order-info__copy">复制</text>
+            </view>
           </view>
           <view class="order-info__row">
             <text>创建时间</text>
@@ -173,30 +222,70 @@
         </view>
       </view>
 
+      <!-- 金额汇总 -->
       <view class="amount-summary journal-card">
         <view class="washi-strip" />
         <view class="petal-corner" />
         <view class="amount-summary__row">
           <text>菜品份数</text>
-          <text>{{ totalQuantity }} 份</text>
+          <text class="amount-summary__num">{{ totalQuantity }} 份</text>
         </view>
         <view class="amount-summary__row amount-summary__row--total">
           <text>订单金额</text>
-          <text>{{ formatAmount(order.totalPrice) }}</text>
+          <text class="amount-summary__total">{{ formatAmount(order.totalPrice) }}</text>
         </view>
       </view>
     </view>
 
-    <template v-if="order && showContinueAction" #floating>
-      <view class="continue-action">
-        <view class="continue-action__copy">
-          <text class="continue-action__title">还剩 {{ pendingReviewCount }} 道菜</text>
-          <text class="continue-action__desc">慢慢记下这顿饭的感受</text>
-        </view>
-        <button class="continue-action__button" @tap="openNextPendingReview">
-          <line-icon name="heart" size="32rpx" />
-          继续评价（{{ pendingReviewCount }}）
-        </button>
+    <!-- 底部常驻操作栏：状态推进 / 再来一单 / 继续评价 -->
+    <template v-if="order && showBottomBar" #floating>
+      <view class="order-dock">
+        <template v-if="order.status === 'pending' || order.status === 'cooking'">
+          <button
+            class="order-dock__btn order-dock__btn--danger"
+            hover-class="order-btn--pressed"
+            :disabled="isOperating"
+            @tap="handleCancelOrder"
+          >
+            取消订单
+          </button>
+          <button
+            class="order-dock__btn order-dock__btn--primary"
+            hover-class="order-btn--pressed"
+            :disabled="isOperating"
+            @tap="handleAdvanceOrder"
+          >
+            {{ isOperating ? '处理中…' : (order.status === 'pending' ? '接单开始制作' : '标记已做好') }}
+          </button>
+        </template>
+
+        <template v-else-if="order.status === 'done' && pendingReviewCount > 0">
+          <button
+            v-if="order.items.length > 0"
+            class="order-dock__btn order-dock__btn--secondary"
+            hover-class="order-btn--pressed"
+            @tap="handleReorder"
+          >
+            再来一单
+          </button>
+          <button
+            class="order-dock__btn order-dock__btn--primary"
+            hover-class="order-btn--pressed"
+            @tap="openNextPendingReview"
+          >
+            继续评价（{{ pendingReviewCount }}）
+          </button>
+        </template>
+
+        <template v-else-if="order.items.length > 0">
+          <button
+            class="order-dock__btn order-dock__btn--primary"
+            hover-class="order-btn--pressed"
+            @tap="handleReorder"
+          >
+            再来一单（加入 {{ totalQuantity }} 份到菜篮）
+          </button>
+        </template>
       </view>
     </template>
   </page-shell>
@@ -208,15 +297,24 @@ import { computed, onUnmounted, ref } from 'vue'
 import LineIcon from '../../components/line-icon/index.vue'
 import PageShell from '../../components/page-shell/index.vue'
 import { DISH_REVIEW_RATING_LABELS } from '../../constants/dish-reviews'
+import {
+  buildDishDetailRoute,
+  buildOrderReviewRoute,
+  MENU_ROUTE,
+  ORDERS_ROUTE
+} from '../../constants/navigation'
 import { ORDER_STATUS_LABELS } from '../../constants/orders'
-import { buildOrderReviewRoute, ORDERS_ROUTE } from '../../constants/navigation'
 import { useImageLoadFailures } from '../../hooks/use-image-load-failures'
 import { ApiError } from '../../services/http'
 import { useAuthStore } from '../../stores/auth'
+import { useCartStore } from '../../stores/cart'
 import { useOrderStore } from '../../stores/orders'
+import { useThemeStore } from '../../stores/theme'
 import type { RuntimeOrder, RuntimeOrderItem } from '../../types/order'
 import { ensureMainPageAccess } from '../../utils/auth-routing'
+import { triggerLightHaptic, triggerMediumHaptic } from '../../utils/haptics'
 import { getDisplayImageUrl, getImageCacheKey } from '../../utils/image-url'
+import { switchPrimaryTab } from '../../utils/navigation'
 import {
   formatOrderDateTime,
   getOrderMealLabel,
@@ -226,14 +324,24 @@ import {
 
 type PageState = 'loading' | 'ready' | 'retryable' | 'unavailable'
 
+const ORDER_PROGRESS_STEPS = [
+  { key: 'pending', label: '已下单' },
+  { key: 'cooking', label: '制作中' },
+  { key: 'done', label: '已完成' }
+] as const
+
 const orderStore = useOrderStore()
 const authStore = useAuthStore()
+const cartStore = useCartStore()
+const themeStore = useThemeStore()
 const { hasImageFailed, markImageFailed } = useImageLoadFailures()
+
 const orderId = getOrderIdFromRoute()
 const order = ref<RuntimeOrder | null>(null)
 const pageState = ref<PageState>(orderId ? 'loading' : 'unavailable')
 const loadError = ref('')
 const refreshError = ref('')
+const isOperating = ref(false)
 let requestVersion = 0
 let activeRequest: Promise<void> | null = null
 
@@ -243,14 +351,25 @@ const pendingReviewCount = computed(() => order.value ? getPendingReviewItemCoun
 const firstPendingReviewItem = computed(() => {
   return order.value?.items.find(item => item.review == null) ?? null
 })
-const showContinueAction = computed(() => {
-  return order.value?.status === 'done' && pendingReviewCount.value > 0
+const currentStepIndex = computed(() => {
+  if (!order.value) return 0
+  if (order.value.status === 'cooking') return 1
+  if (order.value.status === 'done') return 2
+  return 0
+})
+const showBottomBar = computed(() => {
+  if (!order.value) return false
+  if (order.value.status === 'pending' || order.value.status === 'cooking') return true
+  if (order.value.status === 'done' && pendingReviewCount.value > 0) return true
+  return order.value.items.length > 0
 })
 const statusTitle = computed(() => {
   if (!order.value) return ''
   if (order.value.status === 'pending') return '这份心意正在等待接单'
-  if (order.value.status === 'cooking') return '厨房正在认真准备'
-  if (order.value.status === 'done') return pendingReviewCount.value > 0 ? '这一餐已完成，等你记录感受' : '这一餐和评价都已记录好'
+  if (order.value.status === 'cooking') return '厨房正在认真准备中'
+  if (order.value.status === 'done') {
+    return pendingReviewCount.value > 0 ? '这一餐已完成，等你记录感受' : '这一餐和评价都已完整留存'
+  }
   return '这份订单已经取消'
 })
 const statusIcon = computed<'clock' | 'kitchen' | 'check' | 'close'>(() => {
@@ -389,14 +508,98 @@ function previewReviewPhoto (item: RuntimeOrderItem) {
   Taro.previewImage({ current, urls: urls.length > 0 ? urls : [current] })
 }
 
+function openDishDetail (dishId: string) {
+  if (!dishId) return
+  triggerLightHaptic()
+  Taro.navigateTo({ url: buildDishDetailRoute(dishId) })
+}
+
 function openItemReview (orderItemId: string) {
   if (!order.value || order.value.status !== 'done') return
+  triggerLightHaptic()
   Taro.navigateTo({ url: buildOrderReviewRoute(order.value.id, orderItemId) })
 }
 
 function openNextPendingReview () {
   if (!firstPendingReviewItem.value) return
   openItemReview(firstPendingReviewItem.value.id)
+}
+
+function copyOrderId () {
+  if (!order.value) return
+  triggerLightHaptic()
+  void Taro.setClipboardData({
+    data: order.value.id,
+    success: () => {
+      Taro.showToast({ title: '订单号已复制', icon: 'success' })
+    }
+  })
+}
+
+async function handleAdvanceOrder () {
+  if (!order.value || isOperating.value) return
+  const currentStatus = order.value.status
+  if (currentStatus !== 'pending' && currentStatus !== 'cooking') return
+
+  triggerLightHaptic()
+  isOperating.value = true
+  try {
+    const updated = await orderStore.advanceOrder(order.value.id)
+    order.value = updated
+    triggerMediumHaptic()
+    Taro.showToast({
+      title: updated.status === 'cooking' ? '已接单，开始制作' : '已做好，可以去评价啦',
+      icon: 'success'
+    })
+  } catch (error) {
+    Taro.showToast({
+      title: error instanceof Error ? error.message : '操作失败，请重试',
+      icon: 'none'
+    })
+  } finally {
+    isOperating.value = false
+  }
+}
+
+async function handleCancelOrder () {
+  if (!order.value || isOperating.value) return
+  triggerLightHaptic()
+  const { confirm } = await Taro.showModal({
+    title: '取消这份订单？',
+    content: '取消后订单将变为已取消状态，不会计入已完成餐食。',
+    confirmText: '确认取消',
+    confirmColor: themeStore.chrome.danger
+  })
+  if (!confirm) return
+
+  isOperating.value = true
+  try {
+    const updated = await orderStore.cancelOrder(order.value.id)
+    order.value = updated
+    triggerMediumHaptic()
+    Taro.showToast({ title: '订单已取消', icon: 'none' })
+  } catch (error) {
+    Taro.showToast({
+      title: error instanceof Error ? error.message : '取消失败，请重试',
+      icon: 'none'
+    })
+  } finally {
+    isOperating.value = false
+  }
+}
+
+function handleReorder () {
+  if (!order.value) return
+  const added = cartStore.addOrderItems(order.value.items)
+  if (added <= 0) {
+    Taro.showToast({ title: '没有可重新加入的菜品', icon: 'none' })
+    return
+  }
+  triggerMediumHaptic()
+  Taro.showToast({ title: `已加入 ${added} 份到菜篮`, icon: 'success' })
+  setTimeout(() => {
+    void switchPrimaryTab(MENU_ROUTE)
+  }, 450)
 }
 
 function getEmptyReviewText () {
@@ -411,259 +614,371 @@ function formatAmount (value: number) {
 </script>
 
 <style lang="scss">
-.order-detail {
-  min-height: 100%;
-  padding: 24rpx 24rpx calc(44rpx + env(safe-area-inset-bottom));
-  color: var(--text);
-}
-
-.order-detail--with-action {
-  padding-bottom: calc(190rpx + env(safe-area-inset-bottom));
-}
-
 .order-state {
+  padding: 48rpx 28rpx;
+}
+
+.order-state__card {
+  position: relative;
   display: flex;
-  min-height: 72vh;
   flex-direction: column;
   align-items: center;
-  justify-content: center;
   gap: 14rpx;
-  padding: 80rpx 54rpx;
-  color: var(--text-muted);
+  padding: 64rpx 32rpx 52rpx;
+  border: 1rpx solid var(--border-soft);
   text-align: center;
-}
-
-.order-state__title,
-.order-state__desc {
-  display: block;
 }
 
 .order-state__title {
   color: var(--text);
-  font-size: 32rpx;
+  font-size: 30rpx;
   font-weight: 700;
 }
 
 .order-state__desc {
-  max-width: 560rpx;
   color: var(--text-secondary);
-  font-size: 24rpx;
-  line-height: 1.6;
+  font-size: 23rpx;
+  line-height: 1.5;
 }
 
 .order-state__action {
-  min-width: 176rpx;
-  min-height: 72rpx;
-  margin-top: 12rpx;
-  padding: 0 30rpx;
-  border: 2rpx solid var(--primary);
-  border-radius: 8rpx;
-  background: var(--card);
-  color: var(--primary-strong);
-  font-size: 25rpx;
-  line-height: 68rpx;
+  display: flex;
+  height: 72rpx;
+  align-items: center;
+  justify-content: center;
+  margin-top: 8rpx;
+  padding: 0 36rpx;
+  border-radius: var(--radius-pill);
+  background: linear-gradient(135deg, var(--cta-from), var(--cta-to));
+  color: #fff;
+  font-size: 24rpx;
+  font-weight: 700;
+  line-height: 1;
+  box-shadow: var(--cta-shadow);
+}
+
+.order-state__action::after,
+.refresh-notice__action::after,
+.item-review__action::after,
+.order-dock__btn::after {
+  border: 0;
+}
+
+.order-btn--pressed {
+  transform: scale(0.96);
+  opacity: 0.9;
+}
+
+.order-detail {
+  display: flex;
+  min-height: 100%;
+  flex-direction: column;
+  gap: 18rpx;
+  padding: 18rpx 28rpx calc(48rpx + env(safe-area-inset-bottom));
+  box-sizing: border-box;
+  color: var(--text);
+}
+
+.order-detail--with-action {
+  padding-bottom: calc(164rpx + env(safe-area-inset-bottom));
 }
 
 .refresh-notice {
   display: flex;
   align-items: center;
   justify-content: space-between;
-  gap: 16rpx;
-  margin-bottom: 18rpx;
-  padding: 18rpx 20rpx;
-  border: 2rpx solid var(--border);
-  border-radius: 6rpx;
-  background: var(--paper-warm);
-  color: var(--text-secondary);
-  font-size: 22rpx;
+  gap: 14rpx;
+  padding: 16rpx 20rpx;
+  border: 1rpx solid var(--border);
+  border-radius: 20rpx;
+  background: var(--danger-bg);
 }
 
 .refresh-notice__copy {
   display: flex;
-  min-width: 0;
   align-items: center;
   gap: 10rpx;
+  color: var(--danger);
+  font-size: 22rpx;
 }
 
 .refresh-notice__action {
-  flex-shrink: 0;
-  min-height: 58rpx;
-  padding: 0 18rpx;
-  border: 0;
-  background: transparent;
-  color: var(--primary-strong);
-  font-size: 23rpx;
-  line-height: 58rpx;
+  height: 52rpx;
+  margin: 0;
+  padding: 0 20rpx;
+  border-radius: var(--radius-pill);
+  background: var(--card);
+  color: var(--danger);
+  font-size: 21rpx;
+  font-weight: 700;
+  line-height: 52rpx;
 }
 
-.status-summary,
-.detail-section,
-.amount-summary {
-  border: 2rpx solid var(--border);
-  border-radius: 8rpx;
-  background: var(--paper);
-}
-
+/* 顶部樱花状态卡 */
 .status-summary {
-  padding: 26rpx;
+  position: relative;
+  overflow: hidden;
+  padding: 28rpx 26rpx 26rpx;
+  border: 1rpx solid var(--border);
+  background: linear-gradient(135deg, var(--primary-bg) 0%, var(--card) 58%, var(--paper-warm) 100%);
+  box-shadow: var(--card-shadow);
 }
 
-.status-summary__top,
-.section-heading,
-.order-item__main,
-.item-review,
-.item-review__record,
-.item-review__meta,
-.order-info__row,
-.amount-summary__row,
-.continue-action {
-  display: flex;
-  align-items: center;
+.status-summary__orb {
+  position: absolute;
+  top: -54rpx;
+  right: -36rpx;
+  width: 210rpx;
+  height: 210rpx;
+  border-radius: 50%;
+  background: radial-gradient(circle, var(--deco-petal-soft) 0%, transparent 72%);
+  pointer-events: none;
 }
 
-.status-summary__top,
-.section-heading,
-.order-info__row,
-.amount-summary__row {
-  justify-content: space-between;
+.status-summary__flower {
+  position: absolute;
+  top: 22rpx;
+  right: 22rpx;
+  opacity: 0.72;
+  pointer-events: none;
 }
 
 .status-summary__top {
-  gap: 18rpx;
+  position: relative;
+  z-index: 2;
+  display: flex;
+  align-items: center;
+  gap: 12rpx;
 }
 
 .status-summary__badge {
   display: inline-flex;
-  min-height: 52rpx;
   align-items: center;
   gap: 8rpx;
-  padding: 0 14rpx;
-  border: 2rpx solid var(--border);
-  border-radius: 6rpx;
-  color: var(--text-secondary);
-  font-size: 23rpx;
+  padding: 6rpx 16rpx;
+  border-radius: var(--radius-pill);
+  font-size: 22rpx;
+  font-weight: 700;
 }
 
-.status-summary__badge--done {
-  border-color: var(--green);
-  background: var(--green-bg);
-  color: var(--accent-strong);
+.status-summary__badge--pending {
+  background: var(--card);
+  color: var(--primary-strong);
+  border: 1rpx solid var(--border);
 }
 
 .status-summary__badge--cooking {
-  border-color: var(--primary-light);
-  background: var(--paper-warm);
+  background: linear-gradient(135deg, var(--cta-from), var(--cta-to));
+  color: #fff;
+}
+
+.status-summary__badge--done {
+  background: var(--accent-bg);
+  color: var(--accent-strong);
 }
 
 .status-summary__badge--cancelled {
-  opacity: 0.72;
+  background: var(--gray-bg);
+  color: var(--text-tertiary);
 }
 
 .status-summary__meal {
-  min-width: 0;
-  overflow: hidden;
   color: var(--text-secondary);
-  font-size: 24rpx;
-  text-overflow: ellipsis;
-  white-space: nowrap;
-}
-
-.status-summary__title,
-.status-summary__time {
-  display: block;
+  font-size: 23rpx;
+  font-weight: 600;
 }
 
 .status-summary__title {
-  margin-top: 26rpx;
+  position: relative;
+  z-index: 2;
+  display: block;
+  margin-top: 16rpx;
+  color: var(--text);
   font-size: 32rpx;
-  font-weight: 800;
-  line-height: 1.4;
+  font-weight: 700;
+  line-height: 1.3;
 }
 
 .status-summary__time {
-  margin-top: 10rpx;
-  color: var(--text-muted);
-  font-size: 22rpx;
+  position: relative;
+  z-index: 2;
+  display: block;
+  margin-top: 6rpx;
+  color: var(--text-tertiary);
+  font-family: var(--font-num);
+  font-size: 21rpx;
 }
 
-.detail-section,
-.amount-summary {
-  margin-top: 20rpx;
+/* 三阶段进度条 */
+.status-steps {
+  position: relative;
+  z-index: 2;
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  margin-top: 22rpx;
+  padding-top: 18rpx;
+  border-top: 1rpx dashed var(--border-soft);
 }
 
+.status-step {
+  position: relative;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 8rpx;
+}
+
+.status-step__dot {
+  position: relative;
+  z-index: 2;
+  width: 18rpx;
+  height: 18rpx;
+  border: 3rpx solid var(--border);
+  border-radius: 50%;
+  background: var(--card);
+}
+
+.status-step--done .status-step__dot {
+  border-color: var(--accent);
+  background: var(--accent);
+}
+
+.status-step--current .status-step__dot {
+  border-color: var(--primary);
+  background: var(--primary);
+  box-shadow: 0 0 0 6rpx var(--primary-bg);
+}
+
+.status-step__label {
+  color: var(--text-tertiary);
+  font-size: 21rpx;
+  font-weight: 500;
+}
+
+.status-step--done .status-step__label {
+  color: var(--accent-strong);
+  font-weight: 600;
+}
+
+.status-step--current .status-step__label {
+  color: var(--primary-strong);
+  font-weight: 700;
+}
+
+.status-step__line {
+  position: absolute;
+  top: 11rpx;
+  left: 56%;
+  width: 88%;
+  height: 2rpx;
+  background: var(--border-soft);
+}
+
+.status-step--done .status-step__line {
+  background: var(--accent);
+}
+
+/* 内容区块 */
 .detail-section {
-  padding: 26rpx;
+  position: relative;
+  overflow: hidden;
+  padding: 24rpx;
+  border: 1rpx solid var(--border-soft);
 }
 
 .detail-section--compact {
-  padding-bottom: 24rpx;
+  padding: 22rpx 24rpx;
 }
 
 .section-heading {
-  gap: 20rpx;
+  position: relative;
+  z-index: 2;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12rpx;
+  margin-bottom: 18rpx;
 }
 
-.section-heading__title,
-.section-heading__meta {
-  display: block;
+.section-heading__title-group {
+  display: flex;
+  align-items: center;
+  gap: 12rpx;
 }
 
 .section-heading__title {
-  font-size: 29rpx;
-  font-weight: 800;
+  display: block;
+  color: var(--text);
+  font-size: 27rpx;
+  font-weight: 700;
 }
 
 .section-heading__meta {
-  margin-top: 5rpx;
-  color: var(--text-muted);
-  font-size: 21rpx;
+  display: block;
+  margin-top: 2rpx;
+  color: var(--text-tertiary);
+  font-size: 20rpx;
 }
 
 .section-heading__pending {
   flex-shrink: 0;
+  padding: 4rpx 14rpx;
+  border-radius: var(--radius-pill);
+  background: var(--primary-bg);
   color: var(--primary-strong);
-  font-size: 22rpx;
+  font-size: 20rpx;
+  font-weight: 700;
 }
 
 .order-items {
-  margin-top: 20rpx;
-  border-top: 2rpx solid var(--border);
-}
-
-.order-item {
-  padding: 24rpx 0;
-  border-bottom: 2rpx solid var(--border);
-}
-
-.order-item:last-child {
-  padding-bottom: 0;
-  border-bottom: 0;
-}
-
-.order-item__main {
-  align-items: flex-start;
+  position: relative;
+  z-index: 2;
+  display: flex;
+  flex-direction: column;
   gap: 16rpx;
 }
 
-.order-item__image-wrap,
-.order-item__image,
-.order-item__image-empty {
-  width: 108rpx;
-  height: 108rpx;
-  flex-shrink: 0;
-  border-radius: 7rpx;
+.order-item {
+  padding: 16rpx;
+  border: 1rpx solid var(--border-soft);
+  border-radius: 20rpx;
+  background: var(--paper);
+}
+
+.order-item__main {
+  display: flex;
+  align-items: center;
+  gap: 16rpx;
+  border-radius: 14rpx;
+  transition: opacity 140ms ease;
+}
+
+.order-item__main--pressed {
+  opacity: 0.78;
 }
 
 .order-item__image-wrap {
+  width: 108rpx;
+  height: 108rpx;
+  flex-shrink: 0;
   overflow: hidden;
-  background: var(--gray-bg);
+  border: 1rpx solid var(--border-soft);
+  border-radius: 16rpx;
+  background: var(--paper-warm);
+}
+
+.order-item__image {
+  width: 100%;
+  height: 100%;
 }
 
 .order-item__image-empty {
   display: flex;
+  width: 100%;
+  height: 100%;
   align-items: center;
   justify-content: center;
-  color: var(--text-muted);
+  color: var(--text-tertiary);
 }
 
 .order-item__content {
@@ -671,74 +986,74 @@ function formatAmount (value: number) {
   flex: 1;
 }
 
+.order-item__name-row {
+  display: flex;
+  align-items: center;
+  gap: 6rpx;
+}
+
 .order-item__name {
-  display: -webkit-box;
+  min-width: 0;
   overflow: hidden;
+  color: var(--text);
   font-size: 27rpx;
   font-weight: 700;
-  line-height: 1.4;
-  word-break: break-word;
-  -webkit-box-orient: vertical;
-  -webkit-line-clamp: 2;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.order-item__link-arrow {
+  flex-shrink: 0;
+  opacity: 0.55;
 }
 
 .order-item__pricing {
   display: flex;
   flex-wrap: wrap;
-  gap: 8rpx 16rpx;
-  margin-top: 10rpx;
-  color: var(--text-muted);
+  gap: 14rpx;
+  margin-top: 8rpx;
+  color: var(--text-secondary);
   font-size: 21rpx;
 }
 
 .order-item__amount {
-  max-width: 150rpx;
   flex-shrink: 0;
-  color: var(--text-secondary);
-  font-size: 23rpx;
-  text-align: right;
+  color: var(--primary-strong);
+  font-family: var(--font-num);
+  font-size: 26rpx;
+  font-weight: 700;
 }
 
 .item-review {
-  min-height: 76rpx;
-  align-items: stretch;
-  gap: 14rpx;
-  margin-top: 18rpx;
-  padding: 14rpx;
-  border-left: 4rpx solid var(--green);
-  border-radius: 4rpx;
-  background: var(--green-bg);
-}
-
-.item-review--empty {
+  display: flex;
   align-items: center;
-  border-left-color: var(--border-strong);
-  background: var(--gray-bg);
-}
-
-.item-review__record,
-.item-review__empty-copy {
-  min-width: 0;
-  flex: 1;
+  justify-content: space-between;
+  gap: 14rpx;
+  margin-top: 14rpx;
+  padding-top: 14rpx;
+  border-top: 1rpx dashed var(--border-soft);
 }
 
 .item-review__record {
-  gap: 14rpx;
+  display: flex;
+  min-width: 0;
+  flex: 1;
+  align-items: center;
+  gap: 12rpx;
 }
 
 .item-review__photo {
-  width: 76rpx;
-  height: 76rpx;
+  width: 72rpx;
+  height: 72rpx;
   flex-shrink: 0;
-  border-radius: 5rpx;
+  border-radius: 12rpx;
+  background: var(--paper-warm);
 }
 
 .item-review__photo--empty {
   display: flex;
   align-items: center;
   justify-content: center;
-  background: var(--gray-bg);
-  color: var(--text-muted);
 }
 
 .item-review__copy {
@@ -747,377 +1062,233 @@ function formatAmount (value: number) {
 }
 
 .item-review__meta {
-  flex-wrap: wrap;
-  gap: 8rpx 12rpx;
+  display: flex;
+  align-items: center;
+  gap: 8rpx;
 }
 
 .item-review__state {
+  padding: 2rpx 10rpx;
+  border-radius: var(--radius-pill);
+  background: var(--accent-bg);
   color: var(--accent-strong);
-  font-size: 22rpx;
-  font-weight: 700;
+  font-size: 19rpx;
+  font-weight: 600;
 }
 
 .item-review__rating {
-  color: var(--text-secondary);
-  font-size: 21rpx;
+  color: var(--primary-strong);
+  font-size: 20rpx;
+  font-weight: 700;
 }
 
 .item-review__note {
-  display: -webkit-box;
-  margin-top: 7rpx;
+  display: block;
+  margin-top: 6rpx;
   overflow: hidden;
   color: var(--text-secondary);
-  font-size: 22rpx;
-  line-height: 1.45;
-  word-break: break-word;
-  -webkit-box-orient: vertical;
-  -webkit-line-clamp: 2;
+  font-size: 21rpx;
+  text-overflow: ellipsis;
+  white-space: nowrap;
 }
 
 .item-review__note--muted {
-  color: var(--text-muted);
+  color: var(--text-tertiary);
 }
 
 .item-review__empty-copy {
   display: flex;
   align-items: center;
   gap: 8rpx;
-  color: var(--text-muted);
+  color: var(--text-tertiary);
   font-size: 21rpx;
 }
 
 .item-review__action {
-  align-self: center;
+  display: flex;
+  height: 54rpx;
   flex-shrink: 0;
-  min-height: 62rpx;
-  padding: 0 18rpx;
-  border: 2rpx solid var(--primary);
-  border-radius: 6rpx;
-  background: var(--paper);
+  align-items: center;
+  justify-content: center;
+  margin: 0;
+  padding: 0 20rpx;
+  border: 1rpx solid var(--border);
+  border-radius: var(--radius-pill);
+  background: var(--card);
   color: var(--primary-strong);
-  font-size: 22rpx;
-  line-height: 58rpx;
+  font-size: 21rpx;
+  font-weight: 700;
+  line-height: 1;
+}
+
+.item-review__action--primary {
+  border-color: transparent;
+  background: linear-gradient(135deg, var(--cta-from), var(--cta-to));
+  color: #fff;
 }
 
 .items-empty {
   display: flex;
-  min-height: 220rpx;
   flex-direction: column;
   align-items: center;
-  justify-content: center;
-  gap: 10rpx;
-  color: var(--text-muted);
+  gap: 12rpx;
+  padding: 36rpx 0;
+  color: var(--text-tertiary);
   font-size: 23rpx;
 }
 
 .order-note {
+  position: relative;
+  z-index: 2;
   display: block;
-  margin-top: 18rpx;
+  padding: 16rpx 18rpx;
+  border-radius: 16rpx;
+  background: var(--paper);
   color: var(--text-secondary);
-  font-size: 25rpx;
-  line-height: 1.7;
-  word-break: break-word;
+  font-size: 24rpx;
+  line-height: 1.55;
 }
 
 .order-info {
-  margin-top: 16rpx;
+  position: relative;
+  z-index: 2;
+  display: flex;
+  flex-direction: column;
+  gap: 14rpx;
 }
 
 .order-info__row {
-  align-items: flex-start;
-  gap: 28rpx;
-  padding: 14rpx 0;
-  color: var(--text-muted);
-  font-size: 22rpx;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 16rpx;
+  color: var(--text-secondary);
+  font-size: 23rpx;
+}
+
+.order-info__id-wrap {
+  display: flex;
+  align-items: center;
+  gap: 10rpx;
+  min-width: 0;
 }
 
 .order-info__value {
-  min-width: 0;
-  color: var(--text-secondary);
-  text-align: right;
+  color: var(--text);
+  font-family: var(--font-num);
+  font-size: 22rpx;
 }
 
 .order-info__value--id {
-  max-width: 72%;
-  word-break: break-all;
-}
-
-.amount-summary {
-  padding: 22rpx 26rpx;
-}
-
-.amount-summary__row {
-  padding: 8rpx 0;
-  color: var(--text-secondary);
-  font-size: 24rpx;
-}
-
-.amount-summary__row--total {
-  margin-top: 10rpx;
-  padding-top: 18rpx;
-  border-top: 2rpx solid var(--border);
-  color: var(--text);
-  font-size: 29rpx;
-  font-weight: 800;
-}
-
-.continue-action {
-  position: fixed;
-  left: 0;
-  right: 0;
-  bottom: 0;
-  z-index: 30;
-  min-height: 126rpx;
-  justify-content: space-between;
-  gap: 22rpx;
-  padding: 16rpx 24rpx calc(16rpx + env(safe-area-inset-bottom));
-  border-top: 2rpx solid var(--border);
-  background: var(--surface);
-  box-shadow: 0 -8rpx 28rpx var(--ink-shadow);
-}
-
-.continue-action__copy {
-  min-width: 0;
-  flex: 1;
-}
-
-.continue-action__title,
-.continue-action__desc {
-  display: block;
-}
-
-.continue-action__title {
-  font-size: 25rpx;
-  font-weight: 700;
-}
-
-.continue-action__desc {
-  margin-top: 5rpx;
+  max-width: 340rpx;
   overflow: hidden;
-  color: var(--text-muted);
-  font-size: 20rpx;
   text-overflow: ellipsis;
   white-space: nowrap;
 }
 
-.continue-action__button {
-  min-width: 250rpx;
-  height: 76rpx;
+.order-info__copy {
   flex-shrink: 0;
-  padding: 0 28rpx;
-  border: 0;
-  border-radius: 999rpx;
-  background: var(--primary);
-  color: #fff;
-  font-size: 25rpx;
-  font-weight: 600;
-  line-height: 76rpx;
-  box-shadow: var(--cta-shadow);
-}
-
-/* Keep the detail page in the same loose journal language as menu/profile. */
-.order-detail {
-  padding: 18rpx 28rpx calc(54rpx + env(safe-area-inset-bottom));
-}
-
-.order-detail.order-detail--with-action {
-  padding-bottom: calc(220rpx + env(safe-area-inset-bottom));
-}
-
-.status-summary {
-  position: relative;
-  overflow: hidden;
-  padding: 30rpx 28rpx;
-  border-radius: var(--radius-card);
-  background: var(--card);
-  box-shadow: var(--card-shadow);
-}
-
-.status-summary__top,
-.status-summary__title,
-.status-summary__time {
-  position: relative;
-  z-index: 2;
-}
-
-.status-summary__time {
-  font-family: var(--font-num);
-  font-variant-numeric: tabular-nums;
-}
-
-.status-summary__flower {
-  position: absolute;
-  top: 22rpx;
-  right: 24rpx;
-  z-index: 1;
-  opacity: 0.7;
-  pointer-events: none;
-}
-
-.status-summary__badge {
+  padding: 3rpx 12rpx;
   border-radius: var(--radius-pill);
   background: var(--primary-bg);
-}
-
-.detail-section {
-  margin-top: 22rpx;
-  padding: 26rpx 4rpx 6rpx;
-  border: 0;
-  border-top: 2rpx dashed var(--border-soft);
-  border-radius: 0;
-  background: transparent;
-}
-
-.detail-section:first-of-type {
-  border-top: 0;
-}
-
-.section-heading__title-group {
-  display: flex;
-  min-width: 0;
-  align-items: center;
-  gap: 10rpx;
-}
-
-.section-heading__title-group > view {
-  min-width: 0;
-}
-
-.section-heading__pending {
-  padding: 6rpx 16rpx;
-  border: 0;
-  border-radius: var(--radius-pill);
-  background: var(--primary-bg);
-}
-
-.order-items {
-  margin-top: 16rpx;
-  border-top: 2rpx dashed var(--border-soft);
-}
-
-.order-item {
-  padding: 24rpx 2rpx;
-  border-bottom: 2rpx dashed var(--border-soft);
-}
-
-.order-item__name {
-  font-weight: 600;
-}
-
-.order-item__amount {
-  font-family: var(--font-num);
-  font-variant-numeric: tabular-nums;
-}
-
-.order-item__image-wrap,
-.order-item__image,
-.order-item__image-empty {
-  border-radius: 16rpx;
-}
-
-.order-item__image-wrap {
-  border: 0;
-  box-shadow: none;
-  background: var(--paper-warm);
-}
-
-.item-review {
-  padding: 16rpx 18rpx;
-  border: 0;
-  border-left: 6rpx solid var(--green);
-  border-radius: 16rpx;
-  background: var(--green-bg);
-}
-
-.item-review--empty {
-  border-left-color: var(--border-strong);
-  background: var(--paper-warm);
-}
-
-.item-review__photo {
-  border-radius: 12rpx;
-}
-
-.item-review__action {
-  border: 2rpx solid var(--border);
-  border-radius: var(--radius-pill);
-  background: var(--card);
-  box-shadow: none;
-  font-weight: 600;
-}
-
-.order-note {
-  margin-top: 14rpx;
-  padding: 20rpx 22rpx;
-  border-left: 6rpx solid var(--primary-light);
-  border-radius: 16rpx;
-  background: var(--paper-warm);
-}
-
-.order-info__row {
-  border-bottom: 2rpx dashed var(--border-soft);
-}
-
-.order-info__row:last-child {
-  border-bottom: 0;
+  color: var(--primary-strong);
+  font-size: 19rpx;
+  font-weight: 700;
 }
 
 .amount-summary {
   position: relative;
   overflow: hidden;
-  margin-top: 28rpx;
-  padding: 26rpx 28rpx;
-  border-radius: var(--radius-card);
-  box-shadow: var(--card-shadow);
+  padding: 24rpx;
+  border: 1rpx solid var(--border-soft);
 }
 
 .amount-summary__row {
   position: relative;
   z-index: 2;
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  color: var(--text-secondary);
+  font-size: 24rpx;
 }
 
-.amount-summary__row--total {
-  border-top-style: dashed;
-  border-top-color: var(--border-soft);
+.amount-summary__num {
+  color: var(--text);
   font-family: var(--font-num);
   font-weight: 600;
 }
 
-.continue-action {
-  border-top-color: var(--border-soft);
-  background: var(--surface);
-  box-shadow: 0 -6rpx 24rpx var(--ink-shadow);
+.amount-summary__row--total {
+  margin-top: 14rpx;
+  padding-top: 14rpx;
+  border-top: 1rpx dashed var(--border-soft);
+  color: var(--text);
+  font-size: 26rpx;
+  font-weight: 700;
 }
 
-.continue-action__title {
-  font-weight: 600;
+.amount-summary__total {
+  color: var(--primary-strong);
+  font-family: var(--font-num);
+  font-size: 36rpx;
+  font-weight: 700;
 }
 
-.continue-action__button {
+/* 底部常驻操作栏 */
+.order-dock {
+  position: fixed;
+  right: 0;
+  bottom: 0;
+  left: 0;
+  z-index: 40;
   display: flex;
   align-items: center;
+  gap: 14rpx;
+  padding: 18rpx 28rpx calc(20rpx + env(safe-area-inset-bottom));
+  border-top: 1rpx solid var(--border-soft);
+  background: var(--surface);
+  backdrop-filter: blur(14rpx);
+  -webkit-backdrop-filter: blur(14rpx);
+  box-shadow: var(--shadow-lg);
+}
+
+.order-dock__btn {
+  display: flex;
+  height: 82rpx;
+  align-items: center;
   justify-content: center;
-  gap: 8rpx;
+  margin: 0;
+  padding: 0 24rpx;
   border-radius: var(--radius-pill);
+  font-size: 26rpx;
+  font-weight: 700;
+  line-height: 1;
+}
+
+.order-dock__btn--primary {
+  flex: 2;
   background: linear-gradient(135deg, var(--cta-from), var(--cta-to));
-  font-weight: 600;
+  color: #fff;
   box-shadow: var(--cta-shadow);
 }
 
-@media (max-width: 340px) {
-  .order-item__image-wrap,
-  .order-item__image,
-  .order-item__image-empty {
-    width: 94rpx;
-    height: 94rpx;
-  }
+.order-dock__btn--secondary {
+  flex: 1;
+  border: 1rpx solid var(--border);
+  background: var(--primary-bg);
+  color: var(--primary-strong);
+}
 
-  .continue-action__copy {
-    display: none;
-  }
+.order-dock__btn--danger {
+  flex: 1;
+  border: 1rpx solid var(--border-soft);
+  background: var(--danger-bg);
+  color: var(--danger);
+}
 
-  .continue-action__button {
-    width: 100%;
-  }
+.order-dock__btn[disabled] {
+  opacity: 0.52;
+  box-shadow: none;
 }
 </style>

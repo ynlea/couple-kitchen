@@ -1,104 +1,211 @@
 <template>
-  <page-shell show-back back-title="用药计算器" :back-fallback-url="DISCOVER_ROUTE" :scrollable="false">
+  <page-shell show-back back-title="用药计算器" :back-fallback-url="DISCOVER_ROUTE">
     <template #headerAction>
       <button class="mc-header-add" aria-label="添加药品" @tap="openCreateForm">
-        <line-icon name="plus" size="46rpx" />
+        <line-icon name="plus" size="42rpx" />
       </button>
     </template>
 
     <view class="medicine-page">
-      <view class="mc-purchase-bar" @tap="goToPurchaseList">
-        <view class="mc-purchase-bar__bg" />
-        <line-icon name="cart" size="36rpx" deco />
-        <text class="mc-purchase-bar__text">
-          需补 <text class="mc-purchase-bar__num">{{ medicineStore.purchasePlanSummary.purchaseNeeded }}</text> 种 ·
-          共 <text class="mc-purchase-bar__num">{{ medicineStore.purchasePlanSummary.totalBoxes }}</text> 盒
-        </text>
-        <view class="mc-purchase-bar__action">
-          <text>采购清单</text>
-          <line-icon name="arrow-right" size="24rpx" />
+      <!-- 顶部柔雾渐变总览卡 + 采购清单入口 -->
+      <view class="mc-hero">
+        <view class="mc-hero__orb" />
+        <view class="mc-hero__top">
+          <view class="mc-hero__stats">
+            <view class="mc-hero__stat">
+              <text class="mc-hero__num">{{ medicineStore.summary.total }}</text>
+              <text class="mc-hero__label">在服药品</text>
+            </view>
+            <view class="mc-hero__divider" />
+            <view class="mc-hero__stat">
+              <text :class="['mc-hero__num', { 'mc-hero__num--alert': medicineStore.summary.lowStock > 0 }]">
+                {{ medicineStore.summary.lowStock }}
+              </text>
+              <text class="mc-hero__label">余量预警</text>
+            </view>
+            <view class="mc-hero__divider" />
+            <view class="mc-hero__stat">
+              <text class="mc-hero__num">{{ medicineStore.purchasePlanSummary.totalBoxes }}</text>
+              <text class="mc-hero__label">建议补盒</text>
+            </view>
+          </view>
+
+          <button class="mc-hero__cart" @tap="goToPurchaseList">
+            <line-icon name="cart" size="28rpx" />
+            <text>采购清单</text>
+            <line-icon name="arrow-right" size="22rpx" />
+          </button>
         </view>
+        <text class="mc-hero__sub">
+          按备药 {{ medicineStore.purchasePlanSummary.targetDays }} 天估算 · 需补 {{ medicineStore.purchasePlanSummary.purchaseNeeded }} 种药品
+        </text>
+      </view>
+
+      <!-- 状态快速筛选胶囊 -->
+      <view v-if="medicineStore.medicineViews.length > 0" class="mc-filters">
+        <button
+          :class="['mc-filter-pill', { 'mc-filter-pill--active': activeFilter === 'all' }]"
+          @tap="setFilter('all')"
+        >
+          全部 {{ medicineStore.medicineViews.length }}
+        </button>
+        <button
+          :class="['mc-filter-pill', { 'mc-filter-pill--active': activeFilter === 'low' }]"
+          @tap="setFilter('low')"
+        >
+          快没了 {{ medicineStore.lowStockMedicines.length }}
+        </button>
+        <button
+          :class="['mc-filter-pill', { 'mc-filter-pill--active': activeFilter === 'purchase' }]"
+          @tap="setFilter('purchase')"
+        >
+          需补货 {{ medicineStore.purchaseNeededMedicines.length }}
+        </button>
       </view>
 
       <view v-if="medicineStore.isLoading && medicineStore.medicineViews.length === 0" class="mc-state journal-card">
+        <view class="washi-strip" />
         <line-icon name="medicine-calculator" size="72rpx" />
         <text>正在同步用药清单…</text>
       </view>
 
       <view v-else-if="medicineStore.lastError && medicineStore.medicineViews.length === 0" class="mc-state journal-card">
+        <view class="washi-strip" />
         <line-icon name="info" size="72rpx" />
         <text>{{ medicineStore.lastError }}</text>
         <button class="mc-state__action" @tap="loadMedicines">重试</button>
       </view>
 
       <view v-else-if="medicineStore.medicineViews.length === 0" class="mc-state journal-card">
+        <view class="washi-strip" />
         <line-icon name="deco-petal" size="72rpx" />
-        <text>还没有添加药品</text>
+        <text class="mc-state__title">还没有添加药品</text>
+        <text class="mc-state__desc">记录常备药余量与日耗，快用完前自动算出要买几盒</text>
         <button class="mc-state__action" @tap="openCreateForm">添加第一种药</button>
       </view>
 
-      <view v-else class="mc-list-panel" :style="{ height: `${listHeight}px` }">
-        <medicine-card-list
-          :medicines="medicineStore.medicineViews"
-          :height="listHeight"
-          @refill="openRefillForm"
-          @calibrate="openCalibrateForm"
-          @missed-dose="openMissedDoseForm"
-          @edit="openEditForm"
-          @archive="confirmArchive"
-        />
+      <view v-else-if="filteredMedicines.length === 0" class="mc-state journal-card">
+        <view class="washi-strip" />
+        <line-icon name="check" size="64rpx" />
+        <text class="mc-state__title">{{ activeFilter === 'low' ? '目前没有快用完的药品' : '当前库存充足，暂不需要补货' }}</text>
+        <button class="mc-state__action mc-state__action--soft" @tap="setFilter('all')">查看全部药品</button>
       </view>
+
+      <medicine-card-list
+        v-else
+        :medicines="filteredMedicines"
+        :target-days="medicineStore.targetDays"
+        @refill="openRefillForm"
+        @calibrate="openCalibrateForm"
+        @missed-dose="openMissedDoseForm"
+        @edit="openEditForm"
+      />
     </view>
 
+    <!-- 统一全局底部弹窗 -->
     <template #floating>
-      <view v-if="formMode" class="mc-overlay" @tap="closeForm">
-        <view class="mc-sheet journal-card" @tap.stop>
-          <view class="washi-strip" />
-          <view class="mc-sheet__close" @tap.stop="closeForm">
-            <line-icon name="close" size="54rpx" />
+      <app-bottom-sheet
+        :open="Boolean(formMode)"
+        :title="formTitle"
+        :description="formDescription"
+        icon="medicine-calculator"
+        :height="formSheetHeight"
+        :busy="medicineStore.isSaving"
+        @close="requestCloseForm"
+      >
+        <view v-if="formMode === 'calibrate'" class="mc-sheet-body">
+          <view class="mc-sheet-banner">
+            <text class="mc-sheet-banner__label">当前估算剩余</text>
+            <text class="mc-sheet-banner__val">
+              {{ selectedMedicine ? formatQuantity(selectedMedicine.estimatedRemainingQuantity) : '0' }} {{ selectedMedicine?.unitLabel }}
+            </text>
           </view>
-          <view class="mc-sheet__head">
-            <text class="mc-sheet__title">{{ formTitle }}</text>
+          <view class="mc-sheet-group">
+            <text class="mc-field__label">实际清点剩余（{{ selectedMedicine?.unitLabel || '片' }}）</text>
+            <input v-model="calibrateForm.actualRemainingQuantity" class="mc-field__input" type="digit" placeholder="例如 34" />
+            <text class="mc-field__hint">保存后将以今日为基准重新计算后续余量与可用天数。</text>
           </view>
+        </view>
 
-          <template v-if="formMode === 'calibrate'">
-            <text class="mc-sheet__hint">当前估算剩余 {{ selectedMedicine ? formatQuantity(selectedMedicine.estimatedRemainingQuantity) : '0' }} {{ selectedMedicine?.unitLabel }}</text>
-            <view class="mc-field">
-              <text class="mc-field__label">直接填写现在实际剩余</text>
-              <input v-model="calibrateForm.actualRemainingQuantity" class="mc-field__input" type="digit" placeholder="例如 34" />
+        <view v-else-if="formMode === 'refill'" class="mc-sheet-body">
+          <view class="mc-sheet-banner">
+            <text class="mc-sheet-banner__label">当前估算剩余</text>
+            <text class="mc-sheet-banner__val">
+              {{ selectedMedicine ? formatQuantity(selectedMedicine.estimatedRemainingQuantity) : '0' }} {{ selectedMedicine?.unitLabel }}
+            </text>
+          </view>
+          <view class="mc-sheet-group">
+            <text class="mc-field__label">快捷补整盒</text>
+            <view class="mc-quick-chips">
+              <button
+                v-for="count in [1, 2, 3, 4]"
+                :key="count"
+                :class="['mc-quick-chip', { 'mc-quick-chip--active': refillForm.addedBoxes === String(count) }]"
+                @tap="pickRefillBoxes(count)"
+              >
+                +{{ count }} 盒
+              </button>
             </view>
-          </template>
-
-          <template v-else-if="formMode === 'refill'">
-            <text class="mc-sheet__hint">当前估算剩余 {{ selectedMedicine ? formatQuantity(selectedMedicine.estimatedRemainingQuantity) : '0' }} {{ selectedMedicine?.unitLabel }}</text>
-            <view class="mc-field mc-field--split">
+            <view class="mc-field--split">
               <view>
                 <text class="mc-field__label">新增盒数</text>
                 <input v-model="refillForm.addedBoxes" class="mc-field__input" type="digit" placeholder="0" />
               </view>
               <view>
-                <text class="mc-field__label">新增零散{{ selectedMedicine?.unitLabel || '片' }}</text>
+                <text class="mc-field__label">新增零散（{{ selectedMedicine?.unitLabel || '片' }}）</text>
                 <input v-model="refillForm.addedUnits" class="mc-field__input" type="digit" placeholder="0" />
               </view>
             </view>
-          </template>
+            <text v-if="refillPreviewText" class="mc-field__preview">{{ refillPreviewText }}</text>
+          </view>
+        </view>
 
-          <template v-else-if="formMode === 'missed-dose'">
-            <text class="mc-sheet__hint">当前估算剩余 {{ selectedMedicine ? formatQuantity(selectedMedicine.estimatedRemainingQuantity) : '0' }} {{ selectedMedicine?.unitLabel }}</text>
-            <view class="mc-field">
-              <text class="mc-field__label">漏服了 {{ selectedMedicine?.unitLabel || '片' }} 数</text>
-              <input v-model="missedDoseForm.missedUnits" class="mc-field__input" type="digit" :placeholder="`漏服${selectedMedicine?.unitLabel || '片'}数`" />
+        <view v-else-if="formMode === 'missed-dose'" class="mc-sheet-body">
+          <view class="mc-sheet-banner">
+            <text class="mc-sheet-banner__label">当前估算剩余</text>
+            <text class="mc-sheet-banner__val">
+              {{ selectedMedicine ? formatQuantity(selectedMedicine.estimatedRemainingQuantity) : '0' }} {{ selectedMedicine?.unitLabel }}
+            </text>
+          </view>
+          <view class="mc-sheet-group">
+            <text class="mc-field__label">快捷登记漏服</text>
+            <view class="mc-quick-chips">
+              <button
+                v-for="preset in missedDosePresets"
+                :key="preset.label"
+                :class="['mc-quick-chip', { 'mc-quick-chip--active': missedDoseForm.missedUnits === preset.value }]"
+                @tap="pickMissedUnits(preset.value)"
+              >
+                {{ preset.label }}
+              </button>
             </view>
-          </template>
+            <text class="mc-field__label">漏服数量（{{ selectedMedicine?.unitLabel || '片' }}）</text>
+            <input v-model="missedDoseForm.missedUnits" class="mc-field__input" type="digit" :placeholder="`填写漏服${selectedMedicine?.unitLabel || '片'}数`" />
+            <text class="mc-field__hint">漏服的数量会自动补回当前库存，避免估算偏少。</text>
+          </view>
+        </view>
 
-          <template v-else>
-            <view class="mc-field">
-              <text class="mc-field__label">药名</text>
-              <input v-model="medicineForm.name" class="mc-field__input" maxlength="80" placeholder="例如 维生素" />
+        <view v-else-if="formMode === 'create' || formMode === 'edit'" class="mc-sheet-body">
+          <view class="mc-sheet-group">
+            <text class="mc-field__label">药品名称</text>
+            <input v-model="medicineForm.name" class="mc-field__input" maxlength="80" placeholder="例如：维生素 D3" />
+          </view>
+
+          <view class="mc-sheet-group">
+            <text class="mc-field__label">计量单位</text>
+            <view class="mc-unit-chips">
+              <button
+                v-for="unit in unitPresets"
+                :key="unit"
+                :class="['mc-quick-chip', { 'mc-quick-chip--active': medicineForm.unitLabel === unit }]"
+                @tap="pickUnitLabel(unit)"
+              >
+                {{ unit }}
+              </button>
             </view>
-            <view class="mc-field mc-field--split">
+            <view class="mc-field--split">
               <view>
-                <text class="mc-field__label">单位</text>
+                <text class="mc-field__label">自定义单位</text>
                 <input v-model="medicineForm.unitLabel" class="mc-field__input" maxlength="8" placeholder="片" />
               </view>
               <view>
@@ -106,51 +213,78 @@
                 <input v-model="medicineForm.unitsPerBox" class="mc-field__input" type="digit" placeholder="24" />
               </view>
             </view>
-            <view class="mc-field">
-              <text class="mc-field__label">当前剩余</text>
-              <view class="mc-remaining-inputs">
-                <view class="mc-remaining-input">
-                  <input v-model="medicineForm.baselineRemainingBoxes" type="number" placeholder="0" />
-                  <text>盒</text>
-                </view>
-                <text class="mc-remaining-plus">+</text>
-                <view class="mc-remaining-input">
-                  <input v-model="medicineForm.baselineRemainingUnits" type="digit" placeholder="0" />
-                  <text>{{ medicineForm.unitLabel.trim() || '片' }}</text>
-                </view>
-              </view>
-            </view>
-            <view class="mc-field">
-              <text class="mc-field__label">每天消耗（{{ medicineForm.unitLabel.trim() || '片' }}）</text>
-              <input v-model="medicineForm.dailyConsumptionQuantity" class="mc-field__input" type="digit" placeholder="1" />
-            </view>
-            <view class="mc-field">
-              <text class="mc-field__label">药品图片（可选）</text>
-              <view class="mc-image-picker">
-                <image
-                  v-if="medicineForm.imageLocalPath || medicineForm.imageUrl"
-                  class="mc-image-picker__preview"
-                  :src="medicineForm.imageLocalPath || getDisplayImageUrl(medicineForm.imageUrl)"
-                  mode="aspectFill"
-                />
-                <view v-else class="mc-image-picker__empty" @tap="chooseMedicineImage">
-                  <line-icon name="upload-image" size="44rpx" />
-                  <text>选择图片</text>
-                </view>
-                <view class="mc-image-picker__actions">
-                  <button class="mc-image-picker__action" @tap="chooseMedicineImage">{{ medicineForm.imageUrl || medicineForm.imageLocalPath ? '替换' : '选择图片' }}</button>
-                  <button v-if="medicineForm.imageUrl || medicineForm.imageLocalPath" class="mc-image-picker__action mc-image-picker__action--muted" @tap="clearMedicineImage">清空</button>
-                </view>
-              </view>
-            </view>
-          </template>
+          </view>
 
-          <text v-if="formError" class="mc-sheet__error">{{ formError }}</text>
-          <button class="mc-sheet__submit" :disabled="medicineStore.isSaving" @tap="submitForm">
-            {{ medicineStore.isSaving ? '保存中…' : '保存' }}
-          </button>
+          <view class="mc-sheet-group">
+            <text class="mc-field__label">当前库存剩余</text>
+            <view class="mc-remaining-inputs">
+              <view class="mc-remaining-input">
+                <input v-model="medicineForm.baselineRemainingBoxes" type="number" placeholder="0" />
+                <text>盒</text>
+              </view>
+              <text class="mc-remaining-plus">+</text>
+              <view class="mc-remaining-input">
+                <input v-model="medicineForm.baselineRemainingUnits" type="digit" placeholder="0" />
+                <text>{{ medicineForm.unitLabel.trim() || '片' }}</text>
+              </view>
+            </view>
+
+            <text class="mc-field__label mc-field__label--gap">每天消耗（{{ medicineForm.unitLabel.trim() || '片' }}）</text>
+            <view class="mc-quick-chips">
+              <button
+                v-for="dose in ['0.5', '1', '2', '3']"
+                :key="dose"
+                :class="['mc-quick-chip', { 'mc-quick-chip--active': medicineForm.dailyConsumptionQuantity === dose }]"
+                @tap="pickDailyDose(dose)"
+              >
+                {{ dose }} {{ medicineForm.unitLabel.trim() || '片' }}
+              </button>
+            </view>
+            <input v-model="medicineForm.dailyConsumptionQuantity" class="mc-field__input" type="digit" placeholder="1" />
+          </view>
+
+          <view class="mc-sheet-group">
+            <text class="mc-field__label">药品包装图（可选，方便买药对照）</text>
+            <view class="mc-image-picker">
+              <image
+                v-if="medicineForm.imageLocalPath || medicineForm.imageUrl"
+                class="mc-image-picker__preview"
+                :src="medicineForm.imageLocalPath || getDisplayImageUrl(medicineForm.imageUrl)"
+                mode="aspectFill"
+              />
+              <view v-else class="mc-image-picker__empty" @tap="chooseMedicineImage">
+                <line-icon name="upload-image" size="42rpx" />
+                <text>选择图片</text>
+              </view>
+              <view class="mc-image-picker__actions">
+                <button class="mc-image-picker__action" @tap="chooseMedicineImage">
+                  {{ medicineForm.imageUrl || medicineForm.imageLocalPath ? '替换图片' : '选择图片' }}
+                </button>
+                <button v-if="medicineForm.imageUrl || medicineForm.imageLocalPath" class="mc-image-picker__action mc-image-picker__action--muted" @tap="clearMedicineImage">
+                  清空
+                </button>
+              </view>
+            </view>
+          </view>
         </view>
-      </view>
+
+        <template #footer>
+          <text v-if="formError" class="mc-sheet__error">{{ formError }}</text>
+          <view class="mc-sheet__footer-row">
+            <button
+              v-if="formMode === 'edit' && selectedMedicine"
+              class="mc-sheet__danger"
+              :disabled="medicineStore.isSaving"
+              @tap="confirmArchive(selectedMedicine)"
+            >
+              停用药品
+            </button>
+            <button class="mc-sheet__submit" :disabled="medicineStore.isSaving" @tap="submitForm">
+              {{ medicineStore.isSaving ? '保存中…' : submitButtonLabel }}
+            </button>
+          </view>
+        </template>
+      </app-bottom-sheet>
     </template>
   </page-shell>
 </template>
@@ -158,6 +292,7 @@
 <script setup lang="ts">
 import Taro, { useDidShow } from '@tarojs/taro'
 import { computed, reactive, ref } from 'vue'
+import AppBottomSheet from '../../components/app-bottom-sheet/index.vue'
 import LineIcon from '../../components/line-icon/index.vue'
 import MedicineCardList from '../../components/medicine-card-list/index.vue'
 import PageShell from '../../components/page-shell/index.vue'
@@ -170,15 +305,23 @@ import { pickAndCropImages } from '../../utils/image-picker'
 import { useAuthStore } from '../../stores/auth'
 import { useThemeStore } from '../../stores/theme'
 import { ensureMainPageAccess } from '../../utils/auth-routing'
+import { triggerLightHaptic, triggerMediumHaptic } from '../../utils/haptics'
 import { topUpSubscriptionsOnUserGesture } from '../../utils/subscription-topup'
+
+type MedicineFilter = 'all' | 'low' | 'purchase'
+type MedicineFormMode = 'create' | 'edit' | 'refill' | 'calibrate' | 'missed-dose' | null
+
+const unitPresets = ['片', '粒', '袋', '支', '滴', 'ml']
 
 const medicineStore = useMedicineStore()
 const authStore = useAuthStore()
 const themeStore = useThemeStore()
-const formMode = ref<'create' | 'edit' | 'refill' | 'calibrate' | 'missed-dose' | null>(null)
+const activeFilter = ref<MedicineFilter>('all')
+const formMode = ref<MedicineFormMode>(null)
 const selectedMedicine = ref<MedicineView | null>(null)
 const formError = ref('')
-const listHeight = ref(360)
+const initialSnapshot = ref('')
+
 const medicineForm = reactive({
   name: '',
   unitLabel: '片',
@@ -201,33 +344,66 @@ const missedDoseForm = reactive({
   missedUnits: ''
 })
 
+const filteredMedicines = computed(() => {
+  if (activeFilter.value === 'low') return medicineStore.lowStockMedicines
+  if (activeFilter.value === 'purchase') return medicineStore.purchaseNeededMedicines
+  return medicineStore.medicineViews
+})
+
 const formTitle = computed(() => {
   if (formMode.value === 'refill') return '补药入库'
   if (formMode.value === 'calibrate') return '校准库存'
-  if (formMode.value === 'missed-dose') return '漏药登记'
+  if (formMode.value === 'missed-dose') return '漏服登记'
   return formMode.value === 'edit' ? '编辑药品' : '添加药品'
 })
 
-useDidShow(() => {
-  updateListHeight()
-  void loadMedicines()
+const formDescription = computed(() => {
+  if (selectedMedicine.value) return selectedMedicine.value.name
+  return '填写规格与日耗，自动追踪可用天数'
 })
 
-function updateListHeight () {
-  try {
-    const systemInfo = Taro.getSystemInfoSync()
-    const rpxRatio = systemInfo.windowWidth / 750
-    const statusBarHeight = systemInfo.statusBarHeight ?? 0
-    const safeAreaBottom = systemInfo.safeArea
-      ? Math.max(0, systemInfo.screenHeight - systemInfo.safeArea.bottom)
-      : 0
-    const fixedHeaderRpx = 240
-    const nextHeight = systemInfo.windowHeight - statusBarHeight - safeAreaBottom - (fixedHeaderRpx * rpxRatio)
-    listHeight.value = Math.max(260, Math.floor(nextHeight))
-  } catch {
-    listHeight.value = 360
+const formSheetHeight = computed(() => {
+  if (formMode.value === 'create' || formMode.value === 'edit') return '82vh'
+  return '62vh'
+})
+
+const submitButtonLabel = computed(() => {
+  if (formMode.value === 'refill') return '确认入库'
+  if (formMode.value === 'calibrate') return '确认校准'
+  if (formMode.value === 'missed-dose') return '确认补回'
+  return formMode.value === 'edit' ? '保存修改' : '添加药品'
+})
+
+const missedDosePresets = computed(() => {
+  const daily = selectedMedicine.value?.dailyConsumptionQuantity ?? 1
+  const unit = selectedMedicine.value?.unitLabel || '片'
+  const items = [
+    { label: `漏服 1 次 (${formatQuantity(daily)}${unit})`, value: formatQuantity(daily) },
+    { label: `漏服 2 天 (${formatQuantity(daily * 2)}${unit})`, value: formatQuantity(daily * 2) }
+  ]
+  if (daily >= 2) {
+    items.unshift({ label: `漏服半天 (${formatQuantity(daily / 2)}${unit})`, value: formatQuantity(daily / 2) })
   }
-}
+  return items
+})
+
+const refillPreviewText = computed(() => {
+  const med = selectedMedicine.value
+  if (!med) return ''
+  const boxes = Number(refillForm.addedBoxes) || 0
+  const units = Number(refillForm.addedUnits) || 0
+  const addedTotal = (boxes * med.unitsPerBox) + units
+  if (addedTotal <= 0) return ''
+  const nextTotal = med.estimatedRemainingQuantity + addedTotal
+  const nextDays = med.dailyConsumptionQuantity > 0 ? nextTotal / med.dailyConsumptionQuantity : 0
+  return `入库后预计剩余 ${formatQuantity(nextTotal)} ${med.unitLabel} · 约可用 ${formatQuantity(nextDays)} 天`
+})
+
+const isDirty = computed(() => Boolean(formMode.value) && initialSnapshot.value !== serializeCurrentForm())
+
+useDidShow(() => {
+  void loadMedicines()
+})
 
 async function loadMedicines () {
   const allowed = await ensureMainPageAccess()
@@ -239,12 +415,19 @@ async function loadMedicines () {
   }
 }
 
+function setFilter (next: MedicineFilter) {
+  triggerLightHaptic()
+  activeFilter.value = next
+}
+
 function goToPurchaseList () {
+  triggerLightHaptic()
   topUpSubscriptionsOnUserGesture()
   Taro.navigateTo({ url: MEDICINE_PURCHASE_LIST_ROUTE })
 }
 
 function openCreateForm () {
+  triggerLightHaptic()
   topUpSubscriptionsOnUserGesture()
   selectedMedicine.value = null
   formMode.value = 'create'
@@ -254,12 +437,13 @@ function openCreateForm () {
     unitLabel: '片',
     baselineRemainingBoxes: '',
     baselineRemainingUnits: '',
-    dailyConsumptionQuantity: '',
+    dailyConsumptionQuantity: '1',
     unitsPerBox: '',
     imageUrl: null,
     imageObjectKey: null,
     imageLocalPath: null
   })
+  initialSnapshot.value = serializeCurrentForm()
 }
 
 function openEditForm (medicine: MedicineView) {
@@ -281,6 +465,7 @@ function openEditForm (medicine: MedicineView) {
     imageObjectKey: medicine.imageObjectKey,
     imageLocalPath: null
   })
+  initialSnapshot.value = serializeCurrentForm()
 }
 
 function openRefillForm (medicine: MedicineView) {
@@ -288,30 +473,75 @@ function openRefillForm (medicine: MedicineView) {
   formMode.value = 'refill'
   formError.value = ''
   Object.assign(refillForm, {
-    addedBoxes: '',
+    addedBoxes: medicine.boxesToBuy > 0 ? String(medicine.boxesToBuy) : '1',
     addedUnits: ''
   })
+  initialSnapshot.value = serializeCurrentForm()
 }
 
 function openCalibrateForm (medicine: MedicineView) {
   selectedMedicine.value = medicine
   formMode.value = 'calibrate'
   formError.value = ''
-  calibrateForm.actualRemainingQuantity = ''
+  calibrateForm.actualRemainingQuantity = formatQuantity(medicine.estimatedRemainingQuantity)
+  initialSnapshot.value = serializeCurrentForm()
 }
 
 function openMissedDoseForm (medicine: MedicineView) {
   selectedMedicine.value = medicine
   formMode.value = 'missed-dose'
   formError.value = ''
-  missedDoseForm.missedUnits = ''
+  missedDoseForm.missedUnits = formatQuantity(medicine.dailyConsumptionQuantity)
+  initialSnapshot.value = serializeCurrentForm()
+}
+
+async function requestCloseForm () {
+  if (medicineStore.isSaving) return
+  if (isDirty.value) {
+    const { confirm } = await Taro.showModal({
+      title: '放弃未保存修改？',
+      content: '当前填写的内容尚未保存，关闭后将丢失。',
+      confirmText: '放弃修改',
+      confirmColor: themeStore.chrome.confirm,
+      cancelText: '继续编辑'
+    })
+    if (!confirm) return
+  }
+  closeForm()
 }
 
 function closeForm () {
-  if (medicineStore.isSaving) return
   formMode.value = null
   selectedMedicine.value = null
   formError.value = ''
+  initialSnapshot.value = ''
+}
+
+function serializeCurrentForm () {
+  if (formMode.value === 'refill') return JSON.stringify({ ...refillForm })
+  if (formMode.value === 'calibrate') return JSON.stringify({ ...calibrateForm })
+  if (formMode.value === 'missed-dose') return JSON.stringify({ ...missedDoseForm })
+  return JSON.stringify({ ...medicineForm })
+}
+
+function pickRefillBoxes (count: number) {
+  triggerLightHaptic()
+  refillForm.addedBoxes = String(count)
+}
+
+function pickMissedUnits (val: string) {
+  triggerLightHaptic()
+  missedDoseForm.missedUnits = val
+}
+
+function pickUnitLabel (unit: string) {
+  triggerLightHaptic()
+  medicineForm.unitLabel = unit
+}
+
+function pickDailyDose (dose: string) {
+  triggerLightHaptic()
+  medicineForm.dailyConsumptionQuantity = dose
 }
 
 async function chooseMedicineImage () {
@@ -319,18 +549,18 @@ async function chooseMedicineImage () {
     const paths = await pickAndCropImages({
       count: 1,
       cropScale: '1:1',
-      // 允许用户勾选原图，避免强制压缩导致上传源已经模糊。
       sizeType: ['original', 'compressed'],
       sourceType: ['album', 'camera']
     })
     const filePath = paths[0]
     if (filePath) medicineForm.imageLocalPath = filePath
   } catch {
-    // User cancellation should leave the current form unchanged.
+    // 取消选图保持表单不变
   }
 }
 
 function clearMedicineImage () {
+  triggerLightHaptic()
   medicineForm.imageLocalPath = null
   medicineForm.imageUrl = null
   medicineForm.imageObjectKey = null
@@ -352,6 +582,7 @@ async function submitForm () {
       await submitCreateForm()
     }
     closeForm()
+    triggerMediumHaptic()
     Taro.showToast({ title: '已保存', icon: 'success' })
   } catch (error) {
     formError.value = error instanceof Error ? error.message : '保存失败'
@@ -463,46 +694,46 @@ function splitRemainingQuantity (total: number, unitsPerBox: number) {
   }
 }
 
-function confirmArchive (medicine: MedicineView) {
-  Taro.showModal({
+async function confirmArchive (medicine: MedicineView) {
+  const { confirm } = await Taro.showModal({
     title: '停用药品',
     content: `确定停用「${medicine.name}」吗？停用后不会出现在当前清单里。`,
-    confirmText: '停用',
+    confirmText: '确认停用',
     confirmColor: themeStore.chrome.confirm
-  }).then(async result => {
-    if (!result.confirm) return
-    try {
-      await medicineStore.archiveMedicine(medicine.id)
-      Taro.showToast({ title: '已停用', icon: 'success' })
-    } catch (error) {
-      Taro.showToast({ title: error instanceof Error ? error.message : '停用失败', icon: 'none' })
-    }
   })
+  if (!confirm) return
+  try {
+    await medicineStore.archiveMedicine(medicine.id)
+    closeForm()
+    triggerMediumHaptic()
+    Taro.showToast({ title: '已停用', icon: 'success' })
+  } catch (error) {
+    Taro.showToast({ title: error instanceof Error ? error.message : '停用失败', icon: 'none' })
+  }
 }
 </script>
 
 <style lang="scss">
 .medicine-page {
   display: flex;
-  height: 100%;
-  min-height: 0;
   flex-direction: column;
-  padding: 28rpx 32rpx 0;
+  gap: 18rpx;
+  padding: 16rpx 26rpx 56rpx;
 }
 
 .mc-header-add {
   display: flex;
-  width: 76rpx;
-  height: 76rpx;
+  width: 72rpx;
+  height: 72rpx;
   flex-shrink: 0;
   align-items: center;
   justify-content: center;
   margin: 0 20rpx 0 12rpx;
   padding: 0;
-  border: 0;
+  border: 1rpx solid var(--border-soft);
   border-radius: 50%;
   background: var(--primary-bg);
-  color: var(--primary);
+  color: var(--primary-strong);
   line-height: 1;
 }
 
@@ -510,84 +741,166 @@ function confirmArchive (medicine: MedicineView) {
   border: 0;
 }
 
-.mc-purchase-bar {
+/* 顶部总览横幅 */
+.mc-hero {
   position: relative;
   overflow: hidden;
-  display: flex;
-  flex-shrink: 0;
-  align-items: center;
-  gap: 12rpx;
-  padding: 20rpx 24rpx;
-  border: 2rpx solid var(--border-soft);
-  border-radius: var(--radius-card);
-  background: var(--card);
+  padding: 22rpx 24rpx 20rpx;
+  border: 1rpx solid var(--border);
+  border-radius: 28rpx;
+  background: linear-gradient(135deg, var(--primary-bg) 0%, var(--card) 58%, var(--paper-warm) 100%);
   box-shadow: var(--card-shadow);
 }
 
-.mc-purchase-bar__bg {
+.mc-hero__orb {
   position: absolute;
-  inset: 0;
-  background: linear-gradient(135deg, var(--primary-bg) 0%, transparent 62%);
-  opacity: 0.55;
+  top: -40rpx;
+  right: -30rpx;
+  width: 180rpx;
+  height: 180rpx;
+  border-radius: 50%;
+  background: radial-gradient(circle, var(--deco-petal-soft) 0%, transparent 72%);
+  pointer-events: none;
 }
 
-.mc-purchase-bar :deep(.line-icon) {
+.mc-hero__top {
   position: relative;
   z-index: 1;
-  color: var(--primary);
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 16rpx;
 }
 
-.mc-purchase-bar__text {
-  position: relative;
-  z-index: 1;
+.mc-hero__stats {
+  display: flex;
   flex: 1;
-  color: var(--text);
-  font-size: 24rpx;
-  font-weight: 500;
+  align-items: center;
+  gap: 18rpx;
 }
 
-.mc-purchase-bar__num {
-  color: var(--primary-strong);
+.mc-hero__stat {
+  display: flex;
+  flex-direction: column;
+  gap: 4rpx;
+}
+
+.mc-hero__num {
+  color: var(--text);
   font-family: var(--font-num);
-  font-size: 30rpx;
-  font-weight: 600;
+  font-size: 40rpx;
+  font-weight: 700;
+  line-height: 1;
   font-variant-numeric: tabular-nums;
 }
 
-.mc-purchase-bar__action {
-  position: relative;
-  z-index: 1;
-  display: flex;
+.mc-hero__num--alert {
+  color: var(--danger);
+}
+
+.mc-hero__label {
+  color: var(--text-secondary);
+  font-size: 20rpx;
+}
+
+.mc-hero__divider {
+  width: 1rpx;
+  height: 44rpx;
+  background: var(--border);
+}
+
+.mc-hero__cart {
+  display: inline-flex;
+  height: 64rpx;
   flex-shrink: 0;
   align-items: center;
+  justify-content: center;
   gap: 6rpx;
-  padding: 10rpx 20rpx;
+  padding: 0 22rpx;
   border-radius: var(--radius-pill);
   background: linear-gradient(135deg, var(--cta-from), var(--cta-to));
   color: #fff;
-  font-size: 22rpx;
+  font-size: 23rpx;
   font-weight: 600;
-  font-family: var(--font-body);
   box-shadow: var(--cta-shadow);
 }
 
-.mc-state {
+.mc-hero__cart::after {
+  border: 0;
+}
+
+.mc-hero__sub {
+  position: relative;
+  z-index: 1;
+  display: block;
+  margin-top: 14rpx;
+  padding-top: 12rpx;
+  border-top: 1rpx dashed var(--border-soft);
+  color: var(--text-secondary);
+  font-size: 21rpx;
+}
+
+/* 筛选胶囊 */
+.mc-filters {
   display: flex;
-  min-height: 0;
-  flex: 1;
+  gap: 10rpx;
+}
+
+.mc-filter-pill {
+  display: inline-flex;
+  height: 54rpx;
+  align-items: center;
+  justify-content: center;
+  padding: 0 22rpx;
+  border: 1rpx solid var(--border-soft);
+  border-radius: var(--radius-pill);
+  background: var(--card);
+  color: var(--text-secondary);
+  font-size: 22rpx;
+  font-weight: 500;
+}
+
+.mc-filter-pill::after {
+  border: 0;
+}
+
+.mc-filter-pill--active {
+  border-color: var(--primary);
+  background: var(--primary-bg);
+  color: var(--primary-strong);
+  font-weight: 700;
+}
+
+/* 状态卡片 */
+.mc-state {
+  position: relative;
+  display: flex;
+  min-height: 360rpx;
   flex-direction: column;
   align-items: center;
   justify-content: center;
-  gap: 18rpx;
-  margin-top: 24rpx;
+  gap: 14rpx;
   padding: 50rpx 32rpx;
   color: var(--text-secondary);
   font-size: 25rpx;
   text-align: center;
 }
 
+.mc-state__title {
+  color: var(--text);
+  font-size: 28rpx;
+  font-weight: 700;
+}
+
+.mc-state__desc {
+  color: var(--text-secondary);
+  font-size: 22rpx;
+  line-height: 1.5;
+}
+
 .mc-state__action {
-  padding: 14rpx 34rpx;
+  margin-top: 8rpx;
+  padding: 14rpx 36rpx;
   border: 0;
   border-radius: var(--radius-pill);
   background: linear-gradient(135deg, var(--cta-from), var(--cta-to));
@@ -597,105 +910,132 @@ function confirmArchive (medicine: MedicineView) {
   box-shadow: var(--cta-shadow);
 }
 
-.mc-list-panel {
-  flex: 1;
-  min-height: 0;
-  overflow: hidden;
+.mc-state__action--soft {
+  background: var(--primary-bg);
+  color: var(--primary-strong);
+  box-shadow: none;
 }
 
-.mc-overlay {
-  position: fixed;
-  inset: 0;
-  z-index: 130;
+/* 统一弹窗内部样式 */
+.mc-sheet-body {
   display: flex;
-  align-items: flex-end;
-  justify-content: center;
-  background: var(--overlay);
-  animation: sheet-fade-in 180ms ease-out;
+  flex-direction: column;
+  gap: 16rpx;
 }
 
-.mc-sheet {
-  position: relative;
-  width: 100%;
-  padding: 36rpx 32rpx calc(42rpx + env(safe-area-inset-bottom));
-  border: 0;
-  border-radius: 32rpx 32rpx 0 0;
-  box-shadow: var(--shadow-lg);
-  animation: sheet-slide-up 220ms cubic-bezier(0.22, 1, 0.36, 1);
-}
-
-.mc-sheet__head {
-  position: relative;
-  z-index: 2;
+.mc-sheet-banner {
   display: flex;
   align-items: center;
-  margin-bottom: 24rpx;
-  padding-right: 84rpx;
+  justify-content: space-between;
+  padding: 18rpx 22rpx;
+  border: 1rpx solid var(--border-soft);
+  border-radius: 20rpx;
+  background: var(--primary-bg);
 }
 
-.mc-sheet__title {
-  color: var(--text);
-  font-size: 32rpx;
-  font-weight: 600;
-}
-
-.mc-sheet__close {
-  position: absolute;
-  top: 22rpx;
-  right: 22rpx;
-  z-index: 10;
-  display: flex;
-  width: 60rpx;
-  height: 60rpx;
-  flex-shrink: 0;
-  align-items: center;
-  justify-content: center;
-  border-radius: 50%;
-  background: var(--paper-warm);
-  color: var(--text-secondary);
-}
-
-.mc-sheet__hint,
-.mc-sheet__error {
-  position: relative;
-  z-index: 2;
-  display: block;
-  margin-bottom: 18rpx;
+.mc-sheet-banner__label {
   color: var(--text-secondary);
   font-size: 23rpx;
 }
 
-.mc-sheet__error {
-  color: var(--danger);
+.mc-sheet-banner__val {
+  color: var(--primary-strong);
+  font-family: var(--font-num);
+  font-size: 32rpx;
+  font-weight: 700;
 }
 
-.mc-field {
-  position: relative;
-  z-index: 2;
-  margin-bottom: 18rpx;
+.mc-sheet-group {
+  padding: 20rpx;
+  border: 1rpx solid var(--border-soft);
+  border-radius: 22rpx;
+  background: var(--paper);
 }
 
 .mc-field--split {
   display: grid;
   grid-template-columns: repeat(2, minmax(0, 1fr));
-  gap: 16rpx;
+  gap: 14rpx;
 }
 
 .mc-field__label {
   display: block;
-  margin-bottom: 8rpx;
+  margin-bottom: 10rpx;
   color: var(--text);
   font-size: 23rpx;
+  font-weight: 600;
+}
+
+.mc-field__label--gap {
+  margin-top: 18rpx;
+}
+
+.mc-field__hint {
+  display: block;
+  margin-top: 10rpx;
+  color: var(--text-tertiary);
+  font-size: 21rpx;
+  line-height: 1.45;
+}
+
+.mc-field__preview {
+  display: block;
+  margin-top: 12rpx;
+  padding: 12rpx 16rpx;
+  border-radius: 14rpx;
+  background: var(--primary-bg);
+  color: var(--primary-strong);
+  font-size: 22rpx;
+  font-weight: 600;
+}
+
+.mc-quick-chips {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 10rpx;
+  margin-bottom: 14rpx;
+}
+
+.mc-unit-chips {
+  display: grid;
+  grid-template-columns: repeat(6, minmax(0, 1fr));
+  gap: 8rpx;
+  margin-bottom: 14rpx;
+}
+
+.mc-quick-chip {
+  display: inline-flex;
+  height: 54rpx;
+  align-items: center;
+  justify-content: center;
+  padding: 0 18rpx;
+  border: 1rpx solid var(--border-soft);
+  border-radius: 14rpx;
+  background: var(--card);
+  color: var(--text-secondary);
+  font-size: 22rpx;
   font-weight: 500;
+  box-sizing: border-box;
+}
+
+.mc-quick-chip::after {
+  border: 0;
+}
+
+.mc-quick-chip--active {
+  border-color: var(--primary);
+  background: var(--primary-bg);
+  color: var(--primary-strong);
+  font-weight: 700;
 }
 
 .mc-field__input {
   width: 100%;
-  height: 78rpx;
+  height: 76rpx;
   padding: 0 22rpx;
-  border: 2rpx solid var(--border-soft);
-  border-radius: var(--radius-control);
-  background: var(--paper-warm);
+  border: 1rpx solid var(--border-soft);
+  border-radius: 16rpx;
+  background: var(--card);
   color: var(--text);
   font-size: 26rpx;
   box-sizing: border-box;
@@ -703,7 +1043,7 @@ function confirmArchive (medicine: MedicineView) {
 
 .mc-remaining-inputs {
   display: grid;
-  grid-template-columns: minmax(0, 1fr) 34rpx minmax(0, 1fr);
+  grid-template-columns: minmax(0, 1fr) 32rpx minmax(0, 1fr);
   align-items: center;
   gap: 10rpx;
 }
@@ -711,12 +1051,12 @@ function confirmArchive (medicine: MedicineView) {
 .mc-remaining-input {
   display: flex;
   min-width: 0;
-  height: 78rpx;
+  height: 76rpx;
   align-items: center;
   padding: 0 18rpx;
-  border: 2rpx solid var(--border-soft);
-  border-radius: var(--radius-control);
-  background: var(--paper-warm);
+  border: 1rpx solid var(--border-soft);
+  border-radius: 16rpx;
+  background: var(--card);
   box-sizing: border-box;
 }
 
@@ -740,7 +1080,7 @@ function confirmArchive (medicine: MedicineView) {
 .mc-remaining-plus {
   color: var(--primary);
   font-size: 28rpx;
-  font-weight: 600;
+  font-weight: 700;
   text-align: center;
 }
 
@@ -753,14 +1093,14 @@ function confirmArchive (medicine: MedicineView) {
 .mc-image-picker__preview,
 .mc-image-picker__empty {
   display: flex;
-  width: 132rpx;
-  height: 132rpx;
+  width: 124rpx;
+  height: 124rpx;
   flex-shrink: 0;
   align-items: center;
   justify-content: center;
-  border: 2rpx dashed var(--border);
-  border-radius: var(--radius-control);
-  background: var(--paper-warm);
+  border: 1rpx dashed var(--border);
+  border-radius: 18rpx;
+  background: var(--card);
   color: var(--primary);
 }
 
@@ -777,32 +1117,64 @@ function confirmArchive (medicine: MedicineView) {
 }
 
 .mc-image-picker__action {
-  height: 62rpx;
+  height: 58rpx;
   margin: 0;
-  padding: 0 24rpx;
-  border: 0;
+  padding: 0 22rpx;
+  border: 1rpx solid var(--border-soft);
   border-radius: var(--radius-pill);
   background: var(--primary-bg);
   color: var(--primary-strong);
   font-size: 22rpx;
   font-weight: 600;
-  line-height: 62rpx;
+  line-height: 56rpx;
+}
+
+.mc-image-picker__action::after {
+  border: 0;
 }
 
 .mc-image-picker__action--muted {
-  background: var(--gray-bg);
+  background: var(--card);
   color: var(--text-secondary);
 }
 
-.mc-sheet__submit {
-  position: relative;
-  z-index: 2;
+.mc-sheet__error {
+  display: block;
+  margin-bottom: 12rpx;
+  color: var(--danger);
+  font-size: 23rpx;
+}
+
+.mc-sheet__footer-row {
   display: flex;
-  width: 100%;
-  height: 84rpx;
+  gap: 14rpx;
+}
+
+.mc-sheet__danger {
+  display: flex;
+  flex: 1;
+  min-height: 82rpx;
   align-items: center;
   justify-content: center;
-  margin-top: 22rpx;
+  border: 1rpx solid var(--border-soft);
+  border-radius: var(--radius-pill);
+  background: var(--paper-warm);
+  color: var(--danger);
+  font-size: 25rpx;
+  font-weight: 600;
+}
+
+.mc-sheet__danger::after,
+.mc-sheet__submit::after {
+  border: 0;
+}
+
+.mc-sheet__submit {
+  display: flex;
+  flex: 2;
+  min-height: 82rpx;
+  align-items: center;
+  justify-content: center;
   border: 0;
   border-radius: var(--radius-pill);
   background: linear-gradient(135deg, var(--cta-from), var(--cta-to));
@@ -812,7 +1184,8 @@ function confirmArchive (medicine: MedicineView) {
   box-shadow: var(--cta-shadow);
 }
 
-.mc-sheet__submit[disabled] {
-  opacity: 0.7;
+.mc-sheet__submit[disabled],
+.mc-sheet__danger[disabled] {
+  opacity: 0.52;
 }
 </style>

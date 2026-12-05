@@ -50,7 +50,7 @@
                 v-for="mood in moods"
                 :key="mood.key"
                 :class="{ active: draftMood === mood.key }"
-                @tap="draftMood = mood.key"
+                @tap="selectMood(mood.key)"
               >
                 <line-icon :name="mood.icon" size="40rpx" />
                 <text>{{ mood.label }}</text>
@@ -173,6 +173,7 @@ import {
 } from '../../constants/navigation'
 import { queryKeys } from '../../constants/query-keys'
 import { useVariantImage } from '../../hooks/use-variant-image'
+import { triggerLightHaptic } from '../../utils/haptics'
 import {
   getCurrentWeeklyEvents,
   getWeeklyJournalEvents,
@@ -515,6 +516,11 @@ function displayRange (start: string, end: string) {
   return `${start.slice(5).replace('-', '.')} - ${displayEnd.slice(5).replace('-', '.')}`
 }
 
+function selectMood (mood: string) {
+  triggerLightHaptic()
+  draftMood.value = mood
+}
+
 function moodLabel (mood: string | null) {
   return moods.find(item => item.key === mood)?.label ?? '未选择心情'
 }
@@ -537,6 +543,8 @@ function message (reason: unknown) {
 .event-card {
   position: relative;
   overflow: hidden;
+  border: 1rpx solid var(--border-soft);
+  box-shadow: var(--card-shadow-sm);
 }
 
 .state {
@@ -585,6 +593,9 @@ function message (reason: unknown) {
 
 .cover {
   padding: 28rpx 24rpx 24rpx;
+  border-color: var(--border);
+  background: linear-gradient(135deg, var(--primary-bg) 0%, var(--card) 58%, var(--paper-warm) 100%);
+  box-shadow: var(--card-shadow);
 }
 
 .cover__head {
@@ -698,19 +709,20 @@ function message (reason: unknown) {
   flex-direction: column;
   align-items: center;
   gap: 4rpx;
+  margin: 0;
   padding: 12rpx 2rpx;
-  border: 2rpx solid var(--border-soft);
+  border: 1rpx solid var(--border-soft);
   border-radius: 16rpx;
-  background: var(--paper-warm);
+  background: var(--paper);
   color: var(--text-secondary);
   font-size: 18rpx;
 }
 
 .moods button.active {
-  border-color: var(--border-strong);
+  border-color: var(--primary);
   background: var(--primary-bg);
-  color: var(--primary);
-  font-weight: 600;
+  color: var(--primary-strong);
+  font-weight: 700;
 }
 
 .reflections textarea {
@@ -718,9 +730,9 @@ function message (reason: unknown) {
   min-height: 140rpx;
   margin-top: 18rpx;
   padding: 18rpx;
-  border: 2rpx solid var(--border-soft);
+  border: 1rpx solid var(--border-soft);
   border-radius: 16rpx;
-  background: var(--paper-warm);
+  background: var(--paper);
   box-sizing: border-box;
   color: var(--text);
   font-size: 24rpx;
@@ -734,14 +746,18 @@ function message (reason: unknown) {
 }
 
 .save {
+  display: flex;
   width: 100%;
   height: 80rpx;
+  align-items: center;
+  justify-content: center;
   margin-top: 18rpx;
   border-radius: 999rpx;
-  background: var(--primary);
+  background: linear-gradient(135deg, var(--cta-from), var(--cta-to));
   color: #fff;
   font-size: 25rpx;
-  font-weight: 600;
+  font-weight: 700;
+  line-height: 1;
   box-shadow: var(--cta-shadow);
 }
 

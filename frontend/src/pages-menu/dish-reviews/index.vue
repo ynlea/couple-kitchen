@@ -6,15 +6,42 @@
     @scrolltolower="loadNextPage"
   >
     <view class="reviews-page">
-      <view class="reviews-heading">
-        <line-icon class="reviews-heading__flower" name="deco-cluster" size="104rpx" />
-        <view class="reviews-heading__copy">
-          <text class="reviews-heading__title">{{ dishName || '菜品评价' }}</text>
-          <text v-if="summary" class="reviews-heading__count">共 {{ summary.total }} 条历史评价</text>
+      <!-- 顶部好评率总览卡 -->
+      <view class="reviews-overview journal-card">
+        <view class="washi-strip" />
+        <view class="reviews-overview__orb" />
+
+        <view class="reviews-overview__top">
+          <view class="reviews-overview__copy">
+            <text class="reviews-overview__title">{{ dishName || '菜品评价' }}</text>
+            <text v-if="summary" class="reviews-overview__count">共 {{ summary.total }} 条历史评价</text>
+          </view>
+          <view v-if="summary && summary.total > 0" class="reviews-overview__rate">
+            <text class="reviews-overview__rate-num">{{ likePercent }}%</text>
+            <text class="reviews-overview__rate-label">很喜欢</text>
+          </view>
         </view>
-        <line-icon class="reviews-heading__divider" name="deco-divider" size="148rpx" />
+
+        <view v-if="summary && summary.total > 0" class="reviews-overview__bar">
+          <view
+            v-if="ratingRatios.like > 0"
+            class="reviews-overview__seg reviews-overview__seg--like"
+            :style="{ width: `${ratingRatios.like}%` }"
+          />
+          <view
+            v-if="ratingRatios.normal > 0"
+            class="reviews-overview__seg reviews-overview__seg--normal"
+            :style="{ width: `${ratingRatios.normal}%` }"
+          />
+          <view
+            v-if="ratingRatios.adjust > 0"
+            class="reviews-overview__seg reviews-overview__seg--adjust"
+            :style="{ width: `${ratingRatios.adjust}%` }"
+          />
+        </view>
       </view>
 
+      <!-- 筛选条 -->
       <scroll-view class="review-filters" :scroll-x="true" :show-scrollbar="false">
         <view class="review-filters__row" aria-label="评价筛选" role="tablist">
           <view
@@ -27,39 +54,37 @@
             role="tab"
             @tap="selectFilter(filter.value)"
           >
-            <line-icon :name="filter.icon" size="34rpx" />
+            <line-icon :name="filter.icon" size="30rpx" />
             <text>{{ filter.label }}</text>
             <text v-if="summary" class="review-filter__count">{{ getFilterCount(filter.value) }}</text>
-            <line-icon
-              v-if="activeRating === filter.value"
-              class="review-filter__active-line"
-              name="deco-divider"
-              size="74rpx"
-            />
           </view>
         </view>
       </scroll-view>
 
-      <view v-if="routeError" class="reviews-state">
+      <view v-if="routeError" class="reviews-state journal-card">
+        <view class="washi-strip" />
         <line-icon name="info" size="72rpx" />
         <text class="reviews-state__title">无法打开评价记录</text>
         <text class="reviews-state__desc">{{ routeError }}</text>
       </view>
 
-      <view v-else-if="isInitialLoading" class="reviews-state">
+      <view v-else-if="isInitialLoading" class="reviews-state journal-card">
+        <view class="washi-strip" />
         <line-icon name="deco-rating" size="72rpx" />
-        <text class="reviews-state__title">评价加载中</text>
+        <text class="reviews-state__title">评价加载中…</text>
       </view>
 
-      <view v-else-if="initialError" class="reviews-state">
+      <view v-else-if="initialError" class="reviews-state journal-card">
+        <view class="washi-strip" />
         <line-icon name="info" size="72rpx" />
         <text class="reviews-state__title">评价加载失败</text>
         <text class="reviews-state__desc">{{ initialError }}</text>
         <button class="reviews-state__action" @tap="retryCurrentFilter">重试</button>
       </view>
 
-      <view v-else-if="reviews.length === 0" class="reviews-state">
-        <line-icon name="deco-cluster" size="96rpx" />
+      <view v-else-if="reviews.length === 0" class="reviews-state journal-card">
+        <view class="washi-strip" />
+        <line-icon name="deco-cluster" size="88rpx" />
         <text class="reviews-state__title">{{ activeFilterLabel }}还没有记录</text>
         <text class="reviews-state__desc">换一个筛选看看吧</text>
       </view>
@@ -95,6 +120,7 @@ import { useDishContentStore } from '../../stores/dish-content'
 import type { DishReview, DishReviewRating, DishReviewSummaryCounts } from '../../types/dish-review'
 import { isDishReviewRating } from '../../types/dish-review'
 import { ensureMainPageAccess } from '../../utils/auth-routing'
+import { triggerLightHaptic } from '../../utils/haptics'
 import { getDisplayImageUrl } from '../../utils/image-url'
 import DishReviewItem from '../components/dish-review-item.vue'
 
@@ -130,6 +156,18 @@ let requestVersion = 0
 const activeFilterLabel = computed(() => {
   return filters.find(filter => filter.value === activeRating.value)?.label ?? '当前筛选'
 })
+
+const ratingRatios = computed(() => {
+  const total = summary.value?.total ?? 0
+  if (total <= 0 || !summary.value) return { like: 0, normal: 0, adjust: 0 }
+  return {
+    like: Math.round((summary.value.like / total) * 100),
+    normal: Math.round((summary.value.normal / total) * 100),
+    adjust: Math.round((summary.value.adjust / total) * 100)
+  }
+})
+
+const likePercent = computed(() => ratingRatios.value.like)
 
 void initializePage()
 
@@ -176,6 +214,7 @@ async function loadSummary () {
 
 function selectFilter (rating: ReviewFilter) {
   if (activeRating.value === rating) return
+  triggerLightHaptic()
   activeRating.value = rating
   void reloadCurrentFilter()
 }
@@ -261,160 +300,224 @@ function previewReviewPhoto (review: DishReview) {
 
 <style lang="scss">
 .reviews-page {
+  display: flex;
   min-height: 100%;
-  padding: 10rpx 28rpx calc(54rpx + env(safe-area-inset-bottom));
-  background: transparent;
+  flex-direction: column;
+  gap: 18rpx;
+  padding: 16rpx 28rpx calc(50rpx + env(safe-area-inset-bottom));
+  box-sizing: border-box;
 }
 
-.reviews-heading {
+.reviews-overview {
   position: relative;
-  min-height: 120rpx;
   overflow: hidden;
-  padding: 20rpx 96rpx 26rpx 8rpx;
-  border-bottom: 2rpx dashed var(--border-soft);
+  padding: 26rpx 24rpx 22rpx;
+  border: 1rpx solid var(--border);
+  background: linear-gradient(135deg, var(--primary-bg) 0%, var(--card) 58%, var(--paper-warm) 100%);
+  box-shadow: var(--card-shadow);
 }
 
-.reviews-heading__copy {
-  position: relative;
-  z-index: 2;
-}
-
-.reviews-heading__flower {
+.reviews-overview__orb {
   position: absolute;
-  top: 14rpx;
-  right: 6rpx;
-  opacity: 0.56;
+  top: -54rpx;
+  right: -30rpx;
+  width: 190rpx;
+  height: 190rpx;
+  border-radius: 50%;
+  background: radial-gradient(circle, var(--deco-petal-soft) 0%, transparent 72%);
   pointer-events: none;
 }
 
-.reviews-heading__divider {
-  display: none;
+.reviews-overview__top {
+  position: relative;
+  z-index: 2;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 16rpx;
 }
 
-.reviews-heading__title,
-.reviews-heading__count {
+.reviews-overview__copy {
+  flex: 1;
+  min-width: 0;
+}
+
+.reviews-overview__title {
   display: block;
-}
-
-.reviews-heading__title {
+  overflow: hidden;
   color: var(--text);
-  font-size: 36rpx;
-  font-weight: 600;
-  line-height: 1.3;
+  font-size: 32rpx;
+  font-weight: 700;
+  text-overflow: ellipsis;
+  white-space: nowrap;
 }
 
-.reviews-heading__count {
-  margin-top: 8rpx;
-  color: var(--text-muted);
+.reviews-overview__count {
+  display: block;
+  margin-top: 6rpx;
+  color: var(--text-secondary);
   font-family: var(--font-num);
-  font-size: 23rpx;
+  font-size: 22rpx;
+}
+
+.reviews-overview__rate {
+  display: flex;
+  flex-shrink: 0;
+  flex-direction: column;
+  align-items: flex-end;
+}
+
+.reviews-overview__rate-num {
+  color: var(--primary-strong);
+  font-family: var(--font-num);
+  font-size: 42rpx;
+  font-weight: 700;
+  line-height: 1;
+}
+
+.reviews-overview__rate-label {
+  margin-top: 4rpx;
+  color: var(--text-secondary);
+  font-size: 20rpx;
+}
+
+.reviews-overview__bar {
+  position: relative;
+  z-index: 2;
+  display: flex;
+  height: 12rpx;
+  gap: 4rpx;
+  margin-top: 18rpx;
+  overflow: hidden;
+  border-radius: var(--radius-pill);
+  background: var(--paper-warm);
+}
+
+.reviews-overview__seg {
+  height: 100%;
+  border-radius: var(--radius-pill);
+}
+
+.reviews-overview__seg--like {
+  background: linear-gradient(90deg, var(--cta-from), var(--cta-to));
+}
+
+.reviews-overview__seg--normal {
+  background: var(--primary-light);
+}
+
+.reviews-overview__seg--adjust {
+  background: var(--accent);
 }
 
 .review-filters {
   width: 100%;
-  padding: 18rpx 0 22rpx;
   white-space: nowrap;
 }
 
 .review-filters__row {
   display: inline-flex;
   gap: 12rpx;
+  padding: 4rpx 2rpx;
 }
 
 .review-filter {
-  position: relative;
-  display: flex;
-  min-width: 128rpx;
-  height: 62rpx;
+  display: inline-flex;
+  height: 60rpx;
+  flex-shrink: 0;
   align-items: center;
-  justify-content: center;
   gap: 8rpx;
   padding: 0 22rpx;
-  border: 2rpx solid var(--border-soft);
+  border: 1rpx solid var(--border-soft);
   border-radius: var(--radius-pill);
   background: var(--card);
   color: var(--text-secondary);
-  font-size: 23rpx;
-}
-
-.review-filter--active {
-  border-color: transparent;
-  background: var(--primary-bg);
-  color: var(--primary-strong);
+  font-size: 22rpx;
   font-weight: 600;
 }
 
-.review-filter__active-line {
-  display: none;
+.review-filter--active {
+  border-color: var(--border-strong);
+  background: var(--primary-bg);
+  color: var(--primary-strong);
+  font-weight: 700;
 }
 
 .review-filter__count {
-  color: var(--text-muted);
   font-family: var(--font-num);
   font-size: 20rpx;
-}
-
-.review-filter--active .review-filter__count {
-  color: var(--primary-strong);
-}
-
-.reviews-list {
-  padding: 6rpx 0 18rpx;
+  opacity: 0.85;
 }
 
 .reviews-state {
+  position: relative;
   display: flex;
-  min-height: 480rpx;
   flex-direction: column;
   align-items: center;
-  justify-content: center;
-  gap: 14rpx;
-  color: var(--text-muted);
+  gap: 12rpx;
+  padding: 64rpx 28rpx 52rpx;
+  border: 1rpx solid var(--border-soft);
   text-align: center;
-}
-
-.reviews-state__title,
-.reviews-state__desc {
-  display: block;
 }
 
 .reviews-state__title {
   color: var(--text);
-  font-size: 29rpx;
+  font-size: 28rpx;
   font-weight: 700;
 }
 
 .reviews-state__desc {
-  max-width: 540rpx;
   color: var(--text-secondary);
-  font-size: 23rpx;
-  line-height: 1.5;
-}
-
-.reviews-state__action,
-.reviews-more__action {
-  margin-top: 10rpx;
-  padding: 14rpx 34rpx;
-  border: 2rpx solid var(--border);
-  border-radius: var(--radius-pill);
-  background: var(--card);
-  color: var(--primary-strong);
-  font-size: 23rpx;
-  font-weight: 600;
-}
-
-.reviews-more {
-  display: flex;
-  min-height: 112rpx;
-  align-items: center;
-  justify-content: center;
-  gap: 12rpx;
-  color: var(--text-muted);
   font-size: 22rpx;
 }
 
-.reviews-more--error {
+.reviews-state__action {
+  height: 64rpx;
+  margin-top: 8rpx;
+  padding: 0 32rpx;
+  border-radius: var(--radius-pill);
+  background: linear-gradient(135deg, var(--cta-from), var(--cta-to));
+  color: #fff;
+  font-size: 23rpx;
+  font-weight: 700;
+  line-height: 64rpx;
+}
+
+.reviews-state__action::after,
+.reviews-more__action::after {
+  border: 0;
+}
+
+.reviews-list {
+  display: flex;
   flex-direction: column;
-  color: var(--text-secondary);
+  gap: 16rpx;
+}
+
+.reviews-more {
+  padding: 18rpx 0 8rpx;
+  color: var(--text-tertiary);
+  font-size: 22rpx;
+  text-align: center;
+}
+
+.reviews-more--error {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 14rpx;
+  color: var(--danger);
+}
+
+.reviews-more__action {
+  height: 52rpx;
+  margin: 0;
+  padding: 0 22rpx;
+  border-radius: var(--radius-pill);
+  background: var(--primary-bg);
+  color: var(--primary-strong);
+  font-size: 21rpx;
+  font-weight: 700;
+  line-height: 52rpx;
 }
 </style>
