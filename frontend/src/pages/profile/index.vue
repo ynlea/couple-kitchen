@@ -1,5 +1,5 @@
 <template>
-  <page-shell current-tab="profile">
+  <page-shell current-tab="profile" page-title="我们" :scrollable="false">
     <!-- 游客态 -->
     <view v-if="isGuestMode" class="profile-page">
       <view class="guest-card journal-card">
@@ -7,7 +7,7 @@
         <view class="couple-cover__orb couple-cover__orb--a" />
         <line-icon class="guest-card__petal" name="deco-petal" size="46rpx" />
         <view class="guest-card__icon">
-          <line-icon name="home-family" size="84rpx" />
+          <line-icon name="home-family" size="68rpx" />
         </view>
         <text class="guest-card__title">欢迎来逛逛</text>
         <text class="guest-card__desc">登录后创建你们的小家，一起点菜、记录每一餐和值得纪念的日子</text>
@@ -27,7 +27,7 @@
             @tap="handleGuestFeature(feature.title)"
           >
             <view class="nav-row__icon">
-              <line-icon :name="feature.icon" size="46rpx" />
+              <line-icon :name="feature.icon" size="38rpx" />
             </view>
             <view class="nav-row__body">
               <text class="nav-row__title">{{ feature.title }}</text>
@@ -38,7 +38,9 @@
         </view>
       </view>
 
-      <text class="profile-version">版本 v{{ appVersion }}</text>
+      <view class="profile-footer">
+        <text class="profile-version">版本 v{{ appVersion }}</text>
+      </view>
     </view>
 
     <!-- 骨架屏 -->
@@ -82,17 +84,7 @@
         <view class="washi-strip" />
         <view class="couple-cover__orb couple-cover__orb--a" />
         <view class="couple-cover__orb couple-cover__orb--b" />
-
-        <button
-          class="couple-cover__scan"
-          hover-class="pf-btn--pressed"
-          :disabled="isScanningWebLogin"
-          aria-label="扫码登录网页端"
-          @tap.stop="scanWebLogin"
-        >
-          <line-icon name="web-login-scan" size="32rpx" />
-        </button>
-        <line-icon class="couple-cover__petal" name="deco-petal" size="42rpx" />
+        <line-icon class="couple-cover__petal" name="deco-petal" size="38rpx" />
 
         <view class="couple-cover__avatars">
           <view class="couple-avatar" @tap="openProfileEditor">
@@ -105,7 +97,7 @@
                 @error="markAvatarImageFailed(authStore.user?.avatarUrl, authStore.user?.avatarUrl)"
               />
               <view v-else class="couple-avatar__fallback">
-                <line-icon name="profile" size="88rpx" />
+                <line-icon name="profile" size="70rpx" />
               </view>
               <view class="couple-avatar__badge">{{ roleLabel }}</view>
             </view>
@@ -113,7 +105,7 @@
           </view>
 
           <view class="couple-cover__heart">
-            <line-icon name="heart" size="34rpx" />
+            <line-icon name="heart" size="28rpx" />
           </view>
 
           <view v-if="partnerMember" class="couple-avatar" @tap="goToHousehold">
@@ -126,7 +118,7 @@
                 @error="markPartnerAvatarFailed(partnerMember.avatarUrl, partnerMember.userId)"
               />
               <view v-else class="couple-avatar__fallback">
-                <line-icon name="profile" size="88rpx" />
+                <line-icon name="profile" size="70rpx" />
               </view>
             </view>
             <text class="couple-avatar__name">{{ partnerName }}</text>
@@ -168,7 +160,7 @@
         <view class="nav-group journal-card">
           <button class="nav-row" hover-class="nav-row--pressed" @tap="goToRecords">
             <view class="nav-row__icon">
-              <line-icon name="photo-frame" size="46rpx" />
+              <line-icon name="photo-frame" size="38rpx" />
             </view>
             <view class="nav-row__body">
               <text class="nav-row__title">我们的记录</text>
@@ -180,7 +172,7 @@
 
           <button class="nav-row" hover-class="nav-row--pressed" @tap="goToHousehold">
             <view class="nav-row__icon">
-              <line-icon name="home" size="46rpx" />
+              <line-icon name="home" size="38rpx" />
             </view>
             <view class="nav-row__body">
               <text class="nav-row__title">家庭管理</text>
@@ -192,7 +184,7 @@
 
           <button class="nav-row" hover-class="nav-row--pressed" @tap="goToPreferences">
             <view class="nav-row__icon">
-              <line-icon name="settings" size="46rpx" />
+              <line-icon name="settings" size="38rpx" />
             </view>
             <view class="nav-row__body">
               <text class="nav-row__title">偏好设置</text>
@@ -206,20 +198,20 @@
         </view>
 
         <view class="nav-group journal-card">
-          <button class="nav-row" hover-class="nav-row--pressed" @tap.stop="openMenuManagement">
+          <button class="nav-row" hover-class="nav-row--pressed" @tap="goToAdminHub">
             <view class="nav-row__icon">
-              <line-icon name="menu" size="46rpx" />
+              <line-icon name="menu" size="38rpx" />
             </view>
             <view class="nav-row__body">
-              <text class="nav-row__title">菜单管理</text>
-              <text class="nav-row__desc">在网页端维护菜品与分类</text>
+              <text class="nav-row__title">管理中心</text>
+              <text class="nav-row__desc">菜品、分类、归档与密钥维护</text>
             </view>
             <line-icon class="nav-row__arrow" name="arrow-right" size="26rpx" />
           </button>
 
           <button class="nav-row" hover-class="nav-row--pressed" @tap="goToKitchen">
             <view class="nav-row__icon">
-              <line-icon name="kitchen" size="46rpx" />
+              <line-icon name="kitchen" size="38rpx" />
             </view>
             <view class="nav-row__body">
               <text class="nav-row__title">进入厨房管理端</text>
@@ -230,7 +222,7 @@
 
           <button class="nav-row" hover-class="nav-row--pressed" @tap="goToAnnouncements">
             <view class="nav-row__icon">
-              <line-icon name="note" size="46rpx" />
+              <line-icon name="note" size="38rpx" />
             </view>
             <view class="nav-row__body">
               <text class="nav-row__title">更新公告</text>
@@ -242,12 +234,14 @@
         </view>
       </view>
 
-      <button class="profile-logout" hover-class="profile-logout--pressed" @tap="confirmLogout">
-        <line-icon name="logout" size="32rpx" />
-        <text>退出登录</text>
-      </button>
+      <view class="profile-footer">
+        <button class="profile-logout" hover-class="profile-logout--pressed" @tap="confirmLogout">
+          <line-icon name="logout" size="30rpx" />
+          <text>退出登录</text>
+        </button>
 
-      <text class="profile-version">版本 v{{ appVersion }}</text>
+        <text class="profile-version">版本 v{{ appVersion }}</text>
+      </view>
     </view>
 
     <view v-else class="profile-state">
@@ -260,14 +254,14 @@
       </view>
     </view>
 
-    <!-- 统一全局底部弹窗：编辑资料 / 菜单管理 -->
+    <!-- 统一全局弹窗：编辑资料（悬浮卡）/ 菜单管理（居中卡） -->
     <template #floating>
       <app-bottom-sheet
         :open="isProfileEditorOpen"
         title="编辑个人资料"
         description="点击下方头像更换图片，头像与昵称都可单独保存"
         icon="profile"
-        height="66vh"
+        variant="floating"
         :busy="isSavingProfile"
         @close="closeProfileEditor"
       >
@@ -321,45 +315,6 @@
           </button>
         </template>
       </app-bottom-sheet>
-
-      <app-bottom-sheet
-        :open="isMenuManagementOpen"
-        title="网页端菜单管理"
-        description="复制链接后，在手机或电脑浏览器中打开即可维护菜品"
-        icon="menu"
-        height="52vh"
-        @close="closeMenuManagement"
-      >
-        <view class="pf-sheet">
-          <view class="pf-sheet-group">
-            <text class="menu-management__hint">
-              支持使用已绑定的邮箱登录，也可以点击网页端登录页二维码后用本页右上角扫一扫登录。
-            </text>
-            <view class="menu-management__url-box">
-              <text class="menu-management__url" user-select="true">{{ MENU_ADMIN_WEB_URL }}</text>
-            </view>
-          </view>
-        </view>
-
-        <template #footer>
-          <view class="pf-sheet__actions">
-            <button
-              class="pf-sheet__btn pf-sheet__btn--cancel"
-              hover-class="pf-btn--pressed"
-              @tap="closeMenuManagement"
-            >
-              暂不打开
-            </button>
-            <button
-              class="pf-sheet__btn pf-sheet__btn--primary"
-              hover-class="pf-btn--pressed"
-              @tap="copyMenuManagementUrl"
-            >
-              复制管理链接
-            </button>
-          </view>
-        </template>
-      </app-bottom-sheet>
     </template>
   </page-shell>
 </template>
@@ -371,16 +326,15 @@ import { computed, ref } from 'vue'
 import AppBottomSheet from '../../components/app-bottom-sheet/index.vue'
 import LineIcon from '../../components/line-icon/index.vue'
 import PageShell from '../../components/page-shell/index.vue'
-import { MENU_ADMIN_WEB_URL } from '../../constants/external-links'
 import type { IconName } from '../../constants/icons'
 import {
+  ADMIN_HUB_ROUTE,
   HOUSEHOLD_MANAGEMENT_ROUTE,
   KITCHEN_ROUTE,
   LOGIN_ROUTE,
   OUR_RECORDS_ROUTE,
   PREFERENCES_ROUTE,
-  PROFILE_ANNOUNCEMENTS_ROUTE,
-  PROFILE_WEB_LOGIN_CONFIRM_ROUTE
+  PROFILE_ANNOUNCEMENTS_ROUTE
 } from '../../constants/navigation'
 import { useVariantImage } from '../../hooks/use-variant-image'
 import { uploadAvatar } from '../../services/uploads'
@@ -397,7 +351,6 @@ import { requireLogin } from '../../utils/require-login'
 import { prefetchSubscriptionGrants, topUpSubscriptionsOnUserGesture } from '../../utils/subscription-topup'
 
 const PROFILE_PROMPT_STORAGE_KEY = 'profile.complete-prompt.dismissed'
-const WEB_LOGIN_PREFIX = 'web-login:'
 
 const authStore = useAuthStore()
 const householdSpaceStore = useHouseholdSpaceStore()
@@ -421,8 +374,6 @@ const { getSrc: getVariantAvatarSrc, markFailed: markAvatarImageFailed } = useVa
 const { getSrc: getPartnerAvatarSrc, markFailed: markPartnerAvatarFailed } = useVariantImage('display')
 const isProfileEditorOpen = ref(false)
 const isSavingProfile = ref(false)
-const isScanningWebLogin = ref(false)
-const isMenuManagementOpen = ref(false)
 const profileEditorNickname = ref('')
 const profileEditorAvatarLocalPath = ref<string | null>(null)
 const profileEditorError = ref('')
@@ -708,76 +659,16 @@ function goToAnnouncements () {
   Taro.navigateTo({ url: PROFILE_ANNOUNCEMENTS_ROUTE })
 }
 
-function openMenuManagement () {
+function goToAdminHub () {
   triggerLightHaptic()
-  isMenuManagementOpen.value = true
-}
-
-function closeMenuManagement () {
-  isMenuManagementOpen.value = false
-}
-
-async function copyMenuManagementUrl () {
-  triggerLightHaptic()
-  try {
-    await Taro.setClipboardData({ data: MENU_ADMIN_WEB_URL })
-    triggerMediumHaptic()
-    Taro.showToast({ title: '链接已复制，请打开浏览器', icon: 'none', duration: 2500 })
-    closeMenuManagement()
-  } catch {
-    Taro.showToast({ title: '复制失败，请长按地址手动复制', icon: 'none', duration: 2500 })
-  }
+  topUpSubscriptionsOnUserGesture()
+  Taro.navigateTo({ url: ADMIN_HUB_ROUTE })
 }
 
 function goToKitchen () {
   triggerLightHaptic()
   topUpSubscriptionsOnUserGesture()
   Taro.navigateTo({ url: KITCHEN_ROUTE })
-}
-
-function normalizeWebLoginTicket (raw: string) {
-  const value = raw.trim()
-  if (!value) return ''
-  if (value.startsWith(WEB_LOGIN_PREFIX)) {
-    return value.slice(WEB_LOGIN_PREFIX.length).trim()
-  }
-  try {
-    if (value.includes('ticket=')) {
-      const query = value.includes('?') ? value.split('?')[1] : value
-      const params = new URLSearchParams(query)
-      const fromQuery = params.get('ticket') || params.get('ticketId') || params.get('scene')
-      if (fromQuery) return normalizeWebLoginTicket(decodeURIComponent(fromQuery))
-    }
-  } catch {
-    // fall through
-  }
-  return value
-}
-
-async function scanWebLogin () {
-  if (isScanningWebLogin.value) return
-  triggerLightHaptic()
-  isScanningWebLogin.value = true
-  try {
-    const result = await Taro.scanCode({
-      onlyFromCamera: false,
-      scanType: ['qrCode']
-    })
-    const ticketId = normalizeWebLoginTicket(String(result?.result || ''))
-    if (!ticketId) {
-      Taro.showToast({ title: '未识别到登录码', icon: 'none' })
-      return
-    }
-    await Taro.navigateTo({
-      url: `${PROFILE_WEB_LOGIN_CONFIRM_ROUTE}?ticket=${encodeURIComponent(ticketId)}`
-    })
-  } catch (error) {
-    const message = error instanceof Error ? error.message : String(error || '')
-    if (/cancel|取消/i.test(message)) return
-    Taro.showToast({ title: '扫码失败，请重试', icon: 'none' })
-  } finally {
-    isScanningWebLogin.value = false
-  }
 }
 
 async function confirmLogout () {
@@ -796,7 +687,12 @@ async function confirmLogout () {
 
 <style lang="scss">
 .profile-page {
-  padding: 18rpx 28rpx calc(var(--tab-height) + 40rpx + env(safe-area-inset-bottom));
+  display: flex;
+  height: 100%;
+  min-height: 0;
+  flex-direction: column;
+  overflow: hidden;
+  padding: 10rpx 28rpx 14rpx;
   box-sizing: border-box;
 }
 
@@ -807,12 +703,10 @@ async function confirmLogout () {
 
 .guest-card__action::after,
 .nav-row::after,
-.couple-cover__scan::after,
 .profile-logout::after,
 .profile-state__action::after,
 .profile-editor__avatar-picker::after,
-.pf-sheet__submit::after,
-.pf-sheet__btn::after {
+.pf-sheet__submit::after {
   border: 0;
 }
 
@@ -820,10 +714,11 @@ async function confirmLogout () {
 .guest-card {
   position: relative;
   display: flex;
+  flex-shrink: 0;
   flex-direction: column;
   align-items: center;
-  gap: 14rpx;
-  padding: 46rpx 34rpx 40rpx;
+  gap: 10rpx;
+  padding: 30rpx 30rpx 26rpx;
   overflow: hidden;
   border: 1rpx solid var(--border);
   background: linear-gradient(135deg, var(--primary-bg) 0%, var(--card) 58%, var(--paper-warm) 100%);
@@ -832,8 +727,8 @@ async function confirmLogout () {
 
 .guest-card__petal {
   position: absolute;
-  top: 22rpx;
-  right: 26rpx;
+  top: 20rpx;
+  right: 24rpx;
   opacity: 0.72;
   pointer-events: none;
 }
@@ -844,8 +739,8 @@ async function confirmLogout () {
   display: flex;
   align-items: center;
   justify-content: center;
-  width: 124rpx;
-  height: 124rpx;
+  width: 100rpx;
+  height: 100rpx;
   border: 1rpx solid var(--border-soft);
   border-radius: 50%;
   background: var(--card);
@@ -855,7 +750,7 @@ async function confirmLogout () {
   position: relative;
   z-index: 2;
   color: var(--text);
-  font-size: 34rpx;
+  font-size: 31rpx;
   font-weight: 700;
 }
 
@@ -863,8 +758,8 @@ async function confirmLogout () {
   position: relative;
   z-index: 2;
   color: var(--text-secondary);
-  font-size: 24rpx;
-  line-height: 1.6;
+  font-size: 22rpx;
+  line-height: 1.5;
   text-align: center;
 }
 
@@ -872,15 +767,15 @@ async function confirmLogout () {
   position: relative;
   z-index: 2;
   display: flex;
-  height: 80rpx;
+  height: 72rpx;
   align-items: center;
   justify-content: center;
-  margin-top: 14rpx;
-  padding: 0 48rpx;
+  margin-top: 8rpx;
+  padding: 0 44rpx;
   border-radius: var(--radius-pill);
   background: linear-gradient(135deg, var(--cta-from), var(--cta-to));
   color: #fff;
-  font-size: 26rpx;
+  font-size: 25rpx;
   font-weight: 700;
   line-height: 1;
   box-shadow: var(--cta-shadow);
@@ -888,17 +783,19 @@ async function confirmLogout () {
 
 .guest-features__title {
   display: block;
-  margin: 28rpx 8rpx 14rpx;
+  flex-shrink: 0;
+  margin: 18rpx 8rpx 10rpx;
   color: var(--text-secondary);
-  font-size: 23rpx;
+  font-size: 22rpx;
   font-weight: 700;
 }
 
 /* 顶部樱花丝绒情侣封面卡 */
 .couple-cover {
   position: relative;
+  flex-shrink: 0;
   overflow: hidden;
-  padding: 36rpx 26rpx 26rpx;
+  padding: 20rpx 22rpx 16rpx;
   border: 1rpx solid var(--border);
   background: linear-gradient(135deg, var(--primary-bg) 0%, var(--card) 56%, var(--paper-warm) 100%);
   box-shadow: var(--card-shadow);
@@ -913,42 +810,24 @@ async function confirmLogout () {
 .couple-cover__orb--a {
   top: -54rpx;
   right: -36rpx;
-  width: 220rpx;
-  height: 220rpx;
+  width: 200rpx;
+  height: 200rpx;
   background: radial-gradient(circle, var(--deco-petal-soft) 0%, transparent 72%);
 }
 
 .couple-cover__orb--b {
   bottom: -64rpx;
   left: -36rpx;
-  width: 190rpx;
-  height: 190rpx;
+  width: 170rpx;
+  height: 170rpx;
   background: radial-gradient(circle, var(--deco-petal) 0%, transparent 72%);
   opacity: 0.45;
 }
 
-.couple-cover__scan {
-  position: absolute;
-  top: 20rpx;
-  right: 20rpx;
-  z-index: 4;
-  display: flex;
-  width: 64rpx;
-  height: 64rpx;
-  align-items: center;
-  justify-content: center;
-  margin: 0;
-  padding: 0;
-  border: 1rpx solid var(--border-soft);
-  border-radius: 50%;
-  background: var(--card);
-  box-shadow: var(--shadow-sm);
-}
-
 .couple-cover__petal {
   position: absolute;
-  top: 22rpx;
-  left: 22rpx;
+  top: 18rpx;
+  left: 20rpx;
   opacity: 0.72;
   pointer-events: none;
 }
@@ -959,20 +838,20 @@ async function confirmLogout () {
   display: flex;
   align-items: center;
   justify-content: center;
-  gap: 30rpx;
+  gap: 26rpx;
 }
 
 .couple-avatar {
   display: flex;
   flex-direction: column;
   align-items: center;
-  gap: 10rpx;
+  gap: 6rpx;
 }
 
 .couple-avatar__ring {
   position: relative;
-  width: 120rpx;
-  height: 120rpx;
+  width: 96rpx;
+  height: 96rpx;
   padding: 4rpx;
   border: 2rpx solid var(--primary);
   border-radius: 50%;
@@ -1010,19 +889,19 @@ async function confirmLogout () {
   position: absolute;
   right: -6rpx;
   bottom: -4rpx;
-  padding: 3rpx 12rpx;
+  padding: 2rpx 10rpx;
   border-radius: var(--radius-pill);
   background: linear-gradient(135deg, var(--cta-from), var(--cta-to));
   color: #fff;
-  font-size: 18rpx;
+  font-size: 17rpx;
   font-weight: 700;
 }
 
 .couple-avatar__name {
-  max-width: 160rpx;
+  max-width: 150rpx;
   overflow: hidden;
   color: var(--text);
-  font-size: 24rpx;
+  font-size: 22rpx;
   font-weight: 700;
   text-overflow: ellipsis;
   white-space: nowrap;
@@ -1035,11 +914,11 @@ async function confirmLogout () {
 
 .couple-cover__heart {
   display: flex;
-  width: 58rpx;
-  height: 58rpx;
+  width: 48rpx;
+  height: 48rpx;
   align-items: center;
   justify-content: center;
-  margin-bottom: 32rpx;
+  margin-bottom: 24rpx;
   border: 1rpx solid var(--border-soft);
   border-radius: 50%;
   background: var(--card);
@@ -1049,22 +928,23 @@ async function confirmLogout () {
 .couple-cover__meta {
   position: relative;
   z-index: 2;
-  margin-top: 20rpx;
+  margin-top: 10rpx;
   text-align: center;
 }
 
 .couple-cover__home {
   display: block;
   color: var(--text);
-  font-size: 32rpx;
+  font-size: 28rpx;
   font-weight: 700;
+  line-height: 1.2;
 }
 
 .couple-cover__sub {
   display: block;
-  margin-top: 6rpx;
+  margin-top: 4rpx;
   color: var(--text-secondary);
-  font-size: 21rpx;
+  font-size: 19rpx;
 }
 
 .couple-cover__stats {
@@ -1073,10 +953,10 @@ async function confirmLogout () {
   display: flex;
   align-items: center;
   justify-content: space-between;
-  margin-top: 24rpx;
-  padding: 18rpx 12rpx;
+  margin-top: 14rpx;
+  padding: 12rpx 10rpx;
   border: 1rpx solid var(--border-soft);
-  border-radius: 22rpx;
+  border-radius: 18rpx;
   background: var(--card);
 }
 
@@ -1089,34 +969,35 @@ async function confirmLogout () {
   flex: 1;
   flex-direction: column;
   align-items: center;
-  gap: 6rpx;
+  gap: 4rpx;
 }
 
 .couple-stat__divider {
   width: 1rpx;
-  height: 40rpx;
+  height: 34rpx;
   background: var(--border-soft);
 }
 
 .couple-stat__num {
   color: var(--primary-strong);
   font-family: var(--font-num);
-  font-size: 36rpx;
+  font-size: 32rpx;
   font-weight: 700;
   line-height: 1;
 }
 
 .couple-stat__label {
   color: var(--text-secondary);
-  font-size: 20rpx;
+  font-size: 19rpx;
 }
 
 /* 入口分组 */
 .nav-groups {
   display: flex;
+  flex-shrink: 0;
   flex-direction: column;
-  gap: 18rpx;
-  margin-top: 20rpx;
+  gap: 12rpx;
+  margin-top: 14rpx;
 }
 
 .nav-group {
@@ -1130,12 +1011,12 @@ async function confirmLogout () {
   display: flex;
   width: 100%;
   align-items: center;
-  gap: 18rpx;
+  gap: 16rpx;
   margin: 0;
-  padding: 24rpx 22rpx;
+  padding: 15rpx 20rpx;
   border-radius: 0;
   background: transparent;
-  line-height: 1.3;
+  line-height: 1.25;
   text-align: left;
 }
 
@@ -1143,8 +1024,8 @@ async function confirmLogout () {
   content: '';
   position: absolute;
   top: 0;
-  right: 22rpx;
-  left: 98rpx;
+  right: 20rpx;
+  left: 90rpx;
   height: 1rpx;
   background: var(--border-soft);
 }
@@ -1155,12 +1036,12 @@ async function confirmLogout () {
 
 .nav-row__icon {
   display: flex;
-  width: 68rpx;
-  height: 68rpx;
+  width: 54rpx;
+  height: 54rpx;
   flex-shrink: 0;
   align-items: center;
   justify-content: center;
-  border-radius: 18rpx;
+  border-radius: 16rpx;
   background: var(--primary-bg);
 }
 
@@ -1172,25 +1053,25 @@ async function confirmLogout () {
 .nav-row__title {
   display: block;
   color: var(--text);
-  font-size: 27rpx;
+  font-size: 25rpx;
   font-weight: 700;
 }
 
 .nav-row__desc {
   display: block;
-  margin-top: 4rpx;
+  margin-top: 2rpx;
   color: var(--text-tertiary);
-  font-size: 21rpx;
+  font-size: 19rpx;
 }
 
 .nav-row__pill {
   flex-shrink: 0;
-  padding: 5rpx 14rpx;
+  padding: 4rpx 12rpx;
   border-radius: var(--radius-pill);
   background: var(--paper-warm);
   color: var(--text-secondary);
   font-family: var(--font-num);
-  font-size: 20rpx;
+  font-size: 19rpx;
   font-weight: 600;
 }
 
@@ -1206,18 +1087,27 @@ async function confirmLogout () {
   opacity: 0.5;
 }
 
+.profile-footer {
+  display: flex;
+  flex-shrink: 0;
+  flex-direction: column;
+  gap: 10rpx;
+  margin-top: auto;
+  padding-top: 14rpx;
+}
+
 .profile-logout {
   display: flex;
-  height: 82rpx;
+  height: 68rpx;
   align-items: center;
   justify-content: center;
   gap: 10rpx;
-  margin: 26rpx 0 0;
+  margin: 0;
   border: 1rpx solid var(--border-soft);
   border-radius: var(--radius-pill);
   background: var(--card);
   color: var(--danger);
-  font-size: 26rpx;
+  font-size: 24rpx;
   font-weight: 700;
   line-height: 1;
 }
@@ -1228,10 +1118,10 @@ async function confirmLogout () {
 
 .profile-version {
   display: block;
-  margin-top: 22rpx;
+  margin-top: 4rpx;
   color: var(--text-tertiary);
   font-family: var(--font-num);
-  font-size: 21rpx;
+  font-size: 19rpx;
   text-align: center;
 }
 
@@ -1448,57 +1338,5 @@ async function confirmLogout () {
 .pf-sheet__submit[disabled] {
   opacity: 0.5;
   box-shadow: none;
-}
-
-.menu-management__hint {
-  color: var(--text-secondary);
-  font-size: 23rpx;
-  line-height: 1.6;
-}
-
-.menu-management__url-box {
-  padding: 18rpx 20rpx;
-  border: 1rpx dashed var(--border-strong);
-  border-radius: 16rpx;
-  background: var(--card);
-}
-
-.menu-management__url {
-  color: var(--primary-strong);
-  font-family: var(--font-num);
-  font-size: 24rpx;
-  font-weight: 600;
-  word-break: break-all;
-}
-
-.pf-sheet__actions {
-  display: flex;
-  gap: 14rpx;
-}
-
-.pf-sheet__btn {
-  display: flex;
-  height: 82rpx;
-  align-items: center;
-  justify-content: center;
-  margin: 0;
-  border-radius: var(--radius-pill);
-  font-size: 25rpx;
-  font-weight: 700;
-  line-height: 1;
-}
-
-.pf-sheet__btn--cancel {
-  flex: 1;
-  border: 1rpx solid var(--border-soft);
-  background: var(--paper-warm);
-  color: var(--text-secondary);
-}
-
-.pf-sheet__btn--primary {
-  flex: 2;
-  background: linear-gradient(135deg, var(--cta-from), var(--cta-to));
-  color: #fff;
-  box-shadow: var(--cta-shadow);
 }
 </style>

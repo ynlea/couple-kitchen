@@ -144,14 +144,15 @@
       </view>
     </view>
 
-    <!-- 统一全局底部弹窗：补充这一页 -->
+    <!-- 统一全局自适应底部抽屉：补充这一页 -->
     <template #floating>
       <app-bottom-sheet
         :open="isEditorOpen"
         :title="mySupplement ? '编辑我的补充' : '补充这一页'"
         description="最多上传 6 张照片，写下 200 字以内的当时心情"
         icon="photo-frame"
-        height="78vh"
+        variant="sheet"
+        :content-key="draftPhotos.length"
         :busy="journalStore.isSaving"
         @close="requestCloseEditor"
       >

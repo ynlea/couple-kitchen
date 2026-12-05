@@ -222,14 +222,15 @@
       </view>
     </view>
 
-    <!-- 统一全局底部弹窗（TA 写的展示温馨阅读卡；自己写的可编辑） -->
+    <!-- 统一全局弹窗（TA 写的采用居中信笺阅读卡；自己写的采用贴底自适应抽屉） -->
     <template #floating>
       <app-bottom-sheet
         :open="editorOpen"
         :title="sheetTitle"
         :description="sheetDescription"
         icon="note"
-        :height="isPartnerReadonly ? '68vh' : '86vh'"
+        :variant="isPartnerReadonly ? 'center' : 'sheet'"
+        :content-key="`${isPartnerReadonly ? 'read' : 'edit'}-${reminderEnabled ? 1 : 0}`"
         :busy="isSaving"
         @close="requestCloseEditor"
       >

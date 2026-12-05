@@ -6,6 +6,7 @@ import {
   SKY_WINGS_REBIRTH_WING,
   SKY_WINGS_ROUND_CAPACITY,
   SKY_WINGS_STORAGE_KEY,
+  applySkyMapChildChange,
   findSkyMapChild,
   normalizeSkyMapChildIds,
   resolveSkyWingLevel,
@@ -64,6 +65,12 @@ export type SkyWingsStorageMode = 'local' | 'cloud'
 export interface SkyWingsSyncResult {
   status: 'local' | 'synced' | 'uploaded' | 'conflict' | 'error'
   uploadedCount?: number
+}
+
+export interface SkyWingBatchChangeResult {
+  changedAccountIds: string[]
+  deltas: Record<string, number>
+  totalDelta: number
 }
 
 interface SkyWingsCloudCache {
@@ -666,36 +673,10 @@ export const useSkyWingsStore = defineStore('sky-wings', () => {
    * 返回净变化的翼数（正数表示新增，负数表示取消）。
    */
   function toggleAccountChild (accountId: string, childId: string): number {
-    const child = findSkyMapChild(childId)
     const target = getAccount(accountId)
-    if (!child || !target) return 0
-
-    const snapshot = cloneAccounts()
-    const isCollected = target.collectedChildIds.includes(childId)
-    const delta = isCollected ? -child.wings : child.wings
-    const mapName = formatMapSummary([childId])
-
-    accounts.value = accounts.value.map(account => {
-      if (account.id !== accountId) return account
-      const nextIds = isCollected
-        ? account.collectedChildIds.filter(id => id !== childId)
-        : [...account.collectedChildIds, childId]
-      return {
-        ...account,
-        collectedChildIds: nextIds,
-        updatedAt: Date.now()
-      }
-    })
-
-    const actionWord = isCollected ? '取消' : '补记'
-    const deltaLabel = delta > 0 ? `+${delta}` : `${delta}`
-    pushHistory(isCollected ? 'adjust' : 'run', `${target.name} ${actionWord} ${deltaLabel} 翼`, snapshot, {
-      accountIds: [target.id],
-      accountNames: [target.name],
-      detail: mapName
-    })
-    commit()
-    return delta
+    if (!target) return 0
+    const nextCollected = !target.collectedChildIds.includes(childId)
+    return setAccountsChildState([accountId], childId, nextCollected).totalDelta
   }
 
   /**
@@ -703,87 +684,127 @@ export const useSkyWingsStore = defineStore('sky-wings', () => {
    * 返回净变化的翼数。
    */
   function toggleAccountGroup (accountId: string, groupId: string, collected: boolean): number {
-    const group = SKY_MAP_GROUPS.find(item => item.id === groupId)
-    const target = getAccount(accountId)
-    if (!group || !target) return 0
-
-    const known = new Set(target.collectedChildIds)
-    const changedIds = group.children
-      .map(child => child.id)
-      .filter(id => (collected ? !known.has(id) : known.has(id)))
-    if (changedIds.length === 0) return 0
-
-    const snapshot = cloneAccounts()
-    const changedWings = sumSkyMapChildWings(changedIds)
-    const delta = collected ? changedWings : -changedWings
-
-    accounts.value = accounts.value.map(account => {
-      if (account.id !== accountId) return account
-      const nextIds = collected
-        ? Array.from(new Set([...account.collectedChildIds, ...changedIds]))
-        : account.collectedChildIds.filter(id => !changedIds.includes(id))
-      return {
-        ...account,
-        collectedChildIds: nextIds,
-        updatedAt: Date.now()
-      }
-    })
-
-    const actionWord = collected ? '补记整组' : '取消整组'
-    const deltaLabel = delta > 0 ? `+${delta}` : `${delta}`
-    pushHistory(collected ? 'run' : 'adjust', `${target.name} ${actionWord} ${deltaLabel} 翼`, snapshot, {
-      accountIds: [target.id],
-      accountNames: [target.name],
-      detail: `${group.name}（${formatMapSummary(changedIds)}）`
-    })
-    commit()
-    return delta
+    return setAccountsGroupState([accountId], groupId, collected).totalDelta
   }
 
   /**
-   * 记一笔：给选中的账号批量登记本次跑过的小图。
-   * 已经跑过的号只补没跑过的部分，不会重复加分。
+   * 多号或单号统一切换单张小图的收集状态：
+   * 已经一致的账号自动跳过，不重复加分，并合并成一条可一键撤销的操作记录。
    */
-  function recordRun (accountIds: string[], childIds: string[]) {
-    const validChildIds = normalizeSkyMapChildIds(childIds)
-    if (validChildIds.length === 0 || accountIds.length === 0) return 0
+  function setAccountsChildState (
+    accountIds: string[],
+    childId: string,
+    collected: boolean
+  ): SkyWingBatchChangeResult {
+    const child = findSkyMapChild(childId)
+    if (!child || accountIds.length === 0) {
+      return { changedAccountIds: [], deltas: {}, totalDelta: 0 }
+    }
 
+    const targetIdSet = new Set(accountIds)
     const snapshot = cloneAccounts()
     const affectedAccounts: { id: string, name: string, delta: number }[] = []
-    const addedChildIds = new Set<string>()
-    let addedWings = 0
+    const deltas: Record<string, number> = {}
+    let totalDelta = 0
+    const now = Date.now()
 
-    accounts.value = accounts.value.map(account => {
-      if (!accountIds.includes(account.id)) return account
-      const known = new Set(account.collectedChildIds)
-      const additions = validChildIds.filter(childId => !known.has(childId))
-      if (additions.length === 0) return account
-      const delta = sumSkyMapChildWings(additions)
-      addedWings += delta
-      additions.forEach(id => addedChildIds.add(id))
-      affectedAccounts.push({ id: account.id, name: account.name, delta })
+    const nextAccounts = accounts.value.map(account => {
+      if (!targetIdSet.has(account.id)) return account
+      const result = applySkyMapChildChange(account.collectedChildIds, [childId], collected)
+      if (result.changedIds.length === 0) return account
+      totalDelta += result.deltaWings
+      deltas[account.id] = result.deltaWings
+      affectedAccounts.push({ id: account.id, name: account.name, delta: result.deltaWings })
       return {
         ...account,
-        collectedChildIds: [...account.collectedChildIds, ...additions],
-        updatedAt: Date.now()
+        collectedChildIds: result.nextIds,
+        updatedAt: now
       }
     })
 
-    if (affectedAccounts.length === 0) return 0
+    if (affectedAccounts.length === 0) {
+      return { changedAccountIds: [], deltas: {}, totalDelta: 0 }
+    }
 
+    accounts.value = nextAccounts
     const namesLabel = affectedAccounts.map(item => item.name).join('、')
-    const mapDetail = formatMapSummary(Array.from(addedChildIds))
-    const detail = affectedAccounts.length > 1
-      ? `${affectedAccounts.map(item => `${item.name} +${item.delta}`).join(' · ')}（${mapDetail}）`
-      : mapDetail
+    const deltaPerAccount = affectedAccounts[0].delta
+    const deltaLabel = deltaPerAccount > 0 ? `+${deltaPerAccount}` : `${deltaPerAccount}`
+    const label = affectedAccounts.length === 1
+      ? `${namesLabel} ${collected ? '已拿' : '取消'} ${deltaLabel} 翼`
+      : `${namesLabel} ${collected ? '各' : '取消各'}${deltaLabel} 翼`
 
-    pushHistory('run', `${namesLabel} 记一笔 +${addedWings} 翼`, snapshot, {
+    pushHistory(collected ? 'run' : 'adjust', label, snapshot, {
+      accountIds: affectedAccounts.map(item => item.id),
+      accountNames: affectedAccounts.map(item => item.name),
+      detail: formatMapSummary([childId])
+    })
+    commit()
+    return {
+      changedAccountIds: affectedAccounts.map(item => item.id),
+      deltas,
+      totalDelta
+    }
+  }
+
+  /**
+   * 多号或单号按大地图整图收齐或取消：
+   * 每个号只变更自身尚未同步的小图，合并成一条操作记录便于一键撤销。
+   */
+  function setAccountsGroupState (
+    accountIds: string[],
+    groupId: string,
+    collected: boolean
+  ): SkyWingBatchChangeResult {
+    const group = SKY_MAP_GROUPS.find(item => item.id === groupId)
+    if (!group || accountIds.length === 0) {
+      return { changedAccountIds: [], deltas: {}, totalDelta: 0 }
+    }
+
+    const groupChildIds = group.children.map(child => child.id)
+    const targetIdSet = new Set(accountIds)
+    const snapshot = cloneAccounts()
+    const affectedAccounts: { id: string, name: string, delta: number }[] = []
+    const deltas: Record<string, number> = {}
+    let totalDelta = 0
+    const now = Date.now()
+
+    const nextAccounts = accounts.value.map(account => {
+      if (!targetIdSet.has(account.id)) return account
+      const result = applySkyMapChildChange(account.collectedChildIds, groupChildIds, collected)
+      if (result.changedIds.length === 0) return account
+      totalDelta += result.deltaWings
+      deltas[account.id] = result.deltaWings
+      affectedAccounts.push({ id: account.id, name: account.name, delta: result.deltaWings })
+      return {
+        ...account,
+        collectedChildIds: result.nextIds,
+        updatedAt: now
+      }
+    })
+
+    if (affectedAccounts.length === 0) {
+      return { changedAccountIds: [], deltas: {}, totalDelta: 0 }
+    }
+
+    accounts.value = nextAccounts
+    const namesLabel = affectedAccounts.map(item => item.name).join('、')
+    const detail = affectedAccounts
+      .map(item => `${item.name} ${item.delta > 0 ? '+' : ''}${item.delta}`)
+      .join(' · ')
+    const label = `${namesLabel} ${collected ? '整图收齐' : '取消整图'} ${group.name}`
+
+    pushHistory(collected ? 'run' : 'adjust', label, snapshot, {
       accountIds: affectedAccounts.map(item => item.id),
       accountNames: affectedAccounts.map(item => item.name),
       detail
     })
     commit()
-    return addedWings
+    return {
+      changedAccountIds: affectedAccounts.map(item => item.id),
+      deltas,
+      totalDelta
+    }
   }
 
   /** 献祭重置：回到基础翼，清空本轮已跑记录，可顺手更新基础翼。 */
@@ -893,7 +914,8 @@ export const useSkyWingsStore = defineStore('sky-wings', () => {
     removeAccount,
     toggleAccountChild,
     toggleAccountGroup,
-    recordRun,
+    setAccountsChildState,
+    setAccountsGroupState,
     resetRound,
     undoHistory,
     canUndoHistory,

@@ -1,14 +1,4 @@
 services:
-  admin-web:
-    image: couple-kitchen-admin-web:latest
-    depends_on:
-      - backend-api
-    restart: unless-stopped
-    ports:
-      - '127.0.0.1:8080:80'
-    networks:
-      - couple-meal
-
   backend-api:
     image: mneu-backend-backend-api:latest
     depends_on:

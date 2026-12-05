@@ -170,13 +170,14 @@
       </view>
     </view>
 
-    <!-- 统一全局底部弹窗：仅承载「记录状态」与「更多记录」两个快捷记录面板 -->
+    <!-- 统一全局弹窗：主记录采用底部悬浮卡，更多记录采用贴底自适应抽屉 -->
     <template #floating>
       <app-bottom-sheet
         :open="activeSheet !== 'none'"
         :title="activeSheetTitle"
         :description="activeSheetDescription"
-        :height="activeSheetHeight"
+        :variant="activeSheetVariant"
+        :content-key="activeSheet"
         :busy="healthStore.isSaving"
         @close="requestCloseActiveSheet"
       >
@@ -532,7 +533,7 @@ const activeSheetTitle = computed(() => ({
 
 const activeSheetDescription = computed(() => (activeSheet.value === 'none' ? '' : selectedDateContext.value))
 
-const activeSheetHeight = computed(() => (activeSheet.value === 'record' ? '68vh' : '80vh'))
+const activeSheetVariant = computed(() => (activeSheet.value === 'record' ? 'floating' : 'sheet'))
 
 const activeSheetIcon = computed<HealthCycleIconName | undefined>(() => ({
   none: undefined,

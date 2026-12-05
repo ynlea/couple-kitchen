@@ -5,6 +5,9 @@ import {
   SKY_MAP_CHILDREN,
   SKY_MAP_GROUPS,
   SKY_WINGS_ROUND_CAPACITY,
+  applySkyMapChildChange,
+  findFirstIncompleteGroupId,
+  findReconcileWingMatches,
   normalizeSkyMapChildIds,
   sumSkyMapChildWings
 } from '../src/constants/sky-wings.ts'
@@ -119,4 +122,58 @@ test('normalizeSkyMapChildIds migrates legacy main-map ids without wing loss', (
     'eden-storm'
   ])
   assert.equal(sumSkyMapChildWings(mixed), 7 + 13 + 10)
+})
+
+test('applySkyMapChildChange adds and removes without double counting', () => {
+  const added = applySkyMapChildChange(
+    ['prairie-butterfly'],
+    ['prairie-butterfly', 'prairie-cave', 'prairie-bird-nest'],
+    true
+  )
+  assert.deepEqual(added.changedIds, ['prairie-cave', 'prairie-bird-nest'])
+  assert.deepEqual(added.nextIds, ['prairie-butterfly', 'prairie-cave', 'prairie-bird-nest'])
+  assert.equal(added.deltaWings, 4)
+
+  const removed = applySkyMapChildChange(
+    added.nextIds,
+    ['prairie-cave', 'dawn-main'],
+    false
+  )
+  assert.deepEqual(removed.changedIds, ['prairie-cave'])
+  assert.deepEqual(removed.nextIds, ['prairie-butterfly', 'prairie-bird-nest'])
+  assert.equal(removed.deltaWings, -2)
+})
+
+test('findReconcileWingMatches supports both missed-wing and unrecorded-map checks with current realm priority', () => {
+  const collected = ['dawn-main', 'prairie-butterfly', 'forest-courtyard', 'forest-clearing']
+
+  // Tool > Game by 2 wings: finds collected 2-wing maps, prioritizing forest
+  const overMatches = findReconcileWingMatches(collected, 2, 'forest')
+  assert.deepEqual(
+    overMatches.map(item => item.child.id),
+    ['forest-courtyard', 'forest-clearing']
+  )
+
+  // Game > Tool by 2 wings: finds missing 2-wing maps, prioritizing prairie
+  const underMatches = findReconcileWingMatches(collected, -2, 'prairie')
+  assert.equal(underMatches[0]?.groupId, 'prairie')
+  assert.equal(underMatches[1]?.groupId, 'prairie')
+  assert.equal(underMatches.every(item => item.child.wings === 2 && !collected.includes(item.child.id)), true)
+})
+
+test('findFirstIncompleteGroupId locates the first realm with any uncollected map across squad', () => {
+  const dawnAll = SKY_MAP_GROUPS[0].children.map(child => child.id)
+  const prairieAll = SKY_MAP_GROUPS[1].children.map(child => child.id)
+
+  // Account A finished dawn + prairie, Account B only finished dawn -> stops at prairie
+  assert.equal(
+    findFirstIncompleteGroupId([[...dawnAll, ...prairieAll], [...dawnAll]]),
+    'prairie'
+  )
+
+  // Both finished dawn + prairie -> advances to forest
+  assert.equal(
+    findFirstIncompleteGroupId([[...dawnAll, ...prairieAll], [...dawnAll, ...prairieAll]]),
+    'forest'
+  )
 })

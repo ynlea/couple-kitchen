@@ -102,14 +102,15 @@
       />
     </view>
 
-    <!-- 统一全局底部弹窗 -->
+    <!-- 统一全局弹窗：快捷补药/校准/漏服用底部悬浮卡，新建/编辑用贴底自适应抽屉 -->
     <template #floating>
       <app-bottom-sheet
         :open="Boolean(formMode)"
         :title="formTitle"
         :description="formDescription"
         icon="medicine-calculator"
-        :height="formSheetHeight"
+        :variant="formSheetVariant"
+        :content-key="formMode ?? ''"
         :busy="medicineStore.isSaving"
         @close="requestCloseForm"
       >
@@ -362,9 +363,9 @@ const formDescription = computed(() => {
   return '填写规格与日耗，自动追踪可用天数'
 })
 
-const formSheetHeight = computed(() => {
-  if (formMode.value === 'create' || formMode.value === 'edit') return '82vh'
-  return '62vh'
+const formSheetVariant = computed(() => {
+  if (formMode.value === 'create' || formMode.value === 'edit') return 'sheet'
+  return 'floating'
 })
 
 const submitButtonLabel = computed(() => {

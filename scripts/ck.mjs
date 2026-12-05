@@ -33,13 +33,12 @@ const EXIT_USAGE = 2
 const EXIT_CONFIRMATION_REQUIRED = 3
 const EXIT_RUNTIME_MISSING = 127
 const DEFAULT_API_BASE_URL = 'https://api.your-domain.example/api/v1'
-const YUEYA_RELEASE_SCOPES = new Set(['backend', 'admin', 'stack'])
+const YUEYA_RELEASE_SCOPES = new Set(['backend'])
 const YUEYA_DEFAULT_REMOTE = 'origin'
 const YUEYA_DEFAULT_BRANCH = 'main'
 const YUEYA_WORKFLOW_FILE = 'deploy-yueya.yml'
 const YUEYA_WORKFLOW_NAME = 'Deploy yueya'
 const YUEYA_PUBLIC_API_HEALTH = 'https://api.your-domain.example/api/v1/health'
-const YUEYA_PUBLIC_ADMIN_URL = 'https://admin.your-domain.example/'
 
 class CliError extends Error {
   constructor(message, exitCode = 1) {
@@ -69,18 +68,6 @@ const commands = [
     example: 'node scripts/ck.mjs backend deploy --yes',
   },
   {
-    group: 'admin-web',
-    action: 'deploy',
-    title: '构建并部署管理端网页',
-    risk: '高',
-    confirmation: {
-      operation: '管理端网页部署',
-      impact: '构建并替换管理端网页容器',
-      consequence: '构建或网络异常可能造成网页短暂不可访问',
-    },
-    example: 'node scripts/ck.mjs admin-web deploy --yes',
-  },
-  {
     group: 'stack',
     action: 'infra',
     title: '启动 PostgreSQL、MinIO 与 Redis',
@@ -99,8 +86,8 @@ const commands = [
     risk: '高',
     confirmation: {
       operation: '完整服务端部署',
-      impact: '启动基础设施、备份和迁移数据库，并替换后端与管理端容器',
-      consequence: '会造成后端和管理端短暂中断',
+      impact: '启动基础设施、备份和迁移数据库，并替换后端容器',
+      consequence: '会造成后端短暂中断',
     },
     example: 'node scripts/ck.mjs stack deploy --yes',
   },
@@ -433,7 +420,6 @@ function deployConfig() {
     projectName,
     postgresContainer: process.env.POSTGRES_CONTAINER || `${projectName}-postgres-1`,
     backendContainer: process.env.BACKEND_CONTAINER || `${projectName}-backend-api-1`,
-    adminContainer: process.env.ADMIN_WEB_CONTAINER || `${projectName}-admin-web-1`,
     postgresDb: process.env.POSTGRES_DB || 'couple_meal',
     postgresUser: process.env.POSTGRES_USER || 'couple_meal',
     backupDir: resolvePath(process.env.BACKUP_DIR || '.runtime/database-backups'),
@@ -522,29 +508,10 @@ async function deployBackend(docker) {
   await waitForHttp200('backend', 'http://127.0.0.1:3000/api/v1/health')
 }
 
-async function deployAdminWeb(docker) {
-  const config = deployConfig()
-  const running = runProcess(docker, ['inspect', '-f', '{{.State.Running}}', config.backendContainer], {
-    capture: true,
-    encoding: 'utf8',
-    allowFailure: true,
-  })
-  if (running.status !== 0 || running.stdout.trim() !== 'true') {
-    throw new CliError('后端容器未运行，请先部署后端。')
-  }
-  saveRollbackImage(docker, config.adminContainer, 'couple-kitchen-admin-web', utcStamp())
-  console.log('=== 构建并替换管理端网页容器 ===')
-  runProcess(docker, [...composeBaseArgs(), 'up', '-d', '--build', '--no-deps', '--force-recreate', 'admin-web'])
-  await waitForHttp200('admin-web', 'http://127.0.0.1:8080/api/v1/health')
-}
-
 async function runDeployAction(action) {
   const docker = requireExecutable('docker', 'CK_DOCKER')
   if (action === 'infra') return ensureInfrastructure(docker)
-  if (action === 'backend') return deployBackend(docker)
-  if (action === 'admin-web') return deployAdminWeb(docker)
-  await deployBackend(docker)
-  await deployAdminWeb(docker)
+  return deployBackend(docker)
 }
 
 function normalizeYueyaReleaseVersion(version) {
@@ -604,7 +571,7 @@ function parseYueyaReleaseArgs(args) {
   }
 
   if (!YUEYA_RELEASE_SCOPES.has(options.scope)) {
-    throw new CliError('--scope 必须是 backend、admin 或 stack。', EXIT_USAGE)
+    throw new CliError('--scope 必须是 backend（网页管理端已下线归档）。', EXIT_USAGE)
   }
 
   if (options.dispatch) {
@@ -744,23 +711,6 @@ async function watchYueyaDeployRun(gh, timeoutMinutes = 45) {
 async function checkYueyaPublicHealth() {
   console.log('=== 检查 yueya 公网健康 ===')
   await waitForHttp200('yueya-api', YUEYA_PUBLIC_API_HEALTH, 12, 5000)
-
-  let adminOk = false
-  for (let attempt = 1; attempt <= 6; attempt += 1) {
-    try {
-      const response = await fetch(YUEYA_PUBLIC_ADMIN_URL, { method: 'GET', redirect: 'manual' })
-      if (response.status >= 200 && response.status < 400) {
-        adminOk = true
-        console.log(`  admin 第 ${attempt} 次检查：status=${response.status}`)
-        break
-      }
-      console.log(`  admin 第 ${attempt} 次检查：status=${response.status}`)
-    } catch (error) {
-      console.log(`  admin 第 ${attempt} 次检查失败：${error instanceof Error ? error.message : String(error)}`)
-    }
-    await sleep(3000)
-  }
-  if (!adminOk) throw new CliError(`admin 健康检查失败：${YUEYA_PUBLIC_ADMIN_URL}`)
 }
 
 async function runYueyaRelease(args) {
@@ -1629,9 +1579,9 @@ function buildDryRunPlan(command, args) {
   }
   if (command.group === 'yueya' && command.action === 'status') {
     if (args.length > 0) throw new CliError('yueya status 不接受额外参数。', EXIT_USAGE)
-    return [`请求 ${YUEYA_PUBLIC_API_HEALTH}`, `请求 ${YUEYA_PUBLIC_ADMIN_URL}`]
+    return [`请求 ${YUEYA_PUBLIC_API_HEALTH}`]
   }
-  if (['backend', 'admin-web', 'stack'].includes(command.group)) {
+  if (['backend', 'stack'].includes(command.group)) {
     if (args.length > 0) throw new CliError(`${command.group} ${command.action} 不接受额外参数。`, EXIT_USAGE)
     const action = command.group === 'stack' ? command.action : command.group
     return [`内置 Docker Compose 部署流程：${action}`, formatCommand(docker, [...composeBaseArgs(), 'up/build/run', '<services>'])]
@@ -1691,7 +1641,6 @@ function printDryRun(command, args) {
 async function executeCommand(command, args) {
   if (command.group === 'backend' && command.action === 'dev') return runBackendDev(args)
   if (command.group === 'backend' && command.action === 'deploy') return runDeployAction('backend')
-  if (command.group === 'admin-web') return runDeployAction('admin-web')
   if (command.group === 'stack') return runDeployAction(command.action === 'infra' ? 'infra' : 'all')
   if (command.group === 'yueya' && command.action === 'release') return runYueyaRelease(args)
   if (command.group === 'yueya' && command.action === 'status') return runYueyaStatus(args)

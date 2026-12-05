@@ -59,7 +59,7 @@ test('lists the complete self-contained command set', () => {
 
   assert.equal(result.status, 0, result.stderr)
   for (const command of [
-    'backend dev', 'backend deploy', 'admin-web deploy', 'stack infra', 'stack deploy',
+    'backend dev', 'backend deploy', 'stack infra', 'stack deploy',
     'miniapp build', 'miniapp local', 'miniapp check', 'miniapp upload', 'api smoke',
     'yueya release', 'yueya status',
   ]) {
@@ -82,7 +82,6 @@ test('dry-run describes every internal workflow without executing it', () => {
   const cases = [
     [['backend', 'dev'], /docker compose up -d postgres minio/],
     [['backend', 'deploy'], /内置 Docker Compose 部署流程：backend/],
-    [['admin-web', 'deploy'], /内置 Docker Compose 部署流程：admin-web/],
     [['stack', 'infra'], /内置 Docker Compose 部署流程：infra/],
     [['stack', 'deploy'], /内置 Docker Compose 部署流程：deploy/],
     [['miniapp', 'build'], /pnpm --dir frontend build:weapp/],
@@ -91,8 +90,8 @@ test('dry-run describes every internal workflow without executing it', () => {
     [['miniapp', 'upload', '--', '--check-only'], /仅执行本地发布检查/],
     [['api', 'smoke'], /9 项只读 GET 检查/],
     [['yueya', 'release', '--', '--scope', 'backend', '--version', '1.0.1'], /git tag backend\/v1\.0\.1/],
-    [['yueya', 'release', '--', '--scope', 'stack', '--version', 'v2.0.0', '--watch'], /git push origin stack\/v2\.0\.0/],
-    [['yueya', 'release', '--', '--scope', 'admin', '--dispatch', '--image-tag', 'manual-admin-1'], /gh workflow run/],
+    [['yueya', 'release', '--', '--scope', 'backend', '--version', 'v2.0.0', '--watch'], /git push origin backend\/v2\.0\.0/],
+    [['yueya', 'release', '--', '--scope', 'backend', '--dispatch', '--image-tag', 'manual-backend-1'], /gh workflow run/],
     [['yueya', 'status'], /api\.yz1314\.cloud\/api\/v1\/health/],
   ]
 
@@ -119,7 +118,7 @@ test('supports legacy PowerShell-style option names inside the unified command',
 
 test('rejects dangerous workflows without confirmation', () => {
   for (const command of [
-    ['backend', 'deploy'], ['admin-web', 'deploy'], ['stack', 'infra'],
+    ['backend', 'deploy'], ['stack', 'infra'],
     ['stack', 'deploy'], ['miniapp', 'local'],
     ['yueya', 'release', '--', '--scope', 'backend', '--version', '1.0.1'],
   ]) {

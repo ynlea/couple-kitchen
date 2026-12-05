@@ -221,6 +221,113 @@ export interface SkyWingLevelInfo {
   missingForNext: number
 }
 
+export interface SkyMapChildChangeResult {
+  nextIds: string[]
+  changedIds: string[]
+  deltaWings: number
+}
+
+export interface SkyReconcileWingMatch {
+  groupId: string
+  groupName: string
+  child: SkyMapChild
+}
+
+/**
+ * 计算单个账号批量勾选或取消一批小图后的最终小图集合与净变化翼数。
+ * 不会重复加分，也不会误删无关小图。
+ */
+export function applySkyMapChildChange (
+  collectedChildIds: readonly string[],
+  targetChildIds: readonly string[],
+  collected: boolean
+): SkyMapChildChangeResult {
+  const validTargets = normalizeSkyMapChildIds(targetChildIds)
+  if (validTargets.length === 0) {
+    return { nextIds: [...collectedChildIds], changedIds: [], deltaWings: 0 }
+  }
+
+  const known = new Set(collectedChildIds)
+  if (collected) {
+    const changedIds = validTargets.filter(id => !known.has(id))
+    if (changedIds.length === 0) {
+      return { nextIds: [...collectedChildIds], changedIds: [], deltaWings: 0 }
+    }
+    return {
+      nextIds: [...collectedChildIds, ...changedIds],
+      changedIds,
+      deltaWings: sumSkyMapChildWings(changedIds)
+    }
+  }
+
+  const removeSet = new Set(validTargets)
+  const changedIds = validTargets.filter(id => known.has(id))
+  if (changedIds.length === 0) {
+    return { nextIds: [...collectedChildIds], changedIds: [], deltaWings: 0 }
+  }
+  return {
+    nextIds: collectedChildIds.filter(id => !removeSet.has(id)),
+    changedIds,
+    deltaWings: -sumSkyMapChildWings(changedIds)
+  }
+}
+
+/**
+ * 对账查漏匹配：
+ * - diffWings > 0（工具比游戏多，常见于漏拿或掉翼）：从已勾选小图里找正好等于差值的小图；
+ * - diffWings < 0（游戏比工具多，常见于忘点勾）：从未跑小图里找正好等于差值的小图；
+ * 若传入 preferredGroupId，优先把当前正在跑的大图排在最前面。
+ */
+export function findReconcileWingMatches (
+  collectedChildIds: readonly string[],
+  diffWings: number,
+  preferredGroupId?: string
+): SkyReconcileWingMatch[] {
+  if (!Number.isFinite(diffWings) || diffWings === 0) return []
+  const needed = Math.abs(Math.round(diffWings))
+  const matchCollected = diffWings > 0
+  const collectedSet = new Set(collectedChildIds)
+  const preferred: SkyReconcileWingMatch[] = []
+  const others: SkyReconcileWingMatch[] = []
+
+  for (const group of SKY_MAP_GROUPS) {
+    for (const child of group.children) {
+      const isCollected = collectedSet.has(child.id)
+      if (isCollected !== matchCollected || child.wings !== needed) continue
+      const item: SkyReconcileWingMatch = {
+        groupId: group.id,
+        groupName: group.name,
+        child
+      }
+      if (preferredGroupId && group.id === preferredGroupId) {
+        preferred.push(item)
+      } else {
+        others.push(item)
+      }
+    }
+  }
+
+  return [...preferred, ...others]
+}
+
+/** 找到当前带跑账号里第一张还没全部跑完的大地图，便于进页直接定位。 */
+export function findFirstIncompleteGroupId (
+  accountsCollectedIds: readonly (readonly string[])[]
+): string {
+  const fallback = SKY_MAP_GROUPS[0]?.id ?? 'dawn'
+  if (accountsCollectedIds.length === 0) return fallback
+  const collectedSets = accountsCollectedIds.map(ids => new Set(ids))
+
+  for (const group of SKY_MAP_GROUPS) {
+    const hasMissing = group.children.some(child =>
+      collectedSets.some(set => !set.has(child.id))
+    )
+    if (hasMissing) return group.id
+  }
+
+  return fallback
+}
+
 /** 根据当前总光翼数计算斗篷翼级与距下一翼的差值。 */
 export function resolveSkyWingLevel (wings: number): SkyWingLevelInfo {
   const safeWings = Math.max(0, Math.floor(wings))

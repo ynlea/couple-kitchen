@@ -1,4 +1,5 @@
 export type HouseholdRole = 'owner' | 'member'
+export type PlatformRole = 'none' | 'admin'
 
 export interface AuthUserSummary {
   id: string
@@ -6,6 +7,7 @@ export interface AuthUserSummary {
   avatarUrl: string | null
   email: string | null
   emailVerifiedAt: string | null
+  platformRole?: PlatformRole
 }
 
 export interface HouseholdSummary {
@@ -59,6 +61,11 @@ function isAuthUserSummary (value: unknown): value is AuthUserSummary {
       typeof user.emailVerifiedAt === 'undefined' ||
       user.emailVerifiedAt === null ||
       typeof user.emailVerifiedAt === 'string'
+    ) &&
+    (
+      typeof user.platformRole === 'undefined' ||
+      user.platformRole === 'none' ||
+      user.platformRole === 'admin'
     )
 }
 

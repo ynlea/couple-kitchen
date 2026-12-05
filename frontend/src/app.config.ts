@@ -40,8 +40,6 @@
         'preferences/index',
         'theme/index',
         'reminders/index',
-        'bind-email/index',
-        'web-login-confirm/index',
         'announcements/index'
       ]
     },
@@ -68,6 +66,23 @@
         'weekly/index',
         'weekly-detail/index',
         'anniversaries/index'
+      ]
+    },
+    {
+      root: 'pages-admin',
+      pages: [
+        'hub/index',
+        'ops/index',
+        'dishes/index',
+        'dish-editor/index',
+        'categories/index',
+        'archive/index',
+        'open-platform/index',
+        'platform-overview/index',
+        'platform-users/index',
+        'platform-households/index',
+        'platform-announcements/index',
+        'platform-audit/index'
       ]
     }
   ],

@@ -1,9 +1,8 @@
 # Tag-triggered build + deploy to yueya via Aliyun ACR (personal).
 #
 # Tags:
-#   backend/v1.2.3  -> build/push backend only, deploy backend
-#   admin/v1.2.3    -> build/push admin-web only, deploy admin
-#   stack/v1.2.3    -> both
+#   backend/v1.2.0  -> build/push backend only, deploy backend
+# (admin-web 已于 v1.2.0 归档下线，仅保留后端部署)
 #
 # Required GitHub Secrets:
 #   ACR_USERNAME, ACR_PASSWORD
@@ -19,19 +18,15 @@ on:
   push:
     tags:
       - 'backend/v*'
-      - 'admin/v*'
-      - 'stack/v*'
   workflow_dispatch:
     inputs:
       scope:
-        description: 'backend | admin | stack'
+        description: 'backend'
         required: true
         default: 'backend'
         type: choice
         options:
           - backend
-          - admin
-          - stack
       image_tag:
         description: 'Image tag to build/push/deploy (e.g. manual-2026-07-18)'
         required: true
@@ -64,8 +59,6 @@ jobs:
             REF_NAME="${GITHUB_REF_NAME}"
             case "${REF_NAME}" in
               backend/*) SCOPE=backend ;;
-              admin/*) SCOPE=admin ;;
-              stack/*) SCOPE=stack ;;
               *)
                 echo "unsupported tag: ${REF_NAME}" >&2
                 exit 1
@@ -92,7 +85,6 @@ jobs:
             echo "registry=${REGISTRY}"
             echo "namespace=${NAMESPACE}"
             echo "backend_image=${REGISTRY}/${NAMESPACE}/backend-api:${IMAGE_TAG}"
-            echo "admin_image=${REGISTRY}/${NAMESPACE}/admin-web:${IMAGE_TAG}"
           } >> "$GITHUB_OUTPUT"
           echo "scope=${SCOPE} image_tag=${IMAGE_TAG}"
           echo "registry=${REGISTRY}/${NAMESPACE}"
@@ -103,16 +95,14 @@ jobs:
         run: |
           set -euo pipefail
           BACKEND_VERSION="$(node -p "require('./backend/package.json').version")"
-          ADMIN_VERSION="$(node -p "require('./admin-web/package.json').version")"
           GIT_SHA="$(git rev-parse --short HEAD)"
           BUILT_AT="$(date -u +%Y-%m-%dT%H:%M:%SZ)"
           {
             echo "backend_version=${BACKEND_VERSION}"
-            echo "admin_version=${ADMIN_VERSION}"
             echo "git_sha=${GIT_SHA}"
             echo "built_at=${BUILT_AT}"
           } >> "$GITHUB_OUTPUT"
-          echo "backend=${BACKEND_VERSION} admin=${ADMIN_VERSION} sha=${GIT_SHA}"
+          echo "backend=${BACKEND_VERSION} sha=${GIT_SHA}"
 
       - name: Set up Docker Buildx
         uses: docker/setup-buildx-action@v3
@@ -125,7 +115,7 @@ jobs:
           password: ${{ secrets.ACR_PASSWORD }}
 
       - name: Build and push backend
-        if: steps.meta.outputs.scope == 'backend' || steps.meta.outputs.scope == 'stack'
+        if: steps.meta.outputs.scope == 'backend'
         uses: docker/build-push-action@v6
         with:
           context: ./backend
@@ -143,26 +133,6 @@ jobs:
             ${{ steps.meta.outputs.backend_image }}
           cache-from: type=gha,scope=backend-api
           cache-to: type=gha,mode=max,scope=backend-api
-
-      - name: Build and push admin-web
-        if: steps.meta.outputs.scope == 'admin' || steps.meta.outputs.scope == 'stack'
-        uses: docker/build-push-action@v6
-        with:
-          context: ./admin-web
-          file: ./admin-web/Dockerfile
-          push: true
-          # See the backend build: ACR cannot store attestation manifests.
-          provenance: false
-          sbom: false
-          build-args: |
-            VITE_API_BASE_URL=/api/v1
-            VITE_APP_VERSION=${{ steps.ver.outputs.admin_version }}
-            VITE_APP_GIT_SHA=${{ steps.ver.outputs.git_sha }}
-            VITE_APP_BUILT_AT=${{ steps.ver.outputs.built_at }}
-          tags: |
-            ${{ steps.meta.outputs.admin_image }}
-          cache-from: type=gha,scope=admin-web
-          cache-to: type=gha,mode=max,scope=admin-web
 
       - name: Copy deploy script to yueya
         uses: appleboy/scp-action@v0.1.7

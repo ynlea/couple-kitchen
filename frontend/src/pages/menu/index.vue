@@ -78,14 +78,22 @@
       <view v-else-if="isMenuEmpty" class="menu-state">
         <line-icon class="menu-state__icon" name="note" size="100rpx" />
         <text class="menu-state__title">菜单还是空的</text>
-        <text class="menu-state__desc">请先在 Web 管理端创建分类和菜品，刷新后这里会显示可点菜单</text>
-        <button
-          class="menu-state__action"
-          :disabled="menuStore.isLoading"
-          @tap="refreshMenu"
-        >
-          刷新看看
-        </button>
+        <text class="menu-state__desc">现在可以直接在小程序里添加分类和菜品，马上就能一起点菜</text>
+        <view class="menu-state__actions">
+          <button
+            class="menu-state__action"
+            @tap="openCreateFirstDish"
+          >
+            去添加第一道菜
+          </button>
+          <button
+            class="menu-state__action menu-state__action--ghost"
+            :disabled="menuStore.isLoading"
+            @tap="refreshMenu"
+          >
+            刷新看看
+          </button>
+        </view>
       </view>
 
       <view v-else class="menu-layout">
@@ -177,13 +185,14 @@
         </view>
       </view>
 
-      <!-- 统一全局底部弹窗：已选菜篮 + 订单备注 -->
+      <!-- 统一全局悬浮弹窗：已选菜篮 + 订单备注 -->
       <app-bottom-sheet
         :open="isCartOpen && hasCartItems"
         title="今晚的菜篮"
         :description="`已选 ${cartStore.totalCount} 道菜 · 可顺手给主厨留一句备注`"
         icon="cart"
-        height="74vh"
+        variant="floating"
+        :content-key="cartStore.cartItems.length"
         :busy="orderStore.isSubmitting"
         @close="closeCart"
       >
@@ -264,46 +273,14 @@
         </template>
       </app-bottom-sheet>
 
-      <!-- 统一全局底部弹窗：今天吃什么随机抽菜签 -->
-      <app-bottom-sheet
+      <!-- 居中舞台弹窗：今天吃什么手账滚筒抽签 -->
+      <dish-oracle-modal
         :open="isRandomPickerOpen"
-        title="今天吃什么"
-        description="抽一张菜签试试灵感，不满意可以继续换"
-        icon="star"
-        height="66vh"
+        :categories="categories"
+        :cart-count-map="countMap"
         @close="closeRandomPicker"
-      >
-        <view v-if="randomPickedDish" class="random-dish" :class="{ 'random-dish--rolling': isRollingRandom }">
-          <view class="random-dish__media">
-            <image
-              v-if="getRandomDishImageSrc(randomPickedDish)"
-              class="random-dish__img"
-              :src="getRandomDishImageSrc(randomPickedDish)"
-              mode="aspectFill"
-              @error="markCartImageFailed(randomPickedDish.imageUrl, randomPickedDish.id)"
-            />
-            <view v-else class="random-dish__empty">
-              <line-icon name="hot-dish" size="76rpx" />
-            </view>
-          </view>
-          <text class="random-dish__name">{{ randomPickedDish.name }}</text>
-          <view v-if="randomPickedDish.tags.length > 0" class="random-dish__tags">
-            <text v-for="tag in randomPickedDish.tags.slice(0, 3)" :key="tag" class="random-dish__tag">{{ tag }}</text>
-          </view>
-          <text v-if="randomPickedDish.description" class="random-dish__desc">{{ randomPickedDish.description }}</text>
-        </view>
-
-        <template #footer>
-          <view class="random-dialog__actions">
-            <button class="random-dialog__reroll" :disabled="isRollingRandom" @tap="rollRandomDish">
-              换一道
-            </button>
-            <button class="random-dialog__pick" :disabled="isRollingRandom || !randomPickedDish" @tap="pickRandomDishToCart">
-              加入今晚菜单
-            </button>
-          </view>
-        </template>
-      </app-bottom-sheet>
+        @pick="pickOracleDishesToCart"
+      />
     </template>
   </page-shell>
 </template>
@@ -313,11 +290,17 @@ import Taro, { useDidShow } from '@tarojs/taro'
 import { computed, nextTick, onUnmounted, ref, watch } from 'vue'
 import AppBottomSheet from '../../components/app-bottom-sheet/index.vue'
 import DishCard from '../../components/dish-card/index.vue'
+import DishOracleModal from '../../components/dish-oracle-modal/index.vue'
 import { useVariantImage } from '../../hooks/use-variant-image'
 import LineIcon from '../../components/line-icon/index.vue'
 import PageShell from '../../components/page-shell/index.vue'
 import type { IconName } from '../../constants/icons'
-import { buildDishDetailRoute, MENU_ROUTE, ORDERS_ROUTE } from '../../constants/navigation'
+import {
+  buildAdminDishEditorRoute,
+  buildDishDetailRoute,
+  MENU_ROUTE,
+  ORDERS_ROUTE
+} from '../../constants/navigation'
 import { SAMPLE_MENU_CATEGORIES } from '../../constants/sample-menu'
 import { useAuthStore } from '../../stores/auth'
 import { useCartStore } from '../../stores/cart'
@@ -351,10 +334,7 @@ const searchKeyword = ref(restoredPageState.search ?? '')
 const isPullRefreshing = ref(false)
 const isCartBumping = ref(false)
 const isRandomPickerOpen = ref(false)
-const isRollingRandom = ref(false)
-const randomPickedDish = ref<Dish | null>(null)
 let cartBumpTimer: ReturnType<typeof setTimeout> | null = null
-let randomRollTimer: ReturnType<typeof setTimeout> | null = null
 
 const activeSidebarItemId = computed(() => {
   return activeCategoryId.value ? `sidebar-category-${activeCategoryId.value}` : ''
@@ -462,7 +442,6 @@ watch(() => cartStore.totalCount, (next, prev) => {
 
 onUnmounted(() => {
   if (cartBumpTimer) clearTimeout(cartBumpTimer)
-  if (randomRollTimer) clearTimeout(randomRollTimer)
 })
 
 async function loadMenu (force = false) {
@@ -509,60 +488,24 @@ function changeCartItemQuantity (dishId: string, delta: number) {
   cartStore.changeQuantity(dishId, delta)
 }
 
-function getRandomDishImageSrc (dish: Dish) {
-  return getCartImageSrc(dish.imageUrl, dish.id)
-}
-
 function openRandomPicker () {
   if (allDishes.value.length === 0) return
+  triggerLightHaptic()
   isRandomPickerOpen.value = true
-  rollRandomDish()
+}
+
+async function openCreateFirstDish () {
+  triggerLightHaptic()
+  if (isGuestMode.value && !(await requireLogin('添加菜品'))) return
+  Taro.navigateTo({ url: buildAdminDishEditorRoute() })
 }
 
 function closeRandomPicker () {
-  if (randomRollTimer) {
-    clearTimeout(randomRollTimer)
-    randomRollTimer = null
-  }
-  isRollingRandom.value = false
   isRandomPickerOpen.value = false
 }
 
-function pickRandomCandidate (excludeId?: string) {
-  const list = allDishes.value
-  if (list.length <= 1) return list[0] ?? null
-  const filtered = excludeId ? list.filter(dish => dish.id !== excludeId) : list
-  const pool = filtered.length > 0 ? filtered : list
-  return pool[Math.floor(Math.random() * pool.length)] ?? null
-}
-
-function rollRandomDish () {
-  if (allDishes.value.length === 0) return
-  if (randomRollTimer) clearTimeout(randomRollTimer)
-  triggerLightHaptic()
-  isRollingRandom.value = true
-  const previousId = randomPickedDish.value?.id
-  let step = 0
-  const totalSteps = allDishes.value.length > 1 ? 5 : 1
-
-  const tick = () => {
-    step += 1
-    const isFinal = step >= totalSteps
-    randomPickedDish.value = pickRandomCandidate(isFinal ? previousId : randomPickedDish.value?.id)
-    if (isFinal) {
-      isRollingRandom.value = false
-      randomRollTimer = null
-      return
-    }
-    randomRollTimer = setTimeout(tick, 68)
-  }
-
-  tick()
-}
-
-async function pickRandomDishToCart () {
-  const dish = randomPickedDish.value
-  if (!dish || isRollingRandom.value) return
+async function pickOracleDishesToCart (dishes: Dish[]) {
+  if (dishes.length === 0) return
   const wasGuest = isGuestMode.value
   if (wasGuest && !(await requireLogin('点单'))) return
   if (wasGuest) {
@@ -570,9 +513,14 @@ async function pickRandomDishToCart () {
     return
   }
   triggerMediumHaptic()
-  cartStore.addDish(dish)
+  for (const dish of dishes) {
+    cartStore.addDish(dish)
+  }
   closeRandomPicker()
-  Taro.showToast({ title: `已加入「${dish.name}」`, icon: 'none' })
+  const toastTitle = dishes.length === 1
+    ? `已加入「${dishes[0].name}」`
+    : `已加入「${dishes[0].name}」等 ${dishes.length} 道菜`
+  Taro.showToast({ title: toastTitle, icon: 'none' })
 }
 
 async function addDish (dishId: string) {
@@ -1001,6 +949,13 @@ async function submitOrder () {
   line-height: 1.55;
 }
 
+.menu-state__actions {
+  display: flex;
+  align-items: center;
+  gap: 16rpx;
+  margin-top: 28rpx;
+}
+
 .menu-state__action {
   margin-top: 28rpx;
   padding: 16rpx 38rpx;
@@ -1012,6 +967,17 @@ async function submitOrder () {
   font-weight: 600;
   font-family: var(--font-body);
   box-shadow: var(--cta-shadow);
+}
+
+.menu-state__actions .menu-state__action {
+  margin-top: 0;
+}
+
+.menu-state__action--ghost {
+  border: 1rpx solid var(--border);
+  background: var(--card);
+  color: var(--primary-strong);
+  box-shadow: none;
 }
 
 .menu-state__action[disabled] {
@@ -1570,125 +1536,6 @@ async function submitOrder () {
 
 .cart-sheet-footer__submit[disabled] {
   opacity: 0.55;
-  box-shadow: none;
-}
-
-// ── 「今天吃什么」随机抽菜签 ──
-.random-dish {
-  display: flex;
-  flex-direction: column;
-  align-items: center;
-  padding: 28rpx 22rpx;
-  border: 1rpx solid var(--border-soft);
-  border-radius: 24rpx;
-  background: var(--paper);
-  text-align: center;
-  transition: opacity 120ms ease, transform 120ms ease;
-}
-
-.random-dish--rolling {
-  opacity: 0.72;
-  transform: scale(0.97);
-}
-
-.random-dish__media {
-  width: 260rpx;
-  height: 260rpx;
-  overflow: hidden;
-  border: 1rpx solid var(--border-soft);
-  border-radius: 28rpx;
-  background: var(--paper-warm);
-  box-shadow: var(--card-shadow-sm);
-}
-
-.random-dish__img {
-  display: block;
-  width: 100%;
-  height: 100%;
-}
-
-.random-dish__empty {
-  display: flex;
-  width: 100%;
-  height: 100%;
-  align-items: center;
-  justify-content: center;
-  color: var(--text-muted);
-}
-
-.random-dish__name {
-  display: block;
-  margin-top: 22rpx;
-  color: var(--text);
-  font-size: 34rpx;
-  font-weight: 700;
-  line-height: 1.3;
-}
-
-.random-dish__tags {
-  display: flex;
-  flex-wrap: wrap;
-  justify-content: center;
-  gap: 10rpx;
-  margin-top: 12rpx;
-}
-
-.random-dish__tag {
-  padding: 5rpx 16rpx;
-  border-radius: var(--radius-pill);
-  background: var(--primary-bg);
-  color: var(--primary-strong);
-  font-size: 20rpx;
-  font-weight: 600;
-}
-
-.random-dish__desc {
-  display: -webkit-box;
-  max-width: 480rpx;
-  margin-top: 12rpx;
-  overflow: hidden;
-  color: var(--text-secondary);
-  font-size: 23rpx;
-  line-height: 1.5;
-  -webkit-box-orient: vertical;
-  -webkit-line-clamp: 2;
-}
-
-.random-dialog__actions {
-  display: flex;
-  gap: 14rpx;
-}
-
-.random-dialog__reroll,
-.random-dialog__pick {
-  display: flex;
-  height: 82rpx;
-  align-items: center;
-  justify-content: center;
-  margin: 0;
-  border-radius: var(--radius-pill);
-  font-size: 26rpx;
-  font-weight: 700;
-  line-height: 1;
-}
-
-.random-dialog__reroll {
-  flex: 1;
-  border: 1rpx solid var(--border);
-  background: var(--paper-warm);
-  color: var(--text);
-}
-
-.random-dialog__pick {
-  flex: 1.6;
-  background: linear-gradient(135deg, var(--cta-from), var(--cta-to));
-  color: #fff;
-  box-shadow: var(--cta-shadow);
-}
-
-.random-dialog__reroll[disabled],
-.random-dialog__pick[disabled] {
-  opacity: 0.56;
   box-shadow: none;
 }
 </style>

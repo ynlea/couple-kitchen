@@ -30,8 +30,6 @@ export const HOUSEHOLD_MANAGEMENT_ROUTE = '/pages-profile/household-management/i
 export const PREFERENCES_ROUTE = '/pages-profile/preferences/index'
 export const PROFILE_THEME_ROUTE = '/pages-profile/theme/index'
 export const PROFILE_REMINDERS_ROUTE = '/pages-profile/reminders/index'
-export const PROFILE_BIND_EMAIL_ROUTE = '/pages-profile/bind-email/index'
-export const PROFILE_WEB_LOGIN_CONFIRM_ROUTE = '/pages-profile/web-login-confirm/index'
 export const PROFILE_ANNOUNCEMENTS_ROUTE = '/pages-profile/announcements/index'
 export const DISH_DETAIL_ROUTE = '/pages-menu/dish-detail/index'
 export const DISH_REVIEWS_ROUTE = '/pages-menu/dish-reviews/index'
@@ -43,6 +41,18 @@ export const COUPLE_NOTES_ROUTE = '/pages-journal/notes/index'
 export const WEEKLY_JOURNAL_ROUTE = '/pages-journal/weekly/index'
 export const WEEKLY_JOURNAL_DETAIL_ROUTE = '/pages-journal/weekly-detail/index'
 export const ANNIVERSARIES_ROUTE = '/pages-journal/anniversaries/index'
+export const ADMIN_HUB_ROUTE = '/pages-admin/hub/index'
+export const ADMIN_OPS_ROUTE = '/pages-admin/ops/index'
+export const ADMIN_DISHES_ROUTE = '/pages-admin/dishes/index'
+export const ADMIN_DISH_EDITOR_ROUTE = '/pages-admin/dish-editor/index'
+export const ADMIN_CATEGORIES_ROUTE = '/pages-admin/categories/index'
+export const ADMIN_ARCHIVE_ROUTE = '/pages-admin/archive/index'
+export const ADMIN_OPEN_PLATFORM_ROUTE = '/pages-admin/open-platform/index'
+export const ADMIN_PLATFORM_OVERVIEW_ROUTE = '/pages-admin/platform-overview/index'
+export const ADMIN_PLATFORM_USERS_ROUTE = '/pages-admin/platform-users/index'
+export const ADMIN_PLATFORM_HOUSEHOLDS_ROUTE = '/pages-admin/platform-households/index'
+export const ADMIN_PLATFORM_ANNOUNCEMENTS_ROUTE = '/pages-admin/platform-announcements/index'
+export const ADMIN_PLATFORM_AUDIT_ROUTE = '/pages-admin/platform-audit/index'
 
 export function buildDishDetailRoute (dishId: string) {
   return `${DISH_DETAIL_ROUTE}?dishId=${encodeURIComponent(dishId)}`
@@ -72,6 +82,16 @@ export function buildWeeklyJournalDetailRoute (journalId: string) {
 
 export function buildCurrentWeeklyJournalRoute () {
   return `${WEEKLY_JOURNAL_DETAIL_ROUTE}?mode=current`
+}
+
+export function buildAdminDishEditorRoute (
+  options: { dishId?: string; cloneFromId?: string; categoryId?: string } = {}
+) {
+  const query: string[] = []
+  if (options.dishId) query.push(`dishId=${encodeURIComponent(options.dishId)}`)
+  if (options.cloneFromId) query.push(`cloneFromId=${encodeURIComponent(options.cloneFromId)}`)
+  if (options.categoryId) query.push(`categoryId=${encodeURIComponent(options.categoryId)}`)
+  return query.length > 0 ? `${ADMIN_DISH_EDITOR_ROUTE}?${query.join('&')}` : ADMIN_DISH_EDITOR_ROUTE
 }
 
 export const PRIMARY_TABS: NavigationItem[] = [

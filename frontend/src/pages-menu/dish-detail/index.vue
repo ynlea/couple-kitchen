@@ -6,6 +6,18 @@
     :back-fallback-url="MENU_ROUTE"
     :compact-title-threshold="heroCompactThreshold"
   >
+    <template #headerAction>
+      <button
+        v-if="dish && !isSampleDish && authStore.isAuthenticated"
+        class="detail-header-edit"
+        hover-class="detail-btn--pressed"
+        aria-label="编辑菜品"
+        @tap="openEditDish"
+      >
+        <line-icon name="edit" size="26rpx" />
+        <text class="detail-header-edit__text">编辑</text>
+      </button>
+    </template>
     <view v-if="isDishLoading" class="detail-state detail-state--hero">
       <line-icon name="hot-dish" size="92rpx" />
       <text class="detail-state__title">菜品详情加载中</text>
@@ -243,13 +255,17 @@
 </template>
 
 <script setup lang="ts">
-import Taro from '@tarojs/taro'
+import Taro, { useDidShow } from '@tarojs/taro'
 import { computed, ref } from 'vue'
 import LineIcon from '../../components/line-icon/index.vue'
 import PageShell from '../../components/page-shell/index.vue'
 import { DISH_REVIEW_RATING_LABELS } from '../../constants/dish-reviews'
 import type { IconName } from '../../constants/icons'
-import { buildDishReviewsRoute, MENU_ROUTE } from '../../constants/navigation'
+import {
+  buildAdminDishEditorRoute,
+  buildDishReviewsRoute,
+  MENU_ROUTE
+} from '../../constants/navigation'
 import { SAMPLE_DISH_DETAILS, SAMPLE_MENU_CATEGORIES, type SampleDishDetailInfo } from '../../constants/sample-menu'
 import { useImageLoadFailures } from '../../hooks/use-image-load-failures'
 import { ApiError } from '../../services/http'
@@ -319,8 +335,24 @@ const ratingRatios = computed(() => {
 })
 
 const likePercent = computed(() => ratingRatios.value.like)
+let pendingEditRefresh = false
 
 void initializePage()
+
+useDidShow(() => {
+  if (!pendingEditRefresh) return
+  pendingEditRefresh = false
+  if (authStore.isAuthenticated && !isSampleDish.value) {
+    void loadDish(true)
+  }
+})
+
+function openEditDish () {
+  if (!dish.value || isSampleDish.value) return
+  triggerLightHaptic()
+  pendingEditRefresh = true
+  Taro.navigateTo({ url: buildAdminDishEditorRoute({ dishId: dish.value.id }) })
+}
 
 async function initializePage () {
   if (!dishId) {
@@ -540,6 +572,29 @@ function goToMenuBasket () {
   line-height: 1;
 }
 
+.detail-header-edit {
+  display: inline-flex;
+  height: 60rpx;
+  flex-shrink: 0;
+  align-items: center;
+  gap: 6rpx;
+  margin: 0 12rpx 0 0;
+  padding: 0 18rpx;
+  border: 1rpx solid var(--border-soft);
+  border-radius: var(--radius-pill);
+  background: var(--surface);
+  color: var(--text);
+  line-height: 1;
+  box-shadow: var(--card-shadow-sm);
+}
+
+.detail-header-edit__text {
+  color: var(--text);
+  font-size: 21rpx;
+  font-weight: 700;
+}
+
+.detail-header-edit::after,
 .detail-state__action::after,
 .review-state__action::after,
 .detail-cart-action__basket::after,

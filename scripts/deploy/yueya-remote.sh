@@ -4,8 +4,8 @@
 #   ACR_REGISTRY  e.g. crpi-xxx.cn-guangzhou.personal.cr.aliyuncs.com
 #   ACR_NAMESPACE e.g. couple-kitchen
 #   ACR_USERNAME / ACR_PASSWORD
-#   IMAGE_TAG     e.g. backend-v1.0.0 or stack-v1.0.0
-#   DEPLOY_SCOPE  backend | admin | stack
+#   IMAGE_TAG     e.g. backend-v1.2.0
+#   DEPLOY_SCOPE  backend (admin-web 已于 v1.2.0 下线归档)
 # Optional:
 #   COMPOSE_DIR   default /home/ubuntu/couple-kitchen
 #   COMPOSE_FILE  default docker-compose.yueya.yml
@@ -74,30 +74,8 @@ deploy_backend() {
   exit 1
 }
 
-deploy_admin() {
-  pull_and_tag admin-web couple-kitchen-admin-web:latest
-  echo "=== recreate admin-web ==="
-  compose up -d --no-deps --force-recreate admin-web
-  echo "=== health admin ==="
-  for i in 1 2 3 4 5 6 7 8 9 10 11 12; do
-    code="$(curl -sS -o /dev/null -w '%{http_code}' "http://127.0.0.1:8080/" || true)"
-    if [[ "${code}" == "200" ]]; then
-      echo "admin HTTP ${code}"
-      return 0
-    fi
-    sleep 5
-  done
-  echo "admin health check failed" >&2
-  exit 1
-}
-
 case "${DEPLOY_SCOPE}" in
   backend) deploy_backend ;;
-  admin) deploy_admin ;;
-  stack)
-    deploy_backend
-    deploy_admin
-    ;;
   *)
     echo "unknown DEPLOY_SCOPE=${DEPLOY_SCOPE}" >&2
     exit 1

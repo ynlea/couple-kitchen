@@ -1,5 +1,5 @@
 <template>
-  <page-shell current-tab="orders" :scrollable="false">
+  <page-shell current-tab="orders" page-title="订单" :scrollable="false">
     <view class="orders-page">
       <view class="orders-toolbar">
         <view class="orders-search">
@@ -332,7 +332,7 @@ function handleReorder (order: RuntimeOrder) {
   position: relative;
   z-index: 3;
   flex-shrink: 0;
-  padding: 18rpx 28rpx 14rpx;
+  padding: 8rpx 28rpx 14rpx;
   background: transparent;
 }
 

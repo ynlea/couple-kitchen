@@ -208,14 +208,15 @@
       </view>
     </view>
 
-    <!-- 统一全局底部弹窗编辑器 -->
+    <!-- 统一全局自适应底部抽屉编辑器 -->
     <template #floating>
       <app-bottom-sheet
         :open="editorOpen"
         :title="editing ? '编辑纪念日' : '收藏新日子'"
         :description="editing ? '随时调整日期、分类与提醒节点' : '记下值得期待的日子，到期会温柔提醒你们'"
         icon="calendar-date"
-        height="84vh"
+        variant="sheet"
+        :content-key="`${editing?.id ?? 'new'}-${form.reminderEnabled ? 1 : 0}`"
         :busy="isSaving"
         @close="requestCloseEditor"
       >

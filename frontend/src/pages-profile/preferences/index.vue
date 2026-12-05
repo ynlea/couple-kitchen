@@ -9,7 +9,7 @@
         </view>
         <view class="pref-hub-heading__copy">
           <text class="pref-hub-heading__title">小家偏好簿</text>
-          <text class="pref-hub-heading__desc">主题氛围、微信提醒与网页端账号统一整理在这里</text>
+          <text class="pref-hub-heading__desc">主题氛围与微信提醒统一整理在这里</text>
         </view>
       </view>
 
@@ -46,7 +46,6 @@ import LineIcon from '../../components/line-icon/index.vue'
 import PageShell from '../../components/page-shell/index.vue'
 import type { IconName } from '../../constants/icons'
 import {
-  PROFILE_BIND_EMAIL_ROUTE,
   PROFILE_REMINDERS_ROUTE,
   PROFILE_THEME_ROUTE
 } from '../../constants/navigation'
@@ -62,7 +61,6 @@ const authStore = useAuthStore()
 const themeStore = useThemeStore()
 const queryStore = useSessionQueryStore()
 
-const boundEmail = computed(() => authStore.user?.email?.trim() || '')
 const cachedReminderPref = computed(() =>
   queryStore.peek<NotificationPreferencesResponse>(queryKeys.notificationPreferences())
 )
@@ -98,15 +96,6 @@ const menuItems = computed((): Array<{
     desc: '纪念日、经期、补药与免打扰',
     status: reminderStatus.value,
     highlight: Boolean(cachedReminderPref.value?.effectiveEnabled)
-  },
-  {
-    route: PROFILE_BIND_EMAIL_ROUTE,
-    icon: 'email-bind',
-    tone: 'pref-menu-card__stamp--security',
-    title: boundEmail.value ? '邮箱账号' : '绑定邮箱',
-    desc: boundEmail.value || '绑定后可登录网页端管理菜单',
-    status: boundEmail.value ? '已绑定' : '未绑定',
-    highlight: Boolean(boundEmail.value)
   }
 ])
 
