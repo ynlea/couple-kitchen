@@ -2,24 +2,38 @@
   <page-shell current-tab="orders" page-title="订单" :embedded="true" :scrollable="false">
     <view class="orders-page">
       <view class="orders-toolbar">
-        <view class="orders-search">
-          <line-icon class="orders-search__icon" name="search" size="30rpx" />
-          <input
-            v-model="searchKeyword"
-            class="orders-search__input"
-            confirm-type="search"
-            maxlength="30"
-            placeholder="搜索订单号、菜品或日期"
-          />
-          <view
-            v-if="searchKeyword"
-            class="orders-search__clear"
-            aria-label="清空搜索"
-            role="button"
-            @tap="clearSearch"
-          >
-            <line-icon name="close" size="22rpx" />
+        <view class="orders-top-row">
+          <view class="orders-search">
+            <line-icon class="orders-search__icon" name="search" size="30rpx" />
+            <input
+              v-model="searchKeyword"
+              class="orders-search__input"
+              confirm-type="search"
+              maxlength="30"
+              placeholder="搜索订单号、菜品或日期"
+            />
+            <view
+              v-if="searchKeyword"
+              class="orders-search__clear"
+              aria-label="清空搜索"
+              role="button"
+              @tap="clearSearch"
+            >
+              <line-icon name="close" size="22rpx" />
+            </view>
           </view>
+          <button
+            v-if="!isGuestMode"
+            class="orders-shopping-pill"
+            hover-class="orders-shopping-pill--pressed"
+            @tap="openShoppingList"
+          >
+            <line-icon name="cart" size="28rpx" />
+            <text>买菜</text>
+            <text v-if="shoppingListStore.uncheckedCount > 0" class="orders-shopping-pill__badge">
+              {{ shoppingListStore.uncheckedCount }}
+            </text>
+          </button>
         </view>
 
         <view class="orders-tabs" role="tablist" aria-label="订单筛选">
@@ -126,7 +140,8 @@ import {
   buildOrderDetailRoute,
   buildOrderReviewRoute,
   MENU_ROUTE,
-  ORDERS_ROUTE
+  ORDERS_ROUTE,
+  SHOPPING_LIST_ROUTE
 } from '../../constants/navigation'
 import {
   ORDER_LIST_TABS,
@@ -136,6 +151,7 @@ import { useAuthStore } from '../../stores/auth'
 import { useCartStore } from '../../stores/cart'
 import { useOrderStore } from '../../stores/orders'
 import { usePageSessionStore } from '../../stores/page-session'
+import { useShoppingListStore } from '../../stores/shopping-list'
 import type { RuntimeOrder } from '../../types/order'
 import { ensureMainPageAccess } from '../../utils/auth-routing'
 import { triggerLightHaptic, triggerMediumHaptic } from '../../utils/haptics'
@@ -162,6 +178,7 @@ const orderStore = useOrderStore()
 const authStore = useAuthStore()
 const cartStore = useCartStore()
 const pageSessionStore = usePageSessionStore()
+const shoppingListStore = useShoppingListStore()
 const restoredPageState = pageSessionStore.get(ORDERS_ROUTE)
 
 const isGuestMode = computed(() => !authStore.isAuthenticated)
@@ -230,6 +247,7 @@ function activateView () {
   void loadOrders()
   if (authStore.isAuthenticated) {
     void prefetchSubscriptionGrants()
+    void shoppingListStore.load({ force: true, silent: true }).catch(() => undefined)
   }
 }
 
@@ -326,6 +344,11 @@ function openFirstPendingReview (order: RuntimeOrder) {
   Taro.navigateTo({ url: buildOrderReviewRoute(order.id, firstPending.id) })
 }
 
+function openShoppingList () {
+  triggerLightHaptic()
+  Taro.navigateTo({ url: SHOPPING_LIST_ROUTE })
+}
+
 function handleReorder (order: RuntimeOrder) {
   const added = cartStore.addOrderItems(order.items)
   if (added <= 0) {
@@ -356,8 +379,16 @@ function handleReorder (order: RuntimeOrder) {
   background: transparent;
 }
 
+.orders-top-row {
+  display: flex;
+  align-items: center;
+  gap: 12rpx;
+}
+
 .orders-search {
   display: flex;
+  flex: 1;
+  min-width: 0;
   height: 74rpx;
   align-items: center;
   gap: 12rpx;
@@ -366,6 +397,42 @@ function handleReorder (order: RuntimeOrder) {
   border-radius: var(--radius-pill);
   background: var(--card);
   box-shadow: var(--card-shadow-sm);
+}
+
+.orders-shopping-pill {
+  display: inline-flex;
+  flex-shrink: 0;
+  height: 74rpx;
+  align-items: center;
+  gap: 8rpx;
+  margin: 0;
+  padding: 0 22rpx;
+  border: 1rpx solid var(--border-strong);
+  border-radius: var(--radius-pill);
+  background: var(--primary-bg);
+  color: var(--primary-strong);
+  font-size: 24rpx;
+  font-weight: 600;
+  line-height: 1;
+  box-shadow: var(--card-shadow-sm);
+}
+
+.orders-shopping-pill--pressed {
+  opacity: 0.84;
+}
+
+.orders-shopping-pill__badge {
+  min-width: 30rpx;
+  height: 30rpx;
+  padding: 0 8rpx;
+  border-radius: var(--radius-pill);
+  background: var(--primary);
+  color: #ffffff;
+  font-family: var(--font-num);
+  font-size: 20rpx;
+  font-weight: 700;
+  line-height: 30rpx;
+  text-align: center;
 }
 
 .orders-search__icon {

@@ -21,6 +21,7 @@ type CategoryWithDishes = Prisma.DishCategoryGetPayload<{
     dishes: {
       include: {
         images: true
+        recipe: { select: { id: true } }
       }
     }
   }
@@ -29,6 +30,7 @@ type CategoryWithDishes = Prisma.DishCategoryGetPayload<{
 type DishRecord = Prisma.DishGetPayload<{
   include: {
     images: true
+    recipe: { select: { id: true } }
   }
 }>
 
@@ -63,6 +65,11 @@ export class AdminMenuService {
                 sortOrder: 'asc',
               },
             },
+            recipe: {
+              select: {
+                id: true,
+              },
+            },
           },
         },
       },
@@ -91,6 +98,11 @@ export class AdminMenuService {
             images: {
               orderBy: {
                 sortOrder: 'asc',
+              },
+            },
+            recipe: {
+              select: {
+                id: true,
               },
             },
           },
@@ -137,6 +149,11 @@ export class AdminMenuService {
                 sortOrder: 'asc',
               },
             },
+            recipe: {
+              select: {
+                id: true,
+              },
+            },
           },
         },
       },
@@ -157,6 +174,11 @@ export class AdminMenuService {
         images: {
           orderBy: {
             sortOrder: 'asc',
+          },
+        },
+        recipe: {
+          select: {
+            id: true,
           },
         },
       },
@@ -198,6 +220,11 @@ export class AdminMenuService {
           images: {
             orderBy: {
               sortOrder: 'asc',
+            },
+          },
+          recipe: {
+            select: {
+              id: true,
             },
           },
         },
@@ -275,6 +302,11 @@ export class AdminMenuService {
               sortOrder: 'asc',
             },
           },
+          recipe: {
+            select: {
+              id: true,
+            },
+          },
         },
       })
     })
@@ -315,6 +347,11 @@ export class AdminMenuService {
         images: {
           orderBy: {
             sortOrder: 'asc',
+          },
+        },
+        recipe: {
+          select: {
+            id: true,
           },
         },
       },
@@ -525,6 +562,7 @@ export class AdminMenuService {
       tags: dish.tags,
       sortOrder: dish.sortOrder,
       isActive: dish.isActive,
+      hasRecipe: Boolean(dish.recipe),
       archivedAt: dish.archivedAt?.toISOString() ?? null,
       createdAt: dish.createdAt.toISOString(),
       updatedAt: dish.updatedAt.toISOString(),

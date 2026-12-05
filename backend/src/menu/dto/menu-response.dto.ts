@@ -1,4 +1,8 @@
 import { ApiProperty } from '@nestjs/swagger'
+import {
+  DishRecipeResponseDto,
+  LatestAdjustReviewResponseDto,
+} from '../../recipes/dto/recipe.dto'
 
 export class MenuDishResponseDto {
   @ApiProperty()
@@ -15,6 +19,15 @@ export class MenuDishResponseDto {
 
   @ApiProperty({ type: [String] })
   tags: string[]
+
+  @ApiProperty()
+  hasRecipe: boolean
+
+  @ApiProperty({ nullable: true })
+  totalMinutes: number | null
+
+  @ApiProperty({ type: [String] })
+  ingredientNames: string[]
 }
 
 export class MenuDishImageResponseDto {
@@ -31,6 +44,12 @@ export class MenuDishImageResponseDto {
 export class MenuDishDetailResponseDto extends MenuDishResponseDto {
   @ApiProperty({ type: [MenuDishImageResponseDto] })
   images: MenuDishImageResponseDto[]
+
+  @ApiProperty({ type: DishRecipeResponseDto, nullable: true })
+  recipe: DishRecipeResponseDto | null
+
+  @ApiProperty({ type: LatestAdjustReviewResponseDto, nullable: true })
+  latestAdjustReview: LatestAdjustReviewResponseDto | null
 }
 
 export class MenuCategoryResponseDto {

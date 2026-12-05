@@ -13,7 +13,7 @@
             class="menu-header-search__input"
             confirm-type="search"
             maxlength="30"
-            placeholder="搜想吃的菜"
+            placeholder="搜想吃的菜或食材"
           />
           <view
             v-if="searchKeyword"
@@ -578,7 +578,8 @@ function isDishMatched (dish: Dish, keyword: string) {
   return [
     dish.name,
     dish.description,
-    ...dish.tags
+    ...dish.tags,
+    ...(dish.ingredientNames ?? [])
   ].some(value => value.toLocaleLowerCase().includes(keyword))
 }
 

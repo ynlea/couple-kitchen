@@ -23,6 +23,7 @@ export interface AdminDish {
   tags: string[]
   sortOrder: number
   isActive: boolean
+  hasRecipe?: boolean
   archivedAt: string | null
   createdAt: string
   updatedAt: string

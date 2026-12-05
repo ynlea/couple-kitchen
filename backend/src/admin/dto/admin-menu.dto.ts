@@ -70,6 +70,9 @@ export class AdminDishResponseDto {
   @ApiProperty()
   isActive: boolean
 
+  @ApiProperty()
+  hasRecipe: boolean
+
   @ApiProperty({ nullable: true })
   archivedAt: string | null
 

@@ -18,7 +18,9 @@ import { MemoryExportsModule } from './memory-exports/memory-exports.module'
 import { OpenPlatformModule } from './open-platform/open-platform.module'
 import { OrdersModule } from './orders/orders.module'
 import { PrismaModule } from './prisma/prisma.module'
+import { RecipesModule } from './recipes/recipes.module'
 import { RemindersModule } from './reminders/reminders.module'
+import { ShoppingListModule } from './shopping-list/shopping-list.module'
 import { ToolboxModule } from './toolbox/toolbox.module'
 import { UploadsModule } from './uploads/uploads.module'
 import { WeeklyJournalsModule } from './weekly-journals/weekly-journals.module'
@@ -77,7 +79,9 @@ const abuseConfig = resolveAbuseProtectionConfig()
     OpenPlatformModule,
     OrdersModule,
     PrismaModule,
+    RecipesModule,
     RemindersModule,
+    ShoppingListModule,
     ToolboxModule,
     UploadsModule,
     WeeklyJournalsModule

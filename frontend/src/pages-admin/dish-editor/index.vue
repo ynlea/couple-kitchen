@@ -207,6 +207,22 @@
               </view>
             </view>
 
+            <!-- 5. 菜谱做法快捷入口（编辑已有菜品时显示） -->
+            <view v-if="isEditMode && dishId" class="de-section journal-card">
+              <view class="de-recipe-row" @tap="openRecipeEditor">
+                <view class="de-recipe-row__body">
+                  <text class="de-section__title">菜谱做法</text>
+                  <text class="de-switch-row__desc">
+                    {{ hasRecipe ? '已录入食材与步骤，点此修改或补充细节' : '暂未录入菜谱，点此补充食材、步骤和计时' }}
+                  </text>
+                </view>
+                <view class="de-recipe-row__action">
+                  <text class="de-recipe-row__badge">{{ hasRecipe ? '编辑菜谱' : '添加菜谱' }}</text>
+                  <line-icon name="arrow-right" size="24rpx" />
+                </view>
+              </view>
+            </view>
+
             <text v-if="formError" class="de-error">{{ formError }}</text>
             <view class="de-spacer" />
           </view>
@@ -282,7 +298,7 @@ import { computed, reactive, ref } from 'vue'
 import AppBottomSheet from '../../components/app-bottom-sheet/index.vue'
 import LineIcon from '../../components/line-icon/index.vue'
 import PageShell from '../../components/page-shell/index.vue'
-import { ADMIN_DISHES_ROUTE } from '../../constants/navigation'
+import { ADMIN_DISHES_ROUTE, buildAdminRecipeEditorRoute } from '../../constants/navigation'
 import {
   createAdminCategory,
   createAdminDish,
@@ -334,6 +350,7 @@ const customTag = ref('')
 const isCategorySheetOpen = ref(false)
 const newCategoryName = ref('')
 const isCreatingCategory = ref(false)
+const hasRecipe = ref(false)
 
 const form = reactive({
   name: '',
@@ -378,6 +395,12 @@ function createClientId () {
   return `img-${Date.now().toString(36)}-${Math.random().toString(36).slice(2, 8)}`
 }
 
+function openRecipeEditor () {
+  if (!dishId.value) return
+  triggerLightHaptic()
+  Taro.navigateTo({ url: buildAdminRecipeEditorRoute(dishId.value) })
+}
+
 async function loadInitial () {
   const allowed = await ensureMainPageAccess()
   if (!allowed || !authStore.accessToken) return
@@ -404,6 +427,7 @@ async function loadInitial () {
       form.description = target.description || ''
       form.tags = [...target.tags]
       form.isActive = target.isActive
+      hasRecipe.value = Boolean(target.hasRecipe)
       form.sortOrder = String(isCloning ? target.sortOrder + 10 : target.sortOrder)
 
       if (target.images.length > 0) {
@@ -1263,6 +1287,31 @@ async function confirmArchiveDish () {
   background: var(--primary-bg);
   color: var(--primary-strong);
   font-weight: 700;
+}
+
+.de-recipe-row {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 16rpx;
+}
+
+.de-recipe-row__body {
+  flex: 1;
+  min-width: 0;
+}
+
+.de-recipe-row__action {
+  display: inline-flex;
+  flex-shrink: 0;
+  align-items: center;
+  gap: 6rpx;
+  padding: 10rpx 18rpx;
+  border-radius: var(--radius-pill);
+  background: var(--primary-bg);
+  color: var(--primary-strong);
+  font-size: 23rpx;
+  font-weight: 600;
 }
 
 .de-cat-item__check {

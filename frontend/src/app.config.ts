@@ -29,7 +29,8 @@
         'toolbox/index',
         'medicine-calculator/index',
         'medicine-purchase-list/index',
-        'sky-wings/index'
+        'sky-wings/index',
+        'shopping-list/index'
       ]
     },
     {
@@ -47,7 +48,8 @@
       root: 'pages-menu',
       pages: [
         'dish-detail/index',
-        'dish-reviews/index'
+        'dish-reviews/index',
+        'cooking-mode/index'
       ]
     },
     {
@@ -75,6 +77,7 @@
         'ops/index',
         'dishes/index',
         'dish-editor/index',
+        'recipe-editor/index',
         'categories/index',
         'archive/index',
         'open-platform/index',

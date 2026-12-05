@@ -180,6 +180,26 @@
           <line-icon name="hot-dish" size="64rpx" />
           <text>这份订单暂时没有菜品记录</text>
         </view>
+
+        <!-- 本顿厨房联动入口：加入买菜清单 + 进入本顿烹饪模式 -->
+        <view v-if="order.items.length > 0 && order.status !== 'cancelled'" class="order-kitchen-bar">
+          <button
+            class="order-kitchen-btn"
+            hover-class="order-btn--pressed"
+            @tap="openShoppingImport"
+          >
+            <line-icon name="cart" size="26rpx" />
+            <text>加入买菜清单</text>
+          </button>
+          <button
+            class="order-kitchen-btn order-kitchen-btn--primary"
+            hover-class="order-btn--pressed"
+            @tap="openOrderCooking"
+          >
+            <line-icon name="kitchen" size="26rpx" />
+            <text>本顿烹饪模式</text>
+          </button>
+        </view>
       </view>
 
       <!-- 备注 -->
@@ -287,6 +307,12 @@
           </button>
         </template>
       </view>
+
+      <shopping-import-sheet
+        :open="isShoppingImportOpen"
+        :order-id="order?.id"
+        @close="isShoppingImportOpen = false"
+      />
     </template>
   </page-shell>
 </template>
@@ -296,9 +322,11 @@ import Taro, { useDidShow } from '@tarojs/taro'
 import { computed, onUnmounted, ref } from 'vue'
 import LineIcon from '../../components/line-icon/index.vue'
 import PageShell from '../../components/page-shell/index.vue'
+import ShoppingImportSheet from '../../components/shopping-import-sheet/index.vue'
 import { DISH_REVIEW_RATING_LABELS } from '../../constants/dish-reviews'
 import {
   buildDishDetailRoute,
+  buildOrderCookingRoute,
   buildOrderReviewRoute,
   MENU_ROUTE,
   ORDERS_ROUTE
@@ -342,6 +370,7 @@ const pageState = ref<PageState>(orderId ? 'loading' : 'unavailable')
 const loadError = ref('')
 const refreshError = ref('')
 const isOperating = ref(false)
+const isShoppingImportOpen = ref(false)
 let requestVersion = 0
 let activeRequest: Promise<void> | null = null
 
@@ -392,6 +421,18 @@ function getOrderIdFromRoute () {
   const value = Taro.getCurrentInstance().router?.params?.orderId
   const normalized = typeof value === 'string' ? value.trim() : ''
   return /^[a-z0-9][a-z0-9_-]{7,127}$/i.test(normalized) ? normalized : ''
+}
+
+function openShoppingImport () {
+  if (!order.value) return
+  triggerLightHaptic()
+  isShoppingImportOpen.value = true
+}
+
+function openOrderCooking () {
+  if (!order.value) return
+  triggerLightHaptic()
+  Taro.navigateTo({ url: buildOrderCookingRoute(order.value.id) })
 }
 
 function loadOrderDetail (force = false) {
@@ -1290,5 +1331,37 @@ function formatAmount (value: number) {
 .order-dock__btn[disabled] {
   opacity: 0.52;
   box-shadow: none;
+}
+
+.order-kitchen-bar {
+  display: flex;
+  gap: 14rpx;
+  margin-top: 20rpx;
+  padding-top: 18rpx;
+  border-top: 1rpx dashed var(--border-soft);
+}
+
+.order-kitchen-btn {
+  display: inline-flex;
+  flex: 1;
+  align-items: center;
+  justify-content: center;
+  gap: 8rpx;
+  margin: 0;
+  padding: 16rpx 14rpx;
+  border: 1rpx solid var(--border-strong);
+  border-radius: var(--radius-pill);
+  background: var(--card);
+  color: var(--primary-strong);
+  font-size: 24rpx;
+  font-weight: 600;
+  line-height: 1.2;
+}
+
+.order-kitchen-btn--primary {
+  border-color: transparent;
+  background: linear-gradient(135deg, var(--cta-from), var(--cta-to));
+  color: #ffffff;
+  box-shadow: var(--cta-shadow);
 }
 </style>

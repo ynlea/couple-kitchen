@@ -19,6 +19,13 @@
               <text class="kitchen-hero__title">今日厨房看板</text>
               <text class="kitchen-hero__desc">下拉刷新接单，点订单卡片可查看完整明细</text>
             </view>
+            <button class="kitchen-shopping-btn" @tap="openShoppingList">
+              <line-icon name="cart" size="26rpx" />
+              <text>买菜</text>
+              <text v-if="shoppingListStore.uncheckedCount > 0" class="kitchen-shopping-btn__badge">
+                {{ shoppingListStore.uncheckedCount }}
+              </text>
+            </button>
           </view>
 
           <view class="kitchen-tabs">
@@ -75,13 +82,15 @@ import { computed, ref } from 'vue'
 import LineIcon from '../../components/line-icon/index.vue'
 import OrderCard from '../../components/order-card/index.vue'
 import PageShell from '../../components/page-shell/index.vue'
-import { buildOrderDetailRoute, PROFILE_ROUTE } from '../../constants/navigation'
+import { buildOrderDetailRoute, PROFILE_ROUTE, SHOPPING_LIST_ROUTE } from '../../constants/navigation'
 import { useOrderStore } from '../../stores/orders'
+import { useShoppingListStore } from '../../stores/shopping-list'
 import type { KitchenStatus } from '../../types/order'
 import { ensureMainPageAccess } from '../../utils/auth-routing'
 import { triggerLightHaptic, triggerMediumHaptic } from '../../utils/haptics'
 
 const orderStore = useOrderStore()
+const shoppingListStore = useShoppingListStore()
 const statuses: KitchenStatus[] = ['pending', 'cooking', 'done']
 const activeStatus = ref<KitchenStatus>('pending')
 const isPullRefreshing = ref(false)
@@ -104,7 +113,10 @@ async function loadOrders (force = false) {
   if (!allowed) return
 
   try {
-    await orderStore.loadOrders({ force })
+    await Promise.all([
+      orderStore.loadOrders({ force }),
+      shoppingListStore.load({ force: true, silent: true }).catch(() => undefined)
+    ])
   } catch {
     Taro.showToast({ title: '订单加载失败', icon: 'none' })
   }
@@ -130,6 +142,11 @@ function selectStatus (status: KitchenStatus) {
 function openOrderDetail (orderId: string) {
   triggerLightHaptic()
   Taro.navigateTo({ url: buildOrderDetailRoute(orderId) })
+}
+
+function openShoppingList () {
+  triggerLightHaptic()
+  Taro.navigateTo({ url: SHOPPING_LIST_ROUTE })
 }
 
 async function advanceOrder (orderId: string) {
@@ -312,5 +329,35 @@ async function advanceOrder (orderId: string) {
 .kitchen-empty__desc {
   color: var(--text-tertiary);
   font-size: 22rpx;
+}
+
+.kitchen-shopping-btn {
+  display: inline-flex;
+  flex-shrink: 0;
+  align-items: center;
+  gap: 6rpx;
+  margin: 0;
+  padding: 12rpx 18rpx;
+  border: 1rpx solid var(--border-strong);
+  border-radius: var(--radius-pill);
+  background: var(--primary-bg);
+  color: var(--primary-strong);
+  font-size: 23rpx;
+  font-weight: 600;
+  line-height: 1;
+}
+
+.kitchen-shopping-btn__badge {
+  min-width: 28rpx;
+  height: 28rpx;
+  padding: 0 7rpx;
+  border-radius: var(--radius-pill);
+  background: var(--primary);
+  color: #ffffff;
+  font-family: var(--font-num);
+  font-size: 19rpx;
+  font-weight: 700;
+  line-height: 28rpx;
+  text-align: center;
 }
 </style>

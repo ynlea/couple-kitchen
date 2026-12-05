@@ -2,6 +2,7 @@ import { NotFoundException } from '@nestjs/common'
 import { CurrentSessionService } from '../src/auth/current-session.service'
 import { MenuService } from '../src/menu/menu.service'
 import { PrismaService } from '../src/prisma/prisma.service'
+import { RecipesService } from '../src/recipes/recipes.service'
 
 describe('MenuService', () => {
   it('rejects users without a household', async () => {
@@ -10,6 +11,7 @@ describe('MenuService', () => {
       {
         getCurrentMembershipForUserId: jest.fn().mockResolvedValue(null),
       } as unknown as CurrentSessionService,
+      createRecipesService(),
     )
 
     await expect(service.listCategories('user-1')).rejects.toBeInstanceOf(
@@ -31,18 +33,28 @@ describe('MenuService', () => {
                 description: 'Soft eggs with tomato.',
                 imageUrl: 'https://example.com/tomato.jpg',
                 tags: ['quick'],
+                recipe: {
+                  id: 'recipe-1',
+                  prepMinutes: 5,
+                  cookMinutes: 10,
+                  ingredients: [{ name: '鸡蛋' }, { name: '番茄' }],
+                },
               },
             ],
           },
         ]),
       },
     } as unknown as PrismaService
-    const service = new MenuService(prisma, {
-      getCurrentMembershipForUserId: jest.fn().mockResolvedValue({
-        householdId: 'household-1',
-        role: 'owner',
-      }),
-    } as unknown as CurrentSessionService)
+    const service = new MenuService(
+      prisma,
+      {
+        getCurrentMembershipForUserId: jest.fn().mockResolvedValue({
+          householdId: 'household-1',
+          role: 'owner',
+        }),
+      } as unknown as CurrentSessionService,
+      createRecipesService(),
+    )
 
     const result = await service.listCategories('user-1')
 
@@ -57,6 +69,9 @@ describe('MenuService', () => {
             description: 'Soft eggs with tomato.',
             imageUrl: 'https://example.com/tomato.jpg',
             tags: ['quick'],
+            hasRecipe: true,
+            totalMinutes: 15,
+            ingredientNames: ['鸡蛋', '番茄'],
           },
         ],
       },
@@ -74,6 +89,19 @@ describe('MenuService', () => {
             archivedAt: null,
           },
           orderBy: [{ sortOrder: 'asc' }, { createdAt: 'asc' }],
+          include: {
+            recipe: {
+              select: {
+                id: true,
+                prepMinutes: true,
+                cookMinutes: true,
+                ingredients: {
+                  orderBy: { sortOrder: 'asc' },
+                  select: { name: true },
+                },
+              },
+            },
+          },
         },
       },
     })
@@ -100,10 +128,15 @@ describe('MenuService', () => {
               sortOrder: 1,
             },
           ],
+          recipe: null,
         }),
       },
     } as unknown as PrismaService
-    const service = new MenuService(prisma, createSessionService())
+    const service = new MenuService(
+      prisma,
+      createSessionService(),
+      createRecipesService(),
+    )
 
     const result = await service.getDishDetail('user-1', 'dish-1')
 
@@ -119,6 +152,9 @@ describe('MenuService', () => {
         sortOrder: 1,
       },
     ])
+    expect(result.hasRecipe).toBe(false)
+    expect(result.recipe).toBeNull()
+    expect(result.latestAdjustReview).toBeNull()
     expect(prisma.dish.findFirst).toHaveBeenCalledWith({
       where: {
         id: 'dish-1',
@@ -135,6 +171,12 @@ describe('MenuService', () => {
             sortOrder: 'asc',
           },
         },
+        recipe: {
+          include: {
+            ingredients: { orderBy: { sortOrder: 'asc' } },
+            steps: { orderBy: { sortOrder: 'asc' } },
+          },
+        },
       },
     })
   })
@@ -145,7 +187,11 @@ describe('MenuService', () => {
         findFirst: jest.fn().mockResolvedValue(null),
       },
     } as unknown as PrismaService
-    const service = new MenuService(prisma, createSessionService())
+    const service = new MenuService(
+      prisma,
+      createSessionService(),
+      createRecipesService(),
+    )
 
     await expect(
       service.getDishDetail('user-1', 'unavailable-dish'),
@@ -160,4 +206,14 @@ function createSessionService() {
       role: 'owner',
     }),
   } as unknown as CurrentSessionService
+}
+
+function createRecipesService() {
+  return {
+    computeTotalMinutes: jest.fn((prep?: number | null, cook?: number | null) =>
+      prep == null && cook == null ? null : (prep ?? 0) + (cook ?? 0),
+    ),
+    toRecipeResponse: jest.fn(),
+    getLatestAdjustReviewForDish: jest.fn().mockResolvedValue(null),
+  } as unknown as RecipesService
 }

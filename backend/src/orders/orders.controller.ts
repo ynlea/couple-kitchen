@@ -8,13 +8,18 @@ import { OrderQueryDto } from './dto/order-query.dto'
 import { OrderResponseDto } from './dto/order-response.dto'
 import { UpdateOrderStatusDto } from './dto/update-order-status.dto'
 import { OrdersService } from './orders.service'
+import { OrderCookingPackResponseDto } from '../recipes/dto/recipe.dto'
+import { RecipesService } from '../recipes/recipes.service'
 
 @ApiTags('orders')
 @ApiBearerAuth()
 @UseGuards(JwtAuthGuard)
 @Controller('orders')
 export class OrdersController {
-  constructor (private readonly ordersService: OrdersService) {}
+  constructor (
+    private readonly ordersService: OrdersService,
+    private readonly recipesService: RecipesService
+  ) {}
 
   @Post()
   @ApiCreatedResponse({
@@ -38,6 +43,18 @@ export class OrdersController {
     @Query() query: OrderQueryDto
   ): Promise<OrderResponseDto[]> {
     return this.ordersService.listOrders(user.id, query)
+  }
+
+  @Get(':id/cooking-pack')
+  @ApiOkResponse({
+    description: 'Cooking pack with recipes and latest adjustment notes for all dishes in an order.',
+    type: OrderCookingPackResponseDto
+  })
+  getCookingPack (
+    @CurrentUser() user: AuthenticatedUser,
+    @Param('id') orderId: string
+  ): Promise<OrderCookingPackResponseDto> {
+    return this.recipesService.getOrderCookingPack(user.id, orderId)
   }
 
   @Get(':id')

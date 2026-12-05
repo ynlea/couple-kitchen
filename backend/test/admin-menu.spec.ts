@@ -39,6 +39,11 @@ describe('AdminMenuService', () => {
                 sortOrder: 'asc',
               },
             },
+            recipe: {
+              select: {
+                id: true,
+              },
+            },
           },
         },
       },

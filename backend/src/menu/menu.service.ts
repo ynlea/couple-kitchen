@@ -1,6 +1,7 @@
 import { Injectable, NotFoundException } from '@nestjs/common'
 import { CurrentSessionService } from '../auth/current-session.service'
 import { PrismaService } from '../prisma/prisma.service'
+import { RecipesService } from '../recipes/recipes.service'
 import {
   MenuCategoryResponseDto,
   MenuDishDetailResponseDto,
@@ -11,6 +12,7 @@ export class MenuService {
   constructor(
     private readonly prisma: PrismaService,
     private readonly currentSessionService: CurrentSessionService,
+    private readonly recipesService: RecipesService,
   ) {}
 
   async listCategories(userId: string): Promise<MenuCategoryResponseDto[]> {
@@ -22,13 +24,27 @@ export class MenuService {
     return categories.map((category) => ({
       id: category.id,
       name: category.name,
-      dishes: category.dishes.map((dish) => ({
-        id: dish.id,
-        name: dish.name,
-        description: dish.description,
-        imageUrl: dish.imageUrl ?? '',
-        tags: dish.tags,
-      })),
+      dishes: category.dishes.map((dish) => {
+        const recipe = dish.recipe ?? null
+        const ingredientNames = recipe
+          ? [...new Set(recipe.ingredients.map((item) => item.name))]
+          : []
+        return {
+          id: dish.id,
+          name: dish.name,
+          description: dish.description,
+          imageUrl: dish.imageUrl ?? '',
+          tags: dish.tags,
+          hasRecipe: Boolean(recipe),
+          totalMinutes: recipe
+            ? this.recipesService.computeTotalMinutes(
+                recipe.prepMinutes,
+                recipe.cookMinutes,
+              )
+            : null,
+          ingredientNames,
+        }
+      }),
     }))
   }
 
@@ -53,6 +69,12 @@ export class MenuService {
             sortOrder: 'asc',
           },
         },
+        recipe: {
+          include: {
+            ingredients: { orderBy: { sortOrder: 'asc' } },
+            steps: { orderBy: { sortOrder: 'asc' } },
+          },
+        },
       },
     })
 
@@ -60,17 +82,33 @@ export class MenuService {
       throw new NotFoundException('Dish not found.')
     }
 
+    const recipe = dish.recipe
+      ? this.recipesService.toRecipeResponse(dish.recipe)
+      : null
+    const latestAdjustReview =
+      await this.recipesService.getLatestAdjustReviewForDish(
+        membership.householdId,
+        dish.id,
+      )
+
     return {
       id: dish.id,
       name: dish.name,
       description: dish.description,
       imageUrl: dish.imageUrl ?? '',
       tags: dish.tags,
+      hasRecipe: Boolean(recipe),
+      totalMinutes: recipe?.totalMinutes ?? null,
+      ingredientNames: recipe
+        ? [...new Set(recipe.ingredients.map((item) => item.name))]
+        : [],
       images: dish.images.map((image) => ({
         id: image.id,
         imageUrl: image.imageUrl,
         sortOrder: image.sortOrder,
       })),
+      recipe,
+      latestAdjustReview,
     }
   }
 
@@ -99,6 +137,19 @@ export class MenuService {
             archivedAt: null,
           },
           orderBy: [{ sortOrder: 'asc' }, { createdAt: 'asc' }],
+          include: {
+            recipe: {
+              select: {
+                id: true,
+                prepMinutes: true,
+                cookMinutes: true,
+                ingredients: {
+                  orderBy: { sortOrder: 'asc' },
+                  select: { name: true },
+                },
+              },
+            },
+          },
         },
       },
     })

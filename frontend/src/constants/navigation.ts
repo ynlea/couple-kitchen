@@ -25,6 +25,7 @@ export const HEALTH_CYCLE_ROUTE = '/pages-health/health-cycle/index'
 export const HEALTH_CYCLE_TRENDS_ROUTE = '/pages-health/health-cycle/trends/index'
 export const HEALTH_CYCLE_SETTINGS_ROUTE = '/pages-health/health-cycle/settings/index'
 export const SKY_WINGS_ROUTE = '/pages-tools/sky-wings/index'
+export const SHOPPING_LIST_ROUTE = '/pages-tools/shopping-list/index'
 export const OUR_RECORDS_ROUTE = '/pages-profile/our-records/index'
 export const HOUSEHOLD_MANAGEMENT_ROUTE = '/pages-profile/household-management/index'
 export const PREFERENCES_ROUTE = '/pages-profile/preferences/index'
@@ -33,6 +34,7 @@ export const PROFILE_REMINDERS_ROUTE = '/pages-profile/reminders/index'
 export const PROFILE_ANNOUNCEMENTS_ROUTE = '/pages-profile/announcements/index'
 export const DISH_DETAIL_ROUTE = '/pages-menu/dish-detail/index'
 export const DISH_REVIEWS_ROUTE = '/pages-menu/dish-reviews/index'
+export const COOKING_MODE_ROUTE = '/pages-menu/cooking-mode/index'
 export const ORDER_DETAIL_ROUTE = '/pages-orders/order-detail/index'
 export const ORDER_REVIEW_ROUTE = '/pages-orders/order-review/index'
 export const JOURNAL_TIMELINE_ROUTE = '/pages-journal/timeline/index'
@@ -45,6 +47,7 @@ export const ADMIN_HUB_ROUTE = '/pages-admin/hub/index'
 export const ADMIN_OPS_ROUTE = '/pages-admin/ops/index'
 export const ADMIN_DISHES_ROUTE = '/pages-admin/dishes/index'
 export const ADMIN_DISH_EDITOR_ROUTE = '/pages-admin/dish-editor/index'
+export const ADMIN_RECIPE_EDITOR_ROUTE = '/pages-admin/recipe-editor/index'
 export const ADMIN_CATEGORIES_ROUTE = '/pages-admin/categories/index'
 export const ADMIN_ARCHIVE_ROUTE = '/pages-admin/archive/index'
 export const ADMIN_OPEN_PLATFORM_ROUTE = '/pages-admin/open-platform/index'
@@ -62,6 +65,22 @@ export function buildDishReviewsRoute (dishId: string, rating?: DishReviewRating
   const query = [`dishId=${encodeURIComponent(dishId)}`]
   if (rating) query.push(`rating=${encodeURIComponent(rating)}`)
   return `${DISH_REVIEWS_ROUTE}?${query.join('&')}`
+}
+
+export function buildDishCookingRoute (dishId: string, servings?: number) {
+  const query = [`dishId=${encodeURIComponent(dishId)}`]
+  if (servings && servings > 0) query.push(`servings=${encodeURIComponent(String(servings))}`)
+  return `${COOKING_MODE_ROUTE}?${query.join('&')}`
+}
+
+export function buildOrderCookingRoute (orderId: string, initialDishId?: string) {
+  const query = [`orderId=${encodeURIComponent(orderId)}`]
+  if (initialDishId) query.push(`dishId=${encodeURIComponent(initialDishId)}`)
+  return `${COOKING_MODE_ROUTE}?${query.join('&')}`
+}
+
+export function buildAdminRecipeEditorRoute (dishId: string) {
+  return `${ADMIN_RECIPE_EDITOR_ROUTE}?dishId=${encodeURIComponent(dishId)}`
 }
 
 export function buildOrderDetailRoute (orderId: string) {

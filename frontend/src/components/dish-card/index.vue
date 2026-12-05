@@ -21,10 +21,14 @@
 
     <view class="dish-card__content">
       <text class="dish-card__name">{{ dish.name }}</text>
-      <view v-if="visibleTags.length > 0" class="dish-card__tags">
+      <view v-if="visibleTags.length > 0 || recipeTimeLabel" class="dish-card__tags">
+        <view v-if="recipeTimeLabel" class="dish-card__time">
+          <line-icon name="clock" size="20rpx" />
+          <text>{{ recipeTimeLabel }}</text>
+        </view>
         <text v-for="tag in visibleTags" :key="tag" class="dish-card__tag">{{ tag }}</text>
       </view>
-      <text class="dish-card__desc" :class="{ 'dish-card__desc--compact': visibleTags.length > 0 }">
+      <text class="dish-card__desc" :class="{ 'dish-card__desc--compact': visibleTags.length > 0 || Boolean(recipeTimeLabel) }">
         {{ dish.description }}
       </text>
     </view>
@@ -56,6 +60,10 @@ const props = defineProps<{
 }>()
 
 const visibleTags = computed(() => (props.dish.tags ?? []).filter(Boolean).slice(0, 2))
+const recipeTimeLabel = computed(() => {
+  if (!props.dish.hasRecipe || !props.dish.totalMinutes || props.dish.totalMinutes <= 0) return ''
+  return `${props.dish.totalMinutes}分钟`
+})
 
 const { getSrc: getVariantImageSrc, markFailed: markImageFailed } = useVariantImage('thumbnail')
 
@@ -163,6 +171,20 @@ function handleDecreaseTap () {
   flex-wrap: wrap;
   gap: 8rpx;
   margin-top: 8rpx;
+}
+
+.dish-card__time {
+  display: inline-flex;
+  align-items: center;
+  gap: 4rpx;
+  padding: 3rpx 12rpx;
+  border-radius: var(--radius-pill);
+  background: var(--green-bg);
+  color: var(--accent-strong);
+  font-size: 19rpx;
+  font-weight: 600;
+  line-height: 1.3;
+  white-space: nowrap;
 }
 
 .dish-card__tag {

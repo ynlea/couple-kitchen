@@ -1,5 +1,5 @@
 import type { IconName } from './icons'
-import { ANNIVERSARIES_ROUTE, COUPLE_NOTES_ROUTE, HEALTH_CYCLE_ROUTE, JOURNAL_TIMELINE_ROUTE, MEDICINE_CALCULATOR_ROUTE, SKY_WINGS_ROUTE } from './navigation'
+import { ANNIVERSARIES_ROUTE, COUPLE_NOTES_ROUTE, HEALTH_CYCLE_ROUTE, JOURNAL_TIMELINE_ROUTE, MEDICINE_CALCULATOR_ROUTE, SHOPPING_LIST_ROUTE, SKY_WINGS_ROUTE } from './navigation'
 
 export interface ToolboxTool {
   key: string
@@ -11,6 +11,13 @@ export interface ToolboxTool {
 }
 
 export const TOOLBOX_TOOLS: ToolboxTool[] = [
+  {
+    key: 'shopping-list',
+    title: '家庭买菜清单',
+    description: '汇总点单菜谱食材，双人同步勾选不漏买。',
+    icon: 'cart',
+    route: SHOPPING_LIST_ROUTE
+  },
   {
     key: 'medicine-calculator',
     title: '用药计算器',

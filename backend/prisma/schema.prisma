@@ -161,6 +161,21 @@ enum ReleaseAnnouncementStatus {
   withdrawn
 }
 
+enum RecipeDifficulty {
+  easy
+  medium
+  hard
+}
+
+enum IngredientCategory {
+  produce
+  meat_egg
+  seafood
+  dairy_staple
+  seasoning
+  other
+}
+
 model User {
   id                          String                    @id @default(cuid())
   wechatOpenid                String                    @unique @map("wechat_openid")
@@ -200,6 +215,8 @@ model User {
   updatedReleaseAnnouncements ReleaseAnnouncement[]     @relation("ReleaseAnnouncementUpdatedBy")
   publishedReleaseAnnouncements ReleaseAnnouncement[]    @relation("ReleaseAnnouncementPublishedBy")
   releaseAnnouncementReads    ReleaseAnnouncementRead[]
+  updatedDishRecipes          DishRecipe[]              @relation("DishRecipeUpdatedBy")
+  checkedShoppingListItems    ShoppingListItem[]        @relation("ShoppingListItemCheckedBy")
   createdAt                   DateTime                  @default(now()) @map("created_at")
   updatedAt                   DateTime                  @updatedAt @map("updated_at")
 
@@ -285,6 +302,8 @@ model Household {
   healthCycleDailyLogs     HealthCycleDailyLog[]
   openApiKeys              OpenApiKey[]
   openApiCallLogs          OpenApiCallLog[]
+  dishRecipes              DishRecipe[]
+  shoppingListItems        ShoppingListItem[]
   createdAt                DateTime               @default(now()) @map("created_at")
   updatedAt                DateTime               @updatedAt @map("updated_at")
 
@@ -364,6 +383,7 @@ model Dish {
   archivedAt     DateTime?    @map("archived_at")
   category       DishCategory @relation(fields: [categoryId], references: [id], onDelete: Cascade)
   images         DishImage[]
+  recipe         DishRecipe?
   orderItems     OrderItem[]
   reviews        DishReview[]
   createdAt      DateTime     @default(now()) @map("created_at")
@@ -890,4 +910,92 @@ model SkyWingsState {
   updatedAt           DateTime  @updatedAt @map("updated_at")
 
   @@map("sky_wings_states")
+}
+
+model DishRecipe {
+  id              String                 @id @default(cuid())
+  dishId          String                 @unique @map("dish_id")
+  householdId     String                 @map("household_id")
+  version         Int                    @default(1)
+  servings        Int                    @default(2)
+  prepMinutes     Int?                   @map("prep_minutes")
+  cookMinutes     Int?                   @map("cook_minutes")
+  difficulty      RecipeDifficulty?
+  sourceName      String?                @map("source_name")
+  sourceUrl       String?                @map("source_url")
+  notes           String?
+  updatedByUserId String?                @map("updated_by_user_id")
+  dish            Dish                   @relation(fields: [dishId], references: [id], onDelete: Cascade)
+  household       Household              @relation(fields: [householdId], references: [id], onDelete: Cascade)
+  updatedByUser   User?                  @relation("DishRecipeUpdatedBy", fields: [updatedByUserId], references: [id], onDelete: SetNull)
+  ingredients     DishRecipeIngredient[]
+  steps           DishRecipeStep[]
+  createdAt       DateTime               @default(now()) @map("created_at")
+  updatedAt       DateTime               @updatedAt @map("updated_at")
+
+  @@index([householdId, updatedAt])
+  @@map("dish_recipes")
+}
+
+model DishRecipeIngredient {
+  id           String             @id @default(cuid())
+  recipeId     String             @map("recipe_id")
+  groupName    String?            @map("group_name")
+  name         String
+  quantity     Decimal?           @db.Decimal(10, 2)
+  unit         String?
+  quantityText String?            @map("quantity_text")
+  prepNote     String?            @map("prep_note")
+  category     IngredientCategory @default(other)
+  isOptional   Boolean            @default(false) @map("is_optional")
+  sortOrder    Int                @default(0) @map("sort_order")
+  recipe       DishRecipe         @relation(fields: [recipeId], references: [id], onDelete: Cascade)
+  createdAt    DateTime           @default(now()) @map("created_at")
+  updatedAt    DateTime           @updatedAt @map("updated_at")
+
+  @@index([recipeId, sortOrder])
+  @@index([name])
+  @@map("dish_recipe_ingredients")
+}
+
+model DishRecipeStep {
+  id              String     @id @default(cuid())
+  recipeId        String     @map("recipe_id")
+  sectionName     String?    @map("section_name")
+  instruction     String
+  imageUrl        String?    @map("image_url")
+  imageObjectKey  String?    @map("image_object_key")
+  tip             String?
+  durationSeconds Int?       @map("duration_seconds")
+  sortOrder       Int        @default(0) @map("sort_order")
+  recipe          DishRecipe @relation(fields: [recipeId], references: [id], onDelete: Cascade)
+  createdAt       DateTime   @default(now()) @map("created_at")
+  updatedAt       DateTime   @updatedAt @map("updated_at")
+
+  @@index([recipeId, sortOrder])
+  @@map("dish_recipe_steps")
+}
+
+model ShoppingListItem {
+  id              String             @id @default(cuid())
+  householdId     String             @map("household_id")
+  name            String
+  category        IngredientCategory @default(other)
+  quantity        Decimal?           @db.Decimal(10, 2)
+  unit            String?
+  quantityText    String?            @map("quantity_text")
+  note            String?
+  isChecked       Boolean            @default(false) @map("is_checked")
+  checkedAt       DateTime?          @map("checked_at")
+  checkedByUserId String?            @map("checked_by_user_id")
+  isManual        Boolean            @default(false) @map("is_manual")
+  sourceEntries   Json               @default("[]") @map("source_entries")
+  sortOrder       Int                @default(0) @map("sort_order")
+  household       Household          @relation(fields: [householdId], references: [id], onDelete: Cascade)
+  checkedByUser   User?              @relation("ShoppingListItemCheckedBy", fields: [checkedByUserId], references: [id], onDelete: SetNull)
+  createdAt       DateTime           @default(now()) @map("created_at")
+  updatedAt       DateTime           @updatedAt @map("updated_at")
+
+  @@index([householdId, isChecked, category, sortOrder])
+  @@map("shopping_list_items")
 }
