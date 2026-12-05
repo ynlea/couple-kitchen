@@ -1,0 +1,81 @@
+// Moonlit-pearl theme design tokens — 清冷月光母贝 · 珠光海汐与贝壳虹彩 (semantic / brand-neutral names)
+@mixin theme-tokens {
+  --primary: #5b93d6;
+  --primary-strong: #3970b8;
+  --primary-light: #bfd9f8;
+  --primary-bg: #e7f2fc;
+  // 辅助成功/已完成/提醒已开/药量充足：清透海盐青，与月海蓝与珊瑚贝红清晰分层
+  --accent: #38b0a8;
+  --accent-strong: #1f8780;
+  --accent-bg: #e4f7f5;
+  --paper: #f8fbff;
+  --paper-warm: #eaf2fa;
+  --bg: #e5f0fc;
+  --surface: rgba(246, 250, 255, 0.92);
+  --sidebar-bg: rgba(241, 247, 254, 0.62);
+  --card: rgba(255, 255, 255, 0.90);
+  --text: #27374d;
+  --text-secondary: #5e728c;
+  --text-tertiary: #8c9eb5;
+  --text-muted: #a6b6c9;
+  --border: rgba(124, 166, 216, 0.38);
+  --border-soft: rgba(138, 178, 224, 0.24);
+  --border-strong: rgba(91, 147, 214, 0.56);
+  --green: #38b0a8;
+  --green-bg: #e4f7f5;
+  --gray: #bdcad8;
+  --gray-bg: #eef4fa;
+  --ink-shadow: rgba(58, 92, 138, 0.11);
+  --brand-shadow: rgba(91, 147, 214, 0.22);
+  --card-shadow: 0 10rpx 30rpx rgba(68, 108, 158, 0.095), 0 2rpx 10rpx rgba(164, 206, 248, 0.10);
+  --card-shadow-sm: 0 4rpx 16rpx rgba(68, 108, 158, 0.075);
+  --cta-shadow: 0 10rpx 28rpx rgba(77, 130, 203, 0.34), 0 0 18rpx rgba(162, 212, 248, 0.30);
+  --tab-halo: rgba(168, 210, 250, 0.34);
+  --overlay: rgba(28, 44, 68, 0.28);
+  --overlay-strong: rgba(24, 38, 60, 0.66);
+  --radius: 24rpx;
+  --radius-sm: 16rpx;
+  --radius-card: 24rpx;
+  --radius-control: 20rpx;
+  --radius-pill: 999rpx;
+  --shadow: 0 10rpx 30rpx rgba(68, 108, 158, 0.095);
+  --shadow-sm: 0 4rpx 16rpx rgba(68, 108, 158, 0.075);
+  --shadow-lg: 0 -10rpx 36rpx rgba(58, 92, 138, 0.12);
+  --modal-shadow: 0 22rpx 56rpx rgba(52, 86, 130, 0.18), 0 6rpx 18rpx rgba(152, 202, 246, 0.14);
+  --tab-height: 136rpx;
+  --cart-height: 118rpx;
+  --font-body: -apple-system, BlinkMacSystemFont, 'Helvetica Neue', 'PingFang SC',
+    'Hiragino Sans GB', 'Microsoft YaHei', sans-serif;
+  --font-num: Georgia, 'Songti SC', 'STSong', 'Times New Roman', serif;
+
+  // 母贝珠光丝绸面移除手帐横线纹理
+  --journal-line: transparent;
+  --journal-line-gap: 44rpx;
+  --paper-grain: transparent;
+
+  // Integration chrome — keep in sync with moonlit-pearl/chrome.ts
+  --washi-strip: linear-gradient(90deg, rgba(164, 206, 248, 0.44), rgba(246, 200, 224, 0.34), rgba(240, 214, 152, 0.36));
+  --switch-on: #5b93d6;
+  --confirm: #3970b8;
+  --cta-from: #7fb4f2;
+  --cta-to: #4d82cb;
+  // 危险/停用/退出/缺药预警：温润珊瑚贝红
+  --danger: #e4687a;
+  --danger-bg: rgba(228, 104, 122, 0.12);
+  // 双色母贝折光球（香槟珍珠金 + 月光海蓝雾）
+  --deco-petal: rgba(240, 212, 154, 0.46);
+  --deco-petal-soft: rgba(168, 210, 250, 0.54);
+  --deco-line: rgba(124, 166, 216, 0.22);
+  --deco-line-soft: rgba(124, 166, 216, 0.14);
+
+  // Health calendar phase colors — 月光母贝水彩调和
+  --hc-period-bg: rgba(236, 122, 146, 0.24);
+  --hc-period-border: rgba(222, 98, 124, 0.48);
+  --hc-predicted-bg: rgba(244, 168, 186, 0.16);
+  --hc-predicted-border: rgba(222, 98, 124, 0.62);
+  --hc-fertile-bg: rgba(74, 190, 184, 0.22);
+  --hc-ovulation-bg: rgba(242, 204, 118, 0.32);
+  --hc-ovulation-border: rgba(216, 168, 66, 0.72);
+  --hc-ordinary-bg: rgba(216, 232, 248, 0.36);
+  --hc-selected-glow: rgba(91, 147, 214, 0.32);
+}

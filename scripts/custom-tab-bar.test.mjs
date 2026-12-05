@@ -57,7 +57,7 @@ test('page-meta-plugin wraps compiled Page() to seed frame-0 __ckPageMeta and sy
   vm.runInNewContext(transformed, context)
 
   assert.equal(registered.data.__ckPageMeta.theme, 'starry-taro')
-  assert.equal(registered.data.__ckPageMeta.bg, '#15112c')
+  assert.equal(registered.data.__ckPageMeta.bg, '#241950')
   assert.equal(registered.data.__ckPageMeta.textStyle, 'light')
 
   const updates = []
@@ -70,8 +70,8 @@ test('page-meta-plugin wraps compiled Page() to seed frame-0 __ckPageMeta and sy
   registered.onLoad.call(instance)
   assert.equal(instance.loaded, true)
   assert.equal(updates.length, 1)
-  assert.equal(updates[0].__ckPageMeta.bg, '#15112c')
-  assert.deepEqual(nativeCalls[0], ['nav', '#ffffff', '#15112c'])
+  assert.equal(updates[0].__ckPageMeta.bg, '#241950')
+  assert.deepEqual(nativeCalls[0], ['nav', '#ffffff', '#241950'])
 
   storedTheme = 'cloud-frosting'
   registered.onShow.call(instance)
@@ -97,6 +97,6 @@ test('theme.json defines all light and dark native window keys referenced by app
       assert.ok(themeJson[mode][key].length > 0, `empty ${mode}.${key}`)
     }
   }
-  assert.equal(themeJson.dark.bgColor, '#15112c')
-  assert.equal(themeJson.dark.bgColorContent, '#15112c')
+  assert.equal(themeJson.dark.bgColor, '#241950')
+  assert.equal(themeJson.dark.bgColorContent, '#241950')
 })

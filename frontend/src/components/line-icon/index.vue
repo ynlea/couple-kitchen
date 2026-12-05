@@ -36,6 +36,15 @@ const VECTOR_ICON_KINDS: Partial<Record<IconName, string>> = {
   'quantity-minus-deco': 'qty-minus'
 }
 
+// 复古像素主题下这些高频控件直接采用像素画精灵图，保持清晰锐利的像素颗粒
+const PIXEL_ART_OVERRIDE_ICONS = new Set<IconName>([
+  'arrow-left',
+  'arrow-right',
+  'search',
+  'quantity-add-deco',
+  'quantity-minus-deco'
+])
+
 const props = withDefaults(defineProps<{
   name: IconName
   size?: string
@@ -51,11 +60,18 @@ const props = withDefaults(defineProps<{
 
 const themeStore = useThemeStore()
 
-const vectorKind = computed(() => VECTOR_ICON_KINDS[props.name] ?? '')
+const activeTheme = computed<ThemeName>(() => props.theme ?? themeStore.currentTheme)
+
+const vectorKind = computed(() => {
+  if (activeTheme.value === 'retro-pixel' && PIXEL_ART_OVERRIDE_ICONS.has(props.name)) {
+    return ''
+  }
+  return VECTOR_ICON_KINDS[props.name] ?? ''
+})
 
 const iconSrc = computed(() => {
   if (vectorKind.value) return ''
-  return resolveThemeIcon(props.theme ?? themeStore.currentTheme, props.name)
+  return resolveThemeIcon(activeTheme.value, props.name)
 })
 
 const iconStyle = computed(() => ({

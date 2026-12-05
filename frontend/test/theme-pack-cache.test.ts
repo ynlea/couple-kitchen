@@ -1,6 +1,10 @@
 import assert from 'node:assert/strict'
 import test from 'node:test'
-import { createThemePackCache, type ThemePackCacheRuntime } from '../src/themes/theme-pack-cache.ts'
+import {
+  createThemePackCache,
+  DEFAULT_MAX_CACHED_REMOTE_THEMES,
+  type ThemePackCacheRuntime
+} from '../src/themes/theme-pack-cache.ts'
 import {
   buildThemePackFileUrl,
   buildThemePackManifestUrl,
@@ -25,24 +29,24 @@ const SHA1_B = 'bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb'
 function createPack (version = 'v1'): ThemePack {
   return {
     meta: {
-      name: 'warm-cream',
-      label: '暖橙奶油',
+      name: 'cloud-frosting',
+      label: '云端糖霜',
       description: 'test',
-      className: 'theme-warm-cream',
+      className: 'theme-cloud-frosting',
       previewIcon: 'deco-cluster'
     },
     icons: {
-      menu: '/assets/theme/warm-cream/icons/menu.png',
-      'deco-cluster': '/assets/theme/warm-cream/icons/cream-cluster.png'
+      menu: '/assets/theme/cloud-frosting/icons/menu.png',
+      'deco-cluster': '/assets/theme/cloud-frosting/icons/cloud-cluster.png'
     },
     healthIcons: {
-      'hc-bbt': '/assets/theme/warm-cream/icons/bbt-thermometer.png'
+      'hc-bbt': '/assets/theme/cloud-frosting/icons/bbt-thermometer.png'
     },
     chrome: {},
     assetDelivery: {
       kind: 'remote',
       version,
-      objectPrefix: 'theme-packs/warm-cream',
+      objectPrefix: 'theme-packs/cloud-frosting',
       bootstrapIconNames: ['menu', 'deco-cluster']
     }
   } as unknown as ThemePack
@@ -51,11 +55,11 @@ function createPack (version = 'v1'): ThemePack {
 function createManifest (version = 'v1'): ThemePackManifest {
   return {
     schemaVersion: 1,
-    theme: 'warm-cream',
+    theme: 'cloud-frosting',
     version,
     files: [
       { path: 'icons/bbt-thermometer.png', size: 11, sha1: SHA1_A },
-      { path: 'icons/cream-cluster.png', size: 12, sha1: SHA1_B },
+      { path: 'icons/cloud-cluster.png', size: 12, sha1: SHA1_B },
       { path: 'icons/menu.png', size: 11, sha1: SHA1_A }
     ]
   }
@@ -81,7 +85,7 @@ function createRuntime (manifest = createManifest()) {
       return { statusCode: 200, tempFilePath: `/tmp/${url.split('/').pop()}` }
     },
     getFileInfo: async filePath => {
-      if (filePath.endsWith('cream-cluster.png')) return { size: 12, digest: SHA1_B }
+      if (filePath.endsWith('cloud-cluster.png')) return { size: 12, digest: SHA1_B }
       return { size: 11, digest: SHA1_A }
     },
     access: path => files.has(path),
@@ -122,7 +126,7 @@ test('validates required files and rejects unsafe paths', () => {
   const pack = createPack()
   assert.deepEqual(getExpectedThemePackFilePaths(pack), [
     'icons/bbt-thermometer.png',
-    'icons/cream-cluster.png',
+    'icons/cloud-cluster.png',
     'icons/menu.png'
   ])
   assert.equal(isSafeThemePackRelativePath('icons/menu.png'), true)
@@ -139,11 +143,11 @@ test('builds versioned URLs from configured asset base or API fallback', () => {
   const pack = createPack()
   assert.equal(
     buildThemePackManifestUrl(pack, 'https://assets.example.com/', 'https://api.example.com/api/v1'),
-    'https://assets.example.com/theme-packs/warm-cream/v1/manifest.json'
+    'https://assets.example.com/theme-packs/cloud-frosting/v1/manifest.json'
   )
   assert.equal(
     buildThemePackFileUrl(pack, 'icons/menu.png', '', 'https://api.example.com/api/v1/'),
-    'https://api.example.com/api/v1/uploads/public/theme-packs/warm-cream/v1/icons/menu.png'
+    'https://api.example.com/api/v1/uploads/public/theme-packs/cloud-frosting/v1/icons/menu.png'
   )
 })
 
@@ -160,7 +164,7 @@ test('deduplicates preparation and marks a complete version ready', async () => 
   assert.equal(cache.isReady(pack), true)
   assert.equal(
     cache.getLocalFilePath(pack, 'menu.png'),
-    '/user/couple-kitchen/theme-packs/warm-cream/v1/icons/menu.png'
+    '/user/couple-kitchen/theme-packs/cloud-frosting/v1/icons/menu.png'
   )
 })
 
@@ -190,15 +194,15 @@ test('invalidates an old cached version when the registered version changes', as
 
 test('does not let an older remote preparation overwrite a newer selection', () => {
   const guard = createThemeSelectionGuard('sakura')
-  const warmGeneration = guard.select('warm-cream')
+  const cloudGeneration = guard.select('cloud-frosting')
   const sakuraGeneration = guard.select('sakura')
 
-  assert.equal(guard.isCurrent('warm-cream', warmGeneration), false)
+  assert.equal(guard.isCurrent('cloud-frosting', cloudGeneration), false)
   assert.equal(guard.isCurrent('sakura', sakuraGeneration), true)
 })
 
 test('enforces bundled default and remote non-default theme delivery', () => {
-  assert.deepEqual(getRegisteredThemeNames(), ['sakura', 'warm-cream', 'cloud-frosting', 'starry-taro'])
+  assert.deepEqual(getRegisteredThemeNames(), ['sakura', 'cloud-frosting', 'starry-taro', 'moonlit-pearl', 'retro-pixel'])
   assert.doesNotThrow(() => assertThemeAssetDeliveryPolicy('sakura'))
 })
 
@@ -220,20 +224,20 @@ test('keeps build bootstrap filenames aligned with semantic theme metadata', () 
 
 test('migrates a legacy remote active theme to bundled fallback until cache is ready', () => {
   assert.deepEqual(resolveThemeStartupState({
-    legacyActive: 'warm-cream',
+    legacyActive: 'cloud-frosting',
     defaultTheme: 'sakura',
     canActivate: theme => theme === 'sakura'
   }), {
     active: 'sakura',
-    preference: 'warm-cream'
+    preference: 'cloud-frosting'
   })
   assert.deepEqual(resolveThemeStartupState({
-    legacyActive: 'warm-cream',
+    legacyActive: 'cloud-frosting',
     defaultTheme: 'sakura',
     canActivate: () => true
   }), {
-    active: 'warm-cream',
-    preference: 'warm-cream'
+    active: 'cloud-frosting',
+    preference: 'cloud-frosting'
   })
   assert.deepEqual(resolveThemeStartupState({
     legacyActive: undefined,
@@ -244,4 +248,36 @@ test('migrates a legacy remote active theme to bundled fallback until cache is r
     active: 'sakura',
     preference: 'sakura'
   })
+})
+
+test('retains up to 8 cached remote themes by default before pruning oldest unprotected entry', () => {
+  assert.equal(DEFAULT_MAX_CACHED_REMOTE_THEMES, 8)
+  const harness = createRuntime()
+  const cache = createThemePackCache(harness.runtime)
+  const themeIds = Array.from({ length: 9 }, (_, i) => `remote-theme-${i + 1}`)
+  const packs = themeIds.map(name => ({
+    ...createPack('v1'),
+    meta: { ...createPack('v1').meta, name }
+  }) as unknown as ThemePack)
+
+  const index = cache.readIndex()
+  packs.forEach((pack, idx) => {
+    const versionRoot = `/user/couple-kitchen/theme-packs/${pack.meta.name}/v1`
+    harness.directories.add(versionRoot)
+    harness.directories.add(`${versionRoot}/icons/menu.png`)
+    index.entries[pack.meta.name] = {
+      version: 'v1',
+      status: 'ready',
+      preparedAt: 100 + idx,
+      lastUsedAt: 100 + idx,
+      files: ['icons/menu.png']
+    }
+  })
+
+  cache.prune(packs, [packs[8].meta.name])
+  const remaining = Object.keys(cache.readIndex().entries)
+  assert.equal(remaining.length, 8)
+  assert.equal(remaining.includes('remote-theme-1'), false)
+  assert.equal(remaining.includes('remote-theme-2'), true)
+  assert.equal(remaining.includes('remote-theme-9'), true)
 })

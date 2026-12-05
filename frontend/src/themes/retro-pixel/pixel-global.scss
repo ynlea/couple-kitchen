@@ -1,0 +1,1130 @@
+// ==========================================================================
+// 复古像素（retro-pixel）全局 16-bit 像素格子视觉系统
+// 核心手法：
+// 1. 真正的阶梯缺角像素边框（4 边修剪 box-shadow + 4 角 4rpx 像素块），彻底告别圆弧
+// 2. 按钮与徽章内置 8rpx 像素棋盘格抖动（dither）+ 顶边像素高光条 + 底边 3D 键帽厚度
+// 3. 格纹餐布画布 + 像素点阵封面卡 + 完整高辨识健康周期 5 色像素格
+// ==========================================================================
+
+// ── 通用像素 Mixins ──
+
+// 两级阶梯缺角大卡片（4rpx 阶梯缺角 + 顶左像素高光 + 底右立体厚边 + 阶梯硬阴影）
+@mixin pixel-card-frame(
+  $bg: #fffdf7,
+  $top-shine: #ffffff,
+  $bottom-bevel: #ead7b2,
+  $border-color: #4a3226,
+  $shadow-color: #d4b88a,
+  $with-dots: false
+) {
+  border: 0 !important;
+  border-radius: 0 !important;
+  @if $with-dots {
+    background-image:
+      linear-gradient($border-color, $border-color),
+      linear-gradient($border-color, $border-color),
+      linear-gradient($border-color, $border-color),
+      linear-gradient($border-color, $border-color),
+      repeating-linear-gradient(
+        90deg,
+        #ef6853 0,
+        #ef6853 16rpx,
+        #ffd452 16rpx,
+        #ffd452 32rpx,
+        #52a47a 32rpx,
+        #52a47a 48rpx,
+        #66b0e8 48rpx,
+        #66b0e8 64rpx
+      ),
+      linear-gradient(180deg, $top-shine 0, $top-shine 4rpx, transparent 4rpx),
+      linear-gradient(0deg, $bottom-bevel 0, $bottom-bevel 6rpx, transparent 6rpx),
+      linear-gradient(90deg, $top-shine 0, $top-shine 4rpx, transparent 4rpx),
+      linear-gradient(270deg, $bottom-bevel 0, $bottom-bevel 4rpx, transparent 4rpx),
+      radial-gradient(2rpx 2rpx at 8rpx 8rpx, rgba(164, 126, 78, 0.09) 99%, transparent 100%);
+    background-size:
+      4rpx 4rpx,
+      4rpx 4rpx,
+      4rpx 4rpx,
+      4rpx 4rpx,
+      100% 8rpx,
+      100% 100%,
+      100% 100%,
+      100% 100%,
+      100% 100%,
+      16rpx 16rpx;
+    background-position:
+      0 0,
+      100% 0,
+      0 100%,
+      100% 100%,
+      0 0,
+      0 0,
+      0 0,
+      0 0,
+      0 0,
+      0 0;
+    background-repeat:
+      no-repeat,
+      no-repeat,
+      no-repeat,
+      no-repeat,
+      no-repeat,
+      no-repeat,
+      no-repeat,
+      no-repeat,
+      no-repeat,
+      repeat;
+  } @else {
+    background-image:
+      linear-gradient($border-color, $border-color),
+      linear-gradient($border-color, $border-color),
+      linear-gradient($border-color, $border-color),
+      linear-gradient($border-color, $border-color),
+      linear-gradient(180deg, $top-shine 0, $top-shine 4rpx, transparent 4rpx),
+      linear-gradient(0deg, $bottom-bevel 0, $bottom-bevel 6rpx, transparent 6rpx),
+      linear-gradient(90deg, $top-shine 0, $top-shine 4rpx, transparent 4rpx),
+      linear-gradient(270deg, $bottom-bevel 0, $bottom-bevel 4rpx, transparent 4rpx);
+    background-size:
+      4rpx 4rpx,
+      4rpx 4rpx,
+      4rpx 4rpx,
+      4rpx 4rpx,
+      100% 100%,
+      100% 100%,
+      100% 100%,
+      100% 100%;
+    background-position:
+      0 0,
+      100% 0,
+      0 100%,
+      100% 100%,
+      0 0,
+      0 0,
+      0 0,
+      0 0;
+    background-repeat: no-repeat;
+  }
+  background-color: $bg;
+  box-shadow:
+    0 -8rpx 0 -4rpx $border-color,
+    0 8rpx 0 -4rpx $border-color,
+    -8rpx 0 0 -4rpx $border-color,
+    8rpx 0 0 -4rpx $border-color,
+    4rpx 8rpx 0 -2rpx $shadow-color,
+    8rpx 4rpx 0 -2rpx $shadow-color;
+}
+
+// 16-bit 街机键帽按钮（像素缺角外框 + 8rpx 像素棋盘格抖动 + 左上反光点 + 底边厚度 + 硬阴影）
+@mixin pixel-arcade-btn(
+  $base,
+  $dither,
+  $top-shine,
+  $bottom-ledge,
+  $text-color,
+  $border-color: #4a3226,
+  $shadow-color: #4a3226
+) {
+  border: 0 !important;
+  border-radius: 0 !important;
+  color: $text-color;
+  font-weight: 800;
+  letter-spacing: 0.8rpx;
+  background-color: $base;
+  background-image:
+    // 4 角像素缺角内收点
+    linear-gradient($border-color, $border-color),
+    linear-gradient($border-color, $border-color),
+    linear-gradient($border-color, $border-color),
+    linear-gradient($border-color, $border-color),
+    // 左上角 4rpx 像素高光点
+    linear-gradient(rgba(255, 255, 255, 0.72), rgba(255, 255, 255, 0.72)),
+    // 顶部像素高光条 + 底部 3D 键帽厚度条
+    linear-gradient(180deg, $top-shine 0, $top-shine 5rpx, transparent 5rpx),
+    linear-gradient(0deg, $bottom-ledge 0, $bottom-ledge 7rpx, transparent 7rpx),
+    // 8rpx × 8rpx 像素格纹抖动（彻底告别单调纯色块）
+    linear-gradient(45deg, $dither 25%, transparent 25%, transparent 75%, $dither 75%),
+    linear-gradient(45deg, $dither 25%, transparent 25%, transparent 75%, $dither 75%);
+  background-size:
+    4rpx 4rpx,
+    4rpx 4rpx,
+    4rpx 4rpx,
+    4rpx 4rpx,
+    6rpx 4rpx,
+    100% 100%,
+    100% 100%,
+    12rpx 12rpx,
+    12rpx 12rpx;
+  background-position:
+    0 0,
+    100% 0,
+    0 100%,
+    100% 100%,
+    10rpx 8rpx,
+    0 0,
+    0 0,
+    0 0,
+    6rpx 6rpx;
+  background-repeat:
+    no-repeat,
+    no-repeat,
+    no-repeat,
+    no-repeat,
+    no-repeat,
+    no-repeat,
+    no-repeat,
+    repeat,
+    repeat;
+  box-shadow:
+    0 -8rpx 0 -4rpx $border-color,
+    0 8rpx 0 -4rpx $border-color,
+    -8rpx 0 0 -4rpx $border-color,
+    8rpx 0 0 -4rpx $border-color,
+    4rpx 8rpx 0 -2rpx $shadow-color,
+    8rpx 4rpx 0 -2rpx $shadow-color;
+}
+
+// 小尺寸像素缺角徽章/芯片（适用于 24–54rpx 高度标签、快捷芯片与计数徽章）
+@mixin pixel-mini-chip(
+  $bg,
+  $dither,
+  $top-shine,
+  $bottom-ledge,
+  $text-color,
+  $border-color: #4a3226
+) {
+  border: 0 !important;
+  border-radius: 0 !important;
+  color: $text-color;
+  font-weight: 700;
+  background-color: $bg;
+  background-image:
+    linear-gradient(180deg, $top-shine 0, $top-shine 3rpx, transparent 3rpx),
+    linear-gradient(0deg, $bottom-ledge 0, $bottom-ledge 4rpx, transparent 4rpx),
+    linear-gradient(45deg, $dither 25%, transparent 25%, transparent 75%, $dither 75%),
+    linear-gradient(45deg, $dither 25%, transparent 25%, transparent 75%, $dither 75%);
+  background-size: 100% 100%, 100% 100%, 8rpx 8rpx, 8rpx 8rpx;
+  background-position: 0 0, 0 0, 0 0, 4rpx 4rpx;
+  background-repeat: no-repeat, no-repeat, repeat, repeat;
+  box-shadow:
+    0 -3rpx 0 0 $border-color,
+    0 3rpx 0 0 $border-color,
+    -3rpx 0 0 0 $border-color,
+    3rpx 0 0 0 $border-color,
+    3rpx 3rpx 0 0 rgba(74, 50, 38, 0.22);
+}
+
+// 1. 柔和耐看的暖奶油淡像素格纹底布（低对比大格纹，去噪点不晃眼，突出前景像素卡片）
+.app-shell.theme-retro-pixel {
+  background-color: #fbf3df;
+  background-image:
+    repeating-linear-gradient(
+      90deg,
+      rgba(214, 188, 144, 0.14) 0,
+      rgba(214, 188, 144, 0.14) 36rpx,
+      transparent 36rpx,
+      transparent 72rpx
+    ),
+    repeating-linear-gradient(
+      0deg,
+      rgba(214, 188, 144, 0.14) 0,
+      rgba(214, 188, 144, 0.14) 36rpx,
+      transparent 36rpx,
+      transparent 72rpx
+    );
+  background-size: 72rpx 72rpx, 72rpx 72rpx;
+}
+
+// 2. 像素画图标锐利近邻采样 + 矢量小控件方头像素化
+.theme-retro-pixel image.line-icon {
+  image-rendering: -moz-crisp-edges;
+  image-rendering: crisp-edges;
+  image-rendering: pixelated;
+}
+
+.theme-retro-pixel .line-icon--vector::before,
+.theme-retro-pixel .line-icon--vector::after {
+  border-radius: 0 !important;
+}
+
+// 3. 顶部导航栏与返回键：实色奶油顶栏 + 像素双线底边
+.app-shell.theme-retro-pixel .app-shell__header--scrolled,
+.app-shell.theme-retro-pixel .app-shell__header--compact {
+  background-color: #fbf2dd;
+  background-image: linear-gradient(0deg, #ead7b2 0, #ead7b2 4rpx, transparent 4rpx);
+  border-bottom: 4rpx solid #4a3226;
+  box-shadow: 0 4rpx 0 #d4b88a;
+  backdrop-filter: none;
+  -webkit-backdrop-filter: none;
+}
+
+.app-shell.theme-retro-pixel .app-shell__back-title {
+  font-weight: 800;
+  letter-spacing: 0.8rpx;
+}
+
+.app-shell.theme-retro-pixel .app-shell__header--immersive .app-shell__back {
+  @include pixel-mini-chip(#fffdf7, rgba(220, 198, 160, 0.22), #ffffff, #ead7b2, #4a3226);
+}
+
+.app-shell.theme-retro-pixel .app-shell__header--compact .app-shell__back {
+  background: transparent;
+  box-shadow: none;
+}
+
+// 4. 隐藏柔雾圆形光斑（避免模糊光晕破坏硬边像素感）
+.theme-retro-pixel .couple-cover__orb,
+.theme-retro-pixel .discover-intro__orb,
+.theme-retro-pixel .pref-sub-heading__orb,
+.theme-retro-pixel .theme-card__orb,
+.theme-retro-pixel .oracle-hero__orb,
+.theme-retro-pixel .hc-hero__orb {
+  display: none;
+}
+
+// 5. 全局像素缺角卡片（所有页面 .journal-card 及核心容器统一为两级阶梯缺角 RPG 对话框）
+.theme-retro-pixel .journal-card,
+.theme-retro-pixel .sakura-empty-card,
+.theme-retro-pixel .guest-banner,
+.theme-retro-pixel .discover-guest-banner,
+.theme-retro-pixel .orders-refresh-error,
+.theme-retro-pixel .cart-sheet-group,
+.theme-retro-pixel .nav-group {
+  @include pixel-card-frame(#fffdf7, #ffffff, #ead7b2, #4a3226, #d4b88a, false);
+}
+
+.theme-retro-pixel .journal-card--warm,
+.theme-retro-pixel .couple-cover,
+.theme-retro-pixel .discover-intro,
+.theme-retro-pixel .pref-sub-heading,
+.theme-retro-pixel .guest-card,
+.theme-retro-pixel .hc-hero {
+  @include pixel-card-frame(#fff6df, #fffdf6, #e6cfa4, #4a3226, #d4b88a, true);
+}
+
+.theme-retro-pixel .dish-card--selected {
+  @include pixel-card-frame(#fff6dc, #ffffff, #f3cfb2, #c94632, #e2a58c, false);
+}
+
+.theme-retro-pixel .dish-card--pressed,
+.theme-retro-pixel .tool-card--pressed,
+.theme-retro-pixel .admin-card--pressed {
+  background-color: #f6e7c8;
+  transform: translate(3rpx, 3rpx);
+  box-shadow:
+    0 -8rpx 0 -4rpx #4a3226,
+    0 8rpx 0 -4rpx #4a3226,
+    -8rpx 0 0 -4rpx #4a3226,
+    8rpx 0 0 -4rpx #4a3226,
+    2rpx 4rpx 0 -2rpx #d4b88a,
+    4rpx 2rpx 0 -2rpx #d4b88a;
+}
+
+// 6. 全站 16-bit 像素街机键帽按钮体系（先次要再主/高亮/完成/危险，保证 modifier 优先级永远正确）
+
+// 奶油格纹次要操作按钮（带轻像素网格与立体厚边，告别扁平白框）
+.theme-retro-pixel .menu-state__action--ghost,
+.theme-retro-pixel .profile-logout,
+.theme-retro-pixel .btn-finish,
+.theme-retro-pixel .orders-refresh-error__action,
+.theme-retro-pixel .oracle-actions__reroll,
+.theme-retro-pixel .hc-tool-pill,
+.theme-retro-pixel .hc-today-pill,
+.theme-retro-pixel .hc-record-btn,
+.theme-retro-pixel .review-action__secondary,
+.theme-retro-pixel .order-dock__btn--secondary,
+.theme-retro-pixel .order-kitchen-btn,
+.theme-retro-pixel .item-review__action,
+.theme-retro-pixel .recipe-action-btn--ghost,
+.theme-retro-pixel .cm-nav-btn--ghost,
+.theme-retro-pixel .cm-mode-btn,
+.theme-retro-pixel .cm-scale-btn,
+.theme-retro-pixel .sl-foot__btn--ghost,
+.theme-retro-pixel .sky-btn,
+.theme-retro-pixel .sky-migrate__btn,
+.theme-retro-pixel .sky-sync-strip__btn,
+.theme-retro-pixel .sky-board__tool-btn,
+.theme-retro-pixel .ann-state__btn--soft,
+.theme-retro-pixel .invite-row__btn,
+.theme-retro-pixel .mc-act-btn {
+  @include pixel-arcade-btn(
+    #fff9ea,
+    rgba(216, 190, 146, 0.22),
+    #ffffff,
+    #e2cca4,
+    #4a3226,
+    #4a3226,
+    #d4b88a
+  );
+}
+
+// 珊瑚主操作街机按钮（像素缺角 + 8rpx 格纹抖动 + 左上高光点 + 底边厚度）
+.theme-retro-pixel .journal-cta,
+.theme-retro-pixel .btn-submit,
+.theme-retro-pixel .cart-sheet-footer__submit,
+.theme-retro-pixel .guest-banner__action,
+.theme-retro-pixel .discover-guest-banner__action,
+.theme-retro-pixel .menu-state__action,
+.theme-retro-pixel .orders-state__action,
+.theme-retro-pixel .guest-card__action,
+.theme-retro-pixel .btn-cook,
+.theme-retro-pixel .oracle-actions__pick,
+.theme-retro-pixel .pf-sheet__submit,
+.theme-retro-pixel .hc-pill-cta,
+.theme-retro-pixel .hc-record-btn--main,
+.theme-retro-pixel .order-dock__btn--primary,
+.theme-retro-pixel .order-kitchen-btn--primary,
+.theme-retro-pixel .item-review__action--primary,
+.theme-retro-pixel .detail-state__action,
+.theme-retro-pixel .review-state__action,
+.theme-retro-pixel .reviews-state__action,
+.theme-retro-pixel .order-state__action,
+.theme-retro-pixel .recipe-action-btn--primary,
+.theme-retro-pixel .cm-nav-btn--primary,
+.theme-retro-pixel .cm-state__btn,
+.theme-retro-pixel .cm-timer-start-btn,
+.theme-retro-pixel .sl-add-btn,
+.theme-retro-pixel .sl-foot__btn--primary,
+.theme-retro-pixel .sky-btn--primary,
+.theme-retro-pixel .sky-migrate__btn--primary,
+.theme-retro-pixel .sky-empty__cta,
+.theme-retro-pixel .sky-board__tool-btn--primary,
+.theme-retro-pixel .ann-sheet-btn--save,
+.theme-retro-pixel .ann-state__btn,
+.theme-retro-pixel .note-sheet-btn--save,
+.theme-retro-pixel .invite-row__btn--primary,
+.theme-retro-pixel .mc-act-btn--primary {
+  @include pixel-arcade-btn(
+    #ef6853,
+    rgba(255, 224, 206, 0.16),
+    #ff9f8e,
+    #bc3b29,
+    #ffffff,
+    #4a3226,
+    rgba(74, 50, 38, 0.34)
+  );
+}
+
+// 经期页「结束经期 / 暂不可操作」变体需覆盖在 .hc-pill-cta 之后
+.theme-retro-pixel .hc-pill-cta--end,
+.theme-retro-pixel .hc-pill-cta--muted {
+  @include pixel-arcade-btn(
+    #fff9ea,
+    rgba(216, 190, 146, 0.22),
+    #ffffff,
+    #e2cca4,
+    #4a3226,
+    #4a3226,
+    #d4b88a
+  );
+}
+
+// 阳光金块街机按钮（呼应预览图「今天吃啥」与高亮入口/选中态）
+.theme-retro-pixel .menu-random-pill,
+.theme-retro-pixel .orders-shopping-pill,
+.theme-retro-pixel .hc-today-pill--active,
+.theme-retro-pixel .sl-view-tab--on,
+.theme-retro-pixel .notes-quick-tab--active,
+.theme-retro-pixel .sky-realm-tab--active {
+  @include pixel-arcade-btn(
+    #ffd452,
+    rgba(255, 250, 220, 0.32),
+    #fff6be,
+    #d48d16,
+    #4a3226,
+    #4a3226,
+    rgba(74, 50, 38, 0.32)
+  );
+}
+
+// 翡翠绿完成类街机按钮
+.theme-retro-pixel .btn-done,
+.theme-retro-pixel .cm-nav-btn--done {
+  @include pixel-arcade-btn(
+    #52a47a,
+    rgba(220, 255, 234, 0.18),
+    #86d6ab,
+    #2f7653,
+    #ffffff,
+    #4a3226,
+    rgba(74, 50, 38, 0.32)
+  );
+}
+
+// 危险/删除按钮（淡珊瑚格纹像素块）
+.theme-retro-pixel .hc-pill-cta--danger,
+.theme-retro-pixel .order-dock__btn--danger,
+.theme-retro-pixel .ann-sheet-btn--delete,
+.theme-retro-pixel .note-sheet-btn--delete {
+  @include pixel-arcade-btn(
+    #ffe3de,
+    rgba(239, 104, 83, 0.16),
+    #fff4f2,
+    #e5a49b,
+    #b8322c,
+    #4a3226,
+    #d4b88a
+  );
+}
+
+.theme-retro-pixel .profile-logout {
+  color: #c93b34;
+}
+
+.theme-retro-pixel .btn-submit--disabled,
+.theme-retro-pixel .menu-state__action[disabled],
+.theme-retro-pixel .cart-sheet-footer__submit[disabled],
+.theme-retro-pixel .hc-pill-cta[disabled],
+.theme-retro-pixel .order-dock__btn[disabled],
+.theme-retro-pixel .sl-add-btn[disabled] {
+  border: 0 !important;
+  background-color: #ece0c6;
+  background-image:
+    linear-gradient(45deg, rgba(164, 142, 114, 0.16) 25%, transparent 25%, transparent 75%, rgba(164, 142, 114, 0.16) 75%),
+    linear-gradient(45deg, rgba(164, 142, 114, 0.16) 25%, transparent 25%, transparent 75%, rgba(164, 142, 114, 0.16) 75%);
+  background-size: 10rpx 10rpx;
+  background-position: 0 0, 5rpx 5rpx;
+  color: #9e7f6b;
+  box-shadow:
+    0 -3rpx 0 0 #9e8a75,
+    0 3rpx 0 0 #9e8a75,
+    -3rpx 0 0 0 #9e8a75,
+    3rpx 0 0 0 #9e8a75;
+}
+
+.theme-retro-pixel .menu-random-pill--pressed,
+.theme-retro-pixel .orders-shopping-pill--pressed,
+.theme-retro-pixel .pf-btn--pressed,
+.theme-retro-pixel .admin-btn--pressed,
+.theme-retro-pixel .detail-btn--pressed,
+.theme-retro-pixel .order-btn--pressed,
+.theme-retro-pixel .review-btn--pressed,
+.theme-retro-pixel .sw-btn--pressed {
+  transform: translate(3rpx, 3rpx);
+}
+
+// 7. 菜单页像素体验（红顶迷你日历印章、内凹像素搜索框、珊瑚阶梯侧栏、翡翠像素标签）
+.theme-retro-pixel .menu-greeting__title {
+  font-weight: 800;
+  letter-spacing: 0.8rpx;
+}
+
+.theme-retro-pixel .menu-greeting__date {
+  padding: 6rpx 14rpx 5rpx;
+  border: 0 !important;
+  border-radius: 0 !important;
+  background-color: #fffdf7;
+  background-image:
+    linear-gradient(180deg, #ef6853 0, #ef6853 10rpx, #4a3226 10rpx, #4a3226 12rpx, transparent 12rpx),
+    linear-gradient(0deg, #ead7b2 0, #ead7b2 4rpx, transparent 4rpx);
+  color: #4a3226;
+  font-weight: 800;
+  box-shadow:
+    0 -3rpx 0 0 #4a3226,
+    0 3rpx 0 0 #4a3226,
+    -3rpx 0 0 0 #4a3226,
+    3rpx 0 0 0 #4a3226,
+    4rpx 4rpx 0 0 #d4b88a;
+}
+
+.theme-retro-pixel .menu-header-search,
+.theme-retro-pixel .orders-search,
+.theme-retro-pixel .cart-note-input,
+.theme-retro-pixel .ad-search,
+.theme-retro-pixel .ph-search,
+.theme-retro-pixel .pu-search {
+  @include pixel-card-frame(#fffdf7, #efe1c4, #ffffff, #4a3226, #d4b88a, false);
+}
+
+.theme-retro-pixel .menu-header-search__clear,
+.theme-retro-pixel .orders-search__clear {
+  @include pixel-mini-chip(#ffefe6, rgba(239, 104, 83, 0.14), #ffffff, #f2c9bc, #4a3226);
+}
+
+.theme-retro-pixel .sidebar {
+  background-color: #f4e7c8;
+  background-image: none;
+  border-right: 4rpx solid #4a3226;
+}
+
+.theme-retro-pixel .sidebar-item {
+  border-radius: 0;
+  color: #5f4233;
+  font-weight: 700;
+}
+
+.theme-retro-pixel .sidebar-item--active {
+  @include pixel-arcade-btn(
+    #ef6853,
+    rgba(255, 224, 206, 0.16),
+    #ff9f8e,
+    #bc3b29,
+    #ffffff,
+    #4a3226,
+    rgba(74, 50, 38, 0.30)
+  );
+}
+
+.theme-retro-pixel .sidebar-item--active::before {
+  left: 6rpx;
+  width: 6rpx;
+  height: 20rpx;
+  border-radius: 0;
+  background: #ffd452;
+}
+
+.theme-retro-pixel .sidebar-item__badge,
+.theme-retro-pixel .cart-count,
+.theme-retro-pixel .orders-shopping-pill__badge {
+  border: 2rpx solid #4a3226;
+  border-radius: 0;
+  background: #ef6853;
+  color: #ffffff;
+  font-weight: 800;
+}
+
+.theme-retro-pixel .sidebar-item--active .sidebar-item__badge {
+  background: #ffd452;
+  color: #4a3226;
+}
+
+.theme-retro-pixel .dish-card__image-wrap,
+.theme-retro-pixel .cart-item__thumb,
+.theme-retro-pixel .orders-skeleton__media,
+.theme-retro-pixel .menu-skeleton__thumb {
+  border: 4rpx solid #4a3226;
+  border-radius: 0;
+  background: #f5e8cc;
+  box-shadow: 4rpx 4rpx 0 #d4b88a;
+}
+
+.theme-retro-pixel .dish-card__name {
+  font-weight: 800;
+}
+
+.theme-retro-pixel .dish-card__tags {
+  gap: 12rpx;
+}
+
+.theme-retro-pixel .dish-card__tag {
+  @include pixel-mini-chip(#52a47a, rgba(220, 255, 236, 0.18), #84d4a8, #2f7653, #ffffff);
+}
+
+.theme-retro-pixel .dish-card__time {
+  @include pixel-mini-chip(#ffe99a, rgba(255, 255, 255, 0.30), #fff6cc, #d9a738, #5c3a14);
+}
+
+// 底部悬浮菜篮栏
+.theme-retro-pixel .cart-bar {
+  @include pixel-card-frame(#fff8e6, #ffffff, #e8d3a6, #4a3226, #4a3226, false);
+}
+
+.theme-retro-pixel .cart-icon {
+  @include pixel-mini-chip(#ffd452, rgba(255, 250, 220, 0.30), #fff5b8, #d48d16, #4a3226);
+}
+
+// 详情页与评价页固定底部操作栏：实色像素底栏
+.theme-retro-pixel .detail-cart-action,
+.theme-retro-pixel .order-dock,
+.theme-retro-pixel .review-action {
+  border-top: 4rpx solid #4a3226;
+  background-color: #fff8e6;
+  background-image: linear-gradient(180deg, #ffffff 0, #ffffff 4rpx, transparent 4rpx);
+  box-shadow: 0 -4rpx 0 #d4b88a;
+  backdrop-filter: none;
+  -webkit-backdrop-filter: none;
+}
+
+.theme-retro-pixel .detail-stepper {
+  @include pixel-mini-chip(#fffdf7, rgba(220, 198, 160, 0.20), #ffffff, #ead7b2, #4a3226);
+}
+
+// 8. 分段切换条、像素芯片、图标槽位
+.theme-retro-pixel .orders-tabs,
+.theme-retro-pixel .oracle-mode {
+  border: 4rpx solid #4a3226;
+  border-radius: 0;
+  background-color: #ebd8b0;
+  background-image: linear-gradient(180deg, rgba(74, 50, 38, 0.10) 0, rgba(74, 50, 38, 0.10) 4rpx, transparent 4rpx);
+  box-shadow: 4rpx 4rpx 0 #d4b88a;
+}
+
+.theme-retro-pixel .orders-tab,
+.theme-retro-pixel .oracle-mode__btn {
+  border: 0;
+  border-radius: 0;
+}
+
+.theme-retro-pixel .orders-tab--active,
+.theme-retro-pixel .oracle-mode__btn--active {
+  @include pixel-mini-chip(#ffd452, rgba(255, 250, 220, 0.30), #fff5b8, #d48d16, #4a3226);
+}
+
+.theme-retro-pixel .orders-tab__count {
+  border: 2rpx solid #4a3226;
+  border-radius: 0;
+  background: #fffdf7;
+  color: #4a3226;
+}
+
+.theme-retro-pixel .tool-wide__icon,
+.theme-retro-pixel .tool-tile__icon,
+.theme-retro-pixel .nav-row__icon,
+.theme-retro-pixel .discover-intro__icon,
+.theme-retro-pixel .pref-sub-heading__icon,
+.theme-retro-pixel .app-bottom-sheet__icon-badge,
+.theme-retro-pixel .hc-hero__emblem {
+  border: 3rpx solid #4a3226;
+  border-radius: 0;
+  background-color: #fff8e6;
+  background-image:
+    linear-gradient(180deg, #ffffff 0, #ffffff 3rpx, transparent 3rpx),
+    linear-gradient(0deg, #ead7b2 0, #ead7b2 4rpx, transparent 4rpx),
+    radial-gradient(2rpx 2rpx at 5rpx 5rpx, rgba(164, 126, 78, 0.18) 99%, transparent 100%);
+  background-size: 100% 100%, 100% 100%, 10rpx 10rpx;
+  box-shadow: 4rpx 4rpx 0 #d4b88a;
+}
+
+.theme-retro-pixel .tool-whisper,
+.theme-retro-pixel .tool-tile__whisper,
+.theme-retro-pixel .nav-row__pill,
+.theme-retro-pixel .admin-card__qty,
+.theme-retro-pixel .admin-card__status,
+.theme-retro-pixel .cart-note-chip,
+.theme-retro-pixel .oracle-cat,
+.theme-retro-pixel .oracle-hero__badge,
+.theme-retro-pixel .theme-paper__count,
+.theme-retro-pixel .guest-banner__badge,
+.theme-retro-pixel .clear-btn,
+.theme-retro-pixel .hc-hero__badge,
+.theme-retro-pixel .hc-dock__phase,
+.theme-retro-pixel .hc-chip,
+.theme-retro-pixel .hc-extra-chip,
+.theme-retro-pixel .mc-filter-pill,
+.theme-retro-pixel .mc-quick-chip,
+.theme-retro-pixel .sl-cat-chip,
+.theme-retro-pixel .note-cat-chip,
+.theme-retro-pixel .rule-chip,
+.theme-retro-pixel .hcs-tz-chip,
+.theme-retro-pixel .sky-chip,
+.theme-retro-pixel .timeline-card__pill,
+.theme-retro-pixel .memory-chip,
+.theme-retro-pixel .recipe-meta-pill {
+  @include pixel-mini-chip(#fff9ea, rgba(216, 190, 146, 0.22), #ffffff, #e6d2aa, #4a3226);
+}
+
+// 保留语义状态芯片色彩（不让通用芯片覆盖状态语义色）
+.theme-retro-pixel .tool-whisper--alert,
+.theme-retro-pixel .tool-tile__whisper--alert,
+.theme-retro-pixel .clear-btn,
+.theme-retro-pixel .hc-hero__badge--menstrual,
+.theme-retro-pixel .hc-hero__badge--delayed {
+  @include pixel-mini-chip(#ffe3de, rgba(239, 104, 83, 0.16), #fff4f2, #e5a49b, #b8322c);
+}
+
+.theme-retro-pixel .hc-hero__badge--ovulation,
+.theme-retro-pixel .hc-hero__badge--fertile_window {
+  @include pixel-mini-chip(#ffe99a, rgba(255, 255, 255, 0.30), #fff6cc, #d9a738, #5c3a14);
+}
+
+.theme-retro-pixel .admin-card__status--cooking,
+.theme-retro-pixel .cart-note-chip--active,
+.theme-retro-pixel .oracle-cat--active,
+.theme-retro-pixel .hc-chip--active,
+.theme-retro-pixel .mc-filter-pill--active,
+.theme-retro-pixel .mc-quick-chip--active,
+.theme-retro-pixel .sl-cat-chip--on,
+.theme-retro-pixel .note-cat-chip--active,
+.theme-retro-pixel .rule-chip--active,
+.theme-retro-pixel .hcs-tz-chip--active {
+  @include pixel-mini-chip(#ef6853, rgba(255, 224, 206, 0.18), #ff9f8e, #bc3b29, #ffffff);
+}
+
+.theme-retro-pixel .admin-card__status--done {
+  @include pixel-mini-chip(#52a47a, rgba(220, 255, 236, 0.18), #84d4a8, #2f7653, #ffffff);
+}
+
+// 9. 个人主页方格像素头像框、统计卡与像素虚线分割
+.theme-retro-pixel .couple-avatar__ring,
+.theme-retro-pixel .couple-avatar__img,
+.theme-retro-pixel .couple-avatar__fallback,
+.theme-retro-pixel .couple-cover__heart,
+.theme-retro-pixel .guest-card__icon,
+.theme-retro-pixel .profile-hero__avatar,
+.theme-retro-pixel .profile-hero__edit,
+.theme-retro-pixel .profile-hero__level {
+  border-radius: 0;
+}
+
+.theme-retro-pixel .couple-avatar__ring,
+.theme-retro-pixel .couple-cover__heart,
+.theme-retro-pixel .guest-card__icon,
+.theme-retro-pixel .profile-hero__avatar,
+.theme-retro-pixel .profile-hero__edit {
+  border: 4rpx solid #4a3226;
+  box-shadow: 4rpx 4rpx 0 #d4b88a;
+}
+
+.theme-retro-pixel .couple-avatar__badge {
+  border: 2rpx solid #4a3226;
+  border-radius: 0;
+}
+
+.theme-retro-pixel .couple-cover__stats,
+.theme-retro-pixel .stats-item {
+  border: 3rpx solid #4a3226;
+  border-radius: 0;
+  background-color: #fffdf7;
+  background-image: linear-gradient(180deg, #f2e4c7 0, #f2e4c7 4rpx, transparent 4rpx);
+  box-shadow: 4rpx 4rpx 0 #d4b88a;
+}
+
+.theme-retro-pixel .couple-stat__divider {
+  width: 4rpx;
+  background: repeating-linear-gradient(180deg, #c9ae89 0, #c9ae89 6rpx, transparent 6rpx, transparent 10rpx);
+}
+
+.theme-retro-pixel .nav-row + .nav-row::before {
+  height: 4rpx;
+  background: repeating-linear-gradient(
+    90deg,
+    #d4bc94 0,
+    #d4bc94 8rpx,
+    transparent 8rpx,
+    transparent 16rpx
+  );
+}
+
+.theme-retro-pixel .section-divider__line {
+  height: 0;
+  border-top: 4rpx dashed #c9ae89;
+  border-radius: 0;
+  opacity: 0.9;
+}
+
+.theme-retro-pixel .skeleton-block {
+  border: 3rpx solid #d4bc94;
+  border-radius: 0;
+}
+
+// 10. 全局像素对话框（底部抽屉、悬浮弹窗、居中舞台）
+.theme-retro-pixel .app-bottom-sheet__mask {
+  backdrop-filter: none;
+  -webkit-backdrop-filter: none;
+}
+
+.theme-retro-pixel .app-bottom-sheet {
+  border: 4rpx solid #4a3226;
+  border-radius: 0;
+  background: #fffdf7;
+}
+
+.theme-retro-pixel .app-bottom-sheet--sheet {
+  border-right: 4rpx solid #4a3226;
+  border-bottom: 0;
+  border-left: 4rpx solid #4a3226;
+  border-radius: 0;
+  box-shadow: 0 -6rpx 0 #4a3226;
+}
+
+.theme-retro-pixel .app-bottom-sheet--floating,
+.theme-retro-pixel .app-bottom-sheet--center {
+  @include pixel-card-frame(#fffdf7, #ffffff, #ead7b2, #4a3226, rgba(74, 50, 38, 0.45), false);
+}
+
+.theme-retro-pixel .app-bottom-sheet__head-shell {
+  background-color: #f8ebcc;
+  background-image:
+    repeating-linear-gradient(
+      90deg,
+      rgba(202, 168, 114, 0.16) 0,
+      rgba(202, 168, 114, 0.16) 16rpx,
+      transparent 16rpx,
+      transparent 32rpx
+    );
+  border-bottom: 4rpx solid #4a3226;
+}
+
+.theme-retro-pixel .app-bottom-sheet__handle {
+  width: 72rpx;
+  height: 8rpx;
+  border-radius: 0;
+  background: #4a3226;
+  opacity: 0.38;
+}
+
+.theme-retro-pixel .app-bottom-sheet__close,
+.theme-retro-pixel .app-bottom-sheet__stage-close {
+  @include pixel-mini-chip(#fffdf7, rgba(220, 198, 160, 0.22), #ffffff, #ead7b2, #4a3226);
+}
+
+.theme-retro-pixel .app-bottom-sheet__footer {
+  border-top: 4rpx solid #d4bc94;
+  background: #fffaf0;
+}
+
+// 11. 「今天吃啥」街机老虎机弹窗强化
+.theme-retro-pixel .oracle-hero {
+  background-color: #f8ebcc;
+  background-image:
+    repeating-linear-gradient(
+      90deg,
+      rgba(202, 168, 114, 0.16) 0,
+      rgba(202, 168, 114, 0.16) 16rpx,
+      transparent 16rpx,
+      transparent 32rpx
+    );
+  border-bottom: 4rpx solid #4a3226;
+}
+
+.theme-retro-pixel .oracle-window {
+  border: 4rpx solid #4a3226;
+  border-radius: 0;
+  background: #fffdf7;
+  box-shadow:
+    inset 0 6rpx 0 #f1e3c5,
+    4rpx 4rpx 0 #d4b88a;
+}
+
+.theme-retro-pixel .oracle-window--revealed {
+  border-color: #ef6853;
+  box-shadow: 6rpx 6rpx 0 #4a3226;
+}
+
+// 12. 经期健康日历像素格子（完整保留并强化 5 种周期色块，绝不覆盖 modifier 背景色！）
+.theme-retro-pixel .hc-month-grid {
+  padding: 6rpx;
+}
+
+.theme-retro-pixel .hc-day {
+  border-width: 3rpx;
+  border-style: solid;
+  border-color: #dfd0b4;
+  border-radius: 0;
+  background-color: #fffdf7;
+  box-shadow:
+    inset 3rpx 3rpx 0 rgba(255, 255, 255, 0.72),
+    inset -3rpx -3rpx 0 rgba(74, 50, 38, 0.12);
+}
+
+.theme-retro-pixel .hc-day--period {
+  border-color: var(--hc-period-border);
+  background-color: var(--hc-period-bg);
+  background-image:
+    linear-gradient(45deg, rgba(255, 255, 255, 0.14) 25%, transparent 25%, transparent 75%, rgba(255, 255, 255, 0.14) 75%),
+    linear-gradient(45deg, rgba(255, 255, 255, 0.14) 25%, transparent 25%, transparent 75%, rgba(255, 255, 255, 0.14) 75%);
+  background-size: 12rpx 12rpx;
+  background-position: 0 0, 6rpx 6rpx;
+  color: #9e2220;
+  box-shadow:
+    inset 3rpx 3rpx 0 rgba(255, 255, 255, 0.62),
+    inset -3rpx -3rpx 0 rgba(185, 52, 46, 0.28);
+}
+
+.theme-retro-pixel .hc-day--predicted_period {
+  border-width: 3rpx;
+  border-style: dashed;
+  border-color: var(--hc-predicted-border);
+  background-color: var(--hc-predicted-bg);
+  color: #b83d38;
+  box-shadow:
+    inset 2rpx 2rpx 0 rgba(255, 255, 255, 0.68),
+    inset -2rpx -2rpx 0 rgba(217, 78, 78, 0.16);
+}
+
+.theme-retro-pixel .hc-day--fertile_window {
+  border-color: #4da374;
+  background-color: var(--hc-fertile-bg);
+  background-image:
+    linear-gradient(45deg, rgba(255, 255, 255, 0.14) 25%, transparent 25%, transparent 75%, rgba(255, 255, 255, 0.14) 75%),
+    linear-gradient(45deg, rgba(255, 255, 255, 0.14) 25%, transparent 25%, transparent 75%, rgba(255, 255, 255, 0.14) 75%);
+  background-size: 12rpx 12rpx;
+  background-position: 0 0, 6rpx 6rpx;
+  color: #1f6440;
+  box-shadow:
+    inset 3rpx 3rpx 0 rgba(255, 255, 255, 0.65),
+    inset -3rpx -3rpx 0 rgba(48, 128, 86, 0.24);
+}
+
+.theme-retro-pixel .hc-day--ovulation {
+  border-color: var(--hc-ovulation-border);
+  background-color: var(--hc-ovulation-bg);
+  background-image:
+    linear-gradient(45deg, rgba(255, 255, 255, 0.16) 25%, transparent 25%, transparent 75%, rgba(255, 255, 255, 0.16) 75%),
+    linear-gradient(45deg, rgba(255, 255, 255, 0.16) 25%, transparent 25%, transparent 75%, rgba(255, 255, 255, 0.16) 75%);
+  background-size: 12rpx 12rpx;
+  background-position: 0 0, 6rpx 6rpx;
+  color: #6e4500;
+  box-shadow:
+    inset 3rpx 3rpx 0 rgba(255, 255, 255, 0.72),
+    inset -3rpx -3rpx 0 rgba(196, 132, 16, 0.30);
+}
+
+.theme-retro-pixel .hc-day--ordinary_reference {
+  border-color: #c5aa7d;
+  background-color: var(--hc-ordinary-bg);
+  color: #5f4233;
+  box-shadow:
+    inset 3rpx 3rpx 0 rgba(255, 255, 255, 0.56),
+    inset -3rpx -3rpx 0 rgba(124, 92, 73, 0.16);
+}
+
+.theme-retro-pixel .hc-day--today {
+  border-color: #4a3226;
+  box-shadow:
+    inset 0 0 0 3rpx #ffd452,
+    inset 5rpx 5rpx 0 rgba(255, 255, 255, 0.65);
+}
+
+.theme-retro-pixel .hc-day--selected {
+  border: 3rpx solid #4a3226;
+  border-style: solid;
+  background-color: #ef6853;
+  background-image:
+    linear-gradient(180deg, #ff9f8e 0, #ff9f8e 4rpx, transparent 4rpx),
+    linear-gradient(0deg, #bc3b29 0, #bc3b29 5rpx, transparent 5rpx),
+    linear-gradient(45deg, rgba(255, 224, 206, 0.18) 25%, transparent 25%, transparent 75%, rgba(255, 224, 206, 0.18) 75%),
+    linear-gradient(45deg, rgba(255, 224, 206, 0.18) 25%, transparent 25%, transparent 75%, rgba(255, 224, 206, 0.18) 75%);
+  background-size: 100% 100%, 100% 100%, 10rpx 10rpx, 10rpx 10rpx;
+  background-position: 0 0, 0 0, 0 0, 5rpx 5rpx;
+  color: #ffffff;
+  box-shadow: 4rpx 4rpx 0 #4a3226;
+  transform: translate(-1rpx, -1rpx);
+}
+
+.theme-retro-pixel .hc-day__period-marker,
+.theme-retro-pixel .hc-day__today,
+.theme-retro-pixel .hc-day__log {
+  border-radius: 0;
+}
+
+.theme-retro-pixel .hc-legend__swatch {
+  border-radius: 0;
+  border-width: 2rpx;
+}
+
+.theme-retro-pixel .hc-legend__swatch--fertile_window {
+  border-color: #4da374;
+}
+
+.theme-retro-pixel .hc-legend__swatch--ordinary_reference {
+  border-color: #c5aa7d;
+}
+
+.theme-retro-pixel .hc-hero__kicker {
+  gap: 12rpx;
+}
+
+.theme-retro-pixel .hc-tile,
+.theme-retro-pixel .hc-note-bar,
+.theme-retro-pixel .hc-sheet-group,
+.theme-retro-pixel .hc-input {
+  border: 3rpx solid #4a3226;
+  border-radius: 0;
+  background-color: #fffdf7;
+  box-shadow:
+    inset 3rpx 3rpx 0 #ffffff,
+    inset -3rpx -3rpx 0 #ead7b2,
+    3rpx 3rpx 0 #d4b88a;
+}
+
+.theme-retro-pixel .hc-tile--filled {
+  background-color: #fff4cf;
+  box-shadow:
+    inset 3rpx 3rpx 0 #fffbe6,
+    inset -3rpx -3rpx 0 #e6cb86,
+    3rpx 3rpx 0 #d4b88a;
+}
+
+.theme-retro-pixel .hc-color-swatch,
+.theme-retro-pixel .hc-record-btn__dot {
+  border-radius: 0;
+}
+
+// 13. 主题设置页中的「复古像素」预览卡（未切换时也能完整呈现像素缺角与格纹质感）
+.theme-card.theme-retro-pixel {
+  border: 0 !important;
+  border-radius: 0 !important;
+  background-color: #fbf3df;
+  background-image:
+    linear-gradient(#4a3226, #4a3226),
+    linear-gradient(#4a3226, #4a3226),
+    linear-gradient(#4a3226, #4a3226),
+    linear-gradient(#4a3226, #4a3226),
+    repeating-linear-gradient(
+      90deg,
+      rgba(214, 188, 144, 0.18) 0,
+      rgba(214, 188, 144, 0.18) 28rpx,
+      transparent 28rpx,
+      transparent 56rpx
+    ),
+    repeating-linear-gradient(
+      0deg,
+      rgba(214, 188, 144, 0.18) 0,
+      rgba(214, 188, 144, 0.18) 28rpx,
+      transparent 28rpx,
+      transparent 56rpx
+    );
+  background-size: 4rpx 4rpx, 4rpx 4rpx, 4rpx 4rpx, 4rpx 4rpx, 56rpx 56rpx, 56rpx 56rpx;
+  background-position: 0 0, 100% 0, 0 100%, 100% 100%, 0 0, 0 0;
+  background-repeat: no-repeat, no-repeat, no-repeat, no-repeat, repeat, repeat;
+  box-shadow:
+    0 -8rpx 0 -4rpx #4a3226,
+    0 8rpx 0 -4rpx #4a3226,
+    -8rpx 0 0 -4rpx #4a3226,
+    8rpx 0 0 -4rpx #4a3226,
+    4rpx 8rpx 0 -2rpx #d4b88a,
+    8rpx 4rpx 0 -2rpx #d4b88a;
+}
+
+.theme-card.theme-retro-pixel.theme-card--active {
+  box-shadow:
+    0 -8rpx 0 -4rpx #ef6853,
+    0 8rpx 0 -4rpx #ef6853,
+    -8rpx 0 0 -4rpx #ef6853,
+    8rpx 0 0 -4rpx #ef6853,
+    6rpx 8rpx 0 -2rpx #4a3226,
+    8rpx 6rpx 0 -2rpx #4a3226;
+}
+
+.theme-card.theme-retro-pixel .theme-card__ribbon {
+  left: 4rpx;
+  right: 4rpx;
+  height: 10rpx;
+  border-bottom: 2rpx solid #4a3226;
+}
+
+.theme-card.theme-retro-pixel .theme-card__icon-box,
+.theme-card.theme-retro-pixel .theme-card__check {
+  border: 3rpx solid #4a3226;
+  border-radius: 0;
+  background: #fffdf7;
+  box-shadow: 3rpx 3rpx 0 #d4b88a;
+}
+
+.theme-card.theme-retro-pixel .theme-card__sample {
+  border: 3rpx solid #4a3226;
+  border-radius: 0;
+  background: #fffdf7;
+}
+
+.theme-card.theme-retro-pixel .theme-card__swatches {
+  border: 2rpx solid #4a3226;
+  border-radius: 0;
+  background: #fbf2dd;
+}
+
+.theme-card.theme-retro-pixel .theme-card__dot {
+  border: 2rpx solid #4a3226;
+  border-radius: 0;
+}
+
+.theme-card.theme-retro-pixel .theme-card__badge,
+.theme-card.theme-retro-pixel .theme-card__chip {
+  border: 2rpx solid #4a3226;
+  border-radius: 0;
+  font-weight: 700;
+}
+
+.theme-card.theme-retro-pixel .theme-card__chip--cta {
+  @include pixel-mini-chip(#ef6853, rgba(255, 224, 206, 0.18), #ff9f8e, #bc3b29, #ffffff);
+}

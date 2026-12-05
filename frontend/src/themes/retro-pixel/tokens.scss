@@ -1,0 +1,116 @@
+// Retro-pixel theme design tokens — 暖奶油像素小厨 · 格纹餐布、缺角像素框与 16-bit 像素画
+@mixin theme-tokens {
+  --primary: #ef6853;
+  --primary-strong: #c94632;
+  --primary-light: #f9b5a6;
+  --primary-bg: #ffefe6;
+  // 像素草本翡翠绿：对应招牌/状态标签与完成徽章
+  --accent: #52a47a;
+  --accent-strong: #2f7a55;
+  --accent-bg: #e4f4ea;
+  --paper: #fffaf0;
+  --paper-warm: #f3e4c3;
+  --bg: #fbf2dd;
+  --surface: #fff8e6;
+  --sidebar-bg: #f2e2be;
+  --card: #fffdf7;
+  // 与 96 张像素图标 1px 描边统一使用烘烤深可可棕 #4a3226
+  --text: #4a3226;
+  --text-secondary: #7c5c49;
+  --text-tertiary: #9e7f6b;
+  --text-muted: #b59984;
+  --border: #4a3226;
+  --border-soft: #c9ae89;
+  --border-strong: #4a3226;
+  --green: #52a47a;
+  --green-bg: #e4f4ea;
+  --gray: #c9b59c;
+  --gray-bg: #efe3c9;
+  --ink-shadow: rgba(74, 50, 38, 0.28);
+  --brand-shadow: rgba(239, 104, 83, 0.30);
+
+  // 全站硬边像素错位与缺角阶梯阴影（所有使用 token 的页面按钮与卡片自动获得像素立体边）
+  --card-shadow:
+    inset 4rpx 4rpx 0 0 #ffffff,
+    inset -4rpx -4rpx 0 0 #ead7b2,
+    4rpx 8rpx 0 0 #d4b88a,
+    8rpx 4rpx 0 0 #d4b88a;
+  --card-shadow-sm:
+    inset 3rpx 3rpx 0 0 rgba(255, 255, 255, 0.80),
+    inset -3rpx -3rpx 0 0 rgba(74, 50, 38, 0.14),
+    4rpx 4rpx 0 0 #d4b88a;
+  --cta-shadow:
+    inset 4rpx 4rpx 0 0 rgba(255, 246, 208, 0.48),
+    inset -4rpx -4rpx 0 0 rgba(74, 50, 38, 0.32),
+    0 -4rpx 0 0 #4a3226,
+    0 4rpx 0 0 #4a3226,
+    -4rpx 0 0 0 #4a3226,
+    4rpx 0 0 0 #4a3226,
+    4rpx 8rpx 0 0 rgba(74, 50, 38, 0.28),
+    8rpx 4rpx 0 0 rgba(74, 50, 38, 0.28);
+  --tab-halo: #ffd452;
+  --overlay: rgba(54, 34, 24, 0.50);
+  --overlay-strong: rgba(42, 26, 18, 0.76);
+
+  // 全站统一 0 圆角，彻底消除光滑圆弧，配合缺角像素边框形成正宗 16-bit 像素积木轮廓
+  --radius: 0;
+  --radius-sm: 0;
+  --radius-card: 0;
+  --radius-control: 0;
+  --radius-pill: 0;
+
+  --shadow: 6rpx 6rpx 0 #d4b88a;
+  --shadow-sm: 4rpx 4rpx 0 #d4b88a;
+  --shadow-lg: 0 -6rpx 0 #4a3226;
+  --modal-shadow:
+    0 -4rpx 0 0 #4a3226,
+    0 4rpx 0 0 #4a3226,
+    -4rpx 0 0 0 #4a3226,
+    4rpx 0 0 0 #4a3226,
+    8rpx 8rpx 0 0 rgba(74, 50, 38, 0.46);
+  --tab-height: 136rpx;
+  --cart-height: 118rpx;
+  --font-body: -apple-system, BlinkMacSystemFont, 'Helvetica Neue', 'PingFang SC',
+    'Hiragino Sans GB', 'Microsoft YaHei', sans-serif;
+  // 等宽复古游戏机数字字形，用于日期、份数、倒计时与统计刻度
+  --font-num: 'Courier New', 'SF Mono', Menlo, Consolas, Monaco, monospace;
+
+  // 像素餐布底纹取代手帐横线
+  --journal-line: transparent;
+  --journal-line-gap: 44rpx;
+  --paper-grain: transparent;
+
+  // Integration chrome — keep in sync with retro-pixel/chrome.ts
+  --washi-strip: repeating-linear-gradient(
+    90deg,
+    #ef6853 0,
+    #ef6853 16rpx,
+    #ffd452 16rpx,
+    #ffd452 32rpx,
+    #52a47a 32rpx,
+    #52a47a 48rpx,
+    #66b0e8 48rpx,
+    #66b0e8 64rpx
+  );
+  --switch-on: #ef6853;
+  --confirm: #c94632;
+  --cta-from: #f1745c;
+  --cta-to: #d9523e;
+  --danger: #d94848;
+  --danger-bg: #fdeae8;
+  --deco-petal: rgba(255, 212, 90, 0.45);
+  --deco-petal-soft: rgba(240, 223, 188, 0.56);
+  --deco-line: rgba(74, 50, 38, 0.24);
+  --deco-line-soft: rgba(74, 50, 38, 0.14);
+
+  // Health calendar phase colors — 高辨识 16-bit 像素周期色块
+  --hc-period-bg: #ffcbc4;
+  --hc-period-border: #d9433b;
+  --hc-predicted-bg: #ffeae6;
+  --hc-predicted-border: #eb6d65;
+  --hc-fertile-bg: #ccefd9;
+  --hc-ovulation-bg: #ffe588;
+  --hc-ovulation-border: #cf8c12;
+  --hc-ordinary-bg: #f1e2be;
+  --hc-selected-glow: rgba(74, 50, 38, 0.30);
+}

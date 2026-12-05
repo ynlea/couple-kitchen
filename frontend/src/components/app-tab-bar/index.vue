@@ -223,25 +223,133 @@ onBeforeUnmount(() => {
 }
 
 .theme-starry-taro .ck-tab-capsule {
-  background: linear-gradient(155deg, rgba(34, 25, 68, 0.92), rgba(20, 15, 44, 0.94));
-  border-color: rgba(214, 192, 255, 0.28);
+  background: linear-gradient(155deg, rgba(78, 56, 148, 0.68), rgba(46, 32, 98, 0.74));
+  border-color: rgba(232, 214, 255, 0.36);
   box-shadow:
-    0 18rpx 42rpx rgba(5, 3, 16, 0.58),
-    0 0 24rpx rgba(168, 132, 255, 0.16),
-    inset 0 1rpx 0 rgba(246, 236, 255, 0.18);
+    0 18rpx 42rpx rgba(12, 7, 36, 0.42),
+    0 0 26rpx rgba(190, 152, 255, 0.22),
+    inset 0 1.5rpx 0 rgba(255, 246, 255, 0.28);
 }
 
 .theme-starry-taro .ck-tab-item {
-  color: #b8a8d9;
+  color: #cbbce8;
 }
 
 .theme-starry-taro .ck-tab-item--active {
-  color: #f2d996;
+  color: #f7e1a0;
 }
 
 .theme-starry-taro .ck-tab-item--active .ck-tab-item__pill {
-  background: linear-gradient(135deg, rgba(186, 148, 255, 0.30), rgba(242, 217, 150, 0.22));
-  border-color: rgba(242, 217, 150, 0.34);
-  box-shadow: 0 0 20rpx rgba(186, 148, 255, 0.30);
+  background: linear-gradient(135deg, rgba(196, 160, 255, 0.36), rgba(247, 225, 160, 0.26));
+  border-color: rgba(247, 225, 160, 0.42);
+  box-shadow: 0 0 22rpx rgba(196, 160, 255, 0.34);
+}
+
+.theme-moonlit-pearl .ck-tab-capsule {
+  background: linear-gradient(
+    135deg,
+    rgba(250, 253, 255, 0.94) 0%,
+    rgba(241, 248, 255, 0.91) 54%,
+    rgba(252, 244, 252, 0.91) 100%
+  );
+  border-color: rgba(128, 174, 226, 0.46);
+  box-shadow:
+    0 16rpx 40rpx rgba(60, 104, 162, 0.15),
+    0 4rpx 16rpx rgba(236, 192, 224, 0.18),
+    inset 0 2rpx 0 rgba(255, 255, 255, 0.98),
+    inset 0 -2rpx 8rpx rgba(164, 208, 250, 0.18);
+}
+
+.theme-moonlit-pearl .ck-tab-item--active {
+  color: #2f62a8;
+}
+
+.theme-moonlit-pearl .ck-tab-item--active .ck-tab-item__pill {
+  background: linear-gradient(
+    135deg,
+    rgba(148, 204, 254, 0.40) 0%,
+    rgba(246, 198, 232, 0.34) 56%,
+    rgba(248, 222, 162, 0.32) 100%
+  );
+  border-color: rgba(128, 174, 226, 0.44);
+  box-shadow:
+    0 6rpx 18rpx rgba(84, 144, 214, 0.22),
+    inset 0 1.5rpx 0 rgba(255, 255, 255, 0.92);
+}
+
+.theme-retro-pixel .ck-tab-capsule {
+  padding: 6rpx 10rpx;
+  border: 0;
+  border-radius: 0;
+  background-color: #fff8e6;
+  background-image:
+    linear-gradient(#4a3226, #4a3226),
+    linear-gradient(#4a3226, #4a3226),
+    linear-gradient(#4a3226, #4a3226),
+    linear-gradient(#4a3226, #4a3226),
+    linear-gradient(180deg, #ffffff 0, #ffffff 4rpx, transparent 4rpx),
+    linear-gradient(0deg, #e8d3a6 0, #e8d3a6 5rpx, transparent 5rpx),
+    radial-gradient(2rpx 2rpx at 6rpx 6rpx, rgba(164, 126, 78, 0.16) 99%, transparent 100%);
+  background-size: 4rpx 4rpx, 4rpx 4rpx, 4rpx 4rpx, 4rpx 4rpx, 100% 100%, 100% 100%, 12rpx 12rpx;
+  background-position: 0 0, 100% 0, 0 100%, 100% 100%, 0 0, 0 0, 0 0;
+  background-repeat: no-repeat, no-repeat, no-repeat, no-repeat, no-repeat, no-repeat, repeat;
+  box-shadow:
+    0 -8rpx 0 -4rpx #4a3226,
+    0 8rpx 0 -4rpx #4a3226,
+    -8rpx 0 0 -4rpx #4a3226,
+    8rpx 0 0 -4rpx #4a3226,
+    4rpx 8rpx 0 -2rpx #4a3226,
+    8rpx 4rpx 0 -2rpx #4a3226;
+  backdrop-filter: none;
+  -webkit-backdrop-filter: none;
+}
+
+.theme-retro-pixel .ck-tab-item {
+  color: #7c5c49;
+}
+
+.theme-retro-pixel .ck-tab-item__pill {
+  height: 82rpx;
+  border: 0;
+  border-radius: 0;
+}
+
+.theme-retro-pixel .ck-tab-item__icon-wrap {
+  opacity: 0.92;
+  transform: scale(1);
+}
+
+.theme-retro-pixel .ck-tab-item--active {
+  color: #4a3226;
+}
+
+.theme-retro-pixel .ck-tab-item--active .ck-tab-item__pill {
+  background-color: #ffd452;
+  background-image:
+    linear-gradient(#4a3226, #4a3226),
+    linear-gradient(#4a3226, #4a3226),
+    linear-gradient(#4a3226, #4a3226),
+    linear-gradient(#4a3226, #4a3226),
+    linear-gradient(180deg, #fff6be 0, #fff6be 4rpx, transparent 4rpx),
+    linear-gradient(0deg, #d48d16 0, #d48d16 5rpx, transparent 5rpx),
+    linear-gradient(45deg, rgba(255, 250, 220, 0.34) 25%, transparent 25%, transparent 75%, rgba(255, 250, 220, 0.34) 75%),
+    linear-gradient(45deg, rgba(255, 250, 220, 0.34) 25%, transparent 25%, transparent 75%, rgba(255, 250, 220, 0.34) 75%);
+  background-size: 3rpx 3rpx, 3rpx 3rpx, 3rpx 3rpx, 3rpx 3rpx, 100% 100%, 100% 100%, 10rpx 10rpx, 10rpx 10rpx;
+  background-position: 0 0, 100% 0, 0 100%, 100% 100%, 0 0, 0 0, 0 0, 5rpx 5rpx;
+  background-repeat: no-repeat, no-repeat, no-repeat, no-repeat, no-repeat, no-repeat, repeat, repeat;
+  box-shadow:
+    0 -6rpx 0 -3rpx #4a3226,
+    0 6rpx 0 -3rpx #4a3226,
+    -6rpx 0 0 -3rpx #4a3226,
+    6rpx 0 0 -3rpx #4a3226;
+}
+
+.theme-retro-pixel .ck-tab-item--active .ck-tab-item__icon-wrap {
+  opacity: 1;
+  transform: translateY(-2rpx) scale(1.06);
+}
+
+.theme-retro-pixel .ck-tab-item--active .ck-tab-item__label {
+  font-weight: 800;
 }
 </style>

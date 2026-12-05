@@ -9,12 +9,12 @@
     "navTxtStyle": "black"
   },
   "dark": {
-    "bgColor": "#15112c",
-    "bgColorTop": "#15112c",
-    "bgColorBottom": "#2c1e50",
-    "bgColorContent": "#15112c",
+    "bgColor": "#241950",
+    "bgColorTop": "#241950",
+    "bgColorBottom": "#3f2b7c",
+    "bgColorContent": "#241950",
     "bgTxtStyle": "light",
-    "navBgColor": "#15112c",
+    "navBgColor": "#241950",
     "navTxtStyle": "white"
   }
 }

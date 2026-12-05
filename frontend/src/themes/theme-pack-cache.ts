@@ -6,6 +6,7 @@ import {
 } from './theme-pack-manifest'
 
 export const THEME_PACK_CACHE_STORAGE_KEY = 'couple-meal-theme-pack-cache-v1'
+export const DEFAULT_MAX_CACHED_REMOTE_THEMES = 8
 const THEME_PACK_CACHE_SCHEMA_VERSION = 1
 const DOWNLOAD_CONCURRENCY = 4
 
@@ -177,7 +178,7 @@ export function createThemePackCache (runtime: ThemePackCacheRuntime) {
   function prune (
     packs: ThemePack[],
     protectedThemes: readonly ThemeName[],
-    maxRemoteThemes = 3
+    maxRemoteThemes = DEFAULT_MAX_CACHED_REMOTE_THEMES
   ) {
     const protectedSet = new Set<ThemeName>(protectedThemes)
     const candidates = packs

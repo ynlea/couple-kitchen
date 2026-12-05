@@ -6,16 +6,15 @@
 // `.app-shell.theme-<name>` so option cards do not inherit full-page layout.
 
 @use '../themes/sakura/tokens.scss' as sakura;
-@use '../themes/warm-cream/tokens.scss' as warm-cream;
 @use '../themes/cloud-frosting/tokens.scss' as cloud-frosting;
 @use '../themes/starry-taro/tokens.scss' as starry-taro;
+@use '../themes/moonlit-pearl/tokens.scss' as moonlit-pearl;
+@use '../themes/moonlit-pearl/pearl-global.scss';
+@use '../themes/retro-pixel/tokens.scss' as retro-pixel;
+@use '../themes/retro-pixel/pixel-global.scss';
 
 .theme-sakura {
   @include sakura.theme-tokens;
-}
-
-.theme-warm-cream {
-  @include warm-cream.theme-tokens;
 }
 
 .theme-cloud-frosting {
@@ -26,10 +25,19 @@
   @include starry-taro.theme-tokens;
 }
 
+.theme-moonlit-pearl {
+  @include moonlit-pearl.theme-tokens;
+}
+
+.theme-retro-pixel {
+  @include retro-pixel.theme-tokens;
+}
+
 .app-shell.theme-sakura,
-.app-shell.theme-warm-cream,
 .app-shell.theme-cloud-frosting,
-.app-shell.theme-starry-taro {
+.app-shell.theme-starry-taro,
+.app-shell.theme-moonlit-pearl,
+.app-shell.theme-retro-pixel {
   min-height: 100vh;
   color: var(--text);
 }
@@ -50,15 +58,16 @@
     linear-gradient(180deg, #eef1ff 0%, #fcf9ff 48%, #ffedf7 100%);
 }
 
-// 星月紫芋专属深邃繁星夜空（去掉手帐横线，叠加三色星云极光 + 双层可见繁星微闪）
+// 星月紫芋专属「透光暮紫星河」背景（提亮暮紫基底 + 五色星云极光 + 清澈双层繁星）
 .app-shell.theme-starry-taro {
   background:
-    radial-gradient(ellipse at 14% 8%, rgba(168, 126, 255, 0.34), transparent 46%),
-    radial-gradient(ellipse at 86% 18%, rgba(108, 172, 255, 0.22), transparent 44%),
-    radial-gradient(ellipse at 52% 92%, rgba(238, 152, 214, 0.24), transparent 50%),
-    radial-gradient(ellipse at 74% 58%, rgba(242, 212, 138, 0.12), transparent 40%),
-    linear-gradient(180deg, #130f29 0%, #1d1640 46%, #2b1d52 84%, #1c1338 100%);
-  background-color: #15112c;
+    radial-gradient(ellipse at 12% 8%, rgba(194, 148, 255, 0.56), transparent 50%),
+    radial-gradient(ellipse at 88% 16%, rgba(114, 186, 255, 0.38), transparent 48%),
+    radial-gradient(ellipse at 20% 60%, rgba(246, 152, 222, 0.32), transparent 46%),
+    radial-gradient(ellipse at 82% 54%, rgba(248, 218, 148, 0.22), transparent 44%),
+    radial-gradient(ellipse at 52% 94%, rgba(232, 156, 238, 0.40), transparent 52%),
+    linear-gradient(180deg, #241950 0%, #35236f 42%, #442b82 78%, #2b1c5a 100%);
+  background-color: #241950;
 }
 
 // 静态细碎繁星层（使用 absolute 锚定在 100vh .app-shell 内，避免页面滑入滑出时 fixed 图层闪烁脱节）
@@ -69,20 +78,20 @@
   z-index: 1;
   pointer-events: none;
   background-image:
-    radial-gradient(2.4rpx 2.4rpx at 38rpx 52rpx, rgba(255, 252, 240, 0.92), transparent 70%),
-    radial-gradient(2rpx 2rpx at 142rpx 28rpx, rgba(226, 210, 255, 0.85), transparent 70%),
-    radial-gradient(2.8rpx 2.8rpx at 268rpx 84rpx, rgba(248, 224, 152, 0.92), transparent 70%),
-    radial-gradient(1.8rpx 1.8rpx at 332rpx 146rpx, rgba(255, 255, 255, 0.78), transparent 70%),
-    radial-gradient(2.4rpx 2.4rpx at 88rpx 184rpx, rgba(244, 218, 156, 0.84), transparent 70%),
-    radial-gradient(2rpx 2rpx at 212rpx 198rpx, rgba(212, 228, 255, 0.80), transparent 70%),
-    radial-gradient(3rpx 3rpx at 304rpx 264rpx, rgba(255, 248, 232, 0.90), transparent 70%),
-    radial-gradient(1.8rpx 1.8rpx at 54rpx 296rpx, rgba(232, 214, 255, 0.76), transparent 70%),
-    radial-gradient(2.4rpx 2.4rpx at 176rpx 324rpx, rgba(252, 232, 168, 0.86), transparent 70%),
-    radial-gradient(2rpx 2rpx at 246rpx 128rpx, rgba(255, 255, 255, 0.72), transparent 70%),
-    radial-gradient(1.8rpx 1.8rpx at 118rpx 112rpx, rgba(214, 196, 255, 0.74), transparent 70%),
-    radial-gradient(2.2rpx 2.2rpx at 344rpx 36rpx, rgba(255, 244, 214, 0.82), transparent 70%);
+    radial-gradient(2.6rpx 2.6rpx at 38rpx 52rpx, rgba(255, 252, 240, 0.96), transparent 70%),
+    radial-gradient(2.2rpx 2.2rpx at 142rpx 28rpx, rgba(232, 218, 255, 0.92), transparent 70%),
+    radial-gradient(3rpx 3rpx at 268rpx 84rpx, rgba(252, 232, 166, 0.96), transparent 70%),
+    radial-gradient(2rpx 2rpx at 332rpx 146rpx, rgba(255, 255, 255, 0.86), transparent 70%),
+    radial-gradient(2.6rpx 2.6rpx at 88rpx 184rpx, rgba(248, 224, 164, 0.92), transparent 70%),
+    radial-gradient(2.2rpx 2.2rpx at 212rpx 198rpx, rgba(214, 234, 255, 0.88), transparent 70%),
+    radial-gradient(3.2rpx 3.2rpx at 304rpx 264rpx, rgba(255, 250, 236, 0.95), transparent 70%),
+    radial-gradient(2rpx 2rpx at 54rpx 296rpx, rgba(238, 222, 255, 0.84), transparent 70%),
+    radial-gradient(2.6rpx 2.6rpx at 176rpx 324rpx, rgba(255, 238, 178, 0.92), transparent 70%),
+    radial-gradient(2.2rpx 2.2rpx at 246rpx 128rpx, rgba(255, 255, 255, 0.82), transparent 70%),
+    radial-gradient(2rpx 2rpx at 118rpx 112rpx, rgba(224, 206, 255, 0.84), transparent 70%),
+    radial-gradient(2.4rpx 2.4rpx at 344rpx 36rpx, rgba(255, 246, 220, 0.90), transparent 70%);
   background-size: 360rpx 360rpx;
-  opacity: 0.88;
+  opacity: 0.94;
 }
 
 // 微闪主星层（异质平铺尺寸避免视觉网格重复）
@@ -93,12 +102,12 @@
   z-index: 1;
   pointer-events: none;
   background-image:
-    radial-gradient(4.5rpx 4.5rpx at 96rpx 74rpx, rgba(255, 244, 204, 0.96), rgba(242, 212, 138, 0.28) 45%, transparent 72%),
-    radial-gradient(4rpx 4rpx at 342rpx 132rpx, rgba(236, 224, 255, 0.94), rgba(186, 152, 255, 0.28) 45%, transparent 72%),
-    radial-gradient(5rpx 5rpx at 218rpx 286rpx, rgba(255, 248, 224, 0.96), rgba(246, 214, 142, 0.30) 45%, transparent 72%),
-    radial-gradient(3.6rpx 3.6rpx at 416rpx 368rpx, rgba(206, 234, 255, 0.90), rgba(138, 198, 255, 0.26) 45%, transparent 72%),
-    radial-gradient(4.2rpx 4.2rpx at 64rpx 396rpx, rgba(255, 218, 238, 0.90), rgba(238, 152, 214, 0.26) 45%, transparent 72%),
-    radial-gradient(3.4rpx 3.4rpx at 286rpx 44rpx, rgba(255, 255, 255, 0.88), rgba(212, 190, 255, 0.24) 45%, transparent 72%);
+    radial-gradient(5rpx 5rpx at 96rpx 74rpx, rgba(255, 248, 214, 0.98), rgba(248, 218, 148, 0.34) 45%, transparent 74%),
+    radial-gradient(4.4rpx 4.4rpx at 342rpx 132rpx, rgba(242, 232, 255, 0.96), rgba(196, 160, 255, 0.34) 45%, transparent 74%),
+    radial-gradient(5.4rpx 5.4rpx at 218rpx 286rpx, rgba(255, 250, 230, 0.98), rgba(250, 220, 152, 0.36) 45%, transparent 74%),
+    radial-gradient(4rpx 4rpx at 416rpx 368rpx, rgba(214, 238, 255, 0.94), rgba(144, 204, 255, 0.32) 45%, transparent 74%),
+    radial-gradient(4.6rpx 4.6rpx at 64rpx 396rpx, rgba(255, 224, 242, 0.94), rgba(246, 156, 220, 0.32) 45%, transparent 74%),
+    radial-gradient(3.8rpx 3.8rpx at 286rpx 44rpx, rgba(255, 255, 255, 0.92), rgba(218, 198, 255, 0.30) 45%, transparent 74%);
   background-size: 470rpx 470rpx;
   animation: starry-twinkle 4.8s ease-in-out infinite;
 }
@@ -106,50 +115,63 @@
 @keyframes starry-twinkle {
   0%,
   100% {
-    opacity: 0.44;
+    opacity: 0.50;
   }
   50% {
     opacity: 1;
   }
 }
 
-// 星月紫芋专属暗夜紫璃卡片与微光手绘图标增强（移除多卡 backdrop-filter 避免转场闪屏）
+// 星月紫芋专属透光星璃卡片（44%-50% 半透让背后星云繁星柔柔透出 + 顶部珍珠紫高光边）
 .theme-starry-taro .journal-card,
 .theme-starry-taro .sakura-empty-card {
-  background: linear-gradient(150deg, rgba(44, 33, 84, 0.90) 0%, rgba(27, 20, 56, 0.94) 100%);
-  border-color: rgba(212, 192, 255, 0.24);
-  box-shadow: 0 12rpx 34rpx rgba(7, 4, 20, 0.42), inset 0 1rpx 0 rgba(246, 236, 255, 0.15);
+  background: linear-gradient(148deg, rgba(114, 86, 192, 0.44) 0%, rgba(62, 44, 122, 0.50) 100%);
+  border-color: rgba(232, 214, 255, 0.34);
+  box-shadow:
+    0 12rpx 34rpx rgba(16, 10, 44, 0.30),
+    0 0 22rpx rgba(186, 150, 255, 0.16),
+    inset 0 1.5rpx 0 rgba(255, 246, 255, 0.30),
+    inset 0 0 20rpx rgba(214, 190, 255, 0.08);
 }
 
 .theme-starry-taro .journal-card--warm {
-  background: linear-gradient(150deg, rgba(54, 39, 96, 0.90) 0%, rgba(35, 25, 68, 0.94) 100%);
+  background: linear-gradient(148deg, rgba(132, 94, 204, 0.48) 0%, rgba(76, 52, 138, 0.54) 100%);
 }
 
-// 星月紫芋菜单侧边栏选中态：深邃星璃胶囊 + 紫金星光竖条
+// 抽屉与底部弹窗保持高可读磨砂紫璃，防止底层文字透字
+.theme-starry-taro .app-bottom-sheet,
+.theme-starry-taro .cart-sheet,
+.theme-starry-taro .cart-bar {
+  background: linear-gradient(155deg, rgba(58, 42, 118, 0.92), rgba(38, 26, 82, 0.95));
+  border-color: rgba(232, 214, 255, 0.34);
+}
+
+// 星月紫芋菜单侧边栏选中态：透光星璃胶囊 + 紫金星光竖条
 .theme-starry-taro .sidebar-item--active {
-  background: linear-gradient(135deg, rgba(182, 146, 255, 0.24), rgba(44, 33, 84, 0.92));
-  border-color: rgba(208, 186, 255, 0.30);
-  color: #f2d996;
-  box-shadow: 0 6rpx 18rpx rgba(7, 4, 20, 0.34);
+  background: linear-gradient(135deg, rgba(196, 160, 255, 0.32), rgba(92, 68, 168, 0.56));
+  border-color: rgba(242, 217, 150, 0.42);
+  color: #f7e1a0;
+  box-shadow: 0 6rpx 18rpx rgba(16, 10, 44, 0.28), inset 0 1rpx 0 rgba(255, 248, 255, 0.26);
 }
 
 .theme-starry-taro .sidebar-item--active::before {
-  background: linear-gradient(180deg, #e2ceff, #f2d996);
+  background: linear-gradient(180deg, #e8d8ff, #f7e1a0);
 }
 
 .theme-starry-taro .line-icon:not(.line-icon--vector) {
-  filter: drop-shadow(0 0 6rpx rgba(236, 220, 255, 0.34));
+  filter: drop-shadow(0 0 6rpx rgba(236, 220, 255, 0.38));
 }
 
-// 主题设置页中的「星月紫芋」预览卡也直接呈现微型繁星夜空质感
+// 主题设置页中的「星月紫芋」预览卡同步呈现透光暮紫星云与繁星质感
 .theme-card.theme-starry-taro {
   background:
-    radial-gradient(2.4rpx 2.4rpx at 18% 24%, rgba(255, 248, 224, 0.92), transparent 70%),
-    radial-gradient(2rpx 2rpx at 42% 16%, rgba(226, 210, 255, 0.86), transparent 70%),
-    radial-gradient(3rpx 3rpx at 72% 28%, rgba(248, 224, 152, 0.94), transparent 70%),
-    radial-gradient(2rpx 2rpx at 86% 62%, rgba(255, 255, 255, 0.84), transparent 70%),
-    radial-gradient(2.4rpx 2.4rpx at 28% 78%, rgba(244, 218, 156, 0.86), transparent 70%),
-    radial-gradient(ellipse at 16% 12%, rgba(168, 126, 255, 0.34), transparent 52%),
-    radial-gradient(ellipse at 86% 88%, rgba(238, 152, 214, 0.24), transparent 54%),
-    linear-gradient(155deg, #1a1438 0%, #261b50 58%, #32215c 100%);
+    radial-gradient(2.6rpx 2.6rpx at 18% 24%, rgba(255, 248, 224, 0.96), transparent 70%),
+    radial-gradient(2.2rpx 2.2rpx at 42% 16%, rgba(232, 216, 255, 0.92), transparent 70%),
+    radial-gradient(3.2rpx 3.2rpx at 72% 28%, rgba(252, 232, 166, 0.96), transparent 70%),
+    radial-gradient(2.2rpx 2.2rpx at 86% 62%, rgba(255, 255, 255, 0.88), transparent 70%),
+    radial-gradient(2.6rpx 2.6rpx at 28% 78%, rgba(248, 224, 164, 0.92), transparent 70%),
+    radial-gradient(ellipse at 14% 12%, rgba(194, 148, 255, 0.52), transparent 54%),
+    radial-gradient(ellipse at 86% 24%, rgba(114, 186, 255, 0.34), transparent 50%),
+    radial-gradient(ellipse at 82% 88%, rgba(246, 152, 222, 0.36), transparent 54%),
+    linear-gradient(155deg, #291d5c 0%, #3c287c 54%, #4c318e 100%);
 }

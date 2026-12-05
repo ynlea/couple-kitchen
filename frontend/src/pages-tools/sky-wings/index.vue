@@ -2557,8 +2557,8 @@ function formatTime (timestamp: number) {
 }
 
 .theme-starry-taro .sky-submap--done {
-  border-color: rgba(208, 186, 255, 0.18);
-  background: rgba(34, 25, 68, 0.56);
+  border-color: rgba(226, 206, 255, 0.22);
+  background: rgba(66, 48, 126, 0.36);
 }
 
 .sky-submap--recent {

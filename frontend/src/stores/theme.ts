@@ -52,7 +52,7 @@ function resolveInitialThemeState () {
     canActivate: canActivateTheme
   })
 
-  // Migration: the old build could persist warm-cream before a local remote pack existed.
+  // Migration: an old build could persist a remote theme before a local pack existed.
   // Keep that intent as preference, but expose only a ready active theme to native consumers.
   writeStoredTheme(THEME_PREFERENCE_STORAGE_KEY, initial.preference)
   writeStoredTheme(THEME_STORAGE_KEY, initial.active)

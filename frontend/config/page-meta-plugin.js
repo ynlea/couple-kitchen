@@ -4,9 +4,10 @@ const PAGE_META_TAG =
 // Keep in sync with frontend/src/themes/*/chrome.ts: [bg, paperWarm, text, isDark(0|1)]
 const THEME_CHROME_TABLE = {
   sakura: ['#fff5f8', '#ffeff4', '#4a2d38', 0],
-  'warm-cream': ['#fff8f1', '#fff3e6', '#473226', 0],
   'cloud-frosting': ['#eef1ff', '#ffedf7', '#3f3154', 0],
-  'starry-taro': ['#15112c', '#2c1e50', '#f7f3ff', 1]
+  'starry-taro': ['#241950', '#3f2b7c', '#faf7ff', 1],
+  'moonlit-pearl': ['#e5f0fc', '#eaf2fa', '#27374d', 0],
+  'retro-pixel': ['#fbf2dd', '#f3e4c3', '#4a3226', 0]
 }
 
 const PAGE_BOOTSTRAP_HELPER = [
