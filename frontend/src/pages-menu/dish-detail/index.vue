@@ -1303,8 +1303,10 @@ function goToMenuBasket () {
 .recipe-section,
 .recipe-empty {
   position: relative;
-  margin-top: 24rpx;
-  padding: 28rpx 26rpx;
+  margin: 0 28rpx 20rpx;
+  padding: 26rpx 24rpx;
+  overflow: hidden;
+  border: 1rpx solid var(--border-soft);
 }
 
 .recipe-section__head {
@@ -1361,6 +1363,7 @@ function goToMenuBasket () {
 
 .recipe-meta-row {
   display: flex;
+  flex-wrap: wrap;
   align-items: center;
   justify-content: space-between;
   gap: 12rpx;
@@ -1384,8 +1387,10 @@ function goToMenuBasket () {
 
 .recipe-servings {
   display: inline-flex;
+  flex-shrink: 0;
   align-items: center;
   gap: 12rpx;
+  margin-left: auto;
   padding: 4rpx 8rpx;
   border: 1rpx solid var(--border-soft);
   border-radius: var(--radius-pill);
@@ -1435,6 +1440,7 @@ function goToMenuBasket () {
   font-size: 24rpx;
   font-weight: 600;
   line-height: 1.2;
+  white-space: nowrap;
 }
 
 .recipe-action-btn--primary {
