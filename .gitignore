@@ -69,3 +69,12 @@ tmp/
 
 # Local helper scripts that may carry personal API keys
 /scripts/notify-work-task.sh
+
+# Local theme chroma-key working directories (large raw boards, 512px masters, previews)
+/source/*/boards-generated/
+/source/*/boards-normalized/
+/source/*/singles-generated/
+/source/*/icons/
+/source/*/previews/
+/source/*/qa-report.json
+/source/*/theme-assets.manifest.json
