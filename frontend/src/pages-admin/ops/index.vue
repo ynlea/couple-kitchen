@@ -303,6 +303,7 @@ import type {
   HouseholdOverviewWindowDays
 } from '../../types/admin'
 import { ensureMainPageAccess } from '../../utils/auth-routing'
+import { switchPrimaryTab } from '../../utils/navigation'
 import { triggerLightHaptic } from '../../utils/haptics'
 import {
   rememberSubscriptionGrants,
@@ -478,7 +479,7 @@ function handleTopUpSubscriptions () {
 function openRoute (url: string) {
   triggerLightHaptic()
   if (url === ORDERS_ROUTE) {
-    Taro.switchTab({ url })
+    void switchPrimaryTab(ORDERS_ROUTE)
     return
   }
   Taro.navigateTo({ url })

@@ -1,0 +1,81 @@
+// Cloud-frosting theme design tokens — 云端极光糖霜 · 粉紫蓝棉花糖柔光与晴空冰蓝点缀 (semantic / brand-neutral names)
+@mixin theme-tokens {
+  --primary: #8474f6;
+  --primary-strong: #6755e8;
+  --primary-light: #d1c7ff;
+  --primary-bg: #ece8ff;
+  // 辅助成功/已完成/提醒已开/药量充足：清透晴空冰蓝，彻底区别于樱花粉与危险红
+  --accent: #45b6e5;
+  --accent-strong: #1f88b8;
+  --accent-bg: #e6f7ff;
+  --paper: #fcf9ff;
+  --paper-warm: #ffedf7;
+  --bg: #eef1ff;
+  --surface: rgba(250, 248, 255, 0.94);
+  --sidebar-bg: rgba(250, 248, 255, 0.56);
+  --card: #fffefe;
+  --text: #3f3154;
+  --text-secondary: #76678f;
+  --text-tertiary: #a294ba;
+  --text-muted: #b8accb;
+  --border: rgba(154, 140, 242, 0.42);
+  --border-soft: rgba(168, 154, 244, 0.25);
+  --border-strong: rgba(132, 116, 246, 0.62);
+  --green: #45b6e5;
+  --green-bg: #e6f7ff;
+  --gray: #cbc2dc;
+  --gray-bg: #f5f2fc;
+  --ink-shadow: rgba(102, 84, 186, 0.11);
+  --brand-shadow: rgba(132, 116, 246, 0.22);
+  --card-shadow: 0 10rpx 30rpx rgba(132, 116, 246, 0.105), 0 2rpx 10rpx rgba(244, 158, 214, 0.075);
+  --card-shadow-sm: 0 4rpx 16rpx rgba(132, 116, 246, 0.08);
+  --cta-shadow: 0 10rpx 28rpx rgba(132, 116, 246, 0.36), 0 0 18rpx rgba(226, 152, 255, 0.28);
+  --tab-halo: rgba(186, 168, 255, 0.36);
+  --overlay: rgba(50, 38, 74, 0.26);
+  --overlay-strong: rgba(50, 38, 74, 0.64);
+  --radius: 24rpx;
+  --radius-sm: 16rpx;
+  --radius-card: 24rpx;
+  --radius-control: 20rpx;
+  --radius-pill: 999rpx;
+  --shadow: 0 10rpx 30rpx rgba(132, 116, 246, 0.105);
+  --shadow-sm: 0 4rpx 16rpx rgba(132, 116, 246, 0.075);
+  --shadow-lg: 0 -10rpx 36rpx rgba(102, 84, 186, 0.13);
+  --modal-shadow: 0 22rpx 56rpx rgba(102, 84, 186, 0.20), 0 6rpx 18rpx rgba(236, 148, 212, 0.10);
+  --tab-height: 136rpx;
+  --cart-height: 118rpx;
+  --font-body: -apple-system, BlinkMacSystemFont, 'Helvetica Neue', 'PingFang SC',
+    'Hiragino Sans GB', 'Microsoft YaHei', sans-serif;
+  --font-num: Georgia, 'Songti SC', 'STSong', 'Times New Roman', serif;
+
+  // Journal paper texture tokens
+  --journal-line: rgba(140, 126, 236, 0.068);
+  --journal-line-gap: 44rpx;
+  --paper-grain: rgba(255, 184, 224, 0.05);
+
+  // Integration chrome — keep in sync with cloud-frosting/chrome.ts
+  --washi-strip: linear-gradient(90deg, rgba(188, 170, 255, 0.36), rgba(255, 186, 224, 0.36));
+  --switch-on: #8474f6;
+  --confirm: #6755e8;
+  --cta-from: #b490ff;
+  --cta-to: #7288ff;
+  // 危险/停用/退出/缺药预警：鲜亮珊瑚橘红，与樱花玫瑰粉和晴空冰蓝清晰分离
+  --danger: #f26b6b;
+  --danger-bg: rgba(242, 107, 107, 0.12);
+  // 双色棉花糖极光柔光球
+  --deco-petal: rgba(255, 176, 220, 0.56);
+  --deco-petal-soft: rgba(190, 172, 255, 0.62);
+  --deco-line: rgba(132, 116, 246, 0.20);
+  --deco-line-soft: rgba(132, 116, 246, 0.14);
+
+  // Health calendar phase colors — 云端糖霜水彩调和
+  --hc-period-bg: rgba(246, 134, 166, 0.24);
+  --hc-period-border: rgba(232, 106, 146, 0.48);
+  --hc-predicted-bg: rgba(250, 178, 202, 0.17);
+  --hc-predicted-border: rgba(232, 106, 146, 0.64);
+  --hc-fertile-bg: rgba(138, 176, 252, 0.24);
+  --hc-ovulation-bg: rgba(250, 214, 122, 0.32);
+  --hc-ovulation-border: rgba(224, 176, 68, 0.70);
+  --hc-ordinary-bg: rgba(230, 226, 252, 0.32);
+  --hc-selected-glow: rgba(132, 116, 246, 0.34);
+}

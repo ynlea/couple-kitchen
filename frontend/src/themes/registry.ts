@@ -2,6 +2,8 @@ import type { ThemeName, ThemePack } from './types'
 import type { IconName } from '../constants/icons'
 import { sakuraTheme } from './sakura'
 import { warmCreamTheme } from './warm-cream'
+import { cloudFrostingTheme } from './cloud-frosting'
+import { starryTaroTheme } from './starry-taro'
 
 /**
  * Registered theme packs.
@@ -9,7 +11,9 @@ import { warmCreamTheme } from './warm-cream'
  */
 export const THEME_PACKS: Record<ThemeName, ThemePack> = {
   sakura: sakuraTheme,
-  'warm-cream': warmCreamTheme
+  'warm-cream': warmCreamTheme,
+  'cloud-frosting': cloudFrostingTheme,
+  'starry-taro': starryTaroTheme
 }
 
 export function getThemePack (theme: ThemeName): ThemePack {

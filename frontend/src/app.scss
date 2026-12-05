@@ -6,7 +6,7 @@
 
 page {
   min-height: 100%;
-  background: var(--bg);
+  background-color: transparent;
   color: var(--text);
   font-family: var(--font-body);
 }
@@ -49,6 +49,7 @@ button::after {
     radial-gradient(ellipse at 50% 96%, var(--deco-petal-soft), transparent 48%),
     /* 梦幻纸色基底 */
     linear-gradient(180deg, var(--bg) 0%, var(--paper) 48%, var(--paper-warm) 100%);
+  background-color: var(--bg);
 }
 
 // ── 页面滚动容器 ──

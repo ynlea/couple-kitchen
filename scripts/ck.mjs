@@ -21,6 +21,11 @@ import { fileURLToPath } from 'node:url'
 import { processHealthCycleBoards } from './lib/process-boards.mjs'
 import { optimizeWarmCreamIcons } from './lib/optimize-icons.mjs'
 import { generateSakuraAssets } from './lib/generate-sakura.mjs'
+import {
+  initThemeChromaWorkspace,
+  parseChromaCliArgs,
+  runChromaWorkflow,
+} from './lib/chroma-workflow.mjs'
 
 const scriptDir = dirname(fileURLToPath(import.meta.url))
 const repoRoot = resolve(scriptDir, '..')
@@ -175,6 +180,20 @@ const commands = [
     title: '处理健康周期看板图标',
     risk: '只读',
     example: 'node scripts/ck.mjs theme process-boards',
+  },
+  {
+    group: 'theme',
+    action: 'chroma-init',
+    title: '初始化新主题绿幕素材工作目录与 24 组清单',
+    risk: '低',
+    example: 'node scripts/ck.mjs theme chroma-init -- --theme starry-cat --prefix cat',
+  },
+  {
+    group: 'theme',
+    action: 'chroma-build',
+    title: '批量绿幕抠图、生成三底色验收图并压缩运行时图标',
+    risk: '低',
+    example: 'node scripts/ck.mjs theme chroma-build -- --theme starry-cat --runtime --overwrite',
   },
   {
     group: 'yueya',
@@ -1554,11 +1573,40 @@ async function runMiniappAnalyze(args) {
   if (!analyzeRunGates(packages, totalBytes, options)) process.exitCode = 1
 }
 
-async function runThemeAction(action) {
+async function runThemeAction(action, args = []) {
   switch (action) {
     case 'generate-sakura': return await generateSakuraAssets()
     case 'optimize-icons': return await optimizeWarmCreamIcons()
     case 'process-boards': return await processHealthCycleBoards()
+    case 'chroma-init': {
+      const options = parseChromaCliArgs(args)
+      if (!options.theme) throw new CliError('theme chroma-init 必须提供 --theme <主题名>。', EXIT_USAGE)
+      const result = initThemeChromaWorkspace(options)
+      console.log(
+        `已初始化主题 ${result.theme} 工作目录：${relative(repoRoot, result.workDir)}（${result.boardCount} 组四宫格 / ${result.iconCount} 张图标）`,
+      )
+      console.log(`清单路径：${relative(repoRoot, result.manifestPath)}`)
+      return result
+    }
+    case 'chroma-build': {
+      const options = parseChromaCliArgs(args)
+      if (!options.theme && !options.workDir && !options.manifest) {
+        throw new CliError('theme chroma-build 需提供 --theme <主题名> 或 --work-dir / --manifest。', EXIT_USAGE)
+      }
+      const report = await runChromaWorkflow(options)
+      console.log(
+        `主题 ${report.theme} 抠图完成：处理 ${report.processedEntries} 项，产出 ${report.processedAssets} 张透明 PNG（告警 ${report.warningCount} 条）`,
+      )
+      if (report.runtime) {
+        console.log(
+          `运行时压缩完成：${report.runtime.count} 张 → ${report.runtime.totalKiB} KiB (${report.runtime.dir})`,
+        )
+      }
+      if (report.warnings.length > 0) {
+        for (const warning of report.warnings) console.warn(`  [warn] ${warning}`)
+      }
+      return report
+    }
     default: throw new CliError(`未知主题动作：${action}`)
   }
 }
@@ -1619,6 +1667,22 @@ function buildDryRunPlan(command, args) {
     return [`分析 ${relative(repoRoot, options.distPath)} 的小程序包体积`]
   }
   if (command.group === 'theme') {
+    if (command.action === 'chroma-init') {
+      const options = parseChromaCliArgs(args)
+      const themeName = options.theme || '<theme>'
+      return [
+        `创建 source/${themeName}/ 目录结构与 theme-assets.manifest.json（24 组 / 96 张模板）`,
+      ]
+    }
+    if (command.action === 'chroma-build') {
+      const options = parseChromaCliArgs(args)
+      const themeName = options.theme || options.workDir || '<theme>'
+      return [
+        `读取 ${themeName} 清单执行软边绿幕抠图与像素验收`,
+        ...(options.skipPreviews ? [] : ['生成棋盘格 / 深色底 / 暖白纸面三底色预览图']),
+        ...(options.runtime ? [`按分类缩放并经 pngquant 压缩输出到 frontend/src/assets/theme/${options.theme || '<theme>'}/icons`] : []),
+      ]
+    }
     const descriptions = {
       'generate-sakura': '从 source/new/icons 生成樱花主题图标、映射常量并校验覆盖率',
       'optimize-icons': '从 source/warm-cream/icons 缩放 512px 主图标并执行 pngquant 压缩',
@@ -1650,7 +1714,7 @@ async function executeCommand(command, args) {
   if (command.group === 'miniapp' && command.action === 'upload') return runMiniappUpload(args)
   if (command.group === 'miniapp' && command.action === 'release') return runMiniappRelease(args)
   if (command.group === 'miniapp' && command.action === 'analyze') return runMiniappAnalyze(args)
-  if (command.group === 'theme') return runThemeAction(command.action)
+  if (command.group === 'theme') return runThemeAction(command.action, args)
   return runApiSmoke(args)
 }
 

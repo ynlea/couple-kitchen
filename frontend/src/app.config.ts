@@ -86,25 +86,31 @@
       ]
     }
   ],
-  tabBar: {
-    custom: true,
-    color: '#8b6875',
-    selectedColor: '#ec759c',
-    backgroundColor: '#fff9fb',
-    borderStyle: 'white',
-    list: [
-      { pagePath: 'pages/menu/index', text: '菜单' },
-      { pagePath: 'pages/orders/index', text: '订单' },
-      { pagePath: 'pages/discover/index', text: '发现' },
-      { pagePath: 'pages/profile/index', text: '我们' }
-    ]
+  preloadRule: {
+    'pages/menu/index': {
+      network: 'all',
+      packages: [
+        'pages-menu',
+        'pages-orders',
+        'pages-tools',
+        'pages-journal',
+        'pages-health',
+        'pages-profile',
+        'pages-aux'
+      ]
+    }
   },
+  darkmode: true,
+  themeLocation: 'theme.json',
   window: {
     navigationStyle: 'custom',
-    backgroundTextStyle: 'light',
-    backgroundColor: '#fff5f8',
-    navigationBarBackgroundColor: '#fff5f8',
+    backgroundTextStyle: '@bgTxtStyle',
+    backgroundColor: '@bgColor',
+    backgroundColorTop: '@bgColorTop',
+    backgroundColorBottom: '@bgColorBottom',
+    backgroundColorContent: '@bgColorContent',
+    navigationBarBackgroundColor: '@navBgColor',
     navigationBarTitleText: '\u60c5\u4fa3\u70b9\u83dc',
-    navigationBarTextStyle: 'black'
+    navigationBarTextStyle: '@navTxtStyle'
   }
 })

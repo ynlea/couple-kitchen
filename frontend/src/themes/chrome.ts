@@ -29,6 +29,8 @@ export interface ThemeHealthCalendarChrome {
 }
 
 export interface ThemeChromeColors {
+  /** Whether the theme uses a dark sky/canvas requiring white status-bar text */
+  isDark?: boolean
   /** Native <switch color> */
   switchOn: string
   /** wx.showModal confirmColor */

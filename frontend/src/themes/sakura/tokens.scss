@@ -11,6 +11,7 @@
   --paper-warm: #ffeff4;
   --bg: #fff5f8;
   --surface: rgba(255, 249, 251, 0.94);
+  --sidebar-bg: rgba(255, 249, 251, 0.56);
   --card: #fffefe;
   --text: #4a2d38;
   --text-secondary: #8b6875;
@@ -40,7 +41,7 @@
   --shadow-sm: 0 4rpx 14rpx rgba(214, 114, 150, 0.06);
   --shadow-lg: 0 -10rpx 36rpx rgba(164, 82, 114, 0.12);
   --modal-shadow: 0 22rpx 56rpx rgba(164, 82, 114, 0.18), 0 6rpx 18rpx rgba(164, 82, 114, 0.08);
-  --tab-height: 116rpx;
+  --tab-height: 136rpx;
   --cart-height: 118rpx;
   // Prefer system fonts so missing CJK glyphs can fall back for emoji
   --font-body: -apple-system, BlinkMacSystemFont, 'Helvetica Neue', 'PingFang SC',

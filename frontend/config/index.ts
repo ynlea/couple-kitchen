@@ -330,7 +330,8 @@ export default defineConfig<'vite'>(async (merge) => {
     sourceRoot: 'src',
     outputRoot: 'dist',
     plugins: [
-      "@tarojs/plugin-generator"
+      "@tarojs/plugin-generator",
+      resolve(__dirname, 'page-meta-plugin.js')
     ],
     defineConstants: {
       __API_BASE_URL__: JSON.stringify(resolveApiBaseUrl()),
@@ -350,10 +351,7 @@ export default defineConfig<'vite'>(async (merge) => {
           from: `src/assets/theme/${theme}/icons/${fileName}`,
           to: `assets/theme/${theme}/icons/${fileName}`
         })),
-        { from: 'src/custom-tab-bar/index.json', to: 'custom-tab-bar/index.json' },
-        { from: 'src/custom-tab-bar/index.wxml', to: 'custom-tab-bar/index.wxml' },
-        { from: 'src/custom-tab-bar/index.js', to: 'custom-tab-bar/index.js' },
-        { from: 'src/custom-tab-bar/index.wxss', to: 'custom-tab-bar/index.wxss' },
+        { from: 'src/theme.json', to: 'theme.json' },
         // Subpackage copies keep theme in the path so resolveThemeIcon / resolveHealthCycleIcon can switch.
         ...BUNDLED_THEME_ASSET_NAMES.flatMap((theme) =>
           THEME_PROFILE_ICON_FILES.map((fileName) => ({

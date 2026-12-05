@@ -489,7 +489,7 @@ defineExpose({
   align-items: center;
   justify-content: center;
   padding: 0;
-  border: 1rpx solid rgba(255, 255, 255, 0.56);
+  border: 1rpx solid var(--border-soft);
   border-radius: 999rpx;
   background: var(--surface);
   color: var(--text);

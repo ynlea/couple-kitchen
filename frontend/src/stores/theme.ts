@@ -12,7 +12,7 @@ import type { ThemePackPreparationProgress } from '../themes/theme-pack-cache'
 import { themePackCache } from '../themes/theme-pack-cache-taro'
 import { getRegisteredThemeNames, getThemePack } from '../themes/registry'
 import { createThemeSelectionGuard, resolveThemeStartupState } from '../themes/theme-selection-guard'
-import { syncCustomTabBarTheme } from '../utils/navigation'
+import { syncAllPagesThemeChrome } from '../utils/page-theme-meta'
 
 function isRegisteredTheme (value: unknown): value is ThemeName {
   return typeof value === 'string' && THEME_OPTIONS.some(option => option.name === value)
@@ -87,8 +87,7 @@ export const useThemeStore = defineStore('theme', () => {
       getRegisteredThemeNames().map(getThemePack),
       [theme, preferredTheme.value]
     )
-    // Native custom-tab-bar cannot use Vue resolveThemeIcon; refresh from active storage.
-    syncCustomTabBarTheme()
+    syncAllPagesThemeChrome(theme)
   }
 
   function updateProgress (progress: ThemePackPreparationProgress) {
@@ -141,6 +140,7 @@ export const useThemeStore = defineStore('theme', () => {
   async function initializeTheme () {
     if (initialized) return
     initialized = true
+    syncAllPagesThemeChrome(currentTheme.value)
     if (preferredTheme.value === currentTheme.value || canActivateTheme(preferredTheme.value)) {
       if (preferredTheme.value !== currentTheme.value) activateTheme(preferredTheme.value)
       return

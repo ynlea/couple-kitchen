@@ -3,9 +3,10 @@ import {
   DISCOVER_ROUTE,
   MENU_ROUTE,
   ORDERS_ROUTE,
-  PROFILE_ROUTE,
-  type PrimaryTabKey
+  PROFILE_ROUTE
 } from '../constants/navigation'
+import { usePrimaryTabStore } from '../stores/primary-tab'
+import { normalizeTabRoute, resolveTabKeyByRoute } from './tab-bar'
 
 export const PRIMARY_TAB_ROUTES = [
   MENU_ROUTE,
@@ -22,51 +23,30 @@ export function isPrimaryTabRoute (url: string): url is PrimaryTabRoute {
 }
 
 export function switchPrimaryTab (url: PrimaryTabRoute) {
-  return Taro.switchTab({ url })
-}
+  const targetTab = resolveTabKeyByRoute(url) ?? 'menu'
+  usePrimaryTabStore().setActiveTab(targetTab)
 
-interface CustomTabBarInstance {
-  setData: (data: { current?: PrimaryTabKey; theme?: string; tabs?: unknown[] }) => void
-  syncTheme?: () => void
-}
-
-interface PrimaryTabPageInstance {
-  getTabBar?: () => CustomTabBarInstance | null
-}
-
-function findAttachedCustomTabBar (): CustomTabBarInstance | null {
-  const pages = Taro.getCurrentPages() as unknown as PrimaryTabPageInstance[]
-  for (let index = pages.length - 1; index >= 0; index -= 1) {
-    try {
-      const tabBar = pages[index]?.getTabBar?.()
-      if (tabBar) return tabBar
-    } catch {
-      // Keep scanning; tab bar may only exist on primary tab pages.
+  const homeRoute = normalizeTabRoute(MENU_ROUTE)
+  try {
+    const pages = Taro.getCurrentPages()
+    const currentRoute = pages.length ? normalizeTabRoute(pages[pages.length - 1]?.route) : ''
+    if (currentRoute === homeRoute) {
+      return Promise.resolve()
     }
-  }
-  return null
-}
 
-export function syncCustomTabBar (current: PrimaryTabKey) {
-  try {
-    findAttachedCustomTabBar()?.setData({ current })
-  } catch {
-    // The tab bar may not be attached during an authentication redirect.
-  }
-}
-
-/** Refresh native custom-tab-bar icons after theme storage changes. */
-export function syncCustomTabBarTheme () {
-  try {
-    const tabBar = findAttachedCustomTabBar()
-    if (!tabBar) return
-    if (typeof tabBar.syncTheme === 'function') {
-      tabBar.syncTheme()
-      return
+    const homeIndex = pages.findIndex(page => normalizeTabRoute(page.route) === homeRoute)
+    if (homeIndex !== -1) {
+      const delta = pages.length - 1 - homeIndex
+      if (delta > 0) {
+        return Taro.navigateBack({ delta })
+      }
+      return Promise.resolve()
     }
   } catch {
-    // Theme page may sit outside tab pages; show() will re-sync later.
+    // Fall through to reLaunch when page stack is unavailable.
   }
+
+  return Taro.reLaunch({ url: MENU_ROUTE })
 }
 
 export function replaceAppRoute (url: string) {

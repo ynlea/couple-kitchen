@@ -9,7 +9,7 @@
         </view>
         <view class="pref-sub-heading__copy">
           <text class="pref-sub-heading__title">小家的样子</text>
-          <text class="pref-sub-heading__desc">精选两套手帐色调，柔和耐看、切换即生效</text>
+          <text class="pref-sub-heading__desc">精选 {{ themeOptions.length }} 套手帐色调，柔和耐看、切换即生效</text>
         </view>
         <line-icon class="pref-sub-heading__petal" name="deco-petal" size="42rpx" />
       </view>

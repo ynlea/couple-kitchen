@@ -11,5 +11,17 @@ export const REMOTE_THEME_BOOTSTRAP_ASSETS = [
   { theme: 'warm-cream', fileName: 'discover.png' },
   { theme: 'warm-cream', fileName: 'profile.png' },
   { theme: 'warm-cream', fileName: 'cream-cluster.png' },
-  { theme: 'warm-cream', fileName: 'check-done.png' }
+  { theme: 'warm-cream', fileName: 'check-done.png' },
+  { theme: 'cloud-frosting', fileName: 'menu.png' },
+  { theme: 'cloud-frosting', fileName: 'history-file.png' },
+  { theme: 'cloud-frosting', fileName: 'discover.png' },
+  { theme: 'cloud-frosting', fileName: 'profile.png' },
+  { theme: 'cloud-frosting', fileName: 'cloud-cluster.png' },
+  { theme: 'cloud-frosting', fileName: 'check-done.png' },
+  { theme: 'starry-taro', fileName: 'menu.png' },
+  { theme: 'starry-taro', fileName: 'history-file.png' },
+  { theme: 'starry-taro', fileName: 'discover.png' },
+  { theme: 'starry-taro', fileName: 'profile.png' },
+  { theme: 'starry-taro', fileName: 'taro-cluster.png' },
+  { theme: 'starry-taro', fileName: 'check-done.png' }
 ] as const

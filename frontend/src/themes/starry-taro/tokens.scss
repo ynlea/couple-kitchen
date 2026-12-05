@@ -1,0 +1,80 @@
+// Starry-taro theme design tokens — 深邃暮光星夜 · 繁星紫璃与香槟星金 (semantic / brand-neutral names)
+@mixin theme-tokens {
+  --primary: #c9a6ff;
+  --primary-strong: #f2d996;
+  --primary-light: #e2ceff;
+  --primary-bg: rgba(182, 146, 255, 0.18);
+  // 辅助成功/已完成/提醒已开/药量充足：星河极光冰蓝，贴合夜空星云且不泛绿
+  --accent: #7ec4ff;
+  --accent-strong: #b4ddff;
+  --accent-bg: rgba(126, 196, 255, 0.16);
+  --paper: #201842;
+  --paper-warm: #2c1e50;
+  --bg: #15112c;
+  --surface: rgba(25, 19, 52, 0.92);
+  --sidebar-bg: rgba(18, 13, 40, 0.56);
+  --card: rgba(39, 30, 74, 0.88);
+  --text: #f7f3ff;
+  --text-secondary: #cbbde6;
+  --text-tertiary: #a292c4;
+  --text-muted: #8778ab;
+  --border: rgba(208, 186, 255, 0.28);
+  --border-soft: rgba(208, 186, 255, 0.16);
+  --border-strong: rgba(224, 200, 255, 0.52);
+  --green: #7ec4ff;
+  --green-bg: rgba(126, 196, 255, 0.16);
+  --gray: #695c8c;
+  --gray-bg: rgba(196, 180, 236, 0.12);
+  --ink-shadow: rgba(6, 4, 18, 0.36);
+  --brand-shadow: rgba(166, 125, 255, 0.30);
+  --card-shadow: 0 12rpx 34rpx rgba(7, 4, 20, 0.42), 0 0 18rpx rgba(164, 128, 255, 0.10);
+  --card-shadow-sm: 0 6rpx 18rpx rgba(7, 4, 20, 0.32);
+  --cta-shadow: 0 10rpx 28rpx rgba(138, 102, 246, 0.46), 0 0 20rpx rgba(242, 217, 150, 0.24);
+  --tab-halo: rgba(186, 148, 255, 0.34);
+  --overlay: rgba(8, 5, 22, 0.54);
+  --overlay-strong: rgba(6, 4, 18, 0.78);
+  --radius: 24rpx;
+  --radius-sm: 16rpx;
+  --radius-card: 24rpx;
+  --radius-control: 20rpx;
+  --radius-pill: 999rpx;
+  --shadow: 0 12rpx 34rpx rgba(7, 4, 20, 0.42);
+  --shadow-sm: 0 6rpx 18rpx rgba(7, 4, 20, 0.32);
+  --shadow-lg: 0 -10rpx 38rpx rgba(6, 4, 18, 0.52);
+  --modal-shadow: 0 24rpx 60rpx rgba(5, 3, 16, 0.62), 0 0 26rpx rgba(176, 142, 255, 0.18);
+  --tab-height: 136rpx;
+  --cart-height: 118rpx;
+  --font-body: -apple-system, BlinkMacSystemFont, 'Helvetica Neue', 'PingFang SC',
+    'Hiragino Sans GB', 'Microsoft YaHei', sans-serif;
+  --font-num: Georgia, 'Songti SC', 'STSong', 'Times New Roman', serif;
+
+  // 星空主题移除手帐横线纹理
+  --journal-line: transparent;
+  --journal-line-gap: 44rpx;
+  --paper-grain: transparent;
+
+  // Integration chrome — keep in sync with starry-taro/chrome.ts
+  --washi-strip: linear-gradient(90deg, rgba(188, 150, 255, 0.48), rgba(242, 217, 150, 0.42));
+  --switch-on: #b993ff;
+  --confirm: #9b74f2;
+  --cta-from: #a67dff;
+  --cta-to: #6f5be0;
+  --danger: #ff7f9e;
+  --danger-bg: rgba(255, 127, 158, 0.16);
+  // 双色星云微光球（紫罗兰星云 + 香槟金星晕）
+  --deco-petal: rgba(242, 217, 150, 0.28);
+  --deco-petal-soft: rgba(176, 138, 255, 0.36);
+  --deco-line: rgba(208, 186, 255, 0.22);
+  --deco-line-soft: rgba(208, 186, 255, 0.14);
+
+  // Health calendar phase colors — 深邃星夜高对比水彩
+  --hc-period-bg: rgba(248, 126, 168, 0.28);
+  --hc-period-border: rgba(255, 148, 186, 0.62);
+  --hc-predicted-bg: rgba(248, 152, 188, 0.16);
+  --hc-predicted-border: rgba(255, 164, 198, 0.64);
+  --hc-fertile-bg: rgba(116, 188, 255, 0.24);
+  --hc-ovulation-bg: rgba(246, 206, 114, 0.30);
+  --hc-ovulation-border: rgba(250, 214, 128, 0.76);
+  --hc-ordinary-bg: rgba(190, 174, 236, 0.12);
+  --hc-selected-glow: rgba(201, 166, 255, 0.46);
+}

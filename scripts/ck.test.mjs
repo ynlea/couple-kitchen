@@ -93,6 +93,8 @@ test('dry-run describes every internal workflow without executing it', () => {
     [['yueya', 'release', '--', '--scope', 'backend', '--version', 'v2.0.0', '--watch'], /git push origin backend\/v2\.0\.0/],
     [['yueya', 'release', '--', '--scope', 'backend', '--dispatch', '--image-tag', 'manual-backend-1'], /gh workflow run/],
     [['yueya', 'status'], /api\.yz1314\.cloud\/api\/v1\/health/],
+    [['theme', 'chroma-init', '--', '--theme', 'demo-cat'], /创建 source\/demo-cat\//],
+    [['theme', 'chroma-build', '--', '--theme', 'demo-cat', '--runtime'], /执行软边绿幕抠图与像素验收/],
   ]
 
   for (const [command, expected] of cases) {

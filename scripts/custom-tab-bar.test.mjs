@@ -1,4 +1,5 @@
 import { strict as assert } from 'node:assert'
+import { createRequire } from 'node:module'
 import { readFileSync } from 'node:fs'
 import { join } from 'node:path'
 import { fileURLToPath } from 'node:url'
@@ -6,131 +7,96 @@ import vm from 'node:vm'
 import test from 'node:test'
 
 const repoRoot = join(fileURLToPath(new URL('.', import.meta.url)), '..')
-const componentPath = join(repoRoot, 'frontend/src/custom-tab-bar/index.js')
-const componentSource = readFileSync(componentPath, 'utf8')
+const require = createRequire(import.meta.url)
 
-function createComponent (pageRoute, current = 'menu') {
-  let definition
-  let activeRoute = pageRoute
-  const switchCalls = []
-  const storage = new Map()
+const pageMetaPlugin = require(join(repoRoot, 'frontend/config/page-meta-plugin.js'))
+const themeJsonPath = join(repoRoot, 'frontend/src/theme.json')
 
+test('page-meta-plugin injects root page-meta tag into compiled page wxml once', () => {
+  const input = '<import src="../../base.wxml"/>\n<template is="taro_tmpl" data="{{root:root}}" />'
+  const once = pageMetaPlugin.injectPageMetaIntoWxml(input)
+  assert.match(once, /<page-meta\s+background-color="\{\{__ckPageMeta\.bg\}\}"/)
+  assert.match(once, /root-background-color="\{\{__ckPageMeta\.bg\}\}"/)
+  assert.match(once, /page-style="\{\{__ckPageMeta\.pageStyle\}\}"/)
+  assert.equal(pageMetaPlugin.injectPageMetaIntoWxml(once), once)
+  assert.equal(
+    pageMetaPlugin.injectPageMetaIntoWxml('<view class="plain" />'),
+    '<view class="plain" />'
+  )
+})
+
+test('page-meta-plugin wraps compiled Page() to seed frame-0 __ckPageMeta and sync onLoad/onShow', () => {
+  const sampleJs = 'const u={createPageConfig(c,n,d){return{data:d,onLoad(){this.loaded=true},onShow(){this.shown=true}}}};Page(u.createPageConfig({},"pages/menu/index",{root:{cn:[]}},{}));'
+  const transformed = pageMetaPlugin.injectPageThemeBootstrapIntoJs(sampleJs)
+  assert.notEqual(transformed, sampleJs)
+  assert.equal(pageMetaPlugin.injectPageThemeBootstrapIntoJs(transformed), transformed)
+
+  let storedTheme = 'starry-taro'
+  let registered = null
+  const nativeCalls = []
   const context = {
-    Component (value) {
-      definition = value
-    },
-    getCurrentPages () {
-      return [{ route: activeRoute }]
+    Page (cfg) {
+      registered = cfg
     },
     wx: {
       getStorageSync (key) {
-        return storage.get(key)
+        return key === 'couple-meal-theme' ? storedTheme : ''
       },
-      setStorageSync (key, value) {
-        storage.set(key, value)
+      setBackgroundColor (opts) {
+        nativeCalls.push(['bg', opts.backgroundColor])
       },
-      removeStorageSync (key) {
-        storage.delete(key)
+      setNavigationBarColor (opts) {
+        nativeCalls.push(['nav', opts.frontColor, opts.backgroundColor])
       },
-      switchTab ({ url, success }) {
-        switchCalls.push(url)
-        activeRoute = url
-        success?.()
+      setBackgroundTextStyle (opts) {
+        nativeCalls.push(['txt', opts.textStyle])
       }
     }
   }
 
-  vm.runInNewContext(componentSource, context)
+  vm.runInNewContext(transformed, context)
 
+  assert.equal(registered.data.__ckPageMeta.theme, 'starry-taro')
+  assert.equal(registered.data.__ckPageMeta.bg, '#15112c')
+  assert.equal(registered.data.__ckPageMeta.textStyle, 'light')
+
+  const updates = []
   const instance = {
-    data: {
-      ...definition.data,
-      current
-    },
-    setData (next) {
-      Object.assign(this.data, next)
+    setData (payload) {
+      updates.push(payload)
     }
   }
-  Object.assign(instance, definition.methods)
 
-  return {
-    definition,
-    instance,
-    storage,
-    switchCalls,
-    setActiveRoute (route) {
-      activeRoute = route
+  registered.onLoad.call(instance)
+  assert.equal(instance.loaded, true)
+  assert.equal(updates.length, 1)
+  assert.equal(updates[0].__ckPageMeta.bg, '#15112c')
+  assert.deepEqual(nativeCalls[0], ['nav', '#ffffff', '#15112c'])
+
+  storedTheme = 'cloud-frosting'
+  registered.onShow.call(instance)
+  assert.equal(instance.shown, true)
+  assert.equal(updates.length, 2)
+  assert.equal(updates[1].__ckPageMeta.bg, '#eef1ff')
+})
+
+test('theme.json defines all light and dark native window keys referenced by app.config.ts', () => {
+  const themeJson = JSON.parse(readFileSync(themeJsonPath, 'utf8'))
+  const requiredKeys = [
+    'bgColor',
+    'bgColorTop',
+    'bgColorBottom',
+    'bgColorContent',
+    'bgTxtStyle',
+    'navBgColor',
+    'navTxtStyle'
+  ]
+  for (const mode of ['light', 'dark']) {
+    for (const key of requiredKeys) {
+      assert.equal(typeof themeJson[mode]?.[key], 'string', `missing ${mode}.${key}`)
+      assert.ok(themeJson[mode][key].length > 0, `empty ${mode}.${key}`)
     }
   }
-}
-
-test('switches from a stale selected state using the actual current route', () => {
-  const { definition, instance, switchCalls } = createComponent('pages/orders/index', 'menu')
-
-  definition.methods.navigate.call(instance, {
-    currentTarget: { dataset: { route: '/pages/menu/index' } }
-  })
-
-  assert.deepEqual(switchCalls, ['/pages/menu/index'])
-  assert.equal(instance.data.current, 'menu')
-})
-
-test('clicking discover always uses the discover route', () => {
-  const { definition, instance, switchCalls } = createComponent('pages/orders/index')
-
-  definition.methods.navigate.call(instance, {
-    currentTarget: { dataset: { route: '/pages/discover/index' } }
-  })
-
-  assert.deepEqual(switchCalls, ['/pages/discover/index'])
-  assert.equal(instance.data.current, 'discover')
-})
-
-test('does not issue a redundant switch for the actual current tab', () => {
-  const { definition, instance, switchCalls } = createComponent('/pages/orders/index', 'menu')
-
-  definition.methods.navigate.call(instance, {
-    currentTarget: { dataset: { route: '/pages/orders/index' } }
-  })
-
-  assert.deepEqual(switchCalls, [])
-  assert.equal(instance.data.current, 'orders')
-})
-
-test('keeps the pending target during the source page show transition', () => {
-  const { definition, instance, setActiveRoute } = createComponent('pages/menu/index', 'menu')
-
-  definition.methods.navigate.call(instance, {
-    currentTarget: { dataset: { route: '/pages/discover/index' } }
-  })
-
-  setActiveRoute('pages/menu/index')
-  definition.pageLifetimes.show.call(instance)
-
-  assert.equal(instance.data.current, 'discover')
-})
-
-test('syncs a reused destination instance before page rendering', () => {
-  const { definition, instance } = createComponent('pages/discover/index', 'orders')
-
-  definition.pageLifetimes.show.call(instance)
-
-  assert.equal(instance.data.current, 'discover')
-})
-
-test('registers a guarded component show hook for reused tab instances', () => {
-  const { definition } = createComponent('pages/menu/index')
-
-  assert.equal(typeof definition.pageLifetimes?.show, 'function')
-})
-
-test('falls back to sakura when storage contains a removed theme name', () => {
-  const { definition, instance, storage } = createComponent('pages/menu/index')
-  storage.set('couple-meal-theme', 'suzukaze')
-  instance.data.theme = 'warm-cream'
-
-  definition.methods.syncTheme.call(instance)
-
-  assert.equal(instance.data.theme, 'sakura')
-  assert.equal(instance.data.tabs[0].icon, '/assets/theme/sakura/icons/menu.png')
+  assert.equal(themeJson.dark.bgColor, '#15112c')
+  assert.equal(themeJson.dark.bgColorContent, '#15112c')
 })

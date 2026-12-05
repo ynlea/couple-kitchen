@@ -2038,7 +2038,7 @@ function formatTime (timestamp: number) {
   height: 12rpx;
   flex-shrink: 0;
   border-radius: 50%;
-  background: var(--accent);
+  background: var(--primary);
 }
 
 .sky-sync-strip__dot--busy {
@@ -2239,8 +2239,9 @@ function formatTime (timestamp: number) {
 }
 
 .sky-tile--full.sky-tile--active {
-  border-color: var(--accent);
-  background: var(--accent-bg);
+  border-color: var(--primary);
+  background: linear-gradient(145deg, var(--primary-bg) 0%, var(--card) 100%);
+  box-shadow: var(--card-shadow-sm);
 }
 
 .sky-tile--pressed {
@@ -2279,8 +2280,8 @@ function formatTime (timestamp: number) {
 }
 
 .sky-tile--full .sky-tile__dot--on {
-  border-color: var(--accent-strong);
-  background: var(--accent-strong);
+  border-color: var(--primary-strong);
+  background: var(--primary-strong);
 }
 
 .sky-tile__name {
@@ -2327,7 +2328,7 @@ function formatTime (timestamp: number) {
 }
 
 .sky-tile--full .sky-tile__wings {
-  color: var(--accent-strong);
+  color: var(--primary-strong);
 }
 
 .sky-tile--inactive .sky-tile__wings {
@@ -2390,8 +2391,8 @@ function formatTime (timestamp: number) {
 }
 
 .sky-realm-tab--done {
-  border-color: transparent;
-  background: var(--accent-bg);
+  border-color: var(--border);
+  background: var(--primary-bg);
 }
 
 .sky-realm-tab--active {
@@ -2417,7 +2418,7 @@ function formatTime (timestamp: number) {
 
 .sky-realm-tab--done .sky-realm-tab__name,
 .sky-realm-tab--done .sky-realm-tab__count {
-  color: var(--accent-strong);
+  color: var(--primary-strong);
 }
 
 .sky-realm-tab--active .sky-realm-tab__name,
@@ -2544,14 +2545,20 @@ function formatTime (timestamp: number) {
 }
 
 .sky-submap--partial {
-  border-color: var(--border-strong);
+  border-style: dashed;
+  border-color: var(--primary);
   background: var(--primary-bg);
 }
 
 .sky-submap--done {
-  border-color: transparent;
-  background: var(--accent-bg);
+  border-color: var(--border-soft);
+  background: var(--paper-warm);
   box-shadow: none;
+}
+
+.theme-starry-taro .sky-submap--done {
+  border-color: rgba(208, 186, 255, 0.18);
+  background: rgba(34, 25, 68, 0.56);
 }
 
 .sky-submap--recent {
@@ -2590,8 +2597,9 @@ function formatTime (timestamp: number) {
 }
 
 .sky-submap__check--done {
-  border-color: var(--accent-strong);
-  background: var(--accent-strong);
+  border-color: transparent;
+  background: linear-gradient(135deg, var(--cta-from), var(--cta-to));
+  box-shadow: 0 4rpx 12rpx var(--brand-shadow);
 }
 
 .sky-submap__check-mark {
@@ -2632,7 +2640,7 @@ function formatTime (timestamp: number) {
 }
 
 .sky-submap--done .sky-submap__name {
-  color: var(--accent-strong);
+  color: var(--text-secondary);
 }
 
 .sky-submap__hint {
@@ -2643,8 +2651,8 @@ function formatTime (timestamp: number) {
 }
 
 .sky-submap--done .sky-submap__hint {
-  color: var(--accent-strong);
-  opacity: 0.78;
+  color: var(--text-tertiary);
+  opacity: 0.88;
 }
 
 .sky-submap__missing-row {
@@ -2680,7 +2688,7 @@ function formatTime (timestamp: number) {
 }
 
 .sky-submap__wings--done {
-  color: var(--accent-strong);
+  color: var(--primary);
   font-size: 23rpx;
 }
 
@@ -2734,9 +2742,9 @@ function formatTime (timestamp: number) {
 }
 
 .sky-submap__acc-pill--done {
-  border-color: transparent;
-  background: var(--accent-bg);
-  color: var(--accent-strong);
+  border-color: var(--border);
+  background: var(--primary-bg);
+  color: var(--primary-strong);
   font-weight: 700;
 }
 
@@ -2778,7 +2786,7 @@ function formatTime (timestamp: number) {
 }
 
 .sky-next-card__text {
-  color: var(--accent-strong);
+  color: var(--primary-strong);
   font-size: 23rpx;
   font-weight: 700;
 }
@@ -3140,7 +3148,7 @@ function formatTime (timestamp: number) {
 }
 
 .sky-card__bar-fill--full {
-  background: var(--accent);
+  background: linear-gradient(90deg, var(--cta-from), var(--cta-to));
 }
 
 .sky-detail__tabs {
@@ -3187,13 +3195,13 @@ function formatTime (timestamp: number) {
   align-items: center;
   gap: 10rpx;
   padding: 20rpx;
-  border: 1rpx solid var(--border-soft);
+  border: 1rpx solid var(--border);
   border-radius: 18rpx;
-  background: var(--accent-bg);
+  background: var(--primary-bg);
 }
 
 .sky-detail__done-text {
-  color: var(--accent-strong);
+  color: var(--primary-strong);
   font-size: 23rpx;
   font-weight: 600;
   line-height: 1.4;
@@ -3307,14 +3315,14 @@ function formatTime (timestamp: number) {
 }
 
 .sky-detail__pill--done {
-  border-color: transparent;
-  background: var(--accent-bg);
-  color: var(--accent-strong);
+  border-color: var(--border);
+  background: var(--primary-bg);
+  color: var(--primary-strong);
 }
 
 .sky-detail__pill-hint--done {
-  color: var(--accent-strong);
-  opacity: 0.78;
+  color: var(--primary);
+  opacity: 0.82;
 }
 
 .sky-detail__actions {
@@ -3402,8 +3410,8 @@ function formatTime (timestamp: number) {
 }
 
 .sky-history__badge--adjust {
-  background: var(--accent-bg);
-  color: var(--accent-strong);
+  background: var(--paper-warm);
+  color: var(--primary-strong);
 }
 
 .sky-history__time {
@@ -3541,8 +3549,8 @@ function formatTime (timestamp: number) {
 }
 
 .sky-reconcile__result--ok {
-  border-color: var(--accent);
-  background: var(--accent-bg);
+  border-color: var(--primary);
+  background: var(--primary-bg);
 }
 
 .sky-reconcile__result--diff {
@@ -3559,7 +3567,7 @@ function formatTime (timestamp: number) {
 }
 
 .sky-reconcile__result--ok .sky-reconcile__diff {
-  color: var(--accent-strong);
+  color: var(--primary-strong);
 }
 
 .sky-reconcile__result--diff .sky-reconcile__diff {

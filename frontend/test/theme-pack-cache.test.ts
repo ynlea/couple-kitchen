@@ -198,7 +198,7 @@ test('does not let an older remote preparation overwrite a newer selection', () 
 })
 
 test('enforces bundled default and remote non-default theme delivery', () => {
-  assert.deepEqual(getRegisteredThemeNames(), ['sakura', 'warm-cream'])
+  assert.deepEqual(getRegisteredThemeNames(), ['sakura', 'warm-cream', 'cloud-frosting', 'starry-taro'])
   assert.doesNotThrow(() => assertThemeAssetDeliveryPolicy('sakura'))
 })
 

@@ -1,5 +1,5 @@
 <template>
-  <view :class="['app-shell', themeClass, hasHeader ? 'app-shell--with-header' : '', props.showBack ? 'app-shell--with-back' : '', props.currentTab ? '' : 'app-shell--without-tab', props.immersive ? 'app-shell--immersive' : '']" :style="shellStyle">
+  <view :class="['app-shell', props.embedded ? 'app-shell--embedded' : themeClass, hasHeader ? 'app-shell--with-header' : '', props.showBack ? 'app-shell--with-back' : '', props.currentTab ? '' : 'app-shell--without-tab', props.immersive ? 'app-shell--immersive' : '']" :style="shellStyle">
     <view v-if="hasHeader" :class="['app-shell__header', { 'app-shell__header--title-only': !props.showBack, 'app-shell__header--scrolled': !props.immersive && isScrolled, 'app-shell__header--immersive': props.immersive, 'app-shell__header--compact': props.immersive && isCompactHeaderVisible }]">
       <view v-if="props.showBack" class="app-shell__back" aria-label="返回" role="button" @tap="handleBack">
         <line-icon name="arrow-left" size="42rpx" />
@@ -19,20 +19,24 @@
       </view>
     </view>
 
+    <app-tab-bar v-if="props.currentTab && !props.embedded" :current="props.currentTab" />
     <slot name="floating" />
   </view>
 </template>
 
 <script setup lang="ts">
-import Taro from '@tarojs/taro'
-import { computed, ref } from 'vue'
+import Taro, { useDidShow } from '@tarojs/taro'
+import { computed, ref, watch } from 'vue'
 import type { PrimaryTabKey } from '../../constants/navigation'
 import { useThemeStore } from '../../stores/theme'
+import AppTabBar from '../app-tab-bar/index.vue'
 import LineIcon from '../line-icon/index.vue'
 import { replaceAppRoute } from '../../utils/navigation'
+import { syncCurrentPageThemeChrome } from '../../utils/page-theme-meta'
 
 const props = withDefaults(defineProps<{
   currentTab?: PrimaryTabKey
+  embedded?: boolean
   scrollable?: boolean
   showBack?: boolean
   backTitle?: string
@@ -42,6 +46,7 @@ const props = withDefaults(defineProps<{
   compactTitleThreshold?: number
   interceptBack?: boolean
 }>(), {
+  embedded: false,
   scrollable: true,
   showBack: false,
   backTitle: '',
@@ -70,6 +75,14 @@ const shellStyle = computed(() => ({
 }))
 const isCompactHeaderVisible = ref(false)
 const isScrolled = ref(false)
+
+function syncNativePageChrome () {
+  if (props.embedded) return
+  syncCurrentPageThemeChrome(themeStore.currentTheme)
+}
+
+watch(() => themeStore.currentTheme, () => syncNativePageChrome(), { immediate: true })
+useDidShow(() => syncNativePageChrome())
 
 function getStatusBarHeight () {
   try {
@@ -132,6 +145,16 @@ function handleScroll (event: ShellScrollEvent) {
   display: flex;
   flex-direction: column;
   overflow: hidden;
+}
+
+.app-shell--embedded {
+  background: transparent;
+  background-color: transparent;
+}
+
+.app-shell--embedded::before,
+.app-shell--embedded::after {
+  display: none;
 }
 
 .app-shell__header {
@@ -229,9 +252,9 @@ function handleScroll (event: ShellScrollEvent) {
 .app-shell__header--immersive .app-shell__back {
   width: 72rpx;
   height: 72rpx;
-  border: 1rpx solid rgba(255, 255, 255, 0.84);
+  border: 1rpx solid var(--border-soft);
   border-radius: 50%;
-  background: rgba(255, 255, 255, 0.88);
+  background: var(--surface);
   box-shadow: var(--card-shadow-sm);
 }
 
