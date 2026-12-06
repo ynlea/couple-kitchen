@@ -1,109 +1,90 @@
-# Couple Meal Backend
+# Couple Kitchen Backend
 
-Self-hosted NestJS backend for the couple meal mini-program.
+Self-hosted `NestJS` backend for the Couple Kitchen WeChat mini-program and remote `MCP` open platform.
+
+> Looking for the full project overview, screenshots, and deployment architecture? See the root [README.md](../README.md) ([English](../README.en.md)).
 
 ## Stack
 
-- Node.js LTS + TypeScript
-- NestJS REST API
-- Prisma + PostgreSQL
-- MinIO-compatible object storage
-- Docker Compose for local services
+- Node.js 22+ + TypeScript
+- NestJS 10 REST API (`/api/v1`) + Swagger/OpenAPI (`/api/docs`)
+- Prisma 6 + PostgreSQL 16
+- Redis 7 + BullMQ (scheduled reminders & orphan image cleanup)
+- MinIO / S3-compatible object storage + `sharp` image variants + `pdfkit` memory exports
+- Stateless `Streamable HTTP` MCP endpoint (`/api/v1/open/mcp`)
 
 ## Local Setup
 
+Recommended unified entry from the repository root (starts Docker services, applies Prisma migrations, and runs the backend on port `3001`):
+
 ```bash
+cp backend/.env.example backend/.env
+pnpm --dir backend install
+node scripts/ck.mjs backend dev -- --port 3001
+```
+
+Manual host startup from `backend/`:
+
+```bash
+docker compose up -d postgres minio redis
 cd backend
 pnpm install
-Copy-Item .env.example .env
+cp .env.example .env
 pnpm prisma:generate
+pnpm prisma:migrate:deploy
 pnpm start:dev
 ```
 
-The API uses the `/api/v1` prefix.
-
-```text
-GET http://localhost:3000/api/v1/health
-```
-
-Swagger/OpenAPI docs are available outside production:
-
-```text
-http://localhost:3000/api/docs
-```
+- Health check: `GET http://127.0.0.1:3001/api/v1/health` (or `:3000` when running `pnpm start:dev` manually)
+- Swagger docs (non-production only): `http://127.0.0.1:3001/api/docs`
 
 ## Authentication
 
-The backend issues its own bearer token after WeChat mini-program login.
+The backend issues JWT bearer tokens after WeChat mini-program login or email/password authentication.
 
-Local development can use mock login without real WeChat credentials when
-`AUTH_MOCK_LOGIN_ENABLED=true`:
+Local development can enable mock login without real WeChat credentials by setting `AUTH_MOCK_LOGIN_ENABLED=true`:
 
 ```bash
-curl -X POST http://localhost:3000/api/v1/auth/wechat-login \
+curl -X POST http://127.0.0.1:3001/api/v1/auth/wechat-login \
   -H "Content-Type: application/json" \
-  -d "{\"mockOpenid\":\"local-dev-user-one\",\"nickname\":\"Local User\"}"
+  -d '{"mockOpenid":"local-dev-user-one","nickname":"Local User"}'
 ```
 
 Use the returned `accessToken` as a bearer token:
 
 ```bash
-curl http://localhost:3000/api/v1/auth/me \
+curl http://127.0.0.1:3001/api/v1/auth/me \
   -H "Authorization: Bearer <accessToken>"
 ```
 
-Production WeChat login requires `WECHAT_APP_ID`, `WECHAT_APP_SECRET`, and a
-non-placeholder `JWT_SECRET`. The backend never returns WeChat `session_key` to
-the mini-program.
+Production deployments require real `WECHAT_APP_ID` / `WECHAT_APP_SECRET`, non-placeholder `JWT_SECRET` and `OPEN_API_KEY_ENCRYPTION_KEY`, and `AUTH_MOCK_LOGIN_ENABLED=false`.
 
 ## Local Services
 
 From the repository root:
 
 ```bash
-docker compose up -d postgres minio
+docker compose up -d postgres minio redis
 ```
 
-Ports:
+Default host ports:
 
-- PostgreSQL: `localhost:15432`
-- MinIO API: `localhost:9000`
-- MinIO console: `localhost:9001`
+- PostgreSQL: `127.0.0.1:15432` (container network: `postgres:5432`)
+- Redis: `127.0.0.1:6379` (container network: `redis:6379`)
+- MinIO API: `127.0.0.1:9000`
+- MinIO Console: `127.0.0.1:9001`
 
-## Database Initialization
-
-Host-side development uses `127.0.0.1:15432`. Containers use the Compose service
-name `postgres:5432`.
-
-Create or update local migrations from Prisma schema changes:
+## Database & Maintenance Scripts
 
 ```bash
 cd backend
-pnpm prisma:migrate:dev --name <migration-name>
+pnpm prisma:migrate:dev --name <migration-name>   # create/apply local migration
+pnpm prisma:migrate:deploy                        # apply committed migrations
+pnpm prisma:seed                                  # seed local demo data
+pnpm prisma:migrate:reset                         # local reset only (never run in prod)
+pnpm uploads:backfill-storage-bytes               # backfill household storage accounting
+pnpm theme-pack:publish -- --theme <name> --version <ver>
 ```
-
-Apply committed migrations without creating new ones:
-
-```bash
-cd backend
-pnpm prisma:migrate:deploy
-```
-
-Seed local demo data:
-
-```bash
-cd backend
-pnpm prisma:seed
-```
-
-Local development reset only:
-
-```bash
-cd backend
-pnpm prisma:migrate:reset
-```
-
-Do not use reset against production data.
 
 ## Validation
 
@@ -114,15 +95,11 @@ pnpm typecheck
 pnpm test
 pnpm build
 pnpm prisma:validate
-pnpm prisma:migrate:deploy
-pnpm prisma:seed
 ```
 
-## Deployment
+## Deployment & API Docs
 
-The backend now includes auth, household onboarding, menu, orders, uploads, and
-dish review APIs. For production rollout, follow:
-
-```text
-../docs/production-deployment-checklist.md
-```
+- Production checklist: [docs/production-deployment-checklist.md](../docs/production-deployment-checklist.md)
+- CI tag release flow: [docs/yueya-ci-deploy.md](../docs/yueya-ci-deploy.md)
+- REST API reference: [wiki/pages/api-index.md](../wiki/pages/api-index.md)
+- Open Platform & MCP: [wiki/pages/api-rest-open-platform.md](../wiki/pages/api-rest-open-platform.md)

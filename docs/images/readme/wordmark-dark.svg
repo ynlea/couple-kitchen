@@ -1,0 +1,32 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 584 128" width="584" height="128" role="img" aria-label="Couple Kitchen">
+  <defs>
+    <linearGradient id="ck-accent-dark" x1="0%" y1="0%" x2="100%" y2="100%">
+      <stop offset="0%" stop-color="#ff9ec0"/>
+      <stop offset="100%" stop-color="#f274a0"/>
+    </linearGradient>
+    <linearGradient id="ck-badge-bg-dark" x1="0%" y1="0%" x2="100%" y2="100%">
+      <stop offset="0%" stop-color="#31224f"/>
+      <stop offset="100%" stop-color="#22173b"/>
+    </linearGradient>
+  </defs>
+
+  <!-- Emblem: starry-taro dark badge with crescent moon & warm kitchen bowl -->
+  <g transform="translate(22, 18)">
+    <rect x="0" y="0" width="92" height="92" rx="26" fill="url(#ck-badge-bg-dark)" stroke="#5b438c" stroke-width="2.5"/>
+    <!-- Warm rising heart-steam -->
+    <path d="M46 39 C46 39 36 31.8 36 25.5 C36 22 38.8 19.5 42 19.5 C44 19.5 45.3 20.6 46 22 C46.7 20.6 48 19.5 50 19.5 C53.2 19.5 56 22 56 25.5 C56 31.8 46 39 46 39 Z" fill="url(#ck-accent-dark)"/>
+    <!-- Little crescent sparkle -->
+    <path d="M68 20 C64.2 21 62 24.8 63 28.6 C63.9 31.8 66.8 33.9 70 33.7 C67.2 35.6 63.3 35.2 60.8 32.5 C58.1 29.6 58.3 25 61.2 22.3 C63.1 20.5 65.6 19.8 68 20 Z" fill="#ffd86b"/>
+    <!-- Kitchen bowl -->
+    <path d="M21 47 H71 C71 61.5 59.8 72 46 72 C32.2 72 21 61.5 21 47 Z" fill="#f7f2ff"/>
+    <!-- Bowl rim highlight -->
+    <rect x="18" y="43" width="56" height="6.5" rx="3.25" fill="url(#ck-accent-dark)"/>
+    <!-- Bowl base -->
+    <rect x="36" y="71.5" width="20" height="5" rx="2.5" fill="#f7f2ff"/>
+  </g>
+
+  <!-- Wordmark text -->
+  <text x="136" y="83" font-family="'SF Pro Rounded', 'SF Pro Display', 'Inter', 'PingFang SC', 'Segoe UI', -apple-system, BlinkMacSystemFont, sans-serif" font-size="60" font-weight="800" letter-spacing="-1">
+    <tspan fill="#f6f1ff">Couple</tspan><tspan dx="14" fill="url(#ck-accent-dark)">Kitchen</tspan>
+  </text>
+</svg>
