@@ -67,10 +67,8 @@ export const CHROMA_PRESETS = {
 
 const DEFAULT_TEMPLATE_PATH = join(
   repoRoot,
-  '.agents',
-  'skills',
-  'theme-chroma-workflow',
-  'references',
+  'scripts',
+  'lib',
   'theme-96-template.json',
 )
 

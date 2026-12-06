@@ -1,0 +1,237 @@
+{
+  "theme": "{{theme}}",
+  "version": "1.0.0",
+  "defaults": {
+    "preset": "illustration",
+    "boardSize": 2048,
+    "masterSize": 512,
+    "contentRatio": 0.86
+  },
+  "boards": [
+    {
+      "id": "01-primary-tabs",
+      "file": "01-primary-tabs.png",
+      "category": "ui",
+      "icons": ["menu.png", "history-file.png", "discover.png", "profile.png"]
+    },
+    {
+      "id": "02-navigation-controls",
+      "file": "02-navigation-controls.png",
+      "category": "ui",
+      "icons": ["back.png", "enter-arrow-right.png", "close.png", "check-done.png"]
+    },
+    {
+      "id": "03-quick-actions",
+      "file": "03-quick-actions.png",
+      "category": "ui",
+      "icons": ["add.png", "search.png", "edit.png", "info.png"]
+    },
+    {
+      "id": "04-general-utilities",
+      "file": "04-general-utilities.png",
+      "category": "ui",
+      "icons": ["settings.png", "logout.png", "time-clock.png", "calendar-date.png"]
+    },
+    {
+      "id": "05-order-core",
+      "file": "05-order-core.png",
+      "category": "ui",
+      "icons": ["cart.png", "orders.png", "kitchen.png", "hot-dish-soup-bowl.png"]
+    },
+    {
+      "id": "06-menu-details",
+      "file": "06-menu-details.png",
+      "category": "ui",
+      "icons": ["drink-coffee.png", "note.png", "star-recommendation.png", "gift.png"]
+    },
+    {
+      "id": "07-dish-card-details",
+      "file": "07-dish-card-details.png",
+      "category": "decoration",
+      "icons": [
+        "dish-card-{{prefix}}.png",
+        "rating-{{prefix}}.png",
+        "cart-{{prefix}}-wreath.png",
+        "photo-frame.png"
+      ]
+    },
+    {
+      "id": "08-quantity-and-accent",
+      "file": "08-quantity-and-accent.png",
+      "category": "decoration",
+      "icons": [
+        "quantity-decoration.png",
+        "quantity-add-deco.png",
+        "quantity-minus-deco.png",
+        "{{prefix}}-petal.png"
+      ]
+    },
+    {
+      "id": "09-decor-cluster",
+      "file": "09-decor-cluster.png",
+      "category": "decoration",
+      "icons": [
+        "{{prefix}}-branch.png",
+        "{{prefix}}-corner.png",
+        "{{prefix}}-cluster.png",
+        "{{prefix}}-falling.png"
+      ]
+    },
+    {
+      "id": "10-decor-stationery",
+      "file": "10-decor-stationery.png",
+      "category": "decoration",
+      "icons": [
+        "{{prefix}}-divider.png",
+        "{{prefix}}-washi.png",
+        "{{prefix}}-stamp.png",
+        "journal-tape.png"
+      ]
+    },
+    {
+      "id": "11-household-theme",
+      "file": "11-household-theme.png",
+      "category": "ui",
+      "icons": ["home-family.png", "user-family.png", "heart-like.png", "theme-sun.png"]
+    },
+    {
+      "id": "12-profile-services",
+      "file": "12-profile-services.png",
+      "category": "ui",
+      "icons": [
+        "wechat-reminder-bell.png",
+        "medicine-restock-reminder.png",
+        "email-bind.png",
+        "web-login-scan.png"
+      ]
+    },
+    {
+      "id": "13-account-confirmation",
+      "file": "13-account-confirmation.png",
+      "category": "ui",
+      "icons": [
+        "web-login-confirm.png",
+        "email-verification.png",
+        "show-password.png",
+        "hide-password.png"
+      ]
+    },
+    {
+      "id": "14-security-and-refresh",
+      "file": "14-security-and-refresh.png",
+      "category": "ui",
+      "icons": [
+        "password-lock.png",
+        "key-change-password.png",
+        "security-check.png",
+        "refresh-retry.png"
+      ]
+    },
+    {
+      "id": "15-journal-entrypoints",
+      "file": "15-journal-entrypoints.png",
+      "category": "ui",
+      "icons": [
+        "journal-timeline.png",
+        "date-wish-list.png",
+        "weekly-journal.png",
+        "memory-book-pdf.png"
+      ]
+    },
+    {
+      "id": "16-journal-actions-tools",
+      "file": "16-journal-actions-tools.png",
+      "category": "ui",
+      "icons": [
+        "wish-completed.png",
+        "memory-book-download.png",
+        "toolbox.png",
+        "medicine-calculator.png"
+      ]
+    },
+    {
+      "id": "17-tools-and-notes",
+      "file": "17-tools-and-notes.png",
+      "category": "ui",
+      "icons": ["period-tracker.png", "more-tools.png", "upload-image.png", "note-journal.png"]
+    },
+    {
+      "id": "18-health-records",
+      "file": "18-health-records.png",
+      "category": "health",
+      "icons": [
+        "bbt-thermometer.png",
+        "flow-level-droplet.png",
+        "flow-color-swatch.png",
+        "pain-hot-bag.png"
+      ]
+    },
+    {
+      "id": "19-health-more-records-a",
+      "file": "19-health-more-records-a.png",
+      "category": "health",
+      "icons": [
+        "mood-{{prefix}}-face.png",
+        "symptom-body.png",
+        "weight-scale.png",
+        "discharge-droplet.png"
+      ]
+    },
+    {
+      "id": "20-health-more-records-b",
+      "file": "20-health-more-records-b.png",
+      "category": "health",
+      "icons": [
+        "sexual-activity-hearts.png",
+        "record-status-clipboard.png",
+        "more-record-box.png",
+        "note-journal-health.png"
+      ]
+    },
+    {
+      "id": "21-health-cycle-phases",
+      "file": "21-health-cycle-phases.png",
+      "category": "health",
+      "icons": [
+        "phase-period-droplet.png",
+        "phase-predicted-droplet.png",
+        "phase-fertile-bud.png",
+        "phase-ovulation-star.png"
+      ]
+    },
+    {
+      "id": "22-health-date-states",
+      "file": "22-health-date-states.png",
+      "category": "health",
+      "icons": [
+        "today-{{prefix}}-bookmark.png",
+        "logged-check-stamp.png",
+        "unlogged-blank-note.png",
+        "cycle-complete-wreath.png"
+      ]
+    },
+    {
+      "id": "23-health-trends",
+      "file": "23-health-trends.png",
+      "category": "health",
+      "icons": [
+        "trend-cycle-calendar.png",
+        "trend-period-calendar.png",
+        "trend-recent-journal.png",
+        "trend-pain-hot-bag.png"
+      ]
+    },
+    {
+      "id": "24-health-settings",
+      "file": "24-health-settings.png",
+      "category": "health",
+      "icons": [
+        "settings-timezone-clock.png",
+        "settings-smart-prediction.png",
+        "settings-period-bell.png",
+        "settings-daily-bell.png"
+      ]
+    }
+  ],
+  "singles": []
+}
