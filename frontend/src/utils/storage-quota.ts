@@ -1,31 +1,16 @@
-export type StorageTier = 'free' | 'basic_2gb' | 'plus_5gb' | 'pro_10gb'
-
+export const DEFAULT_STORAGE_QUOTA_MB = 800
 export const HOUSEHOLD_STORAGE_QUOTA_EXCEEDED_CODE = 'HOUSEHOLD_STORAGE_QUOTA_EXCEEDED'
-
-export interface StoragePlanCatalogItem {
-  tier: StorageTier
-  label: string
-  quotaBytes: number
-  monthlyPriceCents: number
-  yearlyPriceCents: number
-}
 
 export interface HouseholdStorageSummary {
   usedBytes: number
   limitBytes: number
-  baseLimitBytes: number
-  bonusBytes: number
+  defaultLimitBytes: number
+  isCustomQuota: boolean
   remainingBytes: number
   usagePercent: number
   isNearLimit: boolean
   isOverLimit: boolean
   imageCount: number
-  tier: StorageTier
-  configuredTier: StorageTier
-  tierLabel: string
-  expiresAt: string | null
-  isExpired: boolean
-  plans: StoragePlanCatalogItem[]
 }
 
 export interface StorageQuotaExceededDetail {
@@ -55,25 +40,6 @@ export function formatStorageBytes (bytes: number): string {
   return `${trimTrailingZero((safe / BYTES_PER_GB).toFixed(2))} GB`
 }
 
-export function formatStoragePriceYuan (priceCents: number): string {
-  const safe = Number.isFinite(priceCents) && priceCents > 0 ? priceCents : 0
-  const yuan = safe / 100
-  return Number.isInteger(yuan) ? `${yuan}元` : `${trimTrailingZero(yuan.toFixed(2))}元`
-}
-
-export function getStorageTierShortLabel (tier: StorageTier): string {
-  switch (tier) {
-    case 'basic_2gb':
-      return '2 GB 扩容'
-    case 'plus_5gb':
-      return '5 GB 扩容'
-    case 'pro_10gb':
-      return '10 GB 扩容'
-    default:
-      return '免费版'
-  }
-}
-
 export function extractStorageQuotaExceededDetail (error: unknown): StorageQuotaExceededDetail | null {
   if (!error || typeof error !== 'object') return null
 
@@ -85,7 +51,7 @@ export function extractStorageQuotaExceededDetail (error: unknown): StorageQuota
         code: HOUSEHOLD_STORAGE_QUOTA_EXCEEDED_CODE,
         message: typeof candidate.message === 'string' && candidate.message
           ? candidate.message
-          : '家庭图片空间已满，请前往「家庭管理」查看空间。',
+          : '家庭图片空间已满，请先清理闲置图片后再试。',
         usedBytes: 0,
         limitBytes: 0,
         requestedBytes: 0,
@@ -104,7 +70,7 @@ export function extractStorageQuotaExceededDetail (error: unknown): StorageQuota
     code: HOUSEHOLD_STORAGE_QUOTA_EXCEEDED_CODE,
     message: typeof payload.message === 'string' && payload.message
       ? payload.message
-      : '家庭图片空间已满，请先清理闲置图片或前往「家庭管理」扩容。',
+      : '家庭图片空间已满，请先清理闲置图片后再试。',
     usedBytes: toFiniteNumber(payload.usedBytes),
     limitBytes: toFiniteNumber(payload.limitBytes),
     requestedBytes: toFiniteNumber(payload.requestedBytes),

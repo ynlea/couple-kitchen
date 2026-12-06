@@ -143,21 +143,10 @@ export class PlatformHouseholdsService {
       throw new NotFoundException('家庭不存在')
     }
 
-    const parsedExpiresAt = dto.expiresAt === undefined
-      ? undefined
-      : (dto.expiresAt === null ? null : new Date(dto.expiresAt))
-    if (parsedExpiresAt && Number.isNaN(parsedExpiresAt.getTime())) {
-      throw new BadRequestException('到期时间格式不正确')
-    }
-
     const adjusted = await this.storageQuotaService.adjustHouseholdStorageQuota({
       householdId,
       actorUserId,
-      mode: dto.mode ?? 'grant',
-      tier: dto.tier,
-      durationDays: dto.durationDays,
-      expiresAt: parsedExpiresAt,
-      bonusBytes: dto.bonusMb !== undefined ? dto.bonusMb * BYTES_PER_MB : undefined,
+      quotaBytes: dto.quotaMb === null ? null : dto.quotaMb * BYTES_PER_MB,
       note: dto.note
     })
 

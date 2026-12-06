@@ -176,20 +176,6 @@ enum IngredientCategory {
   other
 }
 
-enum StorageTier {
-  free
-  basic_2gb
-  plus_5gb
-  pro_10gb
-}
-
-enum StorageQuotaChangeReason {
-  admin_adjust
-  purchase
-  upgrade
-  refund_rollback
-}
-
 model User {
   id                          String                    @id @default(cuid())
   wechatOpenid                String                    @unique @map("wechat_openid")
@@ -1021,36 +1007,28 @@ model ShoppingListItem {
 }
 
 model HouseholdStorageQuota {
-  id              String      @id @default(cuid())
-  householdId     String      @unique @map("household_id")
-  tier            StorageTier @default(free)
-  expiresAt       DateTime?   @map("expires_at")
-  bonusBytes      BigInt      @default(0) @map("bonus_bytes")
-  updatedByUserId String?     @map("updated_by_user_id")
-  household       Household   @relation(fields: [householdId], references: [id], onDelete: Cascade)
-  updatedByUser   User?       @relation("HouseholdStorageQuotaUpdatedBy", fields: [updatedByUserId], references: [id], onDelete: SetNull)
-  createdAt       DateTime    @default(now()) @map("created_at")
-  updatedAt       DateTime    @updatedAt @map("updated_at")
+  id              String    @id @default(cuid())
+  householdId     String    @unique @map("household_id")
+  quotaBytes      BigInt?   @map("quota_bytes")
+  updatedByUserId String?   @map("updated_by_user_id")
+  household       Household @relation(fields: [householdId], references: [id], onDelete: Cascade)
+  updatedByUser   User?     @relation("HouseholdStorageQuotaUpdatedBy", fields: [updatedByUserId], references: [id], onDelete: SetNull)
+  createdAt       DateTime  @default(now()) @map("created_at")
+  updatedAt       DateTime  @updatedAt @map("updated_at")
 
-  @@index([tier, expiresAt])
   @@map("household_storage_quotas")
 }
 
 model HouseholdStorageQuotaLog {
-  id             String                   @id @default(cuid())
-  householdId    String                   @map("household_id")
-  actorUserId    String?                  @map("actor_user_id")
-  reason         StorageQuotaChangeReason
-  fromTier       StorageTier              @map("from_tier")
-  toTier         StorageTier              @map("to_tier")
-  fromExpiresAt  DateTime?                @map("from_expires_at")
-  toExpiresAt    DateTime?                @map("to_expires_at")
-  fromBonusBytes BigInt                   @default(0) @map("from_bonus_bytes")
-  toBonusBytes   BigInt                   @default(0) @map("to_bonus_bytes")
+  id             String    @id @default(cuid())
+  householdId    String    @map("household_id")
+  actorUserId    String?   @map("actor_user_id")
+  fromQuotaBytes BigInt?   @map("from_quota_bytes")
+  toQuotaBytes   BigInt?   @map("to_quota_bytes")
   note           String?
-  household      Household                @relation(fields: [householdId], references: [id], onDelete: Cascade)
-  actorUser      User?                    @relation("HouseholdStorageQuotaLogActor", fields: [actorUserId], references: [id], onDelete: SetNull)
-  createdAt      DateTime                 @default(now()) @map("created_at")
+  household      Household @relation(fields: [householdId], references: [id], onDelete: Cascade)
+  actorUser      User?     @relation("HouseholdStorageQuotaLogActor", fields: [actorUserId], references: [id], onDelete: SetNull)
+  createdAt      DateTime  @default(now()) @map("created_at")
 
   @@index([householdId, createdAt])
   @@map("household_storage_quota_logs")

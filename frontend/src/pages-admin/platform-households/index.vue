@@ -142,15 +142,9 @@
                 </text>
               </view>
               <view class="adm-kv-row">
-                <text class="adm-kv-row__label">当前档位</text>
+                <text class="adm-kv-row__label">空间配置</text>
                 <text class="adm-kv-row__val">
-                  {{ detail.storage.tierLabel }}{{ detail.storage.expiresAt ? ` · 至 ${formatDate(detail.storage.expiresAt)}` : '' }}
-                </text>
-              </view>
-              <view class="adm-kv-row">
-                <text class="adm-kv-row__label">管理员赠送</text>
-                <text class="adm-kv-row__val">
-                  {{ detail.storage.bonusBytes > 0 ? `+${formatStorageBytes(detail.storage.bonusBytes)}` : '无' }}
+                  {{ detail.storage.isCustomQuota ? `自定义 ${formatStorageBytes(detail.storage.limitBytes)}` : `默认 ${formatStorageBytes(detail.storage.defaultLimitBytes)}` }}
                 </text>
               </view>
             </view>
@@ -159,41 +153,27 @@
           <text class="adm-sheet-label">调整存储空间</text>
           <view class="adm-sheet-box ph-quota-form">
             <view class="ph-quota-row">
-              <text class="ph-quota-label">档位操作</text>
+              <text class="ph-quota-label">快捷容量</text>
               <view class="ph-chip-group">
                 <button
-                  v-for="option in TIER_OPTIONS"
-                  :key="option.value"
-                  :class="['ph-chip', selectedTierAction === option.value ? 'ph-chip--active' : '']"
-                  @tap="selectedTierAction = option.value"
+                  v-for="preset in QUOTA_PRESETS"
+                  :key="preset.label"
+                  :class="['ph-chip', isPresetActive(preset.quotaMb) ? 'ph-chip--active' : '']"
+                  @tap="selectQuotaPreset(preset.quotaMb)"
                 >
-                  {{ option.label }}
-                </button>
-              </view>
-            </view>
-
-            <view v-if="isPaidTierSelected" class="ph-quota-row">
-              <text class="ph-quota-label">发放时长</text>
-              <view class="ph-chip-group">
-                <button
-                  v-for="days in DURATION_OPTIONS"
-                  :key="days.value"
-                  :class="['ph-chip', selectedDurationDays === days.value ? 'ph-chip--active' : '']"
-                  @tap="selectedDurationDays = days.value"
-                >
-                  {{ days.label }}
+                  {{ preset.label }}
                 </button>
               </view>
             </view>
 
             <view class="ph-quota-row">
-              <text class="ph-quota-label">额外赠送（MB，填 0 清除，留空不变）</text>
+              <text class="ph-quota-label">自定义空间上限（MB，留空恢复默认 800 MB）</text>
               <input
-                v-model="bonusMbInput"
+                v-model="quotaMbInput"
                 class="ph-quota-input"
                 type="number"
                 maxlength="6"
-                placeholder="例如 100"
+                placeholder="例如 5120（5 GB）"
               />
             </view>
 
@@ -203,7 +183,7 @@
                 v-model="quotaNoteInput"
                 class="ph-quota-input"
                 maxlength="120"
-                placeholder="例如：内测赠送 / 客服补偿"
+                placeholder="例如：专属家庭扩容"
               />
             </view>
 
@@ -215,7 +195,7 @@
               :disabled="isSavingQuota"
               @tap="saveQuotaAdjustment"
             >
-              {{ isSavingQuota ? '保存中…' : '保存空间调整' }}
+              {{ isSavingQuota ? '保存中…' : '保存空间上限' }}
             </button>
           </view>
 
@@ -274,26 +254,16 @@ import { ensurePlatformAdminAccess } from '../../utils/admin-platform-guard'
 import { triggerLightHaptic } from '../../utils/haptics'
 import {
   formatStorageBytes,
-  type HouseholdStorageSummary,
-  type StorageTier
+  type HouseholdStorageSummary
 } from '../../utils/storage-quota'
 
 const PAGE_SIZE = 20
 
-type TierActionValue = '' | StorageTier
-
-const TIER_OPTIONS: Array<{ value: TierActionValue; label: string }> = [
-  { value: '', label: '保持档位' },
-  { value: 'free', label: '重置免费' },
-  { value: 'basic_2gb', label: '2 GB' },
-  { value: 'plus_5gb', label: '5 GB' },
-  { value: 'pro_10gb', label: '10 GB' }
-]
-
-const DURATION_OPTIONS = [
-  { value: 30, label: '30 天' },
-  { value: 90, label: '90 天' },
-  { value: 365, label: '365 天' }
+const QUOTA_PRESETS: Array<{ label: string; quotaMb: number | null }> = [
+  { label: '默认 800 MB', quotaMb: null },
+  { label: '2 GB', quotaMb: 2048 },
+  { label: '5 GB', quotaMb: 5120 },
+  { label: '10 GB', quotaMb: 10240 }
 ]
 
 const authStore = useAuthStore()
@@ -310,19 +280,12 @@ const detail = ref<PlatformHouseholdDetail | null>(null)
 const isDetailLoading = ref(false)
 const detailError = ref('')
 
-const selectedTierAction = ref<TierActionValue>('')
-const selectedDurationDays = ref(30)
-const bonusMbInput = ref('')
+const quotaMbInput = ref('')
 const quotaNoteInput = ref('')
 const isSavingQuota = ref(false)
 const quotaError = ref('')
 
 const totalPages = computed(() => Math.max(1, Math.ceil(total.value / PAGE_SIZE)))
-const isPaidTierSelected = computed(() => (
-  selectedTierAction.value === 'basic_2gb' ||
-  selectedTierAction.value === 'plus_5gb' ||
-  selectedTierAction.value === 'pro_10gb'
-))
 
 useDidShow(() => {
   void loadHouseholds()
@@ -376,14 +339,23 @@ function formatDate (iso: string) {
 
 function formatHouseholdStorageBrief (storage?: HouseholdStorageSummary) {
   if (!storage) return '空间加载中'
-  return `${formatStorageBytes(storage.usedBytes)} / ${formatStorageBytes(storage.limitBytes)} · ${storage.tierLabel}`
+  return `${formatStorageBytes(storage.usedBytes)} / ${formatStorageBytes(storage.limitBytes)}`
+}
+
+function isPresetActive (quotaMb: number | null) {
+  const trimmed = quotaMbInput.value.trim()
+  if (quotaMb === null) return trimmed === ''
+  return trimmed === String(quotaMb)
+}
+
+function selectQuotaPreset (quotaMb: number | null) {
+  quotaMbInput.value = quotaMb === null ? '' : String(quotaMb)
+  quotaError.value = ''
 }
 
 function resetQuotaForm (storage?: HouseholdStorageSummary) {
-  selectedTierAction.value = ''
-  selectedDurationDays.value = 30
-  bonusMbInput.value = storage && storage.bonusBytes > 0
-    ? String(Math.round(storage.bonusBytes / (1024 * 1024)))
+  quotaMbInput.value = storage && storage.isCustomQuota
+    ? String(Math.round(storage.limitBytes / (1024 * 1024)))
     : ''
   quotaNoteInput.value = ''
   quotaError.value = ''
@@ -413,44 +385,26 @@ async function saveQuotaAdjustment () {
   if (!authStore.accessToken || !detail.value || isSavingQuota.value) return
   quotaError.value = ''
 
-  const trimmedBonus = bonusMbInput.value.trim()
-  let parsedBonusMb: number | undefined
-  if (trimmedBonus !== '') {
-    const num = Number(trimmedBonus)
-    if (!Number.isInteger(num) || num < 0 || num > 102400) {
-      quotaError.value = '额外赠送 MB 需为 0～102400 的整数'
+  const trimmedQuota = quotaMbInput.value.trim()
+  let parsedQuotaMb: number | null = null
+  if (trimmedQuota !== '') {
+    const num = Number(trimmedQuota)
+    if (!Number.isInteger(num) || num < 1 || num > 102400) {
+      quotaError.value = '空间上限需为 1～102400 MB 的整数，留空表示恢复默认 800 MB'
       return
     }
-    parsedBonusMb = num
-  }
-
-  const tierAction = selectedTierAction.value
-  if (!tierAction && parsedBonusMb === undefined) {
-    quotaError.value = '请选择档位操作或填写额外赠送 MB'
-    return
+    parsedQuotaMb = num
   }
 
   isSavingQuota.value = true
   try {
-    const payload = tierAction === 'free'
-      ? {
-          mode: 'set' as const,
-          tier: 'free' as const,
-          expiresAt: null,
-          ...(parsedBonusMb !== undefined ? { bonusMb: parsedBonusMb } : {}),
-          ...(quotaNoteInput.value.trim() ? { note: quotaNoteInput.value.trim() } : {})
-        }
-      : {
-          mode: 'grant' as const,
-          ...(tierAction ? { tier: tierAction, durationDays: selectedDurationDays.value } : {}),
-          ...(parsedBonusMb !== undefined ? { bonusMb: parsedBonusMb } : {}),
-          ...(quotaNoteInput.value.trim() ? { note: quotaNoteInput.value.trim() } : {})
-        }
-
     const updated = await updatePlatformHouseholdStorageQuota(
       authStore.accessToken,
       detail.value.id,
-      payload
+      {
+        quotaMb: parsedQuotaMb,
+        ...(quotaNoteInput.value.trim() ? { note: quotaNoteInput.value.trim() } : {})
+      }
     )
 
     detail.value = {
@@ -463,9 +417,9 @@ async function saveQuotaAdjustment () {
         : item
     ))
     resetQuotaForm(updated.storage)
-    Taro.showToast({ title: '空间配额已更新', icon: 'success' })
+    Taro.showToast({ title: '空间上限已更新', icon: 'success' })
   } catch (error) {
-    quotaError.value = error instanceof Error ? error.message : '保存空间调整失败'
+    quotaError.value = error instanceof Error ? error.message : '保存空间上限失败'
   } finally {
     isSavingQuota.value = false
   }

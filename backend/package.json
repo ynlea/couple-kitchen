@@ -1,6 +1,6 @@
 {
   "name": "couple-meal-backend",
-  "version": "1.4.4",
+  "version": "1.4.5",
   "private": true,
   "description": "Self-hosted backend for the couple meal mini-program.",
   "scripts": {

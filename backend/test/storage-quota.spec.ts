@@ -1,5 +1,4 @@
 import { BadRequestException, PayloadTooLargeException } from '@nestjs/common'
-import { StorageQuotaChangeReason, StorageTier } from '@prisma/client'
 import { setTimeout } from 'node:timers'
 import sharp from 'sharp'
 import { CurrentSessionService } from '../src/auth/current-session.service'
@@ -7,99 +6,43 @@ import { PrismaService } from '../src/prisma/prisma.service'
 import {
   BYTES_PER_GB,
   BYTES_PER_MB,
-  calculateTierGrantResult,
   collectReferencedObjectKeysFromJson,
-  DAY_MS,
-  FREE_STORAGE_QUOTA_BYTES,
+  DEFAULT_STORAGE_QUOTA_BYTES,
   HOUSEHOLD_STORAGE_QUOTA_EXCEEDED_CODE,
   normalizeReferencedObjectKey,
-  resolveEffectiveStorageEntitlement
+  resolveEffectiveStorageQuota
 } from '../src/uploads/storage-quota.constants'
 import { StorageQuotaService } from '../src/uploads/storage-quota.service'
 import { UploadOrphanCleanupService } from '../src/uploads/upload-orphan-cleanup.service'
 import { UploadsService, type UploadedReviewPhoto } from '../src/uploads/uploads.service'
 
 describe('storage-quota pure rules', () => {
-  const now = new Date('2026-12-06T00:00:00.000Z')
+  it('resolves default 800 MB quota and custom per-household quota', () => {
+    expect(DEFAULT_STORAGE_QUOTA_BYTES).toBe(800 * BYTES_PER_MB)
 
-  it('resolves free, active paid, expired fallback, and admin bonus quota', () => {
-    expect(resolveEffectiveStorageEntitlement(null, now)).toMatchObject({
-      configuredTier: StorageTier.free,
-      activeTier: StorageTier.free,
-      limitBytes: FREE_STORAGE_QUOTA_BYTES,
-      isExpired: false
+    expect(resolveEffectiveStorageQuota(null)).toEqual({
+      limitBytes: 800 * BYTES_PER_MB,
+      defaultLimitBytes: 800 * BYTES_PER_MB,
+      isCustomQuota: false
     })
 
-    const active = resolveEffectiveStorageEntitlement({
-      tier: StorageTier.basic_2gb,
-      expiresAt: new Date(now.getTime() + 10 * DAY_MS),
-      bonusBytes: BigInt(100 * BYTES_PER_MB)
-    }, now)
-    expect(active).toMatchObject({
-      activeTier: StorageTier.basic_2gb,
-      baseLimitBytes: 2 * BYTES_PER_GB,
-      bonusBytes: 100 * BYTES_PER_MB,
-      limitBytes: 2 * BYTES_PER_GB + 100 * BYTES_PER_MB,
-      isExpired: false
+    expect(resolveEffectiveStorageQuota({ quotaBytes: null })).toEqual({
+      limitBytes: 800 * BYTES_PER_MB,
+      defaultLimitBytes: 800 * BYTES_PER_MB,
+      isCustomQuota: false
     })
 
-    const expired = resolveEffectiveStorageEntitlement({
-      tier: StorageTier.pro_10gb,
-      expiresAt: new Date(now.getTime() - 1000),
-      bonusBytes: BigInt(50 * BYTES_PER_MB)
-    }, now)
-    expect(expired).toMatchObject({
-      configuredTier: StorageTier.pro_10gb,
-      activeTier: StorageTier.free,
-      baseLimitBytes: FREE_STORAGE_QUOTA_BYTES,
-      bonusBytes: 50 * BYTES_PER_MB,
-      limitBytes: FREE_STORAGE_QUOTA_BYTES + 50 * BYTES_PER_MB,
-      isExpired: true
+    expect(resolveEffectiveStorageQuota({ quotaBytes: BigInt(5 * BYTES_PER_GB) })).toEqual({
+      limitBytes: 5 * BYTES_PER_GB,
+      defaultLimitBytes: 800 * BYTES_PER_MB,
+      isCustomQuota: true
     })
-  })
 
-  it('extends same tier and prorates remaining duration when upgrading tiers', () => {
-    const startGrant = calculateTierGrantResult({
-      currentTier: StorageTier.free,
-      currentExpiresAt: null,
-      targetTier: StorageTier.basic_2gb,
-      durationDays: 30,
-      now
+    expect(resolveEffectiveStorageQuota({ quotaBytes: BigInt(800 * BYTES_PER_MB) })).toEqual({
+      limitBytes: 800 * BYTES_PER_MB,
+      defaultLimitBytes: 800 * BYTES_PER_MB,
+      isCustomQuota: false
     })
-    expect(startGrant.nextTier).toBe(StorageTier.basic_2gb)
-    expect(startGrant.nextExpiresAt.getTime()).toBe(now.getTime() + 30 * DAY_MS)
-    expect(startGrant.isUpgrade).toBe(false)
-
-    const renewed = calculateTierGrantResult({
-      currentTier: StorageTier.basic_2gb,
-      currentExpiresAt: new Date(now.getTime() + 10 * DAY_MS),
-      targetTier: StorageTier.basic_2gb,
-      durationDays: 30,
-      now
-    })
-    expect(renewed.nextExpiresAt.getTime()).toBe(now.getTime() + 40 * DAY_MS)
-    expect(renewed.isUpgrade).toBe(false)
-
-    // 30 days of basic_2gb (600 cents/mo) -> plus_5gb (1200 cents/mo) converts to 15 days + 30 days = 45 days.
-    const upgraded = calculateTierGrantResult({
-      currentTier: StorageTier.basic_2gb,
-      currentExpiresAt: new Date(now.getTime() + 30 * DAY_MS),
-      targetTier: StorageTier.plus_5gb,
-      durationDays: 30,
-      now
-    })
-    expect(upgraded.nextTier).toBe(StorageTier.plus_5gb)
-    expect(upgraded.isUpgrade).toBe(true)
-    expect(upgraded.convertedRemainingMs).toBe(15 * DAY_MS)
-    expect(upgraded.nextExpiresAt.getTime()).toBe(now.getTime() + 45 * DAY_MS)
-
-    expect(() => calculateTierGrantResult({
-      currentTier: StorageTier.pro_10gb,
-      currentExpiresAt: new Date(now.getTime() + 10 * DAY_MS),
-      targetTier: StorageTier.basic_2gb,
-      durationDays: 30,
-      now
-    })).toThrow(BadRequestException)
   })
 
   it('extracts normalized household object keys from urls, variants, and json snapshots', () => {
@@ -133,7 +76,7 @@ describe('StorageQuotaService & UploadsService enforcement', () => {
       },
       uploadedObject: {
         aggregate: jest.fn().mockResolvedValue({
-          _sum: { storageBytes: FREE_STORAGE_QUOTA_BYTES - 100, size: FREE_STORAGE_QUOTA_BYTES - 100 },
+          _sum: { storageBytes: DEFAULT_STORAGE_QUOTA_BYTES - 100, size: DEFAULT_STORAGE_QUOTA_BYTES - 100 },
           _count: { _all: 10 }
         })
       }
@@ -142,8 +85,8 @@ describe('StorageQuotaService & UploadsService enforcement', () => {
     const service = new StorageQuotaService(prisma)
 
     await expect(service.assertCanUpload('hh-1', 100)).resolves.toMatchObject({
-      usedBytes: FREE_STORAGE_QUOTA_BYTES - 100,
-      limitBytes: FREE_STORAGE_QUOTA_BYTES,
+      usedBytes: DEFAULT_STORAGE_QUOTA_BYTES - 100,
+      limitBytes: DEFAULT_STORAGE_QUOTA_BYTES,
       remainingBytes: 100
     })
 
@@ -155,8 +98,8 @@ describe('StorageQuotaService & UploadsService enforcement', () => {
       const response = (error as PayloadTooLargeException).getResponse()
       expect(response).toMatchObject({
         code: HOUSEHOLD_STORAGE_QUOTA_EXCEEDED_CODE,
-        usedBytes: FREE_STORAGE_QUOTA_BYTES - 100,
-        limitBytes: FREE_STORAGE_QUOTA_BYTES,
+        usedBytes: DEFAULT_STORAGE_QUOTA_BYTES - 100,
+        limitBytes: DEFAULT_STORAGE_QUOTA_BYTES,
         requestedBytes: 101,
         remainingBytes: 100
       })
@@ -173,7 +116,7 @@ describe('StorageQuotaService & UploadsService enforcement', () => {
       }
     }).png().toBuffer()
 
-    let currentUsedBytes = FREE_STORAGE_QUOTA_BYTES - 300
+    let currentUsedBytes = DEFAULT_STORAGE_QUOTA_BYTES - 300
     const putObject = jest.fn().mockImplementation(async () => {
       await new Promise(resolve => setTimeout(resolve, 15))
     })
@@ -248,12 +191,9 @@ describe('StorageQuotaService & UploadsService enforcement', () => {
     expect(create.mock.calls[0][0].data.storageBytes).toBeGreaterThan(pngBuffer.length)
   })
 
-  it('adjusts household storage quota and logs history', async () => {
-    const now = new Date('2026-12-06T00:00:00.000Z')
+  it('adjusts household storage quota to custom 5 GB or resets to default and logs history', async () => {
     const savedQuota = {
-      tier: StorageTier.basic_2gb,
-      expiresAt: new Date(now.getTime() + 30 * DAY_MS),
-      bonusBytes: BigInt(100 * BYTES_PER_MB)
+      quotaBytes: BigInt(5 * BYTES_PER_GB)
     }
     const logCreate = jest.fn().mockResolvedValue({ id: 'log-1' })
     const upsert = jest.fn().mockResolvedValue(savedQuota)
@@ -283,29 +223,30 @@ describe('StorageQuotaService & UploadsService enforcement', () => {
     const result = await service.adjustHouseholdStorageQuota({
       householdId: 'hh-1',
       actorUserId: 'admin-1',
-      mode: 'grant',
-      tier: StorageTier.basic_2gb,
-      durationDays: 30,
-      bonusBytes: 100 * BYTES_PER_MB,
-      note: '测试开通',
-      now
+      quotaBytes: 5 * BYTES_PER_GB,
+      note: '专属空间'
     })
 
     expect(logCreate).toHaveBeenCalledWith(expect.objectContaining({
       data: expect.objectContaining({
         householdId: 'hh-1',
         actorUserId: 'admin-1',
-        reason: StorageQuotaChangeReason.admin_adjust,
-        fromTier: StorageTier.free,
-        toTier: StorageTier.basic_2gb,
-        note: '测试开通'
+        fromQuotaBytes: null,
+        toQuotaBytes: BigInt(5 * BYTES_PER_GB),
+        note: '专属空间'
       })
     }))
     expect(result.summary).toMatchObject({
-      tier: StorageTier.basic_2gb,
-      limitBytes: 2 * BYTES_PER_GB + 100 * BYTES_PER_MB,
-      bonusBytes: 100 * BYTES_PER_MB
+      limitBytes: 5 * BYTES_PER_GB,
+      defaultLimitBytes: DEFAULT_STORAGE_QUOTA_BYTES,
+      isCustomQuota: true
     })
+
+    await expect(service.adjustHouseholdStorageQuota({
+      householdId: 'hh-1',
+      actorUserId: 'admin-1',
+      quotaBytes: 0
+    })).rejects.toBeInstanceOf(BadRequestException)
   })
 })
 

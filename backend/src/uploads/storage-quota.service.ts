@@ -4,14 +4,11 @@ import {
   Injectable,
   PayloadTooLargeException
 } from '@nestjs/common'
-import { StorageQuotaChangeReason, StorageTier } from '@prisma/client'
 import { PrismaService } from '../prisma/prisma.service'
-import { HouseholdStorageSummaryDto, StoragePlanCatalogItemDto } from './dto/household-storage.dto'
+import { HouseholdStorageSummaryDto } from './dto/household-storage.dto'
 import {
-  calculateTierGrantResult,
   HOUSEHOLD_STORAGE_QUOTA_EXCEEDED_CODE,
-  PAID_STORAGE_TIER_CATALOG,
-  resolveEffectiveStorageEntitlement,
+  resolveEffectiveStorageQuota,
   STORAGE_WARNING_RATIO,
   type StorageQuotaRecordLike
 } from './storage-quota.constants'
@@ -19,25 +16,17 @@ import {
 export interface AdjustHouseholdStorageQuotaInput {
   householdId: string
   actorUserId: string
-  mode: 'grant' | 'set'
-  tier?: StorageTier
-  durationDays?: number
-  expiresAt?: Date | null
-  bonusBytes?: number
+  /** 自定义总空间字节数；传 null 表示恢复默认 800 MB */
+  quotaBytes: number | null
   note?: string | null
-  now?: Date
 }
 
 export interface AdjustHouseholdStorageQuotaResult {
   fromSnapshot: {
-    tier: StorageTier
-    expiresAt: string | null
-    bonusBytes: number
+    quotaBytes: number | null
   }
   toSnapshot: {
-    tier: StorageTier
-    expiresAt: string | null
-    bonusBytes: number
+    quotaBytes: number | null
   }
   summary: HouseholdStorageSummaryDto
 }
@@ -47,16 +36,6 @@ export class StorageQuotaService {
   private readonly householdLocks = new Map<string, Promise<void>>()
 
   constructor (private readonly prisma: PrismaService) {}
-
-  getPlansCatalog (): StoragePlanCatalogItemDto[] {
-    return PAID_STORAGE_TIER_CATALOG.map(item => ({
-      tier: item.tier,
-      label: item.label,
-      quotaBytes: item.quotaBytes,
-      monthlyPriceCents: item.monthlyPriceCents,
-      yearlyPriceCents: item.yearlyPriceCents
-    }))
-  }
 
   /** 对同一家庭的图片上传做轻量串行化，防止并发选图打穿配额 */
   async withHouseholdUploadLock<T> (householdId: string, task: () => Promise<T>): Promise<T> {
@@ -80,16 +59,13 @@ export class StorageQuotaService {
   }
 
   async getHouseholdStorageSummary (
-    householdId: string,
-    now = new Date()
+    householdId: string
   ): Promise<HouseholdStorageSummaryDto> {
     const [quota, usage] = await Promise.all([
       this.prisma.householdStorageQuota.findUnique({
         where: { householdId },
         select: {
-          tier: true,
-          expiresAt: true,
-          bonusBytes: true
+          quotaBytes: true
         }
       }),
       this.prisma.uploadedObject.aggregate({
@@ -105,13 +81,12 @@ export class StorageQuotaService {
     ])
 
     const usedBytes = resolveAggregatedUsedBytes(usage._sum)
-    return this.buildSummary(quota, usedBytes, usage._count._all, now)
+    return this.buildSummary(quota, usedBytes, usage._count._all)
   }
 
   /** 批量获取多个家庭的空间统计，避免列表查询 N+1 */
   async getHouseholdStorageSummariesBatch (
-    householdIds: string[],
-    now = new Date()
+    householdIds: string[]
   ): Promise<Map<string, HouseholdStorageSummaryDto>> {
     const result = new Map<string, HouseholdStorageSummaryDto>()
     if (householdIds.length === 0) {
@@ -124,9 +99,7 @@ export class StorageQuotaService {
         where: { householdId: { in: uniqueIds } },
         select: {
           householdId: true,
-          tier: true,
-          expiresAt: true,
-          bonusBytes: true
+          quotaBytes: true
         }
       }),
       this.prisma.uploadedObject.groupBy({
@@ -160,8 +133,7 @@ export class StorageQuotaService {
         this.buildSummary(
           quotaMap.get(householdId),
           usage?.usedBytes ?? 0,
-          usage?.imageCount ?? 0,
-          now
+          usage?.imageCount ?? 0
         )
       )
     }
@@ -171,17 +143,16 @@ export class StorageQuotaService {
 
   async assertCanUpload (
     householdId: string,
-    requestedBytes: number,
-    now = new Date()
+    requestedBytes: number
   ): Promise<HouseholdStorageSummaryDto> {
-    const summary = await this.getHouseholdStorageSummary(householdId, now)
+    const summary = await this.getHouseholdStorageSummary(householdId)
     const normalizedRequested = Math.max(0, Math.floor(requestedBytes))
 
     if (summary.usedBytes + normalizedRequested > summary.limitBytes) {
       throw new PayloadTooLargeException({
         statusCode: HttpStatus.PAYLOAD_TOO_LARGE,
         code: HOUSEHOLD_STORAGE_QUOTA_EXCEEDED_CODE,
-        message: '家庭图片空间已满，请先清理闲置图片或前往「家庭管理」扩容。',
+        message: '家庭图片空间已满，请先清理闲置图片后再试。',
         usedBytes: summary.usedBytes,
         limitBytes: summary.limitBytes,
         requestedBytes: normalizedRequested,
@@ -192,100 +163,41 @@ export class StorageQuotaService {
     return summary
   }
 
-  /** 管理员调整家庭空间档位、有效期或赠送额度，并写入配额变更流水 */
+  /** 平台管理员调整家庭存储上限（null 表示恢复默认 800 MB），并记录变更流水 */
   async adjustHouseholdStorageQuota (
     input: AdjustHouseholdStorageQuotaInput
   ): Promise<AdjustHouseholdStorageQuotaResult> {
-    const now = input.now ?? new Date()
     if (
-      input.bonusBytes !== undefined &&
-      (!Number.isInteger(input.bonusBytes) || input.bonusBytes < 0)
+      input.quotaBytes !== null &&
+      (!Number.isInteger(input.quotaBytes) || input.quotaBytes <= 0)
     ) {
-      throw new BadRequestException('赠送空间字节数必须为非负整数')
+      throw new BadRequestException('存储空间上限必须为正整数字节数或 null')
     }
 
     const updated = await this.prisma.$transaction(async tx => {
       const existing = await tx.householdStorageQuota.findUnique({
         where: { householdId: input.householdId },
         select: {
-          tier: true,
-          expiresAt: true,
-          bonusBytes: true
+          quotaBytes: true
         }
       })
 
-      const fromTier = existing?.tier ?? StorageTier.free
-      const fromExpiresAt = existing?.expiresAt ?? null
-      const fromBonusBytes = existing?.bonusBytes ?? 0n
-
-      let toTier = fromTier
-      let toExpiresAt = fromExpiresAt
-      let toBonusBytes = input.bonusBytes !== undefined
-        ? BigInt(input.bonusBytes)
-        : fromBonusBytes
-      let reason: StorageQuotaChangeReason = StorageQuotaChangeReason.admin_adjust
-
-      if (input.mode === 'grant') {
-        if (input.tier && input.tier !== StorageTier.free) {
-          if (!input.durationDays) {
-            throw new BadRequestException('发放扩容档位时必须指定有效天数')
-          }
-          const grant = calculateTierGrantResult({
-            currentTier: fromTier,
-            currentExpiresAt: fromExpiresAt,
-            targetTier: input.tier,
-            durationDays: input.durationDays,
-            now
-          })
-          toTier = grant.nextTier
-          toExpiresAt = grant.nextExpiresAt
-          reason = grant.isUpgrade
-            ? StorageQuotaChangeReason.upgrade
-            : StorageQuotaChangeReason.admin_adjust
-        } else if (input.bonusBytes === undefined) {
-          throw new BadRequestException('请至少选择扩容档位或设置赠送额度')
-        }
-      } else {
-        if (input.tier !== undefined) {
-          toTier = input.tier
-          if (toTier === StorageTier.free) {
-            toExpiresAt = null
-          } else if (input.expiresAt !== undefined) {
-            toExpiresAt = input.expiresAt
-          } else if (!toExpiresAt || toExpiresAt.getTime() <= now.getTime()) {
-            throw new BadRequestException('设置付费档位时必须指定未来的到期时间')
-          }
-        } else if (input.expiresAt !== undefined) {
-          if (toTier === StorageTier.free && input.expiresAt !== null) {
-            throw new BadRequestException('免费版不支持设置到期时间')
-          }
-          toExpiresAt = input.expiresAt
-        }
-      }
-
-      if (toTier !== StorageTier.free && (!toExpiresAt || Number.isNaN(toExpiresAt.getTime()))) {
-        throw new BadRequestException('付费档位必须包含有效的到期时间')
-      }
+      const fromQuotaBytes = existing?.quotaBytes ?? null
+      const toQuotaBytes = input.quotaBytes !== null ? BigInt(input.quotaBytes) : null
 
       const saved = await tx.householdStorageQuota.upsert({
         where: { householdId: input.householdId },
         create: {
           householdId: input.householdId,
-          tier: toTier,
-          expiresAt: toExpiresAt,
-          bonusBytes: toBonusBytes,
+          quotaBytes: toQuotaBytes,
           updatedByUserId: input.actorUserId
         },
         update: {
-          tier: toTier,
-          expiresAt: toExpiresAt,
-          bonusBytes: toBonusBytes,
+          quotaBytes: toQuotaBytes,
           updatedByUserId: input.actorUserId
         },
         select: {
-          tier: true,
-          expiresAt: true,
-          bonusBytes: true
+          quotaBytes: true
         }
       })
 
@@ -293,32 +205,23 @@ export class StorageQuotaService {
         data: {
           householdId: input.householdId,
           actorUserId: input.actorUserId,
-          reason,
-          fromTier,
-          toTier: saved.tier,
-          fromExpiresAt,
-          toExpiresAt: saved.expiresAt,
-          fromBonusBytes,
-          toBonusBytes: saved.bonusBytes,
+          fromQuotaBytes,
+          toQuotaBytes: saved.quotaBytes,
           note: input.note?.trim() || null
         }
       })
 
       return {
         fromSnapshot: {
-          tier: fromTier,
-          expiresAt: fromExpiresAt?.toISOString() ?? null,
-          bonusBytes: Number(fromBonusBytes)
+          quotaBytes: fromQuotaBytes !== null ? Number(fromQuotaBytes) : null
         },
         toSnapshot: {
-          tier: saved.tier,
-          expiresAt: saved.expiresAt?.toISOString() ?? null,
-          bonusBytes: Number(saved.bonusBytes)
+          quotaBytes: saved.quotaBytes !== null ? Number(saved.quotaBytes) : null
         }
       }
     })
 
-    const summary = await this.getHouseholdStorageSummary(input.householdId, now)
+    const summary = await this.getHouseholdStorageSummary(input.householdId)
     return {
       ...updated,
       summary
@@ -328,33 +231,26 @@ export class StorageQuotaService {
   private buildSummary (
     quota: StorageQuotaRecordLike | null | undefined,
     usedBytes: number,
-    imageCount: number,
-    now: Date
+    imageCount: number
   ): HouseholdStorageSummaryDto {
-    const entitlement = resolveEffectiveStorageEntitlement(quota, now)
+    const effective = resolveEffectiveStorageQuota(quota)
     const safeUsed = Math.max(0, Math.floor(usedBytes))
-    const remainingBytes = Math.max(0, entitlement.limitBytes - safeUsed)
-    const rawPercent = entitlement.limitBytes > 0
-      ? (safeUsed / entitlement.limitBytes) * 100
+    const remainingBytes = Math.max(0, effective.limitBytes - safeUsed)
+    const rawPercent = effective.limitBytes > 0
+      ? (safeUsed / effective.limitBytes) * 100
       : 100
     const usagePercent = Math.round(rawPercent * 10) / 10
 
     return {
       usedBytes: safeUsed,
-      limitBytes: entitlement.limitBytes,
-      baseLimitBytes: entitlement.baseLimitBytes,
-      bonusBytes: entitlement.bonusBytes,
+      limitBytes: effective.limitBytes,
+      defaultLimitBytes: effective.defaultLimitBytes,
+      isCustomQuota: effective.isCustomQuota,
       remainingBytes,
       usagePercent,
-      isNearLimit: entitlement.limitBytes > 0 && (safeUsed / entitlement.limitBytes) >= STORAGE_WARNING_RATIO,
-      isOverLimit: safeUsed >= entitlement.limitBytes,
-      imageCount,
-      tier: entitlement.activeTier,
-      configuredTier: entitlement.configuredTier,
-      tierLabel: entitlement.tierLabel,
-      expiresAt: entitlement.expiresAt?.toISOString() ?? null,
-      isExpired: entitlement.isExpired,
-      plans: this.getPlansCatalog()
+      isNearLimit: effective.limitBytes > 0 && (safeUsed / effective.limitBytes) >= STORAGE_WARNING_RATIO,
+      isOverLimit: safeUsed >= effective.limitBytes,
+      imageCount
     }
   }
 }

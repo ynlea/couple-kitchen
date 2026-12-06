@@ -37,7 +37,7 @@ Ordering · Journal · Health Cycle · 5 Hand-Drawn Themes · Remote MCP
 
 </div>
 
-**Couple Kitchen** is a self-hosted WeChat Mini-Program and `NestJS` backend crafted for couples' everyday meals and shared life, built with `Taro 4`, `Vue 3`, `Prisma`, `PostgreSQL`, `Redis`, and `MinIO`. It unifies household ordering, step-by-step recipe sharing, grocery lists, couple timelines, anniversaries, health cycle tracking, medicine calculators, and a complete in-app admin hub alongside five hand-drawn themes and a stateless `Streamable HTTP` remote `MCP` endpoint—keeping every photo and record on your own server with a 200 MB household storage quota and automatic orphan-image cleanup.
+**Couple Kitchen** is a self-hosted WeChat Mini-Program and `NestJS` backend crafted for couples' everyday meals and shared life, built with `Taro 4`, `Vue 3`, `Prisma`, `PostgreSQL`, `Redis`, and `MinIO`. It unifies household ordering, step-by-step recipe sharing, grocery lists, couple timelines, anniversaries, health cycle tracking, medicine calculators, and a complete in-app admin hub alongside five hand-drawn themes and a stateless `Streamable HTTP` remote `MCP` endpoint—keeping every photo and record on your own server with a 800 MB household storage quota and automatic orphan-image cleanup.
 
 > [!TIP]
 > Browse the **[Unified Scripts Guide](docs/unified-scripts-entry.md)**, **[REST API Overview](docs/api-overview.md)**, and **[Open Platform & MCP Guide](docs/open-platform-mcp.md)** directly in this repository.
@@ -90,7 +90,7 @@ Ordering · Journal · Health Cycle · 5 Hand-Drawn Themes · Remote MCP
   <source media="(max-width: 480px)" srcset="docs/images/readme/profile-hub.narrow.webp">
   <img src="docs/images/readme/profile-hub.webp" alt="Couple profile and management hub with household members, theme preferences, admin center, and kitchen board">
 </picture>
-<p align="center"><b>Household &amp; Admin Hub</b><br />Member profiles, 200 MB image quota, dish archives, kitchen board, and API keys</p>
+<p align="center"><b>Household &amp; Admin Hub</b><br />Member profiles, 800 MB image quota, dish archives, kitchen board, and API keys</p>
 </td>
 </tr>
 </table>
@@ -161,7 +161,7 @@ Generate a scoped API key inside the mini-program (`Profile → Admin Hub → Op
 
 - **Dining & Kitchen Workflow**: Household dish menus (with automatic empty-category hiding), random meal oracle, cart ordering, kitchen preparation board, photo dish reviews, full-aspect recipe step guides with guest-friendly WeChat card sharing, cooking mode, and order-linked grocery lists.
 - **Couple Journal, Health Cycle & Daily Tools**: Unified timeline aggregating meals, reviews, and milestones; couple notes, date wishlists, weekly journals, and `PDF` memory book exports; menstrual cycle forecasting & trend charts, medicine restock calculator, Sky wings tracker, and `Redis + BullMQ`-backed WeChat subscription reminders.
-- **Five Theme Packs, In-App Admin Hub & Open MCP**: Offline-bundled `Sakura` default theme plus four versioned remote themes with `SHA-1` digest verification and local persistence; full in-app admin subpackage (menu/category/recipe editors, archive restore, 200 MB household image quota with 24h orphan reclamation, announcements, and audit logs); encrypted scoped API keys, layered rate limiting, and dynamic-scope `MCP` tools.
+- **Five Theme Packs, In-App Admin Hub & Open MCP**: Offline-bundled `Sakura` default theme plus four versioned remote themes with `SHA-1` digest verification and local persistence; full in-app admin subpackage (menu/category/recipe editors, archive restore, 800 MB household image quota with 24h orphan reclamation, announcements, and audit logs); encrypted scoped API keys, layered rate limiting, and dynamic-scope `MCP` tools.
 
 ## Architecture
 

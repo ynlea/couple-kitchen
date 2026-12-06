@@ -1,5 +1,5 @@
 import type { HouseholdRole, PlatformRole } from './auth'
-import type { HouseholdStorageSummary, StorageTier } from '../utils/storage-quota'
+import type { HouseholdStorageSummary } from '../utils/storage-quota'
 
 export interface AdminDishImage {
   id: string
@@ -402,11 +402,7 @@ export interface PlatformHouseholdDetail extends PlatformHouseholdItem {
 }
 
 export interface UpdatePlatformHouseholdStorageQuotaPayload {
-  mode?: 'grant' | 'set'
-  tier?: StorageTier
-  durationDays?: number
-  expiresAt?: string | null
-  bonusMb?: number
+  quotaMb: number | null
   note?: string
 }
 

@@ -1,22 +1,4 @@
-import { ApiProperty, ApiPropertyOptional } from '@nestjs/swagger'
-import { StorageTier } from '@prisma/client'
-
-export class StoragePlanCatalogItemDto {
-  @ApiProperty({ enum: StorageTier })
-  tier: StorageTier
-
-  @ApiProperty()
-  label: string
-
-  @ApiProperty()
-  quotaBytes: number
-
-  @ApiProperty()
-  monthlyPriceCents: number
-
-  @ApiProperty()
-  yearlyPriceCents: number
-}
+import { ApiProperty } from '@nestjs/swagger'
 
 export class HouseholdStorageSummaryDto {
   @ApiProperty()
@@ -26,10 +8,10 @@ export class HouseholdStorageSummaryDto {
   limitBytes: number
 
   @ApiProperty()
-  baseLimitBytes: number
+  defaultLimitBytes: number
 
   @ApiProperty()
-  bonusBytes: number
+  isCustomQuota: boolean
 
   @ApiProperty()
   remainingBytes: number
@@ -45,22 +27,4 @@ export class HouseholdStorageSummaryDto {
 
   @ApiProperty()
   imageCount: number
-
-  @ApiProperty({ enum: StorageTier })
-  tier: StorageTier
-
-  @ApiProperty({ enum: StorageTier })
-  configuredTier: StorageTier
-
-  @ApiProperty()
-  tierLabel: string
-
-  @ApiPropertyOptional({ nullable: true })
-  expiresAt: string | null
-
-  @ApiProperty()
-  isExpired: boolean
-
-  @ApiProperty({ type: [StoragePlanCatalogItemDto] })
-  plans: StoragePlanCatalogItemDto[]
 }

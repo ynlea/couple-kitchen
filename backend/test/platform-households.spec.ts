@@ -1,8 +1,8 @@
 import { NotFoundException } from '@nestjs/common'
-import { HouseholdRole, StorageTier } from '@prisma/client'
+import { HouseholdRole } from '@prisma/client'
 import { PlatformHouseholdsService } from '../src/admin/platform-households.service'
 import { PrismaService } from '../src/prisma/prisma.service'
-import { BYTES_PER_GB, BYTES_PER_MB } from '../src/uploads/storage-quota.constants'
+import { BYTES_PER_GB, DEFAULT_STORAGE_QUOTA_BYTES } from '../src/uploads/storage-quota.constants'
 import { StorageQuotaService } from '../src/uploads/storage-quota.service'
 
 describe('PlatformHouseholdsService', () => {
@@ -151,28 +151,18 @@ describe('PlatformHouseholdsService', () => {
     } as unknown as PrismaService
 
     const adjustHouseholdStorageQuota = jest.fn().mockResolvedValue({
-      fromSnapshot: { tier: StorageTier.free, expiresAt: null, bonusBytes: 0 },
-      toSnapshot: {
-        tier: StorageTier.basic_2gb,
-        expiresAt: '2027-01-05T00:00:00.000Z',
-        bonusBytes: 100 * BYTES_PER_MB
-      },
+      fromSnapshot: { quotaBytes: null },
+      toSnapshot: { quotaBytes: 5 * BYTES_PER_GB },
       summary: {
         usedBytes: 1024,
-        limitBytes: 2 * BYTES_PER_GB + 100 * BYTES_PER_MB,
-        baseLimitBytes: 2 * BYTES_PER_GB,
-        bonusBytes: 100 * BYTES_PER_MB,
-        remainingBytes: 2 * BYTES_PER_GB + 100 * BYTES_PER_MB - 1024,
+        limitBytes: 5 * BYTES_PER_GB,
+        defaultLimitBytes: DEFAULT_STORAGE_QUOTA_BYTES,
+        isCustomQuota: true,
+        remainingBytes: 5 * BYTES_PER_GB - 1024,
         usagePercent: 0,
         isNearLimit: false,
         isOverLimit: false,
-        imageCount: 1,
-        tier: StorageTier.basic_2gb,
-        configuredTier: StorageTier.basic_2gb,
-        tierLabel: '2 GB 扩容',
-        expiresAt: '2027-01-05T00:00:00.000Z',
-        isExpired: false,
-        plans: []
+        imageCount: 1
       }
     })
 
@@ -183,24 +173,18 @@ describe('PlatformHouseholdsService', () => {
       'admin-1',
       'hh-1',
       {
-        mode: 'grant',
-        tier: StorageTier.basic_2gb,
-        durationDays: 30,
-        bonusMb: 100,
-        note: '内测赠送'
+        quotaMb: 5120,
+        note: '专属空间'
       },
       { ip: '127.0.0.1', userAgent: 'jest' }
     )
 
-    expect(adjustHouseholdStorageQuota).toHaveBeenCalledWith(expect.objectContaining({
+    expect(adjustHouseholdStorageQuota).toHaveBeenCalledWith({
       householdId: 'hh-1',
       actorUserId: 'admin-1',
-      mode: 'grant',
-      tier: StorageTier.basic_2gb,
-      durationDays: 30,
-      bonusBytes: 100 * BYTES_PER_MB,
-      note: '内测赠送'
-    }))
+      quotaBytes: 5 * BYTES_PER_GB,
+      note: '专属空间'
+    })
     expect(auditCreate).toHaveBeenCalledWith(expect.objectContaining({
       data: expect.objectContaining({
         actorUserId: 'admin-1',
@@ -208,6 +192,7 @@ describe('PlatformHouseholdsService', () => {
         ip: '127.0.0.1'
       })
     }))
-    expect(result.storage.tier).toBe(StorageTier.basic_2gb)
+    expect(result.storage.limitBytes).toBe(5 * BYTES_PER_GB)
+    expect(result.storage.isCustomQuota).toBe(true)
   })
 })

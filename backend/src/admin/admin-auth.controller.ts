@@ -260,7 +260,7 @@ export class AdminPlatformController {
 
   @Patch('households/:householdId/storage-quota')
   @ApiOkResponse({
-    description: 'Adjust a household storage quota tier, expiry, or bonus capacity.',
+    description: 'Adjust a household storage quota limit in MB (or reset to default 800 MB).',
     type: UpdatePlatformHouseholdStorageQuotaResponseDto
   })
   updateHouseholdStorageQuota (

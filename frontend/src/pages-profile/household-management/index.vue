@@ -86,7 +86,7 @@
                 storage.isOverLimit ? 'card-header__badge--danger' : ''
               ]"
             >
-              {{ storage.tierLabel }}
+              {{ formatStorageBytes(storage.limitBytes) }}
             </text>
           </view>
 
@@ -119,9 +119,6 @@
 
             <view class="storage-meta-row">
               <text class="storage-meta-text">共 {{ storage.imageCount }} 张业务图片</text>
-              <text v-if="storage.bonusBytes > 0" class="storage-meta-tag">
-                含赠送 +{{ formatStorageBytes(storage.bonusBytes) }}
-              </text>
             </view>
 
             <text v-if="storageStatusHint" class="storage-status-hint">
@@ -130,12 +127,6 @@
             <text class="storage-recycle-hint">
               删除菜品、菜谱或手账后的闲置图片会在 24 小时后自动清理并释放空间。
             </text>
-
-            <view class="storage-actions">
-              <button class="invite-row__btn" @tap="openPlansSheet">
-                查看扩容档位
-              </button>
-            </view>
           </view>
         </view>
 
@@ -207,67 +198,12 @@
         </view>
       </view>
     </view>
-
-    <template #floating>
-      <app-bottom-sheet
-        :open="isPlansSheetOpen"
-        title="家庭图片空间扩容"
-        description="全家成员共享 · 所有主题永久免费 · 到期不删旧图"
-        icon="photo-frame"
-        variant="sheet"
-        @close="closePlansSheet"
-      >
-        <view class="plans-sheet">
-          <view v-if="storage" class="plans-sheet__current">
-            <text class="plans-sheet__current-label">当前状态</text>
-            <text class="plans-sheet__current-value">
-              {{ storage.tierLabel }} · 已用 {{ formatStorageBytes(storage.usedBytes) }} / {{ formatStorageBytes(storage.limitBytes) }}
-            </text>
-          </view>
-
-          <view class="plans-list">
-            <view
-              v-for="plan in storagePlans"
-              :key="plan.tier"
-              :class="[
-                'plan-card',
-                storage?.tier === plan.tier ? 'plan-card--active' : ''
-              ]"
-            >
-              <view class="plan-card__head">
-                <text class="plan-card__title">{{ plan.label }}</text>
-                <text v-if="storage?.tier === plan.tier" class="plan-card__tag">当前生效</text>
-              </view>
-              <view class="plan-card__prices">
-                <text class="plan-card__price">月卡 {{ formatStoragePriceYuan(plan.monthlyPriceCents) }}/月</text>
-                <text class="plan-card__dot">·</text>
-                <text class="plan-card__price plan-card__price--strong">年卡 {{ formatStoragePriceYuan(plan.yearlyPriceCents) }}/年</text>
-              </view>
-            </view>
-          </view>
-
-          <view class="plans-sheet__notice">
-            <text class="plans-sheet__notice-title">规则说明</text>
-            <text class="plans-sheet__notice-text">
-              1. 免费家庭默认享有 200 MB 图片空间，足够日常保存上千张压缩图。
-            </text>
-            <text class="plans-sheet__notice-text">
-              2. 扩容会员到期后绝不删除历史图片，仅暂停新增上传；低档升高档会按剩余价值折算天数叠加。
-            </text>
-            <text class="plans-sheet__notice-text">
-              3. 在线自助开通正在接入微信虚拟支付，上线后可在此页直接购买。
-            </text>
-          </view>
-        </view>
-      </app-bottom-sheet>
-    </template>
   </page-shell>
 </template>
 
 <script setup lang="ts">
 import { computed, ref } from 'vue'
 import Taro, { useDidShow } from '@tarojs/taro'
-import AppBottomSheet from '../../components/app-bottom-sheet/index.vue'
 import LineIcon from '../../components/line-icon/index.vue'
 import PageShell from '../../components/page-shell/index.vue'
 import { HOUSEHOLD_ROUTE } from '../../constants/navigation'
@@ -275,20 +211,15 @@ import { useHouseholdSpaceStore } from '../../stores/household-space'
 import { useThemeStore } from '../../stores/theme'
 import { useVariantImage } from '../../hooks/use-variant-image'
 import { ensureMainPageAccess } from '../../utils/auth-routing'
-import {
-  formatStorageBytes,
-  formatStoragePriceYuan
-} from '../../utils/storage-quota'
+import { formatStorageBytes } from '../../utils/storage-quota'
 
 const householdSpaceStore = useHouseholdSpaceStore()
 const themeStore = useThemeStore()
 const { getSrc: getVariantAvatarSrc, markFailed: markMemberAvatarFailed } = useVariantImage('thumbnail')
 const isLoading = ref(false)
-const isPlansSheetOpen = ref(false)
 
 const space = computed(() => householdSpaceStore.space)
 const storage = computed(() => space.value?.storage ?? null)
-const storagePlans = computed(() => storage.value?.plans ?? [])
 const storagePercentDisplay = computed(() => {
   if (!storage.value) return '0%'
   return `${Math.min(999, Math.round(storage.value.usagePercent))}%`
@@ -301,14 +232,8 @@ const storageBarWidth = computed(() => {
 const storageStatusHint = computed(() => {
   const current = storage.value
   if (!current) return ''
-  if (current.isExpired && current.expiresAt) {
-    return `扩容套餐已于 ${formatJoinedAt(current.expiresAt)} 到期，当前按 200 MB 免费额度计算，历史图片已保留。`
-  }
-  if (current.tier !== 'free' && current.expiresAt) {
-    return `当前扩容有效期至 ${formatJoinedAt(current.expiresAt)}，到期不删旧图。`
-  }
   if (current.isOverLimit) {
-    return '当前图片空间已满，请先清理闲置图片或等待扩容后继续上传。'
+    return '当前图片空间已满，请先清理闲置图片后再继续上传。'
   }
   if (current.isNearLimit) {
     return '图片空间已使用超过 80%，建议及时整理闲置图片。'
@@ -353,14 +278,6 @@ async function loadData (options: { force?: boolean; silent?: boolean } = {}) {
   } finally {
     isLoading.value = false
   }
-}
-
-function openPlansSheet () {
-  isPlansSheetOpen.value = true
-}
-
-function closePlansSheet () {
-  isPlansSheetOpen.value = false
 }
 
 function copyInviteCode () {
@@ -680,15 +597,6 @@ if (!space.value) {
   font-size: 22rpx;
 }
 
-.storage-meta-tag {
-  padding: 4rpx 14rpx;
-  border-radius: 999rpx;
-  background: var(--primary-bg);
-  color: var(--primary);
-  font-size: 20rpx;
-  font-weight: 600;
-}
-
 .storage-status-hint {
   color: var(--danger);
   font-size: 22rpx;
@@ -699,127 +607,6 @@ if (!space.value) {
   color: var(--text-tertiary);
   font-size: 21rpx;
   line-height: 1.45;
-}
-
-.storage-actions {
-  display: flex;
-  justify-content: flex-end;
-  margin-top: 4rpx;
-}
-
-.plans-sheet {
-  display: flex;
-  flex-direction: column;
-  gap: 20rpx;
-  padding-bottom: 12rpx;
-}
-
-.plans-sheet__current {
-  padding: 18rpx 22rpx;
-  border: 1rpx solid var(--border-soft);
-  border-radius: 18rpx;
-  background: var(--paper-warm);
-}
-
-.plans-sheet__current-label {
-  display: block;
-  color: var(--text-tertiary);
-  font-size: 20rpx;
-}
-
-.plans-sheet__current-value {
-  display: block;
-  margin-top: 6rpx;
-  color: var(--text);
-  font-size: 26rpx;
-  font-weight: 600;
-  font-family: var(--font-num);
-}
-
-.plans-list {
-  display: flex;
-  flex-direction: column;
-  gap: 14rpx;
-}
-
-.plan-card {
-  padding: 20rpx 22rpx;
-  border: 2rpx solid var(--border-soft);
-  border-radius: 18rpx;
-  background: var(--card);
-}
-
-.plan-card--active {
-  border-color: var(--primary);
-  background: var(--primary-bg);
-}
-
-.plan-card__head {
-  display: flex;
-  align-items: center;
-  justify-content: space-between;
-  gap: 12rpx;
-}
-
-.plan-card__title {
-  color: var(--text);
-  font-size: 28rpx;
-  font-weight: 700;
-}
-
-.plan-card__tag {
-  padding: 4rpx 14rpx;
-  border-radius: 999rpx;
-  background: var(--primary);
-  color: #fff;
-  font-size: 20rpx;
-  font-weight: 600;
-}
-
-.plan-card__prices {
-  display: flex;
-  align-items: center;
-  flex-wrap: wrap;
-  gap: 10rpx;
-  margin-top: 10rpx;
-  font-family: var(--font-num);
-}
-
-.plan-card__price {
-  color: var(--text-secondary);
-  font-size: 24rpx;
-}
-
-.plan-card__price--strong {
-  color: var(--primary);
-  font-weight: 700;
-}
-
-.plan-card__dot {
-  color: var(--text-tertiary);
-  font-size: 22rpx;
-}
-
-.plans-sheet__notice {
-  display: flex;
-  flex-direction: column;
-  gap: 8rpx;
-  padding: 18rpx 20rpx;
-  border: 1rpx dashed var(--border);
-  border-radius: 18rpx;
-  background: var(--paper-warm);
-}
-
-.plans-sheet__notice-title {
-  color: var(--text);
-  font-size: 24rpx;
-  font-weight: 700;
-}
-
-.plans-sheet__notice-text {
-  color: var(--text-secondary);
-  font-size: 21rpx;
-  line-height: 1.5;
 }
 
 .card-header {

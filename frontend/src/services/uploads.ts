@@ -101,7 +101,7 @@ async function showStorageQuotaExceededModal (detail: StorageQuotaExceededDetail
   }
 
   const content = detail.limitBytes > 0
-    ? `当前家庭已用 ${formatStorageBytes(detail.usedBytes)} / ${formatStorageBytes(detail.limitBytes)}，本次上传已超出空间上限。可前往「家庭管理」查看用量或升级扩容。`
+    ? `当前家庭已用 ${formatStorageBytes(detail.usedBytes)} / ${formatStorageBytes(detail.limitBytes)}，本次上传已超出空间上限。可前往「家庭管理」查看用量或清理闲置图片。`
     : detail.message
 
   try {
