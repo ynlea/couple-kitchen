@@ -458,7 +458,7 @@ export class OpenPlatformMcpToolsService {
         requiredScopes: ['menu:write'],
         definition: {
           name: 'update_menu_category',
-          description: '修改菜品分类的名称或排序值（不支持归档或删除）。',
+          description: '修改菜品分类的名称、排序值，或归档/从归档回收站恢复分类。',
           annotations: {
             title: '修改菜品分类',
             readOnlyHint: false,
@@ -474,18 +474,28 @@ export class OpenPlatformMcpToolsService {
               categoryId: { type: 'string', minLength: 1 },
               name: { type: 'string', minLength: 1, maxLength: 40 },
               sortOrder: { type: 'integer', minimum: 0 },
+              archived: {
+                type: 'boolean',
+                description: '可选，true=归档隐藏，false=从归档回收站恢复。',
+              },
             },
           },
         },
         execute: async (client, args) => {
           const categoryId = this.readRequiredString(args, 'categoryId')
-          if (args.name === undefined && args.sortOrder === undefined) {
-            throw new BadRequestException('请至少提供 name 或 sortOrder 字段')
+          if (
+            args.name === undefined &&
+            args.sortOrder === undefined &&
+            args.archived === undefined
+          ) {
+            throw new BadRequestException(
+              '请至少提供 name、sortOrder 或 archived 字段',
+            )
           }
-          // 显式只允许改名与排序，禁止通过 MCP 归档分类
           const dto = await this.validateDto(UpdateAdminCategoryDto, {
             name: args.name,
             sortOrder: args.sortOrder,
+            archived: args.archived,
           })
           const updated = await this.adminMenuService.updateCategory(
             client.householdId,
@@ -500,6 +510,43 @@ export class OpenPlatformMcpToolsService {
               archivedAt: updated.archivedAt,
             },
           }
+        },
+      },
+      {
+        requiredScopes: ['menu:write'],
+        definition: {
+          name: 'delete_menu_category',
+          description:
+            '删除或归档指定菜品分类。默认 permanent=false 移入归档回收站（可恢复）；传 permanent=true 可彻底删除空分类（若分类下仍有菜品会提示先迁移或删除菜品）。',
+          annotations: {
+            title: '删除菜品分类',
+            readOnlyHint: false,
+            destructiveHint: true,
+            idempotentHint: true,
+            openWorldHint: false,
+          },
+          inputSchema: {
+            type: 'object',
+            additionalProperties: false,
+            required: ['categoryId'],
+            properties: {
+              categoryId: { type: 'string', minLength: 1 },
+              permanent: {
+                type: 'boolean',
+                description:
+                  '是否物理彻底删除：默认 false（归档可恢复）；true 仅允许删除名下无菜品的空分类。',
+              },
+            },
+          },
+        },
+        execute: async (client, args) => {
+          const categoryId = this.readRequiredString(args, 'categoryId')
+          const permanent = this.readOptionalBoolean(args, 'permanent', false)
+          return this.adminMenuService.deleteCategory(
+            client.householdId,
+            categoryId,
+            permanent,
+          )
         },
       },
       // ── 家庭图片上传 ─────────────────────────────────────────
@@ -656,7 +703,7 @@ export class OpenPlatformMcpToolsService {
         definition: {
           name: 'update_dish',
           description:
-            '更新菜品所属分类、名称、简介、标签、图片对象键列表、排序或上下架状态（传 imageObjectKeys 可替换或传 [] 清空图片，不传则保留原图；不支持删除或归档菜品）。',
+            '更新菜品所属分类、名称、简介、标签、图片对象键列表、排序、上下架或归档状态（传 imageObjectKeys 可替换或传 [] 清空图片，不传则保留原图；传 archived 可归档或恢复）。',
           annotations: {
             title: '修改菜品',
             readOnlyHint: false,
@@ -687,13 +734,17 @@ export class OpenPlatformMcpToolsService {
               },
               sortOrder: { type: 'integer', minimum: 0 },
               isActive: { type: 'boolean' },
+              archived: {
+                type: 'boolean',
+                description: '可选，true=归档隐藏，false=从归档回收站恢复。',
+              },
             },
           },
         },
         execute: async (client, args) => {
           const dishId = this.readRequiredString(args, 'dishId')
           const images = this.buildScopedDishImagesInput(args.imageObjectKeys)
-          // 显式屏蔽 archived 与原始 imageUrl，仅允许通过本家庭对象键 imageObjectKeys 绑定图片
+          // 显式屏蔽原始 imageUrl，仅允许通过本家庭对象键 imageObjectKeys 绑定图片
           const dto = await this.validateDto(UpdateAdminDishDto, {
             categoryId: args.categoryId,
             name: args.name,
@@ -702,6 +753,7 @@ export class OpenPlatformMcpToolsService {
             ...(images !== undefined ? { images } : {}),
             sortOrder: args.sortOrder,
             isActive: args.isActive,
+            archived: args.archived,
           })
           const dish = await this.adminMenuService.updateDish(
             client.householdId,
@@ -709,6 +761,43 @@ export class OpenPlatformMcpToolsService {
             dto,
           )
           return { dish }
+        },
+      },
+      {
+        requiredScopes: ['menu:write'],
+        definition: {
+          name: 'delete_dish',
+          description:
+            '删除或归档指定菜品。默认 permanent=false 移入归档回收站（可恢复且保留历史订单）；传 permanent=true 可彻底删除无历史订单与评价引用的菜品（同时级联清理其图集和菜谱）。',
+          annotations: {
+            title: '删除菜品',
+            readOnlyHint: false,
+            destructiveHint: true,
+            idempotentHint: true,
+            openWorldHint: false,
+          },
+          inputSchema: {
+            type: 'object',
+            additionalProperties: false,
+            required: ['dishId'],
+            properties: {
+              dishId: { type: 'string', minLength: 1 },
+              permanent: {
+                type: 'boolean',
+                description:
+                  '是否物理彻底删除：默认 false（归档可恢复）；true 时若菜品无历史订单/评价引用则彻底删除。',
+              },
+            },
+          },
+        },
+        execute: async (client, args) => {
+          const dishId = this.readRequiredString(args, 'dishId')
+          const permanent = this.readOptionalBoolean(args, 'permanent', false)
+          return this.adminMenuService.deleteDish(
+            client.householdId,
+            dishId,
+            permanent,
+          )
         },
       },
 
@@ -883,6 +972,36 @@ export class OpenPlatformMcpToolsService {
             dto,
           )
           return { recipe }
+        },
+      },
+      {
+        requiredScopes: ['recipe:write'],
+        definition: {
+          name: 'delete_dish_recipe',
+          description:
+            '删除指定菜品的菜谱（食材与步骤），不会影响菜品本身与历史订单记录。',
+          annotations: {
+            title: '删除菜品菜谱',
+            readOnlyHint: false,
+            destructiveHint: true,
+            idempotentHint: true,
+            openWorldHint: false,
+          },
+          inputSchema: {
+            type: 'object',
+            additionalProperties: false,
+            required: ['dishId'],
+            properties: {
+              dishId: { type: 'string', minLength: 1 },
+            },
+          },
+        },
+        execute: async (client, args) => {
+          const dishId = this.readRequiredString(args, 'dishId')
+          return this.recipesService.deleteRecipeForDish(
+            client.householdId,
+            dishId,
+          )
         },
       },
       {

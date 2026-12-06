@@ -73,7 +73,131 @@
           </view>
         </view>
 
-        <scroll-view :scroll-y="true" class="cm-scroll">
+        <!-- 模式 A（有步骤）：顶栏提示/食材抽屉 + 原生左右滑动步骤卡 -->
+        <template v-if="activeItem.recipe && viewMode === 'step' && activeItem.recipe.steps.length > 0">
+          <view
+            v-if="activeItem.latestAdjustReview || orderNote || activeItem.recipe.ingredients.length > 0"
+            class="cm-step-top"
+          >
+            <!-- 上次需调整评价轻提示 -->
+            <view v-if="activeItem.latestAdjustReview" class="cm-adjust-banner">
+              <line-icon name="info" size="30rpx" />
+              <text class="cm-adjust-banner__text">
+                上次复盘提示：{{ activeItem.latestAdjustReview.note }}
+              </text>
+            </view>
+
+            <!-- 订单备注（仅订单模式且有备注） -->
+            <view v-if="orderNote" class="cm-order-note">
+              <text>本单备注：{{ orderNote }}</text>
+            </view>
+
+            <!-- 可折叠食材进度条 -->
+            <view v-if="activeItem.recipe.ingredients.length > 0" class="cm-ing-drawer journal-card">
+              <view class="cm-ing-drawer__head" @tap="isIngExpanded = !isIngExpanded">
+                <text class="cm-ing-drawer__title">
+                  本菜食材（已划 {{ checkedIngredientCount }} / {{ activeItem.recipe.ingredients.length }}）
+                </text>
+                <text class="cm-ing-drawer__toggle">{{ isIngExpanded ? '收起' : '展开核对' }}</text>
+              </view>
+              <scroll-view v-if="isIngExpanded" :scroll-y="true" class="cm-ing-list-scroll">
+                <view
+                  v-for="ing in activeItem.recipe.ingredients"
+                  :key="ing.id"
+                  :class="['cm-ing-row', { 'cm-ing-row--done': isIngredientChecked(ing.id) }]"
+                  @tap="toggleIngredient(ing.id)"
+                >
+                  <view :class="['cm-ing-check', { 'cm-ing-check--on': isIngredientChecked(ing.id) }]">
+                    <text v-if="isIngredientChecked(ing.id)" class="cm-ing-check__mark">✓</text>
+                  </view>
+                  <view class="cm-ing-row__body">
+                    <text class="cm-ing-row__name">
+                      {{ ing.name }}<text v-if="ing.prepNote" class="cm-ing-row__note">（{{ ing.prepNote }}）</text>
+                    </text>
+                  </view>
+                  <text class="cm-ing-row__amount">
+                    {{ formatIngredientAmount(ing, currentScale) || '适量' }}
+                  </text>
+                </view>
+              </scroll-view>
+            </view>
+          </view>
+
+          <!-- 左右滑动切换步骤 -->
+          <view class="cm-step-stage">
+            <swiper
+              :key="activeItem.key"
+              class="cm-step-swiper"
+              :current="activeStepIndex"
+              :duration="260"
+              :circular="false"
+              @change="handleStepSwiperChange"
+            >
+              <swiper-item
+                v-for="(step, idx) in activeItem.recipe.steps"
+                :key="step.id"
+                class="cm-step-slide"
+              >
+                <scroll-view :scroll-y="true" class="cm-step-slide__scroll">
+                  <view class="cm-step-slide__inner">
+                    <view class="cm-step-focus journal-card">
+                      <view class="cm-step-focus__meta">
+                        <text class="cm-step-focus__badge">
+                          第 {{ idx + 1 }} / {{ activeItem.recipe.steps.length }} 步
+                        </text>
+                        <text v-if="step.sectionName" class="cm-step-focus__sec">
+                          {{ step.sectionName }}
+                        </text>
+                      </view>
+
+                      <text class="cm-step-focus__text">{{ step.instruction }}</text>
+
+                      <image
+                        v-if="step.imageUrl"
+                        class="cm-step-focus__img"
+                        :src="getDisplayImageUrl(step.imageUrl, step.imageObjectKey || step.id)"
+                        mode="aspectFill"
+                        :lazy-load="true"
+                        @tap="previewStepPhoto(step.imageUrl, step.imageObjectKey || step.id)"
+                      />
+
+                      <view v-if="step.tip" class="cm-step-focus__tip">
+                        <text>小贴士：{{ step.tip }}</text>
+                      </view>
+
+                      <button
+                        v-if="resolveStepDuration(step)"
+                        class="cm-timer-start-btn"
+                        @tap="startTimerForStep(activeItem.dishName, idx + 1, resolveStepDuration(step)!)"
+                      >
+                        <line-icon name="clock" size="30rpx" />
+                        <text>启动倒计时（{{ formatDurationSeconds(resolveStepDuration(step)) }}）</text>
+                      </button>
+
+                      <text
+                        v-if="activeItem.recipe.steps.length > 1"
+                        class="cm-step-focus__hint"
+                      >
+                        左右滑动可切换步骤
+                      </text>
+                    </view>
+
+                    <!-- 整体备注 -->
+                    <view v-if="activeItem.recipe.notes" class="cm-notes-card journal-card">
+                      <text class="cm-notes-card__title">整体备注</text>
+                      <text class="cm-notes-card__text">{{ activeItem.recipe.notes }}</text>
+                    </view>
+
+                    <view class="cm-bottom-pad" />
+                  </view>
+                </scroll-view>
+              </swiper-item>
+            </swiper>
+          </view>
+        </template>
+
+        <!-- 无菜谱 / 暂无步骤 / 模式 B 全览清单 -->
+        <scroll-view v-else :scroll-y="true" class="cm-scroll">
           <view class="cm-content">
             <!-- 上次需调整评价轻提示 -->
             <view v-if="activeItem.latestAdjustReview" class="cm-adjust-banner">
@@ -103,9 +227,8 @@
               </button>
             </view>
 
-            <!-- 模式 A：大字分步烹饪 -->
+            <!-- 模式 A 暂无步骤兜底 -->
             <template v-else-if="viewMode === 'step'">
-              <!-- 可折叠食材进度条 -->
               <view v-if="activeItem.recipe.ingredients.length > 0" class="cm-ing-drawer journal-card">
                 <view class="cm-ing-drawer__head" @tap="isIngExpanded = !isIngExpanded">
                   <text class="cm-ing-drawer__title">
@@ -135,54 +258,18 @@
                 </view>
               </view>
 
-              <!-- 当前步骤大卡片 -->
-              <view v-if="currentStep" class="cm-step-focus journal-card">
-                <view class="cm-step-focus__meta">
-                  <text class="cm-step-focus__badge">
-                    第 {{ activeStepIndex + 1 }} / {{ activeItem.recipe.steps.length }} 步
-                  </text>
-                  <text v-if="currentStep.sectionName" class="cm-step-focus__sec">
-                    {{ currentStep.sectionName }}
-                  </text>
-                </view>
-
-                <text class="cm-step-focus__text">{{ currentStep.instruction }}</text>
-
-                <image
-                  v-if="currentStep.imageUrl"
-                  class="cm-step-focus__img"
-                  :src="getDisplayImageUrl(currentStep.imageUrl, currentStep.imageObjectKey || currentStep.id)"
-                  mode="aspectFill"
-                  @tap="previewStepPhoto(currentStep.imageUrl, currentStep.imageObjectKey || currentStep.id)"
-                />
-
-                <view v-if="currentStep.tip" class="cm-step-focus__tip">
-                  <text>小贴士：{{ currentStep.tip }}</text>
-                </view>
-
-                <button
-                  v-if="currentStepDuration"
-                  class="cm-timer-start-btn"
-                  @tap="startTimerForStep(activeItem.dishName, activeStepIndex + 1, currentStepDuration)"
-                >
-                  <line-icon name="clock" size="30rpx" />
-                  <text>启动倒计时（{{ formatDurationSeconds(currentStepDuration) }}）</text>
-                </button>
-              </view>
-
-              <view v-else class="cm-norecipe journal-card">
+              <view class="cm-norecipe journal-card">
                 <text class="cm-norecipe__title">这道菜暂未填写具体步骤</text>
                 <button class="cm-norecipe__btn" @tap="openRecipeEditor(activeItem.dishId)">去补充步骤</button>
               </view>
 
-              <!-- 整体备注 -->
               <view v-if="activeItem.recipe.notes" class="cm-notes-card journal-card">
                 <text class="cm-notes-card__title">整体备注</text>
                 <text class="cm-notes-card__text">{{ activeItem.recipe.notes }}</text>
               </view>
             </template>
 
-            <!-- 模式 B：全览清单（食材 + 全部步骤高亮） -->
+            <!-- 模式 B：全览清单（食材 + 全部步骤含步骤图） -->
             <template v-else>
               <view v-if="activeItem.recipe.ingredients.length > 0" class="cm-overview-card journal-card">
                 <text class="cm-overview-card__title">
@@ -217,7 +304,10 @@
                   @tap="setActiveStep(idx)"
                 >
                   <view class="cm-all-step__head">
-                    <text class="cm-all-step__num">第 {{ idx + 1 }} 步</text>
+                    <view class="cm-all-step__meta">
+                      <text class="cm-all-step__num">第 {{ idx + 1 }} 步</text>
+                      <text v-if="step.sectionName" class="cm-all-step__sec">{{ step.sectionName }}</text>
+                    </view>
                     <button
                       v-if="resolveStepDuration(step)"
                       class="cm-all-step__timer"
@@ -227,8 +317,21 @@
                     </button>
                   </view>
                   <text class="cm-all-step__text">{{ step.instruction }}</text>
+                  <image
+                    v-if="step.imageUrl"
+                    class="cm-all-step__img"
+                    :src="getDisplayImageUrl(step.imageUrl, step.imageObjectKey || step.id)"
+                    mode="aspectFill"
+                    :lazy-load="true"
+                    @tap.stop="previewStepPhoto(step.imageUrl, step.imageObjectKey || step.id)"
+                  />
                   <text v-if="step.tip" class="cm-all-step__tip">小贴士：{{ step.tip }}</text>
                 </view>
+              </view>
+
+              <view v-if="activeItem.recipe.notes" class="cm-notes-card journal-card">
+                <text class="cm-notes-card__title">整体备注</text>
+                <text class="cm-notes-card__text">{{ activeItem.recipe.notes }}</text>
               </view>
             </template>
 
@@ -365,15 +468,6 @@ const pageTitle = computed(() => {
 
 const currentScale = computed(() => activeItem.value?.scale ?? 1)
 const activeStepIndex = computed(() => activeItem.value?.activeStepIndex ?? 0)
-
-const currentStep = computed<DishRecipeStep | null>(() => {
-  const steps = activeItem.value?.recipe?.steps ?? []
-  return steps[activeStepIndex.value] ?? null
-})
-
-const currentStepDuration = computed(() =>
-  currentStep.value ? resolveStepDuration(currentStep.value) : null
-)
 
 const checkedIngredientCount = computed(() =>
   activeItem.value?.checkedIngredientIds.length ?? 0
@@ -540,6 +634,18 @@ function stepIndexBy (delta: number) {
   item.activeStepIndex = next
 }
 
+function handleStepSwiperChange (event: { detail?: { current?: number; source?: string } }) {
+  const item = activeItem.value
+  const next = event.detail?.current
+  const total = item?.recipe?.steps.length ?? 0
+  if (!item || typeof next !== 'number' || next < 0 || next >= total) return
+  if (next === item.activeStepIndex) return
+  if (event.detail?.source === 'touch') {
+    triggerLightHaptic()
+  }
+  item.activeStepIndex = next
+}
+
 function resolveStepDuration (step: DishRecipeStep): number | null {
   if (step.durationSeconds && step.durationSeconds > 0) return step.durationSeconds
   return extractInlineDurationSeconds(step.instruction)
@@ -604,9 +710,16 @@ function removeTimer (timerId: string) {
 }
 
 function previewStepPhoto (imageUrl: string, cacheKey: string) {
-  const resolved = getDisplayImageUrl(imageUrl, cacheKey)
-  if (!resolved) return
-  Taro.previewImage({ current: resolved, urls: [resolved] })
+  const current = getDisplayImageUrl(imageUrl, cacheKey)
+  if (!current) return
+  const allUrls = (activeItem.value?.recipe?.steps ?? [])
+    .filter(step => Boolean(step.imageUrl))
+    .map(step => getDisplayImageUrl(step.imageUrl!, step.imageObjectKey || step.id))
+    .filter((url): url is string => Boolean(url))
+  Taro.previewImage({
+    current,
+    urls: allUrls.length > 0 ? allUrls : [current]
+  })
 }
 
 function openRecipeEditor (targetDishId: string) {
@@ -781,6 +894,33 @@ function finishCooking () {
   padding: 10rpx 28rpx 28rpx;
 }
 
+.cm-step-top {
+  flex-shrink: 0;
+  padding: 10rpx 28rpx 0;
+}
+
+.cm-step-stage {
+  flex: 1;
+  min-height: 0;
+}
+
+.cm-step-swiper {
+  width: 100%;
+  height: 100%;
+}
+
+.cm-step-slide {
+  height: 100%;
+}
+
+.cm-step-slide__scroll {
+  height: 100%;
+}
+
+.cm-step-slide__inner {
+  padding: 4rpx 28rpx 28rpx;
+}
+
 .cm-adjust-banner {
   display: flex;
   align-items: flex-start;
@@ -879,6 +1019,13 @@ function finishCooking () {
 }
 
 .cm-ing-list {
+  margin-top: 14rpx;
+  padding-top: 10rpx;
+  border-top: 1rpx dashed var(--border-soft);
+}
+
+.cm-ing-list-scroll {
+  max-height: 320rpx;
   margin-top: 14rpx;
   padding-top: 10rpx;
   border-top: 1rpx dashed var(--border-soft);
@@ -1021,6 +1168,15 @@ function finishCooking () {
   line-height: 1.3;
 }
 
+.cm-step-focus__hint {
+  display: block;
+  margin-top: 20rpx;
+  color: var(--text-secondary);
+  opacity: 0.7;
+  font-size: 22rpx;
+  text-align: center;
+}
+
 .cm-notes-card,
 .cm-overview-card {
   padding: 24rpx;
@@ -1059,13 +1215,27 @@ function finishCooking () {
   display: flex;
   align-items: center;
   justify-content: space-between;
+  gap: 12rpx;
   margin-bottom: 8rpx;
+}
+
+.cm-all-step__meta {
+  display: flex;
+  align-items: center;
+  gap: 12rpx;
+  min-width: 0;
 }
 
 .cm-all-step__num {
   color: var(--primary-strong);
   font-size: 25rpx;
   font-weight: 700;
+}
+
+.cm-all-step__sec {
+  color: var(--text-secondary);
+  font-size: 22rpx;
+  font-weight: 500;
 }
 
 .cm-all-step__timer {
@@ -1084,6 +1254,14 @@ function finishCooking () {
   color: var(--text);
   font-size: 28rpx;
   line-height: 1.6;
+}
+
+.cm-all-step__img {
+  width: 100%;
+  height: 300rpx;
+  margin-top: 14rpx;
+  border-radius: var(--radius-sm);
+  border: 1rpx solid var(--border-soft);
 }
 
 .cm-all-step__tip {

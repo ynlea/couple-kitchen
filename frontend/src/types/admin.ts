@@ -287,9 +287,11 @@ export const OPEN_PLATFORM_MCP_TOOL_GROUPS: OpenPlatformMcpToolGroup[] = [
       { name: 'list_menu_categories', label: '查询分类列表', scope: 'menu:read', mode: 'read' },
       { name: 'list_dishes', label: '检索家庭菜品', scope: 'menu:read', mode: 'read' },
       { name: 'create_menu_category', label: '新建菜单分类', scope: 'menu:write', mode: 'write' },
-      { name: 'update_menu_category', label: '更新菜单分类', scope: 'menu:write', mode: 'write' },
+      { name: 'update_menu_category', label: '更新/归档分类', scope: 'menu:write', mode: 'write' },
+      { name: 'delete_menu_category', label: '删除菜单分类', scope: 'menu:write', mode: 'write' },
       { name: 'create_dish', label: '新增菜品', scope: 'menu:write', mode: 'write' },
-      { name: 'update_dish', label: '编辑菜品信息', scope: 'menu:write', mode: 'write' },
+      { name: 'update_dish', label: '编辑/归档菜品', scope: 'menu:write', mode: 'write' },
+      { name: 'delete_dish', label: '删除菜品', scope: 'menu:write', mode: 'write' },
       { name: 'upload_image', label: '上传菜品/步骤图', scope: 'menu:write', mode: 'write' }
     ]
   },
@@ -299,6 +301,7 @@ export const OPEN_PLATFORM_MCP_TOOL_GROUPS: OpenPlatformMcpToolGroup[] = [
     tools: [
       { name: 'get_dish_recipe', label: '查看菜品菜谱', scope: 'recipe:read', mode: 'read' },
       { name: 'upsert_dish_recipe', label: '创建或更新菜谱', scope: 'recipe:write', mode: 'write' },
+      { name: 'delete_dish_recipe', label: '删除菜品菜谱', scope: 'recipe:write', mode: 'write' },
       { name: 'get_order_cooking_pack', label: '生成订单备菜包', scope: 'orders:read', mode: 'read' }
     ]
   },

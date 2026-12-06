@@ -162,6 +162,50 @@ export class AdminMenuService {
     return this.toCategoryResponse(category)
   }
 
+  /** 归档或彻底删除菜品分类（彻底删除前要求分类下无菜品） */
+  async deleteCategory(
+    householdId: string,
+    categoryId: string,
+    permanent = false,
+  ): Promise<{
+    deleted: boolean
+    archived: boolean
+    categoryId: string
+    category?: AdminCategoryResponseDto
+  }> {
+    await this.getScopedCategoryOrThrow(householdId, categoryId)
+
+    if (!permanent) {
+      const category = await this.updateCategory(householdId, categoryId, {
+        archived: true,
+      })
+      return {
+        deleted: false,
+        archived: true,
+        categoryId,
+        category,
+      }
+    }
+
+    const dishCount = await this.prisma.dish.count({
+      where: { categoryId },
+    })
+    if (dishCount > 0) {
+      throw new BadRequestException(
+        '该分类下仍有菜品，无法彻底删除；请先迁移或删除分类下菜品，或使用归档模式（permanent=false）',
+      )
+    }
+
+    await this.prisma.dishCategory.delete({
+      where: { id: categoryId },
+    })
+    return {
+      deleted: true,
+      archived: false,
+      categoryId,
+    }
+  }
+
   async listDishes(householdId: string): Promise<AdminDishResponseDto[]> {
     const dishes = await this.prisma.dish.findMany({
       where: {
@@ -312,6 +356,51 @@ export class AdminMenuService {
     })
 
     return this.toDishResponse(dish)
+  }
+
+  /** 归档或彻底删除菜品（存在历史订单或评价引用时禁止物理删除） */
+  async deleteDish(
+    householdId: string,
+    dishId: string,
+    permanent = false,
+  ): Promise<{
+    deleted: boolean
+    archived: boolean
+    dishId: string
+    dish?: AdminDishResponseDto
+  }> {
+    await this.getScopedDishOrThrow(householdId, dishId)
+
+    if (!permanent) {
+      const dish = await this.updateDish(householdId, dishId, {
+        archived: true,
+      })
+      return {
+        deleted: false,
+        archived: true,
+        dishId,
+        dish,
+      }
+    }
+
+    const [orderItemCount, reviewCount] = await Promise.all([
+      this.prisma.orderItem.count({ where: { dishId } }),
+      this.prisma.dishReview.count({ where: { dishId } }),
+    ])
+    if (orderItemCount > 0 || reviewCount > 0) {
+      throw new BadRequestException(
+        '该菜品已有历史订单或评价记录，无法彻底删除；请改用归档（permanent=false）以保留历史记录',
+      )
+    }
+
+    await this.prisma.dish.delete({
+      where: { id: dishId },
+    })
+    return {
+      deleted: true,
+      archived: false,
+      dishId,
+    }
   }
 
   private async getScopedCategoryOrThrow(

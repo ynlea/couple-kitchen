@@ -60,8 +60,10 @@ function createHarness() {
     listCategories: jest.fn().mockResolvedValue([]),
     createCategory: jest.fn(),
     updateCategory: jest.fn(),
+    deleteCategory: jest.fn(),
     createDish: jest.fn(),
     updateDish: jest.fn(),
+    deleteDish: jest.fn(),
   } as unknown as AdminMenuService
 
   const householdOverviewService = {
@@ -75,6 +77,7 @@ function createHarness() {
     getAdminDishRecipe: jest.fn(),
     getLatestAdjustReviewForDish: jest.fn().mockResolvedValue(null),
     upsertRecipeForDish: jest.fn(),
+    deleteRecipeForDish: jest.fn(),
     getOrderCookingPackForHousehold: jest.fn(),
   } as unknown as RecipesService
 
@@ -245,9 +248,12 @@ describe('OpenPlatformMcpService & OpenPlatformMcpController', () => {
     const allTools = (
       fullAccess.body as { result: { tools: Array<{ name: string }> } }
     ).result.tools
-    expect(allTools).toHaveLength(23)
+    expect(allTools).toHaveLength(26)
     expect(allTools.map((t) => t.name)).toContain('get_order_cooking_pack')
     expect(allTools.map((t) => t.name)).toContain('upload_image')
+    expect(allTools.map((t) => t.name)).toContain('delete_menu_category')
+    expect(allTools.map((t) => t.name)).toContain('delete_dish')
+    expect(allTools.map((t) => t.name)).toContain('delete_dish_recipe')
 
     const recipeWriteOnly = await mcpService.handleHttpPayload(
       createClient(['recipe:write']),
@@ -258,6 +264,7 @@ describe('OpenPlatformMcpService & OpenPlatformMcpController', () => {
     ).result.tools.map((t) => t.name)
     expect(recipeWriteTools).toContain('upload_image')
     expect(recipeWriteTools).toContain('upsert_dish_recipe')
+    expect(recipeWriteTools).toContain('delete_dish_recipe')
   })
 
   it('rejects unauthorized tool invocation and records 403 audit log', async () => {
@@ -294,11 +301,12 @@ describe('OpenPlatformMcpService & OpenPlatformMcpController', () => {
     )
   })
 
-  it('strips archived and image fields in update_dish to enforce write boundaries', async () => {
+  it('allows archiving in update_dish while still stripping raw external imageUrl', async () => {
     const { mcpService, adminMenuService } = createHarness()
     ;(adminMenuService.updateDish as jest.Mock).mockResolvedValue({
       id: 'dish-1',
       name: '新红烧排骨',
+      archivedAt: '2026-12-06T00:00:00.000Z',
     })
 
     const res = await mcpService.handleHttpPayload(
@@ -323,8 +331,15 @@ describe('OpenPlatformMcpService & OpenPlatformMcpController', () => {
     expect(adminMenuService.updateDish).toHaveBeenCalledWith(
       'hh-1',
       'dish-1',
-      expect.not.objectContaining({
+      expect.objectContaining({
+        name: '新红烧排骨',
         archived: true,
+      }),
+    )
+    expect(adminMenuService.updateDish).toHaveBeenCalledWith(
+      'hh-1',
+      'dish-1',
+      expect.not.objectContaining({
         imageUrl: 'https://evil.example/a.png',
       }),
     )
@@ -782,6 +797,112 @@ describe('OpenPlatformMcpService & OpenPlatformMcpController', () => {
           }),
         ],
       }),
+    )
+  })
+
+  it('supports delete_menu_category, delete_dish, category archive/restore, and delete_dish_recipe', async () => {
+    const { mcpService, adminMenuService, recipesService } = createHarness()
+    ;(adminMenuService.updateCategory as jest.Mock).mockResolvedValue({
+      id: 'cat-1',
+      name: '热菜',
+      sortOrder: 1,
+      archivedAt: null,
+    })
+    ;(adminMenuService.deleteCategory as jest.Mock).mockResolvedValue({
+      deleted: true,
+      archived: false,
+      categoryId: 'cat-1',
+    })
+    ;(adminMenuService.deleteDish as jest.Mock).mockResolvedValue({
+      deleted: false,
+      archived: true,
+      dishId: 'dish-1',
+    })
+    ;(recipesService.deleteRecipeForDish as jest.Mock).mockResolvedValue({
+      deleted: true,
+    })
+
+    const restoreCatRes = await mcpService.handleHttpPayload(
+      createClient(['menu:write']),
+      {
+        jsonrpc: '2.0',
+        id: 60,
+        method: 'tools/call',
+        params: {
+          name: 'update_menu_category',
+          arguments: { categoryId: 'cat-1', archived: false },
+        },
+      },
+    )
+    expect(
+      (restoreCatRes.body as { result: { isError: boolean } }).result.isError,
+    ).toBe(false)
+    expect(adminMenuService.updateCategory).toHaveBeenCalledWith(
+      'hh-1',
+      'cat-1',
+      expect.objectContaining({ archived: false }),
+    )
+
+    const delCatRes = await mcpService.handleHttpPayload(
+      createClient(['menu:write']),
+      {
+        jsonrpc: '2.0',
+        id: 61,
+        method: 'tools/call',
+        params: {
+          name: 'delete_menu_category',
+          arguments: { categoryId: 'cat-1', permanent: true },
+        },
+      },
+    )
+    expect(
+      (delCatRes.body as { result: { isError: boolean } }).result.isError,
+    ).toBe(false)
+    expect(adminMenuService.deleteCategory).toHaveBeenCalledWith(
+      'hh-1',
+      'cat-1',
+      true,
+    )
+
+    const delDishRes = await mcpService.handleHttpPayload(
+      createClient(['menu:write']),
+      {
+        jsonrpc: '2.0',
+        id: 62,
+        method: 'tools/call',
+        params: {
+          name: 'delete_dish',
+          arguments: { dishId: 'dish-1' },
+        },
+      },
+    )
+    expect(
+      (delDishRes.body as { result: { isError: boolean } }).result.isError,
+    ).toBe(false)
+    expect(adminMenuService.deleteDish).toHaveBeenCalledWith(
+      'hh-1',
+      'dish-1',
+      false,
+    )
+
+    const delRecipeRes = await mcpService.handleHttpPayload(
+      createClient(['recipe:write']),
+      {
+        jsonrpc: '2.0',
+        id: 63,
+        method: 'tools/call',
+        params: {
+          name: 'delete_dish_recipe',
+          arguments: { dishId: 'dish-1' },
+        },
+      },
+    )
+    expect(
+      (delRecipeRes.body as { result: { isError: boolean } }).result.isError,
+    ).toBe(false)
+    expect(recipesService.deleteRecipeForDish).toHaveBeenCalledWith(
+      'hh-1',
+      'dish-1',
     )
   })
 })

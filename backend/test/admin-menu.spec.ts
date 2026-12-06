@@ -314,6 +314,71 @@ describe('AdminMenuService', () => {
 
     expect(tx.dishImage.deleteMany).not.toHaveBeenCalled()
   })
+
+  it('archives or permanently deletes empty categories and blocks non-empty permanent delete', async () => {
+    const deleteFn = jest.fn().mockResolvedValue({ id: 'cat-1' })
+    const dishCount = jest.fn().mockResolvedValueOnce(2).mockResolvedValueOnce(0)
+    const prisma = {
+      dishCategory: {
+        findFirst: jest.fn().mockResolvedValue({ id: 'cat-1' }),
+        update: jest.fn().mockResolvedValue({
+          ...createCategory(),
+          archivedAt: new Date('2026-12-06T00:00:00.000Z'),
+        }),
+        delete: deleteFn,
+      },
+      dish: {
+        count: dishCount,
+      },
+    } as unknown as PrismaService
+    const service = new AdminMenuService(prisma, createUploadsService())
+
+    const archived = await service.deleteCategory('household-1', 'cat-1', false)
+    expect(archived.archived).toBe(true)
+    expect(archived.deleted).toBe(false)
+    expect(deleteFn).not.toHaveBeenCalled()
+
+    await expect(
+      service.deleteCategory('household-1', 'cat-1', true),
+    ).rejects.toBeInstanceOf(BadRequestException)
+    expect(deleteFn).not.toHaveBeenCalled()
+
+    const deleted = await service.deleteCategory('household-1', 'cat-1', true)
+    expect(deleted).toEqual({
+      deleted: true,
+      archived: false,
+      categoryId: 'cat-1',
+    })
+    expect(deleteFn).toHaveBeenCalledWith({ where: { id: 'cat-1' } })
+  })
+
+  it('archives or permanently deletes unreferenced dishes and blocks dishes with order/review history', async () => {
+    const deleteFn = jest.fn().mockResolvedValue({ id: 'dish-1' })
+    const orderItemCount = jest.fn().mockResolvedValueOnce(1).mockResolvedValueOnce(0)
+    const reviewCount = jest.fn().mockResolvedValueOnce(0).mockResolvedValueOnce(0)
+    const prisma = {
+      dish: {
+        findFirst: jest.fn().mockResolvedValue(createDish()),
+        delete: deleteFn,
+      },
+      orderItem: { count: orderItemCount },
+      dishReview: { count: reviewCount },
+    } as unknown as PrismaService
+    const service = new AdminMenuService(prisma, createUploadsService())
+
+    await expect(
+      service.deleteDish('household-1', 'dish-1', true),
+    ).rejects.toBeInstanceOf(BadRequestException)
+    expect(deleteFn).not.toHaveBeenCalled()
+
+    const deleted = await service.deleteDish('household-1', 'dish-1', true)
+    expect(deleted).toEqual({
+      deleted: true,
+      archived: false,
+      dishId: 'dish-1',
+    })
+    expect(deleteFn).toHaveBeenCalledWith({ where: { id: 'dish-1' } })
+  })
 })
 
 function createUploadsService(overrides: Partial<UploadsService> = {}) {
