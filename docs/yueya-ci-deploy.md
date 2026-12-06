@@ -14,7 +14,7 @@
 
 ## ACR
 
-- Registry：通过仓库 Variables 的 `ACR_REGISTRY` 配置（例如 `<your-acr-registry>`）
+- Registry：通过仓库 Secrets 的 `ACR_REGISTRY` 配置（自动在日志中脱敏）
 - 命名空间：`couple-kitchen`（可通过 `ACR_NAMESPACE` 覆盖）
 - 仓库（私有）：`backend-api`
 
@@ -28,6 +28,7 @@
 
 | Name | 示例 / 说明 |
 |------|-------------|
+| `ACR_REGISTRY` | 必填，容器镜像仓库域名（放 Secrets 自动打码） |
 | `ACR_USERNAME` | ACR 登录用户名 |
 | `ACR_PASSWORD` | ACR 登录密码 |
 | `YUEYA_SSH_HOST` | `<your-server-ip>` |
@@ -35,11 +36,10 @@
 | `YUEYA_SSH_USER` | `ubuntu` |
 | `YUEYA_SSH_KEY` | 服务器 SSH 私钥全文（含 `BEGIN`/`END`） |
 
-Variables：
+可选 Variables：
 
 | Name | 说明 |
 |------|------|
-| `ACR_REGISTRY` | 必填，容器镜像仓库域名（例如 `<your-acr-registry>`） |
 | `ACR_NAMESPACE` | 可选，默认 `couple-kitchen` |
 
 ## 服务器前提

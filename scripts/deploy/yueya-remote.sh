@@ -42,16 +42,16 @@ compose() {
   "${DOCKER[@]}" compose -f "${COMPOSE_DIR}/${COMPOSE_FILE}" -p "${PROJECT_NAME}" "$@"
 }
 
-echo "=== login ${ACR_REGISTRY} ==="
+echo "=== login container registry ==="
 echo "${ACR_PASSWORD}" | "${DOCKER[@]}" login --username "${ACR_USERNAME}" --password-stdin "${ACR_REGISTRY}"
 
 pull_and_tag() {
   local remote_name="$1"
   local local_name="$2"
   local remote_ref="${ACR_REGISTRY}/${ACR_NAMESPACE}/${remote_name}:${IMAGE_TAG}"
-  echo "=== pull ${remote_ref} ==="
+  echo "=== pull ${remote_name}:${IMAGE_TAG} ==="
   "${DOCKER[@]}" pull "${remote_ref}"
-  echo "=== tag ${remote_ref} -> ${local_name} ==="
+  echo "=== tag ${remote_name}:${IMAGE_TAG} -> ${local_name} ==="
   "${DOCKER[@]}" tag "${remote_ref}" "${local_name}"
 }
 
