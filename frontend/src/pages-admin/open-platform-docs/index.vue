@@ -8,7 +8,7 @@
             hover-class="adm-btn--pressed"
             @tap="switchTab('mcp')"
           >
-            MCP 接入（22 工具）
+            MCP 接入（{{ MCP_TOOL_COUNT }} 工具）
           </button>
           <button
             :class="['adm-tab', { 'adm-tab--active': activeTab === 'rest' }]"
@@ -186,6 +186,7 @@ const OPEN_API_BASE_URL = (__API_BASE_URL__ || 'https://api.your-domain.example/
 const OPEN_MCP_ENDPOINT_URL = `${OPEN_API_BASE_URL}/open/mcp`
 const OPEN_API_AUTH_HEADER = 'Authorization: Bearer <openApiKey>'
 const SCOPE_LABEL_MAP = new Map(OPEN_PLATFORM_SCOPES.map(item => [item.value, item.label]))
+const MCP_TOOL_COUNT = OPEN_PLATFORM_MCP_TOOL_GROUPS.reduce((sum, group) => sum + group.tools.length, 0)
 
 const MCP_TEMPLATE_JSON = JSON.stringify(
   {

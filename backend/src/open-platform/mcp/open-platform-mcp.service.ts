@@ -19,7 +19,8 @@ const SERVER_INSTRUCTIONS = [
   '本服务为「情侣厨房」家庭开放平台 MCP 服务端，所有工具均自动限定在当前 API Key 所属家庭范围内。',
   '1. 查询或修改菜谱前，先用 list_dishes 获取 dishId；更新菜谱前先调用 get_dish_recipe 读取最新 version，并在 upsert_dish_recipe 中传入 expectedVersion 以通过乐观锁保护。',
   '2. 向买菜清单导入食材前，建议先调用 preview_shopping_list_import 预览去重后的候选项（调料与可选料默认不勾选），确认后再调用 import_shopping_list_items。',
-  '3. 为保障家庭数据安全，当前版本不开放删除菜品、删除菜谱及下单/改订单状态操作。',
+  '3. 需要上传菜品图片或菜谱步骤图片时，先调用 upload_image（支持公开图片链接代拉转存或 Base64 上传）或通过 POST /api/v1/open/agent/uploads/image 直传获取 objectKey，再传入 create_dish / update_dish 的 imageObjectKeys 或 upsert_dish_recipe 步骤的 imageObjectKey。',
+  '4. 为保障家庭数据安全，当前版本不开放删除菜品、删除菜谱及下单/改订单状态操作。',
 ].join('\n')
 
 @Injectable()

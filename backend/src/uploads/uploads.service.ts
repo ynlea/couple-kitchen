@@ -21,7 +21,19 @@ import { CurrentSessionService } from '../auth/current-session.service'
 import { PrismaService } from '../prisma/prisma.service'
 import { UploadedObjectResponseDto } from './dto/uploaded-object-response.dto'
 import { generateImageVariants, getVariantObjectKey } from './image-variants'
+import {
+  decodeBase64Image,
+  fetchRemoteImage,
+  RemoteImageFetchDeps,
+} from './remote-image-fetcher'
 import { MAX_UPLOAD_SIZE_BYTES } from './upload-limits'
+
+export type OpenPlatformImagePurpose = 'dish' | 'recipe_step'
+
+const OPEN_PLATFORM_IMAGE_FOLDERS: Record<OpenPlatformImagePurpose, string> = {
+  dish: 'dish-images',
+  recipe_step: 'recipe-steps',
+}
 
 export interface UploadedReviewPhoto {
   buffer: Buffer
@@ -124,13 +136,79 @@ export class UploadsService {
     householdId: string,
     file: UploadedReviewPhoto | undefined
   ): Promise<UploadedObjectResponseDto> {
-    this.validateFile(file)
-
-    return this.storeUploadedImage({
+    return this.uploadHouseholdImage({
       householdId,
       ownerUserId: null,
-      file,
-      objectKey: this.createObjectKey(householdId, file, 'dish-images')
+      purpose: 'dish',
+      file
+    })
+  }
+
+  /** 开放平台 / 管理端按家庭维度上传菜品图或菜谱步骤图 */
+  async uploadHouseholdImage (input: {
+    householdId: string
+    ownerUserId: string | null
+    purpose: OpenPlatformImagePurpose
+    file: UploadedReviewPhoto | undefined
+  }): Promise<UploadedObjectResponseDto> {
+    this.validateFile(input.file)
+
+    return this.storeUploadedImage({
+      householdId: input.householdId,
+      ownerUserId: input.ownerUserId,
+      file: input.file,
+      objectKey: this.createObjectKey(
+        input.householdId,
+        input.file,
+        OPEN_PLATFORM_IMAGE_FOLDERS[input.purpose]
+      )
+    })
+  }
+
+  /** 将 Base64（或 Data URL）图片解码并存入当前家庭对象存储 */
+  async uploadHouseholdImageFromBase64 (input: {
+    householdId: string
+    ownerUserId: string | null
+    purpose: OpenPlatformImagePurpose
+    base64Data: string
+    filename?: string
+    mimeType?: string
+  }): Promise<UploadedObjectResponseDto> {
+    const file = decodeBase64Image({
+      base64Data: input.base64Data,
+      filename: input.filename,
+      mimeType: input.mimeType,
+      maxBytes: MAX_UPLOAD_SIZE_BYTES
+    })
+
+    return this.uploadHouseholdImage({
+      householdId: input.householdId,
+      ownerUserId: input.ownerUserId,
+      purpose: input.purpose,
+      file
+    })
+  }
+
+  /** 安全拉取公开远程图片并转存至当前家庭对象存储 */
+  async uploadHouseholdImageFromUrl (input: {
+    householdId: string
+    ownerUserId: string | null
+    purpose: OpenPlatformImagePurpose
+    imageUrl: string
+    filename?: string
+    deps?: RemoteImageFetchDeps
+  }): Promise<UploadedObjectResponseDto> {
+    const file = await fetchRemoteImage(input.imageUrl, {
+      maxBytes: MAX_UPLOAD_SIZE_BYTES,
+      filename: input.filename,
+      deps: input.deps
+    })
+
+    return this.uploadHouseholdImage({
+      householdId: input.householdId,
+      ownerUserId: input.ownerUserId,
+      purpose: input.purpose,
+      file
     })
   }
 

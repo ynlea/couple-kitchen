@@ -8,6 +8,7 @@ import { OrdersModule } from '../orders/orders.module'
 import { RecipesModule } from '../recipes/recipes.module'
 import { ShoppingListModule } from '../shopping-list/shopping-list.module'
 import { ToolboxModule } from '../toolbox/toolbox.module'
+import { UploadsModule } from '../uploads/uploads.module'
 import { OpenApiKeyGuard } from './guards/open-api-key.guard'
 import { OpenPlatformMcpController } from './mcp/open-platform-mcp.controller'
 import { OpenPlatformMcpService } from './mcp/open-platform-mcp.service'
@@ -27,7 +28,8 @@ import { OpenPlatformQueryService } from './open-platform-query.service'
     OrdersModule,
     RecipesModule,
     ShoppingListModule,
-    ToolboxModule
+    ToolboxModule,
+    UploadsModule
   ],
   controllers: [
     OpenPlatformAdminController,

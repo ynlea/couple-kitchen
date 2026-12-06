@@ -166,6 +166,13 @@ export const OPEN_PLATFORM_ENDPOINTS: OpenPlatformEndpointDoc[] = [
     path: '/open/agent/work-task-completions',
     scope: 'work-task:notify',
     note: '触发绑定成员的工作任务完成通知（异步投递微信订阅消息）'
+  },
+  {
+    purpose: '上传家庭图片',
+    method: 'POST',
+    path: '/open/agent/uploads/image',
+    scope: 'menu:write / recipe:write',
+    note: 'multipart/form-data 直传菜品图（purpose=dish）或菜谱步骤图（purpose=recipe_step），返回可用于 MCP 绑定的 objectKey'
   }
 ]
 
@@ -282,7 +289,8 @@ export const OPEN_PLATFORM_MCP_TOOL_GROUPS: OpenPlatformMcpToolGroup[] = [
       { name: 'create_menu_category', label: '新建菜单分类', scope: 'menu:write', mode: 'write' },
       { name: 'update_menu_category', label: '更新菜单分类', scope: 'menu:write', mode: 'write' },
       { name: 'create_dish', label: '新增菜品', scope: 'menu:write', mode: 'write' },
-      { name: 'update_dish', label: '编辑菜品信息', scope: 'menu:write', mode: 'write' }
+      { name: 'update_dish', label: '编辑菜品信息', scope: 'menu:write', mode: 'write' },
+      { name: 'upload_image', label: '上传菜品/步骤图', scope: 'menu:write', mode: 'write' }
     ]
   },
   {

@@ -34,6 +34,10 @@ import {
 } from '../../shopping-list/dto/shopping-list.dto'
 import { ShoppingListService } from '../../shopping-list/shopping-list.service'
 import { ToolboxMedicinesService } from '../../toolbox/toolbox-medicines.service'
+import {
+  OpenPlatformImagePurpose,
+  UploadsService,
+} from '../../uploads/uploads.service'
 import { WorkTaskCompletionDto } from '../dto/work-task-completion.dto'
 import { OpenPlatformKeyService } from '../open-platform-key.service'
 import { AuthenticatedOpenClient } from '../types/authenticated-open-client'
@@ -47,11 +51,16 @@ import {
 interface RegisteredMcpTool {
   definition: McpToolDefinition
   requiredScopes: readonly string[]
+  requiredAnyScopes?: readonly string[]
   execute: (
     client: AuthenticatedOpenClient,
     args: Record<string, unknown>,
   ) => Promise<Record<string, unknown>>
 }
+
+const MAX_MCP_DISH_IMAGES = 6
+const IMAGE_PURPOSES = ['dish', 'recipe_step'] as const
+const IMAGE_MIME_TYPES = ['image/jpeg', 'image/png', 'image/webp'] as const
 
 const INGREDIENT_CATEGORIES = Object.values(IngredientCategory)
 const ORDER_STATUSES = Object.values(OrderStatus)
@@ -90,6 +99,7 @@ export class OpenPlatformMcpToolsService {
     private readonly medicinesService: ToolboxMedicinesService,
     private readonly notificationsService: NotificationsService,
     private readonly notificationPreferencesService: NotificationPreferencesService,
+    private readonly uploadsService: UploadsService,
   ) {
     this.tools = this.buildToolRegistry()
     this.toolMap = new Map(
@@ -100,9 +110,16 @@ export class OpenPlatformMcpToolsService {
   /** 按当前开放平台密钥权限动态返回可用工具列表 */
   listAuthorizedTools(client: AuthenticatedOpenClient): McpToolDefinition[] {
     return this.tools
-      .filter((tool) =>
-        this.openPlatformKeyService.hasAllScopes(client, tool.requiredScopes),
-      )
+      .filter((tool) => {
+        const hasAll = this.openPlatformKeyService.hasAllScopes(
+          client,
+          tool.requiredScopes,
+        )
+        const hasAny =
+          !tool.requiredAnyScopes?.length ||
+          tool.requiredAnyScopes.some((scope) => client.scopes.includes(scope))
+        return hasAll && hasAny
+      })
       .map((tool) => tool.definition)
   }
 
@@ -126,6 +143,14 @@ export class OpenPlatformMcpToolsService {
     try {
       for (const scope of tool.requiredScopes) {
         this.openPlatformKeyService.assertScope(client, scope)
+      }
+      if (
+        tool.requiredAnyScopes?.length &&
+        !tool.requiredAnyScopes.some((scope) => client.scopes.includes(scope))
+      ) {
+        throw new UnauthorizedException(
+          'Open Platform API key scope is insufficient.',
+        )
       }
 
       const payload = await tool.execute(client, rawArgs)
@@ -306,6 +331,15 @@ export class OpenPlatformMcpToolsService {
                   name: true,
                 },
               },
+              images: {
+                orderBy: { sortOrder: 'asc' },
+                select: {
+                  id: true,
+                  imageUrl: true,
+                  imageObjectKey: true,
+                  sortOrder: true,
+                },
+              },
               recipe: {
                 include: {
                   ingredients: {
@@ -331,6 +365,13 @@ export class OpenPlatformMcpToolsService {
                 description: dish.description,
                 tags: dish.tags,
                 imageUrl: dish.imageUrl ?? '',
+                imageObjectKey: dish.imageObjectKey ?? null,
+                images: (dish.images ?? []).map((image) => ({
+                  id: image.id,
+                  imageUrl: image.imageUrl,
+                  imageObjectKey: image.imageObjectKey ?? null,
+                  sortOrder: image.sortOrder,
+                })),
                 sortOrder: dish.sortOrder,
                 isActive: dish.isActive,
                 archivedAt: dish.archivedAt?.toISOString() ?? null,
@@ -461,12 +502,105 @@ export class OpenPlatformMcpToolsService {
           }
         },
       },
+      // ── 家庭图片上传 ─────────────────────────────────────────
+      {
+        requiredScopes: [],
+        requiredAnyScopes: ['menu:write', 'recipe:write'],
+        definition: {
+          name: 'upload_image',
+          description:
+            '上传菜品图片或菜谱步骤图片至当前家庭对象存储，自动校验格式并生成缩略图，返回可绑定到菜品或菜谱的 objectKey 与 url。支持二选一：传公开 imageUrl（服务端安全代拉转存）或传 base64Data（支持 Data URL）；超大图也可直接调用 POST /api/v1/open/agent/uploads/image。',
+          annotations: {
+            title: '上传家庭图片',
+            readOnlyHint: false,
+            destructiveHint: false,
+            idempotentHint: false,
+            openWorldHint: true,
+          },
+          inputSchema: {
+            type: 'object',
+            additionalProperties: false,
+            properties: {
+              purpose: {
+                type: 'string',
+                enum: [...IMAGE_PURPOSES],
+                description:
+                  '图片用途：dish=菜品图片（需 menu:write，默认），recipe_step=菜谱步骤图（需 recipe:write）。',
+              },
+              imageUrl: {
+                type: 'string',
+                maxLength: 2048,
+                description:
+                  '公开可访问的 http/https 图片链接，服务端下载校验后转存进对象存储（与 base64Data 二选一）。',
+              },
+              base64Data: {
+                type: 'string',
+                description:
+                  '图片 Base64 内容，支持 data:image/...;base64, 前缀（与 imageUrl 二选一，解码后不超过 10 MB）。',
+              },
+              filename: {
+                type: 'string',
+                maxLength: 120,
+                description: '可选，原始文件名（例如 hongshaopaigu.jpg）。',
+              },
+              mimeType: {
+                type: 'string',
+                enum: [...IMAGE_MIME_TYPES],
+                description: '可选，base64Data 对应的图片 MIME 类型。',
+              },
+            },
+          },
+        },
+        execute: async (client, args) => {
+          const purpose: OpenPlatformImagePurpose =
+            this.readOptionalEnum(args, 'purpose', IMAGE_PURPOSES) ?? 'dish'
+          this.openPlatformKeyService.assertScope(
+            client,
+            purpose === 'dish' ? 'menu:write' : 'recipe:write',
+          )
+
+          const imageUrl = this.readOptionalTrimmedString(args, 'imageUrl')
+          const base64Data = this.readOptionalTrimmedString(args, 'base64Data')
+          if (Boolean(imageUrl) === Boolean(base64Data)) {
+            throw new BadRequestException(
+              '请二选一提供 imageUrl 或 base64Data 参数',
+            )
+          }
+
+          const filename = this.readOptionalTrimmedString(args, 'filename')
+          const mimeType = this.readOptionalEnum(
+            args,
+            'mimeType',
+            IMAGE_MIME_TYPES,
+          )
+
+          const image = imageUrl
+            ? await this.uploadsService.uploadHouseholdImageFromUrl({
+                householdId: client.householdId,
+                ownerUserId: client.ownerUserId,
+                purpose,
+                imageUrl,
+                filename,
+              })
+            : await this.uploadsService.uploadHouseholdImageFromBase64({
+                householdId: client.householdId,
+                ownerUserId: client.ownerUserId,
+                purpose,
+                base64Data: base64Data as string,
+                filename,
+                mimeType,
+              })
+
+          return { purpose, image }
+        },
+      },
+
       {
         requiredScopes: ['menu:write'],
         definition: {
           name: 'create_dish',
           description:
-            '在指定分类下创建一道新菜品（支持菜名、简介、标签、排序与上架状态；菜品图片请通过小程序上传）。',
+            '在指定分类下创建一道新菜品（支持菜名、简介、标签、菜品图片对象键列表、排序与上架状态；图片请先通过 upload_image 或开放平台上传接口获取 objectKey）。',
           annotations: {
             title: '创建菜品',
             readOnlyHint: false,
@@ -487,17 +621,26 @@ export class OpenPlatformMcpToolsService {
                 maxItems: 8,
                 items: { type: 'string', maxLength: 24 },
               },
+              imageObjectKeys: {
+                type: 'array',
+                maxItems: MAX_MCP_DISH_IMAGES,
+                items: { type: 'string', minLength: 1, maxLength: 512 },
+                description:
+                  '可选，菜品图片 objectKey 列表（最多 6 张，第 1 张自动作为封面）；仅接受本家庭已上传对象键。',
+              },
               sortOrder: { type: 'integer', minimum: 0 },
               isActive: { type: 'boolean' },
             },
           },
         },
         execute: async (client, args) => {
+          const images = this.buildScopedDishImagesInput(args.imageObjectKeys)
           const dto = await this.validateDto(CreateAdminDishDto, {
             categoryId: args.categoryId,
             name: args.name,
             description: args.description,
             tags: args.tags,
+            ...(images !== undefined ? { images } : {}),
             sortOrder: args.sortOrder,
             isActive: args.isActive,
           })
@@ -513,7 +656,7 @@ export class OpenPlatformMcpToolsService {
         definition: {
           name: 'update_dish',
           description:
-            '更新菜品所属分类、名称、简介、标签、排序或上下架状态（不支持删除或归档菜品）。',
+            '更新菜品所属分类、名称、简介、标签、图片对象键列表、排序或上下架状态（传 imageObjectKeys 可替换或传 [] 清空图片，不传则保留原图；不支持删除或归档菜品）。',
           annotations: {
             title: '修改菜品',
             readOnlyHint: false,
@@ -535,6 +678,13 @@ export class OpenPlatformMcpToolsService {
                 maxItems: 8,
                 items: { type: 'string', maxLength: 24 },
               },
+              imageObjectKeys: {
+                type: 'array',
+                maxItems: MAX_MCP_DISH_IMAGES,
+                items: { type: 'string', minLength: 1, maxLength: 512 },
+                description:
+                  '可选，菜品图片 objectKey 列表（最多 6 张，第 1 张为封面，传 [] 清空图片，不传则保持原图）。',
+              },
               sortOrder: { type: 'integer', minimum: 0 },
               isActive: { type: 'boolean' },
             },
@@ -542,12 +692,14 @@ export class OpenPlatformMcpToolsService {
         },
         execute: async (client, args) => {
           const dishId = this.readRequiredString(args, 'dishId')
-          // 显式屏蔽 archived 与图片字段，防止误归档或绕过对象存储校验
+          const images = this.buildScopedDishImagesInput(args.imageObjectKeys)
+          // 显式屏蔽 archived 与原始 imageUrl，仅允许通过本家庭对象键 imageObjectKeys 绑定图片
           const dto = await this.validateDto(UpdateAdminDishDto, {
             categoryId: args.categoryId,
             name: args.name,
             description: args.description,
             tags: args.tags,
+            ...(images !== undefined ? { images } : {}),
             sortOrder: args.sortOrder,
             isActive: args.isActive,
           })
@@ -670,6 +822,12 @@ export class OpenPlatformMcpToolsService {
                   properties: {
                     sectionName: { type: ['string', 'null'], maxLength: 40 },
                     instruction: { type: 'string', minLength: 1, maxLength: 1000 },
+                    imageObjectKey: {
+                      type: ['string', 'null'],
+                      maxLength: 512,
+                      description:
+                        '可选，步骤图片对象键；需先通过 upload_image 或开放平台上传接口获取，不接受外部图片链接。',
+                    },
                     tip: { type: ['string', 'null'], maxLength: 300 },
                     durationSeconds: {
                       type: ['integer', 'null'],
@@ -688,10 +846,18 @@ export class OpenPlatformMcpToolsService {
             ? args.steps.map((step) => {
                 if (!step || typeof step !== 'object') return step
                 const item = step as Record<string, unknown>
-                // 屏蔽未授权外部步骤图片链接，仅保留文本、阶段、贴士与倒计时
+                // 屏蔽未授权外部步骤图片链接，仅允许绑定本家庭对象存储的 imageObjectKey
+                const imageObjectKey =
+                  item.imageObjectKey === undefined ||
+                  item.imageObjectKey === null
+                    ? item.imageObjectKey
+                    : typeof item.imageObjectKey === 'string'
+                      ? item.imageObjectKey.trim() || null
+                      : item.imageObjectKey
                 return {
                   sectionName: item.sectionName,
                   instruction: item.instruction,
+                  imageObjectKey,
                   tip: item.tip,
                   durationSeconds: item.durationSeconds,
                 }
@@ -1478,6 +1644,43 @@ export class OpenPlatformMcpToolsService {
     } catch {
       // 审计写入失败不阻断工具响应
     }
+  }
+
+  private buildScopedDishImagesInput(
+    raw: unknown,
+  ): Array<{ imageUrl: string; imageObjectKey: string }> | undefined {
+    if (raw === undefined) {
+      return undefined
+    }
+    if (!Array.isArray(raw)) {
+      throw new BadRequestException('imageObjectKeys 必须为字符串数组')
+    }
+    if (raw.length > MAX_MCP_DISH_IMAGES) {
+      throw new BadRequestException(
+        `菜品图片最多支持 ${MAX_MCP_DISH_IMAGES} 张`,
+      )
+    }
+
+    const seen = new Set<string>()
+    const resolved: Array<{ imageUrl: string; imageObjectKey: string }> = []
+    for (const item of raw) {
+      if (typeof item !== 'string' || !item.trim()) {
+        throw new BadRequestException('imageObjectKeys 中的每一项都必须是非空字符串')
+      }
+      const objectKey = item.trim()
+      if (objectKey.length > 512) {
+        throw new BadRequestException('imageObjectKey 长度不能超过 512 个字符')
+      }
+      if (seen.has(objectKey)) {
+        throw new BadRequestException('菜品图片 objectKey 不能重复')
+      }
+      seen.add(objectKey)
+      resolved.push({
+        imageUrl: this.uploadsService.getPublicUrl(objectKey),
+        imageObjectKey: objectKey,
+      })
+    }
+    return resolved
   }
 
   private readRequiredString(

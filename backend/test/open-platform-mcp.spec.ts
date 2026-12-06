@@ -16,6 +16,7 @@ import { PrismaService } from '../src/prisma/prisma.service'
 import { RecipesService } from '../src/recipes/recipes.service'
 import { ShoppingListService } from '../src/shopping-list/shopping-list.service'
 import { ToolboxMedicinesService } from '../src/toolbox/toolbox-medicines.service'
+import { UploadsService } from '../src/uploads/uploads.service'
 
 const ALL_SCOPES = [
   'health-cycle:read',
@@ -118,6 +119,14 @@ function createHarness() {
     getRuntimeSettings: jest.fn().mockResolvedValue({ workTaskEnabled: true }),
   } as unknown as NotificationPreferencesService
 
+  const uploadsService = {
+    getPublicUrl: jest.fn(
+      (objectKey: string) => `https://assets.example.com/${objectKey}`,
+    ),
+    uploadHouseholdImageFromUrl: jest.fn(),
+    uploadHouseholdImageFromBase64: jest.fn(),
+  } as unknown as UploadsService
+
   const toolsService = new OpenPlatformMcpToolsService(
     prisma,
     keyService,
@@ -131,6 +140,7 @@ function createHarness() {
     medicinesService,
     notificationsService,
     notificationPreferencesService,
+    uploadsService,
   )
 
   const mcpService = new OpenPlatformMcpService(keyService, toolsService)
@@ -150,6 +160,7 @@ function createHarness() {
     medicinesService,
     notificationsService,
     notificationPreferencesService,
+    uploadsService,
     toolsService,
     mcpService,
     controller,
@@ -234,8 +245,19 @@ describe('OpenPlatformMcpService & OpenPlatformMcpController', () => {
     const allTools = (
       fullAccess.body as { result: { tools: Array<{ name: string }> } }
     ).result.tools
-    expect(allTools).toHaveLength(22)
+    expect(allTools).toHaveLength(23)
     expect(allTools.map((t) => t.name)).toContain('get_order_cooking_pack')
+    expect(allTools.map((t) => t.name)).toContain('upload_image')
+
+    const recipeWriteOnly = await mcpService.handleHttpPayload(
+      createClient(['recipe:write']),
+      { jsonrpc: '2.0', id: 5, method: 'tools/list' },
+    )
+    const recipeWriteTools = (
+      recipeWriteOnly.body as { result: { tools: Array<{ name: string }> } }
+    ).result.tools.map((t) => t.name)
+    expect(recipeWriteTools).toContain('upload_image')
+    expect(recipeWriteTools).toContain('upsert_dish_recipe')
   })
 
   it('rejects unauthorized tool invocation and records 403 audit log', async () => {
@@ -512,5 +534,254 @@ describe('OpenPlatformMcpService & OpenPlatformMcpController', () => {
     statusCode = 0
     controller.handleDelete(mockRes)
     expect(statusCode).toBe(405)
+  })
+
+  it('supports upload_image via remote URL or Base64 with per-purpose scope checks', async () => {
+    const { mcpService, uploadsService } = createHarness()
+    ;(uploadsService.uploadHouseholdImageFromUrl as jest.Mock).mockResolvedValue({
+      id: 'up-1',
+      bucket: 'couple-meal',
+      objectKey: 'households/hh-1/dish-images/2026-12/dish.jpg',
+      url: 'https://assets.example.com/households/hh-1/dish-images/2026-12/dish.jpg',
+      contentType: 'image/jpeg',
+      size: 2048,
+      createdAt: '2026-12-06T00:00:00.000Z',
+    })
+    ;(uploadsService.uploadHouseholdImageFromBase64 as jest.Mock).mockResolvedValue({
+      id: 'up-2',
+      bucket: 'couple-meal',
+      objectKey: 'households/hh-1/recipe-steps/2026-12/step.png',
+      url: 'https://assets.example.com/households/hh-1/recipe-steps/2026-12/step.png',
+      contentType: 'image/png',
+      size: 1024,
+      createdAt: '2026-12-06T00:00:00.000Z',
+    })
+
+    // 1. 远程链接转存菜品图（menu:write）
+    const urlRes = await mcpService.handleHttpPayload(
+      createClient(['menu:write']),
+      {
+        jsonrpc: '2.0',
+        id: 40,
+        method: 'tools/call',
+        params: {
+          name: 'upload_image',
+          arguments: {
+            purpose: 'dish',
+            imageUrl: 'https://cdn.example.com/pork.jpg',
+          },
+        },
+      },
+    )
+    expect(
+      (urlRes.body as { result: { isError: boolean } }).result.isError,
+    ).toBe(false)
+    expect(uploadsService.uploadHouseholdImageFromUrl).toHaveBeenCalledWith({
+      householdId: 'hh-1',
+      ownerUserId: 'user-1',
+      purpose: 'dish',
+      imageUrl: 'https://cdn.example.com/pork.jpg',
+      filename: undefined,
+    })
+
+    // 2. 只有 menu:write 时尝试上传 recipe_step 应返回 INSUFFICIENT_SCOPE
+    const forbiddenRes = await mcpService.handleHttpPayload(
+      createClient(['menu:write']),
+      {
+        jsonrpc: '2.0',
+        id: 41,
+        method: 'tools/call',
+        params: {
+          name: 'upload_image',
+          arguments: {
+            purpose: 'recipe_step',
+            base64Data: 'AAAA',
+          },
+        },
+      },
+    )
+    const forbiddenResult = (
+      forbiddenRes.body as {
+        result: { isError: boolean; structuredContent: { error: string } }
+      }
+    ).result
+    expect(forbiddenResult.isError).toBe(true)
+    expect(forbiddenResult.structuredContent.error).toBe('INSUFFICIENT_SCOPE')
+
+    // 3. Base64 上传菜谱步骤图（recipe:write）
+    const b64Res = await mcpService.handleHttpPayload(
+      createClient(['recipe:write']),
+      {
+        jsonrpc: '2.0',
+        id: 42,
+        method: 'tools/call',
+        params: {
+          name: 'upload_image',
+          arguments: {
+            purpose: 'recipe_step',
+            base64Data: 'data:image/png;base64,iVBORw0KGgo=',
+            filename: 'step1.png',
+          },
+        },
+      },
+    )
+    expect(
+      (b64Res.body as { result: { isError: boolean } }).result.isError,
+    ).toBe(false)
+    expect(uploadsService.uploadHouseholdImageFromBase64).toHaveBeenCalledWith({
+      householdId: 'hh-1',
+      ownerUserId: 'user-1',
+      purpose: 'recipe_step',
+      base64Data: 'data:image/png;base64,iVBORw0KGgo=',
+      filename: 'step1.png',
+      mimeType: undefined,
+    })
+
+    // 4. 同时提供 imageUrl 和 base64Data 应报错
+    const bothRes = await mcpService.handleHttpPayload(
+      createClient(['menu:write']),
+      {
+        jsonrpc: '2.0',
+        id: 43,
+        method: 'tools/call',
+        params: {
+          name: 'upload_image',
+          arguments: {
+            imageUrl: 'https://cdn.example.com/a.jpg',
+            base64Data: 'AAAA',
+          },
+        },
+      },
+    )
+    expect(
+      (bothRes.body as { result: { isError: boolean } }).result.isError,
+    ).toBe(true)
+  })
+
+  it('binds household imageObjectKeys in create_dish, update_dish, and upsert_dish_recipe while still blocking raw external URLs', async () => {
+    const { mcpService, adminMenuService, recipesService } = createHarness()
+    ;(adminMenuService.createDish as jest.Mock).mockResolvedValue({ id: 'dish-2' })
+    ;(adminMenuService.updateDish as jest.Mock).mockResolvedValue({ id: 'dish-2' })
+    ;(recipesService.upsertRecipeForDish as jest.Mock).mockResolvedValue({
+      id: 'rec-1',
+      version: 2,
+    })
+
+    const dishKey1 = 'households/hh-1/dish-images/2026-12/a.jpg'
+    const dishKey2 = 'households/hh-1/dish-images/2026-12/b.jpg'
+    const stepKey = 'households/hh-1/recipe-steps/2026-12/s1.png'
+
+    const createRes = await mcpService.handleHttpPayload(
+      createClient(['menu:write']),
+      {
+        jsonrpc: '2.0',
+        id: 50,
+        method: 'tools/call',
+        params: {
+          name: 'create_dish',
+          arguments: {
+            categoryId: 'cat-1',
+            name: '糖醋排骨',
+            imageObjectKeys: [dishKey1, dishKey2],
+          },
+        },
+      },
+    )
+    expect(
+      (createRes.body as { result: { isError: boolean } }).result.isError,
+    ).toBe(false)
+    expect(adminMenuService.createDish).toHaveBeenCalledWith(
+      'hh-1',
+      expect.objectContaining({
+        images: [
+          {
+            imageUrl: `https://assets.example.com/${dishKey1}`,
+            imageObjectKey: dishKey1,
+          },
+          {
+            imageUrl: `https://assets.example.com/${dishKey2}`,
+            imageObjectKey: dishKey2,
+          },
+        ],
+      }),
+    )
+
+    // 传 [] 清空菜品图
+    const clearRes = await mcpService.handleHttpPayload(
+      createClient(['menu:write']),
+      {
+        jsonrpc: '2.0',
+        id: 51,
+        method: 'tools/call',
+        params: {
+          name: 'update_dish',
+          arguments: {
+            dishId: 'dish-2',
+            imageObjectKeys: [],
+          },
+        },
+      },
+    )
+    expect(
+      (clearRes.body as { result: { isError: boolean } }).result.isError,
+    ).toBe(false)
+    expect(adminMenuService.updateDish).toHaveBeenCalledWith(
+      'hh-1',
+      'dish-2',
+      expect.objectContaining({ images: [] }),
+    )
+
+    // 菜谱步骤绑定 imageObjectKey 且屏蔽外部 imageUrl
+    const recipeRes = await mcpService.handleHttpPayload(
+      createClient(['recipe:write']),
+      {
+        jsonrpc: '2.0',
+        id: 52,
+        method: 'tools/call',
+        params: {
+          name: 'upsert_dish_recipe',
+          arguments: {
+            dishId: 'dish-2',
+            expectedVersion: 1,
+            ingredients: [{ name: '排骨' }],
+            steps: [
+              {
+                instruction: '小火慢炖收汁',
+                imageObjectKey: stepKey,
+                imageUrl: 'https://evil.example/external.png',
+              },
+            ],
+          },
+        },
+      },
+    )
+    expect(
+      (recipeRes.body as { result: { isError: boolean } }).result.isError,
+    ).toBe(false)
+    expect(recipesService.upsertRecipeForDish).toHaveBeenCalledWith(
+      'hh-1',
+      'dish-2',
+      'user-1',
+      expect.objectContaining({
+        steps: [
+          expect.objectContaining({
+            instruction: '小火慢炖收汁',
+            imageObjectKey: stepKey,
+          }),
+        ],
+      }),
+    )
+    expect(recipesService.upsertRecipeForDish).toHaveBeenCalledWith(
+      'hh-1',
+      'dish-2',
+      'user-1',
+      expect.objectContaining({
+        steps: [
+          expect.not.objectContaining({
+            imageUrl: 'https://evil.example/external.png',
+          }),
+        ],
+      }),
+    )
   })
 })

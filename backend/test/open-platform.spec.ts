@@ -1,7 +1,13 @@
 import { BadRequestException, UnauthorizedException } from '@nestjs/common'
+import { Buffer } from 'node:buffer'
+import { NotificationPreferencesService } from '../src/notifications/notification-preferences.service'
+import { NotificationsService } from '../src/notifications/notifications.service'
 import { OpenApiKeyGuard } from '../src/open-platform/guards/open-api-key.guard'
+import { OpenPlatformAgentController } from '../src/open-platform/open-platform-agent.controller'
 import { OpenPlatformKeyService } from '../src/open-platform/open-platform-key.service'
+import { OpenPlatformQueryService } from '../src/open-platform/open-platform-query.service'
 import { PrismaService } from '../src/prisma/prisma.service'
+import { UploadsService } from '../src/uploads/uploads.service'
 
 const originalEnv = { ...process.env }
 
@@ -266,6 +272,90 @@ describe('OpenApiKeyGuard', () => {
     await expect(guard.canActivate(createExecutionContext({
       headers: {}
     }))).rejects.toBeInstanceOf(UnauthorizedException)
+  })
+})
+
+describe('OpenPlatformAgentController image upload', () => {
+  it('uploads dish and recipe_step images with matching scope checks and records audit logs', async () => {
+    const prisma = { openApiCallLog: { create: jest.fn().mockResolvedValue({}) } } as unknown as PrismaService
+    const keyService = new OpenPlatformKeyService(prisma)
+    const recordCallSpy = jest.spyOn(keyService, 'recordCall').mockResolvedValue()
+    const uploadsService = {
+      uploadHouseholdImage: jest.fn().mockResolvedValue({
+        id: 'upload-1',
+        bucket: 'couple-meal',
+        objectKey: 'households/hh-1/dish-images/2026-12/a.png',
+        url: 'https://assets.example.com/households/hh-1/dish-images/2026-12/a.png',
+        contentType: 'image/png',
+        size: 120,
+        createdAt: '2026-12-06T00:00:00.000Z'
+      })
+    } as unknown as UploadsService
+
+    const controller = new OpenPlatformAgentController(
+      keyService,
+      {} as OpenPlatformQueryService,
+      {} as NotificationsService,
+      {} as NotificationPreferencesService,
+      uploadsService
+    )
+    const file = {
+      buffer: Buffer.from('png'),
+      mimetype: 'image/png',
+      originalname: 'dish.png',
+      size: 3
+    }
+
+    const uploaded = await controller.uploadImage(
+      {
+        keyId: 'key-1',
+        householdId: 'hh-1',
+        ownerUserId: 'user-1',
+        keyPrefix: 'ck_live_123456789abc',
+        scopes: ['menu:write']
+      },
+      file,
+      'dish',
+      undefined
+    )
+    expect(uploaded.objectKey).toBe('households/hh-1/dish-images/2026-12/a.png')
+    expect(uploadsService.uploadHouseholdImage).toHaveBeenCalledWith({
+      householdId: 'hh-1',
+      ownerUserId: 'user-1',
+      purpose: 'dish',
+      file
+    })
+    expect(recordCallSpy).toHaveBeenCalledWith(expect.objectContaining({
+      method: 'POST',
+      path: '/api/v1/open/agent/uploads/image',
+      statusCode: 201
+    }))
+
+    await expect(controller.uploadImage(
+      {
+        keyId: 'key-1',
+        householdId: 'hh-1',
+        ownerUserId: 'user-1',
+        keyPrefix: 'ck_live_123456789abc',
+        scopes: ['menu:write']
+      },
+      file,
+      'recipe_step',
+      undefined
+    )).rejects.toBeInstanceOf(UnauthorizedException)
+
+    await expect(controller.uploadImage(
+      {
+        keyId: 'key-1',
+        householdId: 'hh-1',
+        ownerUserId: 'user-1',
+        keyPrefix: 'ck_live_123456789abc',
+        scopes: ['menu:write']
+      },
+      file,
+      'avatar',
+      undefined
+    )).rejects.toBeInstanceOf(BadRequestException)
   })
 })
 
