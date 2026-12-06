@@ -18,7 +18,7 @@ Ordering · Journal · Health Cycle · 5 Hand-Drawn Themes · Remote MCP
 [![Stars](https://img.shields.io/github/stars/ynlea/couple-kitchen?style=flat&label=stars)](https://github.com/ynlea/couple-kitchen/stargazers)
 [![Taro](https://img.shields.io/badge/Taro-4.2%20%2B%20Vue%203-3b82f6?style=flat)](https://taro.zone)
 [![NestJS](https://img.shields.io/badge/NestJS-10%20%2B%20Prisma-e0234e?style=flat)](https://nestjs.com)
-[![MCP](https://img.shields.io/badge/MCP-Streamable%20HTTP-7c3aed?style=flat)](wiki/pages/api-rest-open-platform.md)
+[![MCP](https://img.shields.io/badge/MCP-Streamable%20HTTP-7c3aed?style=flat)](docs/open-platform-mcp.md)
 
 <br />
 
@@ -40,7 +40,7 @@ Ordering · Journal · Health Cycle · 5 Hand-Drawn Themes · Remote MCP
 **Couple Kitchen** is a self-hosted WeChat Mini-Program and `NestJS` backend crafted for couples' everyday meals and shared life, built with `Taro 4`, `Vue 3`, `Prisma`, `PostgreSQL`, `Redis`, and `MinIO`. It unifies household ordering, step-by-step recipe sharing, grocery lists, couple timelines, anniversaries, health cycle tracking, medicine calculators, and a complete in-app admin hub alongside five hand-drawn themes and a stateless `Streamable HTTP` remote `MCP` endpoint—keeping every photo and record on your own server with a 200 MB household storage quota and automatic orphan-image cleanup.
 
 > [!TIP]
-> Browse the **[Unified Scripts Guide](docs/unified-scripts-entry.md)**, **[REST API Index](wiki/pages/api-index.md)**, and **[Open Platform & MCP Guide](wiki/pages/api-rest-open-platform.md)** directly in this repository.
+> Browse the **[Unified Scripts Guide](docs/unified-scripts-entry.md)**, **[REST API Overview](docs/api-overview.md)**, and **[Open Platform & MCP Guide](docs/open-platform-mcp.md)** directly in this repository.
 
 ## Highlights
 
@@ -176,12 +176,12 @@ External AI Agents / MCP Clients (Streamable HTTP · Scoped OpenApiKey)
                                 └─ MinIO / S3 (Photos · Recipes · PDFs · Theme Packs)
 ```
 
-- **Consolidated in-app admin**: The legacy web admin was archived to `archive/admin-web/` in `v1.2.0`; menu editing, storage management, API keys, and platform operations now run natively inside the mini-program's `pages-admin` subpackage.
+- **Consolidated in-app admin**: The legacy web admin was fully migrated into the mini-program in `v1.2.0`; menu editing, storage management, API keys, and platform operations now run natively inside the `pages-admin` subpackage.
 - **Unified ops & immutable theme delivery**: `scripts/ck.mjs` centralizes local dev, DB backup/migrate deploys, package size audits, chroma-key theme builds, and CI releases, while non-default themes ship as immutable object-store packs to keep the mini-program main package lean.
 
 ## Documentation
 
-Guides and API contracts are maintained directly in `docs/` and `wiki/pages/`:
+Guides and API contracts are maintained directly in `docs/`:
 
 | Guide | Topics |
 | --- | --- |
@@ -191,8 +191,8 @@ Guides and API contracts are maintained directly in `docs/` and `wiki/pages/`:
 | [Production Checklist](docs/production-deployment-checklist.md) | Server setup, PostgreSQL backup/migration, S3 buckets, and WeChat domain rules |
 | [CI Release Flow](docs/yueya-ci-deploy.md) | Tag-driven GitHub Actions builds, container registry push, and SSH deployment |
 | [Remote Theme Delivery](docs/miniapp-theme-pack-delivery.md) | Theme-pack contract, manifest publishing, `SHA-1` verification, and rollback |
-| [REST API Index](wiki/pages/api-index.md) | Conventions, JWT auth, and module-by-module REST endpoint documentation |
-| [Open Platform & MCP](wiki/pages/api-rest-open-platform.md) | Encrypted API keys, agent endpoints, `Streamable HTTP MCP` tools, and scopes |
+| [REST API Overview](docs/api-overview.md) | Conventions, JWT auth, core modules, and Swagger debugging entry |
+| [Open Platform & MCP](docs/open-platform-mcp.md) | Encrypted API keys, agent endpoints, `Streamable HTTP MCP` tools, and scopes |
 
 ## Contributing
 

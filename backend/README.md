@@ -101,5 +101,5 @@ pnpm prisma:validate
 
 - Production checklist: [docs/production-deployment-checklist.md](../docs/production-deployment-checklist.md)
 - CI tag release flow: [docs/yueya-ci-deploy.md](../docs/yueya-ci-deploy.md)
-- REST API reference: [wiki/pages/api-index.md](../wiki/pages/api-index.md)
-- Open Platform & MCP: [wiki/pages/api-rest-open-platform.md](../wiki/pages/api-rest-open-platform.md)
+- REST API overview: [docs/api-overview.md](../docs/api-overview.md)
+- Open Platform & MCP: [docs/open-platform-mcp.md](../docs/open-platform-mcp.md)

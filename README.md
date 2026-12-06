@@ -18,7 +18,7 @@
 [![Stars](https://img.shields.io/github/stars/ynlea/couple-kitchen?style=flat&label=stars)](https://github.com/ynlea/couple-kitchen/stargazers)
 [![Taro](https://img.shields.io/badge/Taro-4.2%20%2B%20Vue%203-3b82f6?style=flat)](https://taro.zone)
 [![NestJS](https://img.shields.io/badge/NestJS-10%20%2B%20Prisma-e0234e?style=flat)](https://nestjs.com)
-[![MCP](https://img.shields.io/badge/MCP-Streamable%20HTTP-7c3aed?style=flat)](wiki/pages/api-rest-open-platform.md)
+[![MCP](https://img.shields.io/badge/MCP-Streamable%20HTTP-7c3aed?style=flat)](docs/open-platform-mcp.md)
 
 <br />
 
@@ -40,7 +40,7 @@
 **Couple Kitchen（月牙小厨）** 是一套面向情侣与小家庭的自托管微信小程序与 `NestJS` 服务端应用，基于 `Taro 4 + Vue 3 + Prisma + PostgreSQL + Redis + MinIO` 构建。项目把日常点餐、菜谱步骤分享、买菜清单、伴侣时光线、纪念日、健康周期、家庭用药计算以及小程序内全量管理中心整合进同一空间，内置五套原创手绘主题与无状态 `Streamable HTTP` 远程 `MCP` 端点；所有家庭数据与图片都存放在自有服务器中，自带 200 MB 家庭图片空间管理与闲置图片自动回收。
 
 > [!TIP]
-> 浏览仓库内的 **[统一脚本指南](docs/unified-scripts-entry.md)**、**[REST 接口索引](wiki/pages/api-index.md)** 与 **[远程 MCP 开放平台文档](wiki/pages/api-rest-open-platform.md)**，快速上手本地开发与自托管部署。
+> 浏览仓库内的 **[统一脚本指南](docs/unified-scripts-entry.md)**、**[REST 接口概览](docs/api-overview.md)** 与 **[远程 MCP 开放平台文档](docs/open-platform-mcp.md)**，快速上手本地开发与自托管部署。
 
 ## 界面一览
 
@@ -178,12 +178,12 @@ node scripts/ck.mjs miniapp build -- --type-check --lint
                                   └─ MinIO / S3 (菜品图 · 步骤图 · PDF 导出 · 主题包)
 ```
 
-- **小程序全量内聚管理**：旧版独立 Web 管理后台已于 `v1.2.0` 归档至 `archive/admin-web/`，日常运营、菜单维护、开放平台密钥与平台审计全部收口到小程序 `pages-admin` 分包，运维只需维护一套服务端。
+- **小程序全量内聚管理**：旧版独立 Web 管理后台已于 `v1.2.0` 完整迁移至小程序，日常运营、菜单维护、开放平台密钥与平台审计全部收口到 `pages-admin` 分包，运维只需维护一套服务端。
 - **统一脚本与不可变主题包**：`scripts/ck.mjs` 集中封装本地开发、数据库备份迁移、小程序构建分析、主题绿幕制作与生产发布流程；扩展主题素材按版本号不可变发布至对象存储，兼顾主包体积控制与离线二次秒开。
 
 ## 文档导航
 
-常用操作说明与接口契约均维护在仓库 `docs/` 与 `wiki/pages/` 目录中：
+常用操作说明与接口契约均维护在仓库 `docs/` 目录中：
 
 | 文档 | 内容 |
 | --- | --- |
@@ -193,8 +193,8 @@ node scripts/ck.mjs miniapp build -- --type-check --lint
 | [生产部署清单](docs/production-deployment-checklist.md) | 自托管主机环境、数据库备份迁移、对象存储与微信域名配置检查表 |
 | [CI 生产发布](docs/yueya-ci-deploy.md) | 基于 Git Tag、`GitHub Actions` 与容器镜像仓库的自动化发布流程 |
 | [远程主题包交付](docs/miniapp-theme-pack-delivery.md) | 新主题契约、清单发布、`SHA-1` 校验、小程序主包体积控制与回滚方案 |
-| [REST 接口索引](wiki/pages/api-index.md) | 20+ 业务模块的接口约定、认证方式与分模块接口文档导航 |
-| [开放平台与 MCP](wiki/pages/api-rest-open-platform.md) | 加密 API 密钥管理、开放查询接口、`Streamable HTTP MCP` 工具清单与权限范围 |
+| [REST 接口概览](docs/api-overview.md) | 核心业务模块的接口约定、认证方式与 Swagger 调试入口 |
+| [开放平台与 MCP](docs/open-platform-mcp.md) | 加密 API 密钥管理、开放查询接口、`Streamable HTTP MCP` 工具清单与权限范围 |
 
 ## 参与贡献
 

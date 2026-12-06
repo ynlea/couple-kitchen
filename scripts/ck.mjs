@@ -37,13 +37,13 @@ const releaseAnnouncementManifestPath = join(repoRoot, 'docs', 'release-announce
 const EXIT_USAGE = 2
 const EXIT_CONFIRMATION_REQUIRED = 3
 const EXIT_RUNTIME_MISSING = 127
-const DEFAULT_API_BASE_URL = 'https://api.your-domain.example/api/v1'
+const DEFAULT_API_BASE_URL = (process.env.CK_API_BASE_URL || process.env.TARO_APP_API_BASE_URL || 'https://api.your-domain.example/api/v1').replace(/\/$/, '')
 const YUEYA_RELEASE_SCOPES = new Set(['backend'])
 const YUEYA_DEFAULT_REMOTE = 'origin'
 const YUEYA_DEFAULT_BRANCH = 'main'
 const YUEYA_WORKFLOW_FILE = 'deploy-yueya.yml'
 const YUEYA_WORKFLOW_NAME = 'Deploy yueya'
-const YUEYA_PUBLIC_API_HEALTH = 'https://api.your-domain.example/api/v1/health'
+const YUEYA_PUBLIC_API_HEALTH = `${DEFAULT_API_BASE_URL}/health`
 
 class CliError extends Error {
   constructor(message, exitCode = 1) {

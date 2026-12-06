@@ -1,22 +1,22 @@
 # 月牙的厨房日记 · 邮件验证码模板
 
-对齐 admin-web（new-api 风）视觉：白底、轻边框、主色约 `#4F8FEA`，品牌文案「月牙的厨房日记」。
+简洁卡片视觉：白底、轻边框、主色约 `#4F8FEA`，品牌文案「月牙的厨房日记」。
 
-## 腾讯云 SES（已配置规划）
+## 腾讯云 SES（配置说明）
 
 | 项 | 值 |
 |---|---|
 | Region | `ap-hongkong` |
 | Endpoint | `ses.tencentcloudapi.com` |
-| 发信地址 | `noreply@mail.your-domain.example` |
+| 发信地址 | `noreply@mail.<your-domain>` |
 | 发信人名称 | `月牙的厨房日记` |
 | SecretId / SecretKey | 仅环境变量，**勿写入仓库** |
 
-| 场景 | 控制台 TemplateId | 本地文件 |
+| 场景 | 环境变量 | 本地文件 |
 |---|---|---|
-| 绑定邮箱 | `<ses-bind-template-id>` | `bind-email.html` / `bind-email.txt` |
-| 注册 | `<ses-register-template-id>` | `register.html` / `register.txt` |
-| 修改密码 | `<ses-reset-template-id>` | `reset-password.html` / `reset-password.txt` |
+| 绑定邮箱 | `TENCENT_SES_TEMPLATE_BIND_EMAIL` | `bind-email.html` / `bind-email.txt` |
+| 注册 | `TENCENT_SES_TEMPLATE_REGISTER` | `register.html` / `register.txt` |
+| 修改密码 | `TENCENT_SES_TEMPLATE_RESET_PASSWORD` | `reset-password.html` / `reset-password.txt` |
 
 建议主题：
 

@@ -55,26 +55,18 @@ coverage/
 /package/
 /taro-cli-inspect/
 
-# Trellis local runtime is also covered by .trellis/.gitignore.
-
-# Claude Code
+# Local AI tooling, workspaces, and raw design assets (never commit)
 .claude/
 .runtime/
-tmp/
-
-# Code intelligence and tooling caches
-.codegraph/
+.trellis/
+.pi/
+.codex/
+.ace-tool/
 .mindfs/
+.codegraph/
+tmp/
+/source/
+/extracted_assets/
+/b4207cc1641b868262b61944888f0cab/
 /scripts/__pycache__/
-
-# Local helper scripts that may carry personal API keys
 /scripts/notify-work-task.sh
-
-# Local theme chroma-key working directories (large raw boards, 512px masters, previews)
-/source/*/boards-generated/
-/source/*/boards-normalized/
-/source/*/singles-generated/
-/source/*/icons/
-/source/*/previews/
-/source/*/qa-report.json
-/source/*/theme-assets.manifest.json

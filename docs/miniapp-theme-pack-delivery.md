@@ -1,8 +1,9 @@
 # Mini-Program Remote Theme Pack Delivery
 
-The mini-program keeps Sakura as the complete bundled offline fallback. Warm
-Cream and every future non-default theme must use an immutable remote asset pack
-and persistent WeChat user-file cache.
+The mini-program keeps Sakura as the complete bundled offline fallback. Every
+non-default theme (`cloud-frosting`, `moonlit-pearl`, `starry-taro`,
+`retro-pixel`) must use an immutable remote asset pack and persistent WeChat
+user-file cache.
 
 ## Delivery order
 
@@ -14,9 +15,9 @@ and persistent WeChat user-file cache.
 
    ```bash
    pnpm --dir backend theme-pack:publish -- \
-     --theme warm-cream \
-     --version 2026.07.16.1 \
-     --output /tmp/warm-cream-theme-manifest.json
+     --theme moonlit-pearl \
+     --version 2026.12.06.1 \
+     --output /tmp/moonlit-pearl-theme-manifest.json
    ```
 
 4. Verify the reported file count, total bytes, S3 endpoint/bucket environment,
@@ -26,8 +27,8 @@ and persistent WeChat user-file cache.
 
    ```bash
    pnpm --dir backend theme-pack:publish -- \
-     --theme warm-cream \
-     --version 2026.07.16.1 \
+     --theme moonlit-pearl \
+     --version 2026.12.06.1 \
      --execute
    ```
 

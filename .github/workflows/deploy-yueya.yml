@@ -8,8 +8,9 @@
 #   ACR_USERNAME, ACR_PASSWORD
 #   YUEYA_SSH_HOST, YUEYA_SSH_PORT, YUEYA_SSH_USER, YUEYA_SSH_KEY
 #
-# Optional vars (repository Variables):
-#   ACR_REGISTRY   default: <your-acr-registry>
+# Required GitHub Variables:
+#   ACR_REGISTRY   container registry host (e.g. registry.example.com)
+# Optional GitHub Variables:
 #   ACR_NAMESPACE  default: couple-kitchen
 
 name: Deploy yueya
@@ -74,7 +75,8 @@ jobs:
           REGISTRY="${{ vars.ACR_REGISTRY }}"
           NAMESPACE="${{ vars.ACR_NAMESPACE }}"
           if [[ -z "${REGISTRY}" ]]; then
-            REGISTRY="<your-acr-registry>"
+            echo "ACR_REGISTRY repository variable is required" >&2
+            exit 1
           fi
           if [[ -z "${NAMESPACE}" ]]; then
             NAMESPACE="couple-kitchen"

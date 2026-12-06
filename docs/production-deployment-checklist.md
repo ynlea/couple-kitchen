@@ -33,19 +33,19 @@ WECHAT_ANNIVERSARY_TEMPLATE_ID=<anniversary-subscription-template-id>
 WECHAT_HEALTH_CYCLE_TEMPLATE_ID=<health-cycle-template-id>
 WECHAT_MEDICINE_RESTOCK_TEMPLATE_ID=<medicine-restock-template-id>
 WECHAT_COUPLE_NOTE_TEMPLATE_ID=<couple-note-template-id>
-WECHAT_WORK_TASK_TEMPLATE_ID=replace-with-work-task-template-id
+WECHAT_WORK_TASK_TEMPLATE_ID=<work-task-template-id>
 OPEN_API_KEY_ENCRYPTION_KEY=<32-byte-base64url-key>
 WECHAT_MINIPROGRAM_STATE=formal
 
-# Tencent Cloud SES — Web 邮箱绑定/注册/改密验证码（密钥勿入库）
+# Tencent Cloud SES — 邮箱绑定/注册/改密验证码（密钥勿入库）
 TENCENT_SES_SECRET_ID=<tencent-cam-secret-id>
 TENCENT_SES_SECRET_KEY=<tencent-cam-secret-key>
 TENCENT_SES_REGION=ap-hongkong
-TENCENT_SES_FROM_EMAIL=noreply@mail.your-domain.example
+TENCENT_SES_FROM_EMAIL=noreply@mail.<your-domain>
 TENCENT_SES_FROM_NAME=月牙的厨房日记
-TENCENT_SES_TEMPLATE_BIND_EMAIL=replace-with-bind-template-id
-TENCENT_SES_TEMPLATE_REGISTER=replace-with-register-template-id
-TENCENT_SES_TEMPLATE_RESET_PASSWORD=replace-with-reset-template-id
+TENCENT_SES_TEMPLATE_BIND_EMAIL=<ses-bind-template-id>
+TENCENT_SES_TEMPLATE_REGISTER=<ses-register-template-id>
+TENCENT_SES_TEMPLATE_RESET_PASSWORD=<ses-reset-template-id>
 
 S3_ENDPOINT=<s3-compatible-endpoint>
 S3_REGION=<region>
@@ -56,8 +56,7 @@ S3_SECRET_ACCESS_KEY=<secret-key>
 S3_SKIP_BUCKET_POLICY=true
 PUBLIC_ASSETS_BASE_URL=https://<assets-domain-or-bucket-public-base>
 
-# Include admin-web origin so browser login works
-CORS_ORIGINS=https://admin.<your-domain>,https://<mini-program-web-origin-if-any>
+CORS_ORIGINS=https://<mini-program-or-web-origin-if-any>
 ```
 
 Production checks:
@@ -70,8 +69,8 @@ Production checks:
 - `OPEN_API_KEY_ENCRYPTION_KEY` is a 32-byte base64url value and differs from `JWT_SECRET` / `OPEN_API_KEY_PEPPER`.
 - `TENCENT_SES_SECRET_ID` / `TENCENT_SES_SECRET_KEY` are set if bind-email / reset-password must send mail.
 - `TENCENT_SES_FROM_EMAIL` is verified in Tencent SES for region `ap-hongkong`.
-- Template IDs match the SES console (bind <ses-bind-template-id> / register <ses-register-template-id> / reset <ses-reset-template-id>).
-- `CORS_ORIGINS` includes the production admin-web HTTPS origin.
+- Template IDs match the SES console (bind / register / reset).
+- `CORS_ORIGINS` matches any allowed browser origin (optional for WeChat mini-program-only deployments).
 - `PUBLIC_ASSETS_BASE_URL` can serve uploaded review photos over HTTPS.
 - `PUBLIC_ASSETS_BASE_URL` points to the immutable object-key root; the client
   uses the same root through `TARO_APP_ASSET_BASE_URL` when assets are served
@@ -112,7 +111,7 @@ node scripts/ck.mjs stack deploy
 
 It displays the deployment impact and requires explicit confirmation before it
 ensures PostgreSQL, MinIO, and Redis, backs up and migrates PostgreSQL, and
-replaces both backend and admin-web containers. Non-interactive automation must
+replaces the backend container. Non-interactive automation must
 add `--yes` only after the same risks have been reviewed.
 
 Individual server components remain available when needed:
@@ -120,7 +119,6 @@ Individual server components remain available when needed:
 ```bash
 node scripts/ck.mjs stack infra
 node scripts/ck.mjs backend deploy
-node scripts/ck.mjs admin-web deploy
 ```
 
 ## 4. Backend Start
@@ -158,27 +156,24 @@ Example routing shape:
 
 ```text
 https://api.<your-domain>/api/v1/* -> http://127.0.0.1:3000/api/v1/*
-https://admin.<your-domain>/*      -> http://127.0.0.1:8080/*
 https://assets.<your-domain>/*     -> http://127.0.0.1:9000/*   # public bucket path
 ```
 
 The public mini-program backend URL must include `/api/v1`.
 
-### 5.1 Current production host (yueya, 2026-07-18)
+### 5.1 Production host reference layout
 
 | Role | Host | Upstream |
 |------|------|----------|
-| API | `https://api.your-domain.example` | `127.0.0.1:3000` |
-| Admin | `https://admin.your-domain.example` | `127.0.0.1:8080` |
-| Assets | `https://assets.your-domain.example` | `127.0.0.1:9000`（MinIO；`couple-meal` 公开读） |
+| API | `https://api.<your-domain>` | `127.0.0.1:3000` |
+| Assets | `https://assets.<your-domain>` | `127.0.0.1:9000`（MinIO；`couple-meal` 公开读） |
 
-- Server: Ubuntu 22.04, public IP `<your-server-ip>`, SSH `<your-ssh-port>`.
-- Compose file on host: `docker-compose.yueya.yml` (project `mneu-backend`); app ports bind `127.0.0.1` only.
+- Server: Ubuntu 22.04/24.04 with static public IP and hardened SSH port.
+- Compose file on host: `docker-compose.yueya.yml`; app ports bind `127.0.0.1` only.
 - Repo sample: `docker-compose.yueya.yml` (ports only; secrets stay in server `backend/.env`).
-- TLS: host Nginx + Certbot Let’s Encrypt; `certbot.timer` renews; cloud security group must allow **80/443**.
-- `PUBLIC_ASSETS_BASE_URL=https://assets.your-domain.example/couple-meal`
-- `CORS_ORIGINS=https://admin.your-domain.example`
-- Health: `curl -fsS https://api.your-domain.example/api/v1/health`
+- TLS: host Nginx + Certbot Let's Encrypt; `certbot.timer` renews; cloud security group must allow **80/443**.
+- `PUBLIC_ASSETS_BASE_URL=https://assets.<your-domain>/couple-meal`
+- Health: `curl -fsS https://api.<your-domain>/api/v1/health`
 
 ## 6. WeChat Platform Settings
 

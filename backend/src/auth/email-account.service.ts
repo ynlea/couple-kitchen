@@ -384,11 +384,11 @@ export class EmailAccountService {
 
   private getTemplateId (kind: 'bind' | 'register' | 'reset'): string {
     if (kind === 'bind') {
-      return process.env.TENCENT_SES_TEMPLATE_BIND_EMAIL?.trim() || 'replace-with-bind-template-id'
+      return process.env.TENCENT_SES_TEMPLATE_BIND_EMAIL?.trim() || ''
     }
     if (kind === 'register') {
-      return process.env.TENCENT_SES_TEMPLATE_REGISTER?.trim() || 'replace-with-register-template-id'
+      return process.env.TENCENT_SES_TEMPLATE_REGISTER?.trim() || ''
     }
-    return process.env.TENCENT_SES_TEMPLATE_RESET_PASSWORD?.trim() || 'replace-with-reset-template-id'
+    return process.env.TENCENT_SES_TEMPLATE_RESET_PASSWORD?.trim() || ''
   }
 }

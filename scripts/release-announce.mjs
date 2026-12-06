@@ -18,7 +18,7 @@ import { fileURLToPath } from 'node:url'
 const repoRoot = join(fileURLToPath(import.meta.url), '..', '..')
 const defaultManifestPath = join(repoRoot, 'docs', 'release-announcement.json')
 const credentialsEnvPath = join(repoRoot, '.runtime', 'release-admin.env')
-const defaultApiBase = 'https://api.your-domain.example/api/v1'
+const defaultApiBase = process.env.CK_API_BASE_URL || 'https://api.your-domain.example/api/v1'
 
 function parseArgs (argv) {
   const options = { dryRun: false, apiBase: defaultApiBase, manifestPath: defaultManifestPath }
