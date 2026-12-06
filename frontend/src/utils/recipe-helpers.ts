@@ -341,6 +341,22 @@ export function buildRecipeShareText (
   return lines.join('\n')
 }
 
+export function buildRecipeShareCardTitle (dishName: string, totalMinutes?: number | null): string {
+  const cleanName = dishName.trim()
+  if (!cleanName) return '分享一道好做的家常菜谱'
+  const duration = formatMinutesLabel(totalMinutes)
+  return duration ? `${cleanName} · 菜谱做法（约 ${duration}）` : `${cleanName} · 菜谱做法`
+}
+
+export function formatShareExpiryDate (expiresAt: string | null | undefined): string {
+  if (!expiresAt) return ''
+  const parsed = new Date(expiresAt)
+  if (Number.isNaN(parsed.getTime())) return ''
+  const month = parsed.getMonth() + 1
+  const day = parsed.getDate()
+  return `${month}月${day}日`
+}
+
 export function buildShoppingListShareText (items: ShoppingListItem[]): string {
   const unchecked = items.filter(item => !item.isChecked)
   if (unchecked.length === 0) return '买菜清单目前没有待购食材。'

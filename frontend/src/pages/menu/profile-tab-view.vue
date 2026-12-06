@@ -259,7 +259,7 @@
       <app-bottom-sheet
         :open="isProfileEditorOpen"
         title="编辑个人资料"
-        description="点击下方头像更换图片，头像与昵称都可单独保存"
+        description="可使用微信头像或相册裁剪上传，头像与昵称都可单独保存"
         icon="profile"
         variant="floating"
         :busy="isSavingProfile"
@@ -269,9 +269,10 @@
           <view class="pf-sheet-group pf-sheet-group--center">
             <button
               class="profile-editor__avatar-picker"
+              open-type="chooseAvatar"
               hover-class="pf-btn--pressed"
               :disabled="isSavingProfile"
-              @tap="chooseAvatarImage"
+              @chooseavatar="onChooseWechatAvatar"
             >
               <image
                 v-if="profileEditorAvatarPreview"
@@ -282,8 +283,26 @@
               <view v-else class="profile-editor__avatar profile-editor__avatar--empty">
                 <line-icon name="profile" size="88rpx" />
               </view>
-              <text class="profile-editor__avatar-btn">更换头像</text>
             </button>
+            <view class="profile-editor__avatar-actions">
+              <button
+                class="profile-editor__avatar-btn profile-editor__avatar-btn--primary"
+                open-type="chooseAvatar"
+                hover-class="pf-btn--pressed"
+                :disabled="isSavingProfile"
+                @chooseavatar="onChooseWechatAvatar"
+              >
+                使用微信头像
+              </button>
+              <button
+                class="profile-editor__avatar-btn"
+                hover-class="pf-btn--pressed"
+                :disabled="isSavingProfile"
+                @tap="chooseAvatarImage"
+              >
+                相册裁剪
+              </button>
+            </view>
           </view>
 
           <view class="pf-sheet-group">
@@ -344,7 +363,7 @@ import { useThemeStore } from '../../stores/theme'
 import type { HouseholdRole } from '../../types/auth'
 import { ensureMainPageAccess } from '../../utils/auth-routing'
 import { triggerLightHaptic, triggerMediumHaptic } from '../../utils/haptics'
-import { pickAndCropImages } from '../../utils/image-picker'
+import { extractChosenAvatarPath, pickAndCropImages } from '../../utils/image-picker'
 import { getDisplayImageUrl } from '../../utils/image-url'
 import { replaceAppRoute } from '../../utils/navigation'
 import { requireLogin } from '../../utils/require-login'
@@ -531,6 +550,20 @@ function openProfileEditor () {
 function closeProfileEditor () {
   if (isSavingProfile.value) return
   isProfileEditorOpen.value = false
+}
+
+function onChooseWechatAvatar (event: unknown) {
+  if (isSavingProfile.value) return
+
+  const avatarPath = extractChosenAvatarPath(event)
+  if (!avatarPath) {
+    profileEditorError.value = '未获取到微信头像，请重试'
+    return
+  }
+
+  triggerLightHaptic()
+  profileEditorAvatarLocalPath.value = avatarPath
+  profileEditorError.value = ''
 }
 
 async function chooseAvatarImage () {
@@ -726,6 +759,7 @@ async function confirmLogout () {
 .profile-logout::after,
 .profile-state__action::after,
 .profile-editor__avatar-picker::after,
+.profile-editor__avatar-btn::after,
 .pf-sheet__submit::after {
   border: 0;
 }
@@ -1280,9 +1314,8 @@ async function confirmLogout () {
   display: flex;
   flex-direction: column;
   align-items: center;
-  gap: 14rpx;
   margin: 0;
-  padding: 8rpx;
+  padding: 4rpx;
   background: transparent;
   line-height: 1;
 }
@@ -1301,13 +1334,37 @@ async function confirmLogout () {
   justify-content: center;
 }
 
+.profile-editor__avatar-actions {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 16rpx;
+}
+
 .profile-editor__avatar-btn {
-  padding: 6rpx 22rpx;
+  display: flex;
+  height: 58rpx;
+  align-items: center;
+  justify-content: center;
+  margin: 0;
+  padding: 0 24rpx;
+  border: 1rpx solid var(--border-soft);
   border-radius: var(--radius-pill);
-  background: var(--primary-bg);
-  color: var(--primary-strong);
+  background: var(--card);
+  color: var(--text-secondary);
   font-size: 22rpx;
   font-weight: 700;
+  line-height: 1;
+}
+
+.profile-editor__avatar-btn--primary {
+  border-color: transparent;
+  background: var(--primary-bg);
+  color: var(--primary-strong);
+}
+
+.profile-editor__avatar-btn[disabled] {
+  opacity: 0.5;
 }
 
 .pf-field__label {

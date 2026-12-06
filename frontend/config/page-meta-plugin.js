@@ -40,12 +40,12 @@ function injectPageMetaIntoWxml (source) {
 
 function injectPageThemeBootstrapIntoJs (source) {
   if (typeof source !== 'string') return source
-  if (source.includes('__ckWrapPage(') || !PAGE_REGISTER_REGEX.test(source)) {
+  if (source.includes('__ckWrapPage') || !PAGE_REGISTER_REGEX.test(source)) {
     return source
   }
   return source.replace(
     PAGE_REGISTER_REGEX,
-    `${PAGE_BOOTSTRAP_HELPER}Page(__ckWrapPage($1))$2`
+    `Page((${PAGE_BOOTSTRAP_HELPER})($1))$2`
   )
 }
 

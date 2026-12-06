@@ -1,5 +1,7 @@
 import Taro from '@tarojs/taro'
 
+export { extractChosenAvatarPath } from './avatar-picker'
+
 export type CropScale = '1:1' | '3:4' | '4:3' | '4:5' | '5:4' | '9:16' | '16:9'
 
 export interface PickImagesOptions {

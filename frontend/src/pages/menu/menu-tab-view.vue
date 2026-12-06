@@ -310,6 +310,7 @@ import { usePageSessionStore } from '../../stores/page-session'
 import { useThemeStore } from '../../stores/theme'
 import type { Dish, DishCategory } from '../../types/dish'
 import { ensureMainPageAccess } from '../../utils/auth-routing'
+import { filterNonEmptyMenuCategories } from '../../utils/dish-oracle'
 import { requireLogin } from '../../utils/require-login'
 import { prefetchSubscriptionGrants, topUpSubscriptionsOnUserGesture } from '../../utils/subscription-topup'
 import { switchPrimaryTab } from '../../utils/navigation'
@@ -329,7 +330,8 @@ const pageSessionStore = usePageSessionStore()
 const restoredPageState = pageSessionStore.get(MENU_ROUTE)
 // 游客态用本地示例菜单驱动渲染,不发起任何鉴权请求
 const isGuestMode = computed(() => !authStore.isAuthenticated)
-const categories = computed(() => isGuestMode.value ? SAMPLE_MENU_CATEGORIES : menuStore.categories)
+const rawCategories = computed(() => isGuestMode.value ? SAMPLE_MENU_CATEGORIES : menuStore.categories)
+const categories = computed(() => filterNonEmptyMenuCategories(rawCategories.value))
 const activeCategoryId = ref(restoredPageState.activeSection ?? categories.value[0]?.id ?? '')
 const contentScrollTargetId = ref('')
 const rpxRatio = ref(0.5)
@@ -387,7 +389,7 @@ const categorySelectedCountMap = computed(() => {
 const hasCartItems = computed(() => cartStore.totalCount > 0)
 const mealGreeting = ref(getMealGreeting())
 const todayStamp = ref(getTodayStamp())
-const isMenuLoading = computed(() => menuStore.isLoading && categories.value.length === 0)
+const isMenuLoading = computed(() => menuStore.isLoading && rawCategories.value.length === 0)
 const isMenuError = computed(() => Boolean(menuStore.lastError))
 const isMenuEmpty = computed(() => !menuStore.isLoading && !menuStore.lastError && categories.value.length === 0)
 const menuErrorMessage = computed(() => menuStore.lastError ?? '请稍后再试')

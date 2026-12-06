@@ -24,6 +24,15 @@ export interface BuildReelStripOptions {
 export const ALL_ORACLE_CATEGORY_ID = 'all'
 
 /**
+ * 过滤掉没有有效菜品的空分类，供菜单页与「今天吃啥」复用
+ */
+export function filterNonEmptyMenuCategories (categories: DishCategory[]): DishCategory[] {
+  return categories.filter(category => (
+    Array.isArray(category.dishes) && category.dishes.some(dish => Boolean(dish?.id))
+  ))
+}
+
+/**
  * 构建「今天吃什么」可选分类列表（首位为全部菜品，仅保留有菜的分类）
  */
 export function buildOracleCategoryOptions (categories: DishCategory[]): OracleCategoryOption[] {

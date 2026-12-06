@@ -444,6 +444,14 @@ function handleClose () {
 }
 
 watch(
+  categoryOptions,
+  (options) => {
+    if (options.some(option => option.id === selectedCategoryId.value)) return
+    selectedCategoryId.value = ALL_ORACLE_CATEGORY_ID
+  }
+)
+
+watch(
   () => props.open,
   (isOpen) => {
     if (isOpen) {

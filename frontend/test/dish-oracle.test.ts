@@ -5,6 +5,7 @@ import {
   ALL_ORACLE_CATEGORY_ID,
   buildOracleCategoryOptions,
   buildReelStrip,
+  filterNonEmptyMenuCategories,
   getOraclePool,
   pickOracleDishes
 } from '../src/utils/dish-oracle.ts'
@@ -30,6 +31,11 @@ const SAMPLE_CATEGORIES: DishCategory[] = [
     dishes: [makeDish('d3', '青柠苏打'), makeDish('d4', '桂花拿铁')]
   }
 ]
+
+test('filterNonEmptyMenuCategories removes categories without active dishes', () => {
+  const filtered = filterNonEmptyMenuCategories(SAMPLE_CATEGORIES)
+  assert.deepEqual(filtered.map(category => category.id), ['hot', 'drink'])
+})
 
 test('buildOracleCategoryOptions skips empty categories and deduplicates total', () => {
   const options = buildOracleCategoryOptions(SAMPLE_CATEGORIES)

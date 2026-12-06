@@ -1,10 +1,12 @@
 import assert from 'node:assert/strict'
 import test from 'node:test'
 import {
+  buildRecipeShareCardTitle,
   buildRecipeShareText,
   buildShoppingListShareText,
   extractInlineDurationSeconds,
   formatIngredientAmount,
+  formatShareExpiryDate,
   parseBatchIngredientsText
 } from '../src/utils/recipe-helpers.ts'
 import type { DishRecipe, ShoppingListItem } from '../src/types/recipe.ts'
@@ -155,4 +157,12 @@ test('buildRecipeShareText and buildShoppingListShareText format clean WeChat te
   assert.match(shoppingText, /待买 1 项/)
   assert.match(shoppingText, /鸡蛋 5 个/)
   assert.doesNotMatch(shoppingText, /已买番茄/)
+})
+
+test('buildRecipeShareCardTitle and formatShareExpiryDate format share card copy', () => {
+  assert.equal(buildRecipeShareCardTitle('番茄炒蛋', 15), '番茄炒蛋 · 菜谱做法（约 15 分钟）')
+  assert.equal(buildRecipeShareCardTitle('番茄炒蛋', null), '番茄炒蛋 · 菜谱做法')
+  assert.equal(buildRecipeShareCardTitle('  '), '分享一道好做的家常菜谱')
+  assert.equal(formatShareExpiryDate('2026-12-13T12:00:00.000Z'), '12月13日')
+  assert.equal(formatShareExpiryDate('invalid-date'), '')
 })

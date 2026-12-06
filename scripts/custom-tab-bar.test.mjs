@@ -80,6 +80,25 @@ test('page-meta-plugin wraps compiled Page() to seed frame-0 __ckPageMeta and sy
   assert.equal(updates[1].__ckPageMeta.bg, '#eef1ff')
 })
 
+test('page-meta-plugin produces valid JS when Page() follows a minified comma expression', () => {
+  const sampleJs = 'var de={},u={createPageConfig(c,n,d){return{data:d,enableShareAppMessage:c.enableShareAppMessage}}};de.enableShareAppMessage=!0,Page(u.createPageConfig(de,"pages-menu/dish-recipe/index",{root:{cn:[]}},{}));'
+  const transformed = pageMetaPlugin.injectPageThemeBootstrapIntoJs(sampleJs)
+  assert.equal(pageMetaPlugin.injectPageThemeBootstrapIntoJs(transformed), transformed)
+
+  let registered = null
+  vm.runInNewContext(transformed, {
+    Page (cfg) {
+      registered = cfg
+    },
+    wx: {
+      getStorageSync () { return 'sakura' }
+    }
+  })
+
+  assert.equal(registered.enableShareAppMessage, true)
+  assert.equal(registered.data.__ckPageMeta.theme, 'sakura')
+})
+
 test('theme.json defines all light and dark native window keys referenced by app.config.ts', () => {
   const themeJson = JSON.parse(readFileSync(themeJsonPath, 'utf8'))
   const requiredKeys = [
