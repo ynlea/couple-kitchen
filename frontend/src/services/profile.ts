@@ -1,7 +1,10 @@
 import type { HouseholdRole, HouseholdSummary } from '../types/auth'
 import type { DishReviewRating } from '../types/dish-review'
 import type { RuntimeOrderStatus } from '../types/order'
+import type { HouseholdStorageSummary } from '../utils/storage-quota'
 import { apiRequest } from './http'
+
+export type { HouseholdStorageSummary } from '../utils/storage-quota'
 
 export interface HouseholdSpaceUser {
   id: string
@@ -37,6 +40,7 @@ export interface HouseholdSpaceSummary {
   household: HouseholdSpaceHousehold
   members: HouseholdSpaceMember[]
   stats: HouseholdSpaceStats
+  storage?: HouseholdStorageSummary
 }
 
 export interface HouseholdActivityOrder {
@@ -71,6 +75,13 @@ export interface HouseholdActivity {
 export function getHouseholdSpace (token: string) {
   return apiRequest<HouseholdSpaceSummary>({
     path: '/households/current/space',
+    token
+  })
+}
+
+export function getHouseholdStorage (token: string) {
+  return apiRequest<HouseholdStorageSummary>({
+    path: '/households/current/storage',
     token
   })
 }

@@ -18,7 +18,9 @@ import type {
   PlatformUsersListResponse,
   ReleaseAnnouncementStatus,
   UpdateAdminCategoryPayload,
-  UpdateAdminDishPayload
+  UpdateAdminDishPayload,
+  UpdatePlatformHouseholdStorageQuotaPayload,
+  UpdatePlatformHouseholdStorageQuotaResponse
 } from '../types/admin'
 import type { PlatformRole } from '../types/auth'
 import { apiRequest } from './http'
@@ -194,6 +196,19 @@ export function getPlatformHouseholdDetail (token: string, householdId: string) 
   return apiRequest<PlatformHouseholdDetail>({
     path: `/admin/platform/households/${encodeURIComponent(householdId)}`,
     token
+  })
+}
+
+export function updatePlatformHouseholdStorageQuota (
+  token: string,
+  householdId: string,
+  data: UpdatePlatformHouseholdStorageQuotaPayload
+) {
+  return apiRequest<UpdatePlatformHouseholdStorageQuotaResponse>({
+    path: `/admin/platform/households/${encodeURIComponent(householdId)}/storage-quota`,
+    method: 'PATCH',
+    token,
+    data: data as unknown as Record<string, unknown>
   })
 }
 

@@ -1,9 +1,11 @@
 import { randomInt } from 'node:crypto'
-import { ConflictException, ForbiddenException, Injectable, NotFoundException } from '@nestjs/common'
+import { ConflictException, ForbiddenException, Injectable, NotFoundException, Optional } from '@nestjs/common'
 import { HouseholdRole, OrderStatus, Prisma } from '@prisma/client'
 import { CurrentSessionService } from '../auth/current-session.service'
 import { HouseholdSummaryDto } from '../auth/dto/auth-session-response.dto'
 import { PrismaService } from '../prisma/prisma.service'
+import { HouseholdStorageSummaryDto } from '../uploads/dto/household-storage.dto'
+import { StorageQuotaService } from '../uploads/storage-quota.service'
 import { CreateHouseholdDto } from './dto/create-household.dto'
 import {
   HouseholdActivityResponseDto,
@@ -45,7 +47,8 @@ type ActivityReviewRecord = Prisma.DishReviewGetPayload<{
 export class HouseholdsService {
   constructor (
     private readonly prisma: PrismaService,
-    private readonly currentSessionService: CurrentSessionService
+    private readonly currentSessionService: CurrentSessionService,
+    @Optional() private readonly storageQuotaService?: StorageQuotaService
   ) {}
 
   async createHousehold (userId: string, dto: CreateHouseholdDto): Promise<HouseholdSummaryDto> {
@@ -107,6 +110,13 @@ export class HouseholdsService {
       throw new NotFoundException('Authenticated user was not found.')
     }
 
+    const [stats, storage] = await Promise.all([
+      this.getHouseholdStats(currentMembership.householdId),
+      this.storageQuotaService
+        ? this.storageQuotaService.getHouseholdStorageSummary(currentMembership.householdId)
+        : Promise.resolve(undefined)
+    ])
+
     return {
       user: {
         id: user.id,
@@ -122,8 +132,17 @@ export class HouseholdsService {
         inviteCode: household.inviteCode
       },
       members: this.toHouseholdMembers(household),
-      stats: await this.getHouseholdStats(currentMembership.householdId)
+      stats,
+      ...(storage ? { storage } : {})
     }
+  }
+
+  async getCurrentHouseholdStorage (userId: string): Promise<HouseholdStorageSummaryDto> {
+    const currentMembership = await this.getCurrentMembershipOrThrow(userId)
+    if (!this.storageQuotaService) {
+      throw new NotFoundException('Storage quota service is unavailable.')
+    }
+    return this.storageQuotaService.getHouseholdStorageSummary(currentMembership.householdId)
   }
 
   async getCurrentHouseholdActivity (userId: string): Promise<HouseholdActivityResponseDto> {

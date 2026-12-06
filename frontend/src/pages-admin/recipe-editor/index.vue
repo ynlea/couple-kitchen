@@ -469,6 +469,7 @@ import {
   upsertAdminDishRecipe
 } from '../../services/recipes'
 import { uploadAdminDishImage } from '../../services/uploads'
+import { isStorageQuotaExceededError } from '../../utils/storage-quota'
 import { useAuthStore } from '../../stores/auth'
 import { useDishContentStore } from '../../stores/dish-content'
 import { useMenuStore } from '../../stores/menu'
@@ -919,10 +920,12 @@ async function pickStepImage (step: StepDraft) {
     step.imageObjectKey = uploaded.objectKey
   } catch (error) {
     step.localPreview = undefined
-    Taro.showToast({
-      title: error instanceof Error ? error.message : '图片上传失败',
-      icon: 'none'
-    })
+    if (!isStorageQuotaExceededError(error)) {
+      Taro.showToast({
+        title: error instanceof Error ? error.message : '图片上传失败',
+        icon: 'none'
+      })
+    }
   } finally {
     step.uploading = false
   }

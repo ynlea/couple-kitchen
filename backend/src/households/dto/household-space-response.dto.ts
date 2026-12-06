@@ -1,6 +1,7 @@
 import { ApiProperty, ApiPropertyOptional } from '@nestjs/swagger'
 import { DishReviewRating, HouseholdRole, OrderStatus } from '@prisma/client'
 import { UserSummaryDto } from '../../auth/dto/auth-session-response.dto'
+import { HouseholdStorageSummaryDto } from '../../uploads/dto/household-storage.dto'
 
 export class HouseholdSpaceHouseholdDto {
   @ApiProperty()
@@ -62,6 +63,9 @@ export class HouseholdSpaceSummaryResponseDto {
 
   @ApiProperty({ type: HouseholdSpaceStatsDto })
   stats: HouseholdSpaceStatsDto
+
+  @ApiPropertyOptional({ type: HouseholdStorageSummaryDto })
+  storage?: HouseholdStorageSummaryDto
 }
 
 export class HouseholdActivityOrderDto {

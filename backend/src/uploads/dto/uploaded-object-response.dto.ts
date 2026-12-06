@@ -1,4 +1,4 @@
-import { ApiProperty } from '@nestjs/swagger'
+import { ApiProperty, ApiPropertyOptional } from '@nestjs/swagger'
 
 export class UploadedObjectResponseDto {
   @ApiProperty()
@@ -18,6 +18,9 @@ export class UploadedObjectResponseDto {
 
   @ApiProperty()
   size: number
+
+  @ApiPropertyOptional()
+  storageBytes?: number
 
   @ApiProperty()
   createdAt: string

@@ -1,4 +1,5 @@
 import type { HouseholdRole, PlatformRole } from './auth'
+import type { HouseholdStorageSummary, StorageTier } from '../utils/storage-quota'
 
 export interface AdminDishImage {
   id: string
@@ -375,6 +376,7 @@ export interface PlatformHouseholdItem {
   inviteCode: string
   timezone: string
   memberCount: number
+  storage?: HouseholdStorageSummary
   createdAt: string
   updatedAt: string
 }
@@ -397,6 +399,20 @@ export interface PlatformHouseholdMember {
 export interface PlatformHouseholdDetail extends PlatformHouseholdItem {
   members: PlatformHouseholdMember[]
   orderCount: number
+}
+
+export interface UpdatePlatformHouseholdStorageQuotaPayload {
+  mode?: 'grant' | 'set'
+  tier?: StorageTier
+  durationDays?: number
+  expiresAt?: string | null
+  bonusMb?: number
+  note?: string
+}
+
+export interface UpdatePlatformHouseholdStorageQuotaResponse {
+  householdId: string
+  storage: HouseholdStorageSummary
 }
 
 export type ReleaseAnnouncementStatus = 'draft' | 'published' | 'withdrawn'
@@ -456,5 +472,6 @@ export const PLATFORM_AUDIT_ACTION_OPTIONS = [
   { value: 'create_release_announcement', label: '新建公告' },
   { value: 'update_release_announcement', label: '编辑公告' },
   { value: 'publish_release_announcement', label: '发布公告' },
-  { value: 'withdraw_release_announcement', label: '撤回公告' }
+  { value: 'withdraw_release_announcement', label: '撤回公告' },
+  { value: 'update_household_storage_quota', label: '调整家庭存储空间' }
 ] as const

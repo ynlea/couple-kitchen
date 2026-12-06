@@ -2,7 +2,8 @@ import {
   BadRequestException,
   Injectable,
   InternalServerErrorException,
-  NotFoundException
+  NotFoundException,
+  Optional
 } from '@nestjs/common'
 import {
   CreateBucketCommand,
@@ -27,6 +28,7 @@ import {
   RemoteImageFetchDeps,
 } from './remote-image-fetcher'
 import { MAX_UPLOAD_SIZE_BYTES } from './upload-limits'
+import { StorageQuotaService } from './storage-quota.service'
 
 export type OpenPlatformImagePurpose = 'dish' | 'recipe_step'
 
@@ -85,7 +87,8 @@ export class UploadsService {
 
   constructor (
     private readonly prisma: PrismaService,
-    private readonly currentSessionService: CurrentSessionService
+    private readonly currentSessionService: CurrentSessionService,
+    @Optional() private readonly storageQuotaService?: StorageQuotaService
   ) {}
 
   async uploadDishReviewPhoto (
@@ -298,6 +301,29 @@ export class UploadsService {
     return membership
   }
 
+  /** 删除对象存储中的原图及其缩略图/展示图；对象不存在视为已删，其他存储异常抛出 */
+  async deleteObjectWithVariants (bucket: string, objectKey: string): Promise<void> {
+    const targetBucket = bucket || this.bucket
+    const keys = [
+      objectKey,
+      getVariantObjectKey(objectKey, 'thumbnail'),
+      getVariantObjectKey(objectKey, 'display')
+    ]
+
+    for (const key of keys) {
+      try {
+        await this.s3Client.send(new DeleteObjectCommand({
+          Bucket: targetBucket,
+          Key: key
+        }))
+      } catch (error) {
+        if (!this.isMissingObjectError(error)) {
+          throw error
+        }
+      }
+    }
+  }
+
   private async storeUploadedImage (input: {
     householdId: string
     ownerUserId: string | null
@@ -314,42 +340,58 @@ export class UploadsService {
       input.objectKey,
       ...variantObjects.map(item => getVariantObjectKey(input.objectKey, item.variant))
     ]
+    const totalStorageBytes = input.file.size +
+      variantObjects.reduce((sum, item) => sum + item.buffer.length, 0)
 
-    try {
-      await this.putObject(input.objectKey, input.file)
-      for (const variant of variantObjects) {
-        await this.putObject(getVariantObjectKey(input.objectKey, variant.variant), {
-          buffer: variant.buffer,
-          mimetype: variant.contentType,
-          originalname: `${input.file.originalname}.${variant.variant}.webp`,
-          size: variant.buffer.length
-        })
+    const executeStore = async (): Promise<UploadedObjectResponseDto> => {
+      if (this.storageQuotaService) {
+        await this.storageQuotaService.assertCanUpload(input.householdId, totalStorageBytes)
       }
 
-      const uploadedObject = await this.prisma.uploadedObject.create({
-        data: {
-          householdId: input.householdId,
-          ownerUserId: input.ownerUserId,
-          bucket: this.bucket,
-          objectKey: input.objectKey,
-          contentType: input.file.mimetype,
-          size: input.file.size
+      try {
+        await this.putObject(input.objectKey, input.file)
+        for (const variant of variantObjects) {
+          await this.putObject(getVariantObjectKey(input.objectKey, variant.variant), {
+            buffer: variant.buffer,
+            mimetype: variant.contentType,
+            originalname: `${input.file.originalname}.${variant.variant}.webp`,
+            size: variant.buffer.length
+          })
         }
-      })
 
-      return {
-        id: uploadedObject.id,
-        bucket: uploadedObject.bucket,
-        objectKey: uploadedObject.objectKey,
-        url: this.getPublicUrl(uploadedObject.objectKey),
-        contentType: uploadedObject.contentType,
-        size: uploadedObject.size,
-        createdAt: uploadedObject.createdAt.toISOString()
+        const uploadedObject = await this.prisma.uploadedObject.create({
+          data: {
+            householdId: input.householdId,
+            ownerUserId: input.ownerUserId,
+            bucket: this.bucket,
+            objectKey: input.objectKey,
+            contentType: input.file.mimetype,
+            size: input.file.size,
+            storageBytes: totalStorageBytes
+          }
+        })
+
+        return {
+          id: uploadedObject.id,
+          bucket: uploadedObject.bucket,
+          objectKey: uploadedObject.objectKey,
+          url: this.getPublicUrl(uploadedObject.objectKey),
+          contentType: uploadedObject.contentType,
+          size: uploadedObject.size,
+          storageBytes: uploadedObject.storageBytes ?? totalStorageBytes,
+          createdAt: uploadedObject.createdAt.toISOString()
+        }
+      } catch (error) {
+        await this.deleteObjectsBestEffort(objectKeys)
+        throw error
       }
-    } catch (error) {
-      await this.deleteObjectsBestEffort(objectKeys)
-      throw error
     }
+
+    if (this.storageQuotaService) {
+      return this.storageQuotaService.withHouseholdUploadLock(input.householdId, executeStore)
+    }
+
+    return executeStore()
   }
 
   private async deleteObjectsBestEffort (objectKeys: string[]) {

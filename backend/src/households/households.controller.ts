@@ -4,6 +4,7 @@ import { CurrentUser } from '../auth/decorators/current-user.decorator'
 import { HouseholdSummaryDto } from '../auth/dto/auth-session-response.dto'
 import { JwtAuthGuard } from '../auth/guards/jwt-auth.guard'
 import { AuthenticatedUser } from '../auth/types/authenticated-user'
+import { HouseholdStorageSummaryDto } from '../uploads/dto/household-storage.dto'
 import { CreateHouseholdDto } from './dto/create-household.dto'
 import {
   HouseholdActivityResponseDto,
@@ -50,6 +51,17 @@ export class HouseholdsController {
     @CurrentUser() user: AuthenticatedUser
   ): Promise<HouseholdSpaceSummaryResponseDto> {
     return this.householdsService.getCurrentHouseholdSpace(user.id)
+  }
+
+  @Get('current/storage')
+  @ApiOkResponse({
+    description: 'Current household image storage usage and quota summary.',
+    type: HouseholdStorageSummaryDto
+  })
+  getCurrentHouseholdStorage (
+    @CurrentUser() user: AuthenticatedUser
+  ): Promise<HouseholdStorageSummaryDto> {
+    return this.householdsService.getCurrentHouseholdStorage(user.id)
   }
 
   @Get('current/activity')

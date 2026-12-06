@@ -77,6 +77,17 @@
                   </text>
                 </button>
               </view>
+
+              <view
+                v-if="householdStorage?.isNearLimit"
+                class="de-storage-warn"
+                @tap="openHouseholdStorage"
+              >
+                <text class="de-storage-warn__text">
+                  家庭图片空间已用 {{ formatStorageBytes(householdStorage.usedBytes) }} / {{ formatStorageBytes(householdStorage.limitBytes) }}，点击查看
+                </text>
+                <line-icon name="arrow-right" size="22rpx" />
+              </view>
             </view>
 
             <!-- 2. 基本信息 -->
@@ -306,7 +317,11 @@ import { computed, reactive, ref } from 'vue'
 import AppBottomSheet from '../../components/app-bottom-sheet/index.vue'
 import LineIcon from '../../components/line-icon/index.vue'
 import PageShell from '../../components/page-shell/index.vue'
-import { ADMIN_DISHES_ROUTE, buildAdminRecipeEditorRoute } from '../../constants/navigation'
+import {
+  ADMIN_DISHES_ROUTE,
+  buildAdminRecipeEditorRoute,
+  HOUSEHOLD_MANAGEMENT_ROUTE
+} from '../../constants/navigation'
 import {
   createAdminCategory,
   createAdminDish,
@@ -315,7 +330,9 @@ import {
   updateAdminDish
 } from '../../services/admin'
 import { uploadAdminDishImage } from '../../services/uploads'
+import { formatStorageBytes, isStorageQuotaExceededError } from '../../utils/storage-quota'
 import { useAuthStore } from '../../stores/auth'
+import { useHouseholdSpaceStore } from '../../stores/household-space'
 import { useMenuStore } from '../../stores/menu'
 import { useThemeStore } from '../../stores/theme'
 import type { AdminCategory, AdminDishImageInput } from '../../types/admin'
@@ -340,8 +357,14 @@ interface DishPhotoDraft {
 }
 
 const authStore = useAuthStore()
+const householdSpaceStore = useHouseholdSpaceStore()
 const menuStore = useMenuStore()
 const themeStore = useThemeStore()
+const householdStorage = computed(() => householdSpaceStore.space?.storage ?? null)
+
+function openHouseholdStorage () {
+  void Taro.navigateTo({ url: HOUSEHOLD_MANAGEMENT_ROUTE })
+}
 
 const dishId = ref<string | null>(null)
 const cloneFromId = ref<string | null>(null)
@@ -516,6 +539,9 @@ async function handlePickImages () {
         )
       } catch (error) {
         images.value = images.value.filter(item => item.clientId !== draft.clientId)
+        if (isStorageQuotaExceededError(error)) {
+          break
+        }
         Taro.showToast({
           title: error instanceof Error ? error.message : '图片上传失败',
           icon: 'none'
@@ -1053,5 +1079,25 @@ async function confirmArchiveDish () {
   background: var(--primary-bg);
   color: var(--primary-strong);
   font-weight: 700;
+}
+
+.de-storage-warn {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12rpx;
+  margin-top: 16rpx;
+  padding: 14rpx 18rpx;
+  border: 1rpx solid var(--danger);
+  border-radius: 14rpx;
+  background: var(--danger-bg);
+  color: var(--danger);
+}
+
+.de-storage-warn__text {
+  flex: 1;
+  min-width: 0;
+  font-size: 22rpx;
+  line-height: 1.4;
 }
 </style>

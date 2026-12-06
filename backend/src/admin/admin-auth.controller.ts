@@ -1,4 +1,4 @@
-import { Body, Controller, Get, Headers, Param, Post, Query, UseGuards } from '@nestjs/common'
+import { Body, Controller, Get, Headers, Param, Patch, Post, Query, UseGuards } from '@nestjs/common'
 import { ApiBearerAuth, ApiOkResponse, ApiTags } from '@nestjs/swagger'
 import { Throttle } from '@nestjs/throttler'
 import { authRouteThrottle } from '../common/throttling/throttling.constants'
@@ -23,7 +23,9 @@ import {
 import {
   PlatformHouseholdDetailDto,
   PlatformHouseholdsListResponseDto,
-  PlatformHouseholdsQueryDto
+  PlatformHouseholdsQueryDto,
+  UpdatePlatformHouseholdStorageQuotaDto,
+  UpdatePlatformHouseholdStorageQuotaResponseDto
 } from './dto/platform-households.dto'
 import {
   PlatformAuditListResponseDto,
@@ -254,6 +256,30 @@ export class AdminPlatformController {
     @Param('householdId') householdId: string
   ): Promise<PlatformHouseholdDetailDto> {
     return this.platformHouseholdsService.getHousehold(householdId)
+  }
+
+  @Patch('households/:householdId/storage-quota')
+  @ApiOkResponse({
+    description: 'Adjust a household storage quota tier, expiry, or bonus capacity.',
+    type: UpdatePlatformHouseholdStorageQuotaResponseDto
+  })
+  updateHouseholdStorageQuota (
+    @CurrentAdmin() admin: AuthenticatedAdmin,
+    @Param('householdId') householdId: string,
+    @Body() dto: UpdatePlatformHouseholdStorageQuotaDto,
+    @Headers('x-forwarded-for') forwardedFor?: string,
+    @Headers('user-agent') userAgent?: string
+  ): Promise<UpdatePlatformHouseholdStorageQuotaResponseDto> {
+    const ip = typeof forwardedFor === 'string'
+      ? forwardedFor.split(',')[0]?.trim()
+      : undefined
+
+    return this.platformHouseholdsService.updateHouseholdStorageQuota(
+      admin.id,
+      householdId,
+      dto,
+      { ip, userAgent }
+    )
   }
 
   @Get('audit-logs')
