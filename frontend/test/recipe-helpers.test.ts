@@ -1,15 +1,12 @@
 import assert from 'node:assert/strict'
 import test from 'node:test'
 import {
-  buildRecipeShareCardTitle,
-  buildRecipeShareText,
   buildShoppingListShareText,
   extractInlineDurationSeconds,
   formatIngredientAmount,
-  formatShareExpiryDate,
   parseBatchIngredientsText
 } from '../src/utils/recipe-helpers.ts'
-import type { DishRecipe, ShoppingListItem } from '../src/types/recipe.ts'
+import type { ShoppingListItem } from '../src/types/recipe.ts'
 
 test('parseBatchIngredientsText handles groups, numeric quantities, prep notes, and fuzzy text', () => {
   const input = [
@@ -69,55 +66,7 @@ test('formatIngredientAmount scales numeric amounts while preserving fuzzy quant
   )
 })
 
-test('buildRecipeShareText and buildShoppingListShareText format clean WeChat text', () => {
-  const recipe: DishRecipe = {
-    id: 'r-1',
-    dishId: 'd-1',
-    version: 1,
-    servings: 2,
-    prepMinutes: 5,
-    cookMinutes: 10,
-    totalMinutes: 15,
-    difficulty: 'easy',
-    sourceName: null,
-    sourceUrl: null,
-    notes: '少盐少油',
-    ingredients: [
-      {
-        id: 'i-1',
-        groupName: '主料',
-        name: '鸡蛋',
-        quantity: 2,
-        unit: '个',
-        quantityText: null,
-        prepNote: '打散',
-        category: 'meat_egg',
-        isOptional: false,
-        sortOrder: 0
-      }
-    ],
-    steps: [
-      {
-        id: 's-1',
-        sectionName: null,
-        instruction: '热锅滑炒鸡蛋',
-        imageUrl: null,
-        imageObjectKey: null,
-        tip: '别炒老',
-        durationSeconds: 30,
-        sortOrder: 0
-      }
-    ],
-    createdAt: '2026-12-05T00:00:00.000Z',
-    updatedAt: '2026-12-05T00:00:00.000Z'
-  }
-
-  const recipeText = buildRecipeShareText('番茄炒蛋', recipe, 4)
-  assert.match(recipeText, /【番茄炒蛋】/)
-  assert.match(recipeText, /4 人份/)
-  assert.match(recipeText, /鸡蛋 4 个（打散）/)
-  assert.match(recipeText, /小贴士：别炒老/)
-
+test('buildShoppingListShareText formats unchecked items cleanly', () => {
   const listItems: ShoppingListItem[] = [
     {
       id: 'sl-1',
@@ -157,12 +106,4 @@ test('buildRecipeShareText and buildShoppingListShareText format clean WeChat te
   assert.match(shoppingText, /待买 1 项/)
   assert.match(shoppingText, /鸡蛋 5 个/)
   assert.doesNotMatch(shoppingText, /已买番茄/)
-})
-
-test('buildRecipeShareCardTitle and formatShareExpiryDate format share card copy', () => {
-  assert.equal(buildRecipeShareCardTitle('番茄炒蛋', 15), '番茄炒蛋 · 菜谱做法（约 15 分钟）')
-  assert.equal(buildRecipeShareCardTitle('番茄炒蛋', null), '番茄炒蛋 · 菜谱做法')
-  assert.equal(buildRecipeShareCardTitle('  '), '分享一道好做的家常菜谱')
-  assert.equal(formatShareExpiryDate('2026-12-13T12:00:00.000Z'), '12月13日')
-  assert.equal(formatShareExpiryDate('invalid-date'), '')
 })

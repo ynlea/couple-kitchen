@@ -70,12 +70,6 @@ export function buildDishRecipeRoute (dishId: string) {
   return `${DISH_RECIPE_ROUTE}?dishId=${encodeURIComponent(dishId)}`
 }
 
-export function buildSharedDishRecipeRoute (shareToken: string, dishId?: string) {
-  const query = [`shareToken=${encodeURIComponent(shareToken)}`]
-  if (dishId) query.push(`dishId=${encodeURIComponent(dishId)}`)
-  return `${DISH_RECIPE_ROUTE}?${query.join('&')}`
-}
-
 export function buildDishReviewsRoute (dishId: string, rating?: DishReviewRating | null) {
   const query = [`dishId=${encodeURIComponent(dishId)}`]
   if (rating) query.push(`rating=${encodeURIComponent(rating)}`)
@@ -84,12 +78,6 @@ export function buildDishReviewsRoute (dishId: string, rating?: DishReviewRating
 
 export function buildDishCookingRoute (dishId: string, servings?: number) {
   const query = [`dishId=${encodeURIComponent(dishId)}`]
-  if (servings && servings > 0) query.push(`servings=${encodeURIComponent(String(servings))}`)
-  return `${COOKING_MODE_ROUTE}?${query.join('&')}`
-}
-
-export function buildSharedDishCookingRoute (shareToken: string, servings?: number) {
-  const query = [`shareToken=${encodeURIComponent(shareToken)}`]
   if (servings && servings > 0) query.push(`servings=${encodeURIComponent(String(servings))}`)
   return `${COOKING_MODE_ROUTE}?${query.join('&')}`
 }
