@@ -1,7 +1,9 @@
-import { Body, Controller, Get, Patch, Post, UseGuards } from '@nestjs/common'
+import { Body, Controller, Get, Optional, Patch, Post, UseGuards } from '@nestjs/common'
 import { ApiBearerAuth, ApiOkResponse, ApiTags } from '@nestjs/swagger'
 import { Throttle } from '@nestjs/throttler'
 import { authRouteThrottle } from '../common/throttling/throttling.constants'
+import { PublicFeatureFlagsDto } from '../feature-flags/feature-flags.dto'
+import { FeatureFlagsService } from '../feature-flags/feature-flags.service'
 import { CurrentUser } from './decorators/current-user.decorator'
 import { AuthSessionResponseDto, SessionSummaryDto } from './dto/auth-session-response.dto'
 import {
@@ -26,8 +28,21 @@ export class AuthController {
   constructor (
     private readonly authService: AuthService,
     private readonly currentSessionService: CurrentSessionService,
-    private readonly emailAccountService: EmailAccountService
+    private readonly emailAccountService: EmailAccountService,
+    @Optional() private readonly featureFlagsService?: FeatureFlagsService
   ) {}
+
+  @Get('public-config')
+  @ApiOkResponse({
+    description: 'Public client feature flags for guest and login views.',
+    type: PublicFeatureFlagsDto
+  })
+  async getPublicConfig (): Promise<PublicFeatureFlagsDto> {
+    const sharingEnabled = this.featureFlagsService
+      ? await this.featureFlagsService.isSharingEnabled()
+      : false
+    return { sharingEnabled }
+  }
 
   @Post('wechat-login')
   @Throttle(authRouteThrottle())

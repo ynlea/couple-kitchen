@@ -9,6 +9,7 @@ import { BackgroundJobsModule } from './background-jobs/background-jobs.module'
 import { CoupleNotesModule } from './couple-notes/couple-notes.module'
 import { DishReviewsModule } from './dish-reviews/dish-reviews.module'
 import { DateWishesModule } from './date-wishes/date-wishes.module'
+import { FeatureFlagsModule } from './feature-flags/feature-flags.module'
 import { HealthCycleModule } from './health-cycle/health-cycle.module'
 import { HealthModule } from './health/health.module'
 import { HouseholdsModule } from './households/households.module'
@@ -62,6 +63,7 @@ const abuseConfig = resolveAbuseProtectionConfig()
       errorMessage: THROTTLE_ERROR_MESSAGE
     }),
     ThrottlingModule,
+    FeatureFlagsModule,
     AdminModule,
     AnnouncementsModule,
     AnniversariesModule,

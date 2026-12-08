@@ -11,6 +11,7 @@ import type {
   PlatformAnnouncement,
   PlatformAnnouncementsListResponse,
   PlatformAuditListResponse,
+  PlatformFeatureFlags,
   PlatformHouseholdDetail,
   PlatformHouseholdsListResponse,
   PlatformOverview,
@@ -272,5 +273,21 @@ export function listPlatformAuditLogs (
   return apiRequest<PlatformAuditListResponse>({
     path: `/admin/platform/audit-logs${qs}`,
     token
+  })
+}
+
+export function getPlatformFeatureFlags (token: string) {
+  return apiRequest<PlatformFeatureFlags>({
+    path: '/admin/platform/feature-flags',
+    token
+  })
+}
+
+export function updatePlatformFeatureFlags (token: string, sharingEnabled: boolean) {
+  return apiRequest<PlatformFeatureFlags>({
+    path: '/admin/platform/feature-flags',
+    method: 'PATCH',
+    token,
+    data: { sharingEnabled }
   })
 }

@@ -17,9 +17,14 @@ export interface HouseholdSummary {
   inviteCode: string
 }
 
+export interface SessionFeatureFlags {
+  sharingEnabled: boolean
+}
+
 export interface SessionSummary {
   user: AuthUserSummary
   household: HouseholdSummary | null
+  features?: SessionFeatureFlags
 }
 
 export interface AuthSessionResponse extends SessionSummary {
@@ -45,8 +50,16 @@ export function isSessionSummary (value: unknown): value is SessionSummary {
   if (!value || typeof value !== 'object') return false
 
   const session = value as Partial<SessionSummary>
+  const validFeatures =
+    typeof session.features === 'undefined' ||
+    (
+      Boolean(session.features) &&
+      typeof session.features === 'object' &&
+      typeof session.features.sharingEnabled === 'boolean'
+    )
   return isAuthUserSummary(session.user) &&
-    (session.household === null || isHouseholdSummary(session.household))
+    (session.household === null || isHouseholdSummary(session.household)) &&
+    validFeatures
 }
 
 function isAuthUserSummary (value: unknown): value is AuthUserSummary {

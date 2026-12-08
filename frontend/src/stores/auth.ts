@@ -5,6 +5,7 @@ import { AUTH_SESSION_STORAGE_KEY, AUTH_TOKEN_STORAGE_KEY } from '../constants/s
 import {
   createHousehold,
   getCurrentSession,
+  getPublicConfig,
   joinHousehold,
   updateMyProfile,
   wechatLogin
@@ -39,11 +40,25 @@ export const useAuthStore = defineStore('auth', () => {
   const accessToken = ref<string | null>(getStoredToken())
   const user = ref<AuthUserSummary | null>(storedSession?.user ?? null)
   const household = ref<HouseholdSummary | null>(storedSession?.household ?? null)
+  // 默认按关闭（审核安全态）兜底，待服务端返回明确开关值后再放开共享与分享入口
+  const sharingEnabled = ref<boolean>(Boolean(storedSession?.features?.sharingEnabled))
   const bootstrapped = ref(false)
   const isLoading = ref(false)
 
   const isAuthenticated = computed(() => Boolean(accessToken.value && user.value))
   const hasHousehold = computed(() => Boolean(household.value))
+
+  async function refreshPublicConfig () {
+    try {
+      const config = await getPublicConfig()
+      if (typeof config?.sharingEnabled === 'boolean') {
+        sharingEnabled.value = config.sharingEnabled
+        persistSessionSummary()
+      }
+    } catch {
+      // 网络异常保持当前安全兜底值
+    }
+  }
 
   async function bootstrap (options: { force?: boolean } = {}) {
     if (bootstrapped.value && !options.force) {
@@ -53,6 +68,7 @@ export const useAuthStore = defineStore('auth', () => {
     const token = accessToken.value ?? getStoredToken()
     if (!token) {
       clearSession()
+      await refreshPublicConfig()
       bootstrapped.value = true
       return getSessionState()
     }
@@ -165,6 +181,14 @@ export const useAuthStore = defineStore('auth', () => {
     }
     user.value = session.user
     household.value = session.household
+    if (typeof session.features?.sharingEnabled === 'boolean') {
+      sharingEnabled.value = session.features.sharingEnabled
+    }
+    persistSessionSummary()
+  }
+
+  function setSharingEnabled (enabled: boolean) {
+    sharingEnabled.value = enabled
     persistSessionSummary()
   }
 
@@ -181,6 +205,7 @@ export const useAuthStore = defineStore('auth', () => {
     accessToken.value = null
     user.value = null
     household.value = null
+    sharingEnabled.value = false
     Taro.removeStorageSync(AUTH_TOKEN_STORAGE_KEY)
     Taro.removeStorageSync(AUTH_SESSION_STORAGE_KEY)
   }
@@ -193,7 +218,10 @@ export const useAuthStore = defineStore('auth', () => {
 
     Taro.setStorageSync(AUTH_SESSION_STORAGE_KEY, {
       user: user.value,
-      household: household.value
+      household: household.value,
+      features: {
+        sharingEnabled: sharingEnabled.value
+      }
     })
   }
 
@@ -217,11 +245,13 @@ export const useAuthStore = defineStore('auth', () => {
     accessToken,
     user,
     household,
+    sharingEnabled,
     bootstrapped,
     isLoading,
     isAuthenticated,
     hasHousehold,
     bootstrap,
+    refreshPublicConfig,
     loginWithWechat,
     loginWithMock,
     createCurrentHousehold,
@@ -230,6 +260,7 @@ export const useAuthStore = defineStore('auth', () => {
     logout,
     setSessionSummary,
     setCurrentHousehold,
+    setSharingEnabled,
     clearSession
   }
 })

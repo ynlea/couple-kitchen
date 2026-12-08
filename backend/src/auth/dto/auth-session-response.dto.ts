@@ -35,12 +35,20 @@ export class HouseholdSummaryDto {
   inviteCode: string
 }
 
+export class SessionFeatureFlagsDto {
+  @ApiProperty()
+  sharingEnabled: boolean
+}
+
 export class SessionSummaryDto {
   @ApiProperty({ type: UserSummaryDto })
   user: UserSummaryDto
 
   @ApiPropertyOptional({ type: HouseholdSummaryDto, nullable: true })
   household: HouseholdSummaryDto | null
+
+  @ApiPropertyOptional({ type: SessionFeatureFlagsDto })
+  features?: SessionFeatureFlagsDto
 }
 
 export class AuthSessionResponseDto extends SessionSummaryDto {

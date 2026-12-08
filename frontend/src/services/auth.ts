@@ -3,10 +3,17 @@ import type {
   CreateHouseholdRequest,
   HouseholdSummary,
   JoinHouseholdRequest,
+  SessionFeatureFlags,
   SessionSummary,
   WechatLoginRequest
 } from '../types/auth'
 import { apiRequest } from './http'
+
+export function getPublicConfig () {
+  return apiRequest<SessionFeatureFlags>({
+    path: '/auth/public-config'
+  })
+}
 
 export function wechatLogin (request: WechatLoginRequest) {
   return apiRequest<AuthSessionResponse>({

@@ -3,6 +3,7 @@ import { ConflictException, ForbiddenException, Injectable, NotFoundException, O
 import { HouseholdRole, OrderStatus, Prisma } from '@prisma/client'
 import { CurrentSessionService } from '../auth/current-session.service'
 import { HouseholdSummaryDto } from '../auth/dto/auth-session-response.dto'
+import { FeatureFlagsService } from '../feature-flags/feature-flags.service'
 import { PrismaService } from '../prisma/prisma.service'
 import { HouseholdStorageSummaryDto } from '../uploads/dto/household-storage.dto'
 import { StorageQuotaService } from '../uploads/storage-quota.service'
@@ -48,7 +49,8 @@ export class HouseholdsService {
   constructor (
     private readonly prisma: PrismaService,
     private readonly currentSessionService: CurrentSessionService,
-    @Optional() private readonly storageQuotaService?: StorageQuotaService
+    @Optional() private readonly storageQuotaService?: StorageQuotaService,
+    @Optional() private readonly featureFlagsService?: FeatureFlagsService
   ) {}
 
   async createHousehold (userId: string, dto: CreateHouseholdDto): Promise<HouseholdSummaryDto> {
@@ -187,6 +189,7 @@ export class HouseholdsService {
   }
 
   async joinHousehold (userId: string, dto: JoinHouseholdDto): Promise<HouseholdSummaryDto> {
+    await this.assertInviteSharingEnabled()
     const household = await this.prisma.household.findUnique({
       where: { inviteCode: dto.inviteCode }
     })
@@ -340,6 +343,7 @@ export class HouseholdsService {
   }
 
   async refreshInviteCode (userId: string): Promise<HouseholdSummaryDto> {
+    await this.assertInviteSharingEnabled()
     const currentMembership = await this.getCurrentMembershipOrThrow(userId)
 
     if (currentMembership.role !== HouseholdRole.owner) {
@@ -458,6 +462,12 @@ export class HouseholdsService {
     const hour = String(date.getHours()).padStart(2, '0')
     const minute = String(date.getMinutes()).padStart(2, '0')
     return `${hour}:${minute}`
+  }
+
+  private async assertInviteSharingEnabled (): Promise<void> {
+    if (this.featureFlagsService && !(await this.featureFlagsService.isSharingEnabled())) {
+      throw new ForbiddenException('当前未开启空间邀请功能')
+    }
   }
 
   private async assertUserHasNoHousehold (userId: string): Promise<void> {

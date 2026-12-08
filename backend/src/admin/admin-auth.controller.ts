@@ -1,7 +1,12 @@
-import { Body, Controller, Get, Headers, Param, Patch, Post, Query, UseGuards } from '@nestjs/common'
+import { Body, Controller, Get, Headers, Optional, Param, Patch, Post, Query, UseGuards } from '@nestjs/common'
 import { ApiBearerAuth, ApiOkResponse, ApiTags } from '@nestjs/swagger'
 import { Throttle } from '@nestjs/throttler'
 import { authRouteThrottle } from '../common/throttling/throttling.constants'
+import {
+  PlatformFeatureFlagsResponseDto,
+  UpdatePlatformFeatureFlagsDto
+} from '../feature-flags/feature-flags.dto'
+import { FeatureFlagsService } from '../feature-flags/feature-flags.service'
 import { CurrentAdmin } from '../auth/decorators/current-admin.decorator'
 import { CurrentUser } from '../auth/decorators/current-user.decorator'
 import { JwtAuthGuard } from '../auth/guards/jwt-auth.guard'
@@ -126,8 +131,46 @@ export class AdminPlatformController {
     private readonly adminAuthService: AdminAuthService,
     private readonly platformUsersService: PlatformUsersService,
     private readonly platformHouseholdsService: PlatformHouseholdsService,
-    private readonly platformAuditService: PlatformAuditService
+    private readonly platformAuditService: PlatformAuditService,
+    @Optional() private readonly featureFlagsService?: FeatureFlagsService
   ) {}
+
+  @Get('feature-flags')
+  @ApiOkResponse({
+    description: 'Get platform sharing and household invite feature flags.',
+    type: PlatformFeatureFlagsResponseDto
+  })
+  async getFeatureFlags (): Promise<PlatformFeatureFlagsResponseDto> {
+    if (!this.featureFlagsService) {
+      return { sharingEnabled: false, updatedAt: null }
+    }
+    return this.featureFlagsService.getPlatformFlags()
+  }
+
+  @Patch('feature-flags')
+  @ApiOkResponse({
+    description: 'Toggle platform sharing and household invite feature flags.',
+    type: PlatformFeatureFlagsResponseDto
+  })
+  async updateFeatureFlags (
+    @CurrentAdmin() admin: AuthenticatedAdmin,
+    @Body() dto: UpdatePlatformFeatureFlagsDto,
+    @Headers('x-forwarded-for') forwardedFor?: string,
+    @Headers('user-agent') userAgent?: string
+  ): Promise<PlatformFeatureFlagsResponseDto> {
+    const ip = typeof forwardedFor === 'string'
+      ? forwardedFor.split(',')[0]?.trim()
+      : undefined
+
+    if (!this.featureFlagsService) {
+      return { sharingEnabled: dto.sharingEnabled, updatedAt: null }
+    }
+    return this.featureFlagsService.setSharingEnabled(
+      admin.id,
+      dto.sharingEnabled,
+      { ip, userAgent }
+    )
+  }
 
   @Get('overview')
   @ApiOkResponse({

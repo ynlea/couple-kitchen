@@ -1,5 +1,5 @@
 <template>
-  <page-shell show-back back-title="家庭管理">
+  <page-shell show-back :back-title="authStore.sharingEnabled ? '家庭管理' : '存储空间'">
     <view class="hm-page">
       <view v-if="isLoading" class="hm-state">
         <view class="hm-state__paper journal-card">
@@ -27,12 +27,18 @@
             <line-icon name="home-family" size="64rpx" />
           </view>
           <view class="hm-heading__copy">
-            <text class="hm-heading__title">小家成员册</text>
-            <text class="hm-heading__desc">把家庭邀请码、角色和成员资料收在这一页</text>
+            <text class="hm-heading__title">{{ authStore.sharingEnabled ? '小家成员册' : '空间与存储配额' }}</text>
+            <text class="hm-heading__desc">
+              {{
+                authStore.sharingEnabled
+                  ? '把家庭邀请码、角色和成员资料收在这一页'
+                  : '查看当前菜单与生活记录的图片空间使用情况'
+              }}
+            </text>
           </view>
         </view>
 
-        <view class="hm-house-card journal-card">
+        <view v-if="authStore.sharingEnabled" class="hm-house-card journal-card">
           <view class="washi-strip" />
           <view class="card-header">
             <view class="card-header__stamp">
@@ -77,8 +83,8 @@
               <line-icon name="photo-frame" size="48rpx" />
             </view>
             <view class="card-header__copy">
-              <text class="card-header__caption">共享存储配额</text>
-              <text class="card-header__title">家庭图片空间</text>
+              <text class="card-header__caption">{{ authStore.sharingEnabled ? '共享存储配额' : '存储配额' }}</text>
+              <text class="card-header__title">{{ authStore.sharingEnabled ? '家庭图片空间' : '图片存储空间' }}</text>
             </view>
             <text
               :class="[
@@ -130,7 +136,7 @@
           </view>
         </view>
 
-        <view class="hm-members-card journal-card">
+        <view v-if="authStore.sharingEnabled" class="hm-members-card journal-card">
           <view class="washi-strip" />
           <view class="card-header">
             <view class="card-header__stamp card-header__stamp--members">
@@ -166,7 +172,7 @@
           </view>
         </view>
 
-        <view class="hm-exit-section">
+        <view v-if="authStore.sharingEnabled" class="hm-exit-section">
           <view>
             <text class="hm-exit-section__title">{{ isOwner && isSingleMember ? '解散当前小家' : '退出当前小家' }}</text>
             <text class="hm-exit-section__desc">{{ exitDescription }}</text>
@@ -207,12 +213,14 @@ import Taro, { useDidShow } from '@tarojs/taro'
 import LineIcon from '../../components/line-icon/index.vue'
 import PageShell from '../../components/page-shell/index.vue'
 import { HOUSEHOLD_ROUTE } from '../../constants/navigation'
+import { useAuthStore } from '../../stores/auth'
 import { useHouseholdSpaceStore } from '../../stores/household-space'
 import { useThemeStore } from '../../stores/theme'
 import { useVariantImage } from '../../hooks/use-variant-image'
 import { ensureMainPageAccess } from '../../utils/auth-routing'
 import { formatStorageBytes } from '../../utils/storage-quota'
 
+const authStore = useAuthStore()
 const householdSpaceStore = useHouseholdSpaceStore()
 const themeStore = useThemeStore()
 const { getSrc: getVariantAvatarSrc, markFailed: markMemberAvatarFailed } = useVariantImage('thumbnail')
@@ -272,7 +280,10 @@ async function loadData (options: { force?: boolean; silent?: boolean } = {}) {
   }
   try {
     await ensureMainPageAccess()
-    await householdSpaceStore.loadSpace({ force: options.force })
+    await Promise.all([
+      authStore.bootstrap({ force: true }).catch(() => undefined),
+      householdSpaceStore.loadSpace({ force: options.force })
+    ])
   } catch {
     // handled by state display
   } finally {

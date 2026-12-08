@@ -9,7 +9,13 @@
           <line-icon name="heart" size="128rpx" />
         </view>
         <text class="login-card__title">先确认是你</text>
-        <text class="login-card__desc">登录后会把菜单、订单和菜品记录放进你们的小家。</text>
+        <text class="login-card__desc">
+          {{
+            authStore.sharingEnabled
+              ? '登录后会把菜单、订单和菜品记录放进你们的小家。'
+              : '登录后即可同步管理你的私房菜单与日常点餐记录。'
+          }}
+        </text>
 
         <button
           class="login-primary"
@@ -48,6 +54,7 @@ const mockLoginAction = __ENABLE_MOCK_LOGIN__
   : null
 
 useDidShow(() => {
+  void authStore.refreshPublicConfig()
   void ensureLoginPageRedirect()
 })
 

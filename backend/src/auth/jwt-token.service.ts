@@ -12,6 +12,11 @@ interface WebUserTokenInput {
   openid: string
 }
 
+interface RecipeShareTokenInput {
+  dishId: string
+  householdId: string
+}
+
 interface AccessTokenPayload extends AccessTokenInput {
   type: 'access'
   iat: number
@@ -24,9 +29,16 @@ interface WebUserTokenPayload extends WebUserTokenInput {
   exp: number
 }
 
+export interface RecipeShareTokenPayload extends RecipeShareTokenInput {
+  type: 'recipe-share'
+  iat: number
+  exp: number
+}
+
 type SignedTokenPayload =
   | AccessTokenPayload
   | WebUserTokenPayload
+  | RecipeShareTokenPayload
 
 @Injectable()
 export class JwtTokenService {
@@ -52,6 +64,23 @@ export class JwtTokenService {
     }
 
     return this.sign(payload)
+  }
+
+  /** 签发菜谱临时分享令牌，仅用于免登录只读预览单道菜谱，不具备任何账号鉴权能力。 */
+  signRecipeShareToken (input: RecipeShareTokenInput): { token: string, expiresAt: string } {
+    const now = Math.floor(Date.now() / 1000)
+    const exp = now + this.getRecipeShareTokenTtlSeconds()
+    const payload: RecipeShareTokenPayload = {
+      ...input,
+      type: 'recipe-share',
+      iat: now,
+      exp
+    }
+
+    return {
+      token: this.sign(payload),
+      expiresAt: new Date(exp * 1000).toISOString()
+    }
   }
 
   verifyAccessToken (token: string): AccessTokenPayload {
@@ -104,6 +133,25 @@ export class JwtTokenService {
     }
 
     return payload as AccessTokenPayload | WebUserTokenPayload
+  }
+
+  verifyRecipeShareToken (token: string): RecipeShareTokenPayload {
+    const payload = this.verify(token)
+    const now = Math.floor(Date.now() / 1000)
+
+    if (
+      payload.type !== 'recipe-share' ||
+      typeof payload.dishId !== 'string' ||
+      !payload.dishId.trim() ||
+      typeof payload.householdId !== 'string' ||
+      !payload.householdId.trim() ||
+      typeof payload.exp !== 'number' ||
+      payload.exp <= now
+    ) {
+      throw new UnauthorizedException('分享链接无效或已过期')
+    }
+
+    return payload as RecipeShareTokenPayload
   }
 
   private sign (payload: SignedTokenPayload): string {
@@ -177,6 +225,16 @@ export class JwtTokenService {
 
   private getAccessTokenTtlSeconds (): number {
     const configured = Number(process.env.JWT_ACCESS_TOKEN_TTL_SECONDS)
+
+    if (Number.isFinite(configured) && configured > 0) {
+      return configured
+    }
+
+    return 7 * 24 * 60 * 60
+  }
+
+  private getRecipeShareTokenTtlSeconds (): number {
+    const configured = Number(process.env.RECIPE_SHARE_TOKEN_TTL_SECONDS)
 
     if (Number.isFinite(configured) && configured > 0) {
       return configured

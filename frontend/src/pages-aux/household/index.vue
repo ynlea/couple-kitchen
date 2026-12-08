@@ -6,12 +6,20 @@
         <view class="household-card__head">
           <line-icon name="heart" size="60rpx" />
           <view>
-            <text class="household-card__title">准备你们的小家</text>
-            <text class="household-card__desc">创建一个小家，或输入邀请码加入对方的小家。</text>
+            <text class="household-card__title">
+              {{ authStore.sharingEnabled ? '准备你们的小家' : '初始化菜单空间' }}
+            </text>
+            <text class="household-card__desc">
+              {{
+                authStore.sharingEnabled
+                  ? '创建一个小家，或输入邀请码加入对方的小家。'
+                  : '设置一个喜欢的菜单空间名称，即可开始记录菜品与点餐。'
+              }}
+            </text>
           </view>
         </view>
 
-        <view class="household-tabs">
+        <view v-if="authStore.sharingEnabled" class="household-tabs">
           <button
             class="household-tab"
             :class="{ 'household-tab--active': mode === 'create' }"
@@ -28,8 +36,8 @@
           </button>
         </view>
 
-        <view v-if="mode === 'create'" class="household-form">
-          <text class="household-label">小家名称</text>
+        <view v-if="!authStore.sharingEnabled || mode === 'create'" class="household-form">
+          <text class="household-label">{{ authStore.sharingEnabled ? '小家名称' : '空间名称' }}</text>
           <input
             class="household-input"
             maxlength="64"
@@ -43,7 +51,7 @@
             @tap="handleCreateHousehold"
           >
             <line-icon name="plus" size="36rpx" />
-            <text>{{ authStore.isLoading ? '创建中' : '创建并进入' }}</text>
+            <text>{{ authStore.isLoading ? '创建中' : (authStore.sharingEnabled ? '创建并进入' : '开启并进入') }}</text>
           </button>
         </view>
 
@@ -101,6 +109,7 @@ const householdName = ref('')
 const inviteCode = ref('')
 
 useDidShow(() => {
+  void authStore.refreshPublicConfig()
   void ensureHouseholdPageAccess()
 })
 

@@ -1,4 +1,5 @@
 import type {
+  DishRecipe,
   IngredientCategory,
   RecipeDifficulty,
   ShoppingListItem,
@@ -287,6 +288,73 @@ export function parseBatchIngredientsText (rawText: string): UpsertDishRecipeIng
   }
 
   return result
+}
+
+export function buildRecipeShareText (
+  dishName: string,
+  recipe: DishRecipe,
+  targetServings?: number
+): string {
+  const servings = targetServings ?? recipe.servings
+  const scale = servings / Math.max(1, recipe.servings)
+  const lines: string[] = [`【${dishName}】`]
+
+  const meta: string[] = [`${servings} 人份`]
+  if (recipe.totalMinutes) meta.push(`约 ${formatMinutesLabel(recipe.totalMinutes)}`)
+  if (recipe.difficulty) meta.push(`难度：${RECIPE_DIFFICULTY_LABELS[recipe.difficulty]}`)
+  lines.push(meta.join(' · '))
+
+  if (recipe.ingredients.length > 0) {
+    lines.push('', '食材：')
+    let lastGroup: string | null = null
+    for (const ing of recipe.ingredients) {
+      if (ing.groupName && ing.groupName !== lastGroup) {
+        lines.push(`# ${ing.groupName}`)
+        lastGroup = ing.groupName
+      }
+      const amount = formatIngredientAmount(ing, scale)
+      const note = ing.prepNote ? `（${ing.prepNote}）` : ''
+      const optional = ing.isOptional ? ' [可选]' : ''
+      lines.push(`- ${ing.name}${amount ? ` ${amount}` : ''}${note}${optional}`)
+    }
+  }
+
+  if (recipe.steps.length > 0) {
+    lines.push('', '步骤：')
+    let lastSection: string | null = null
+    recipe.steps.forEach((step, idx) => {
+      if (step.sectionName && step.sectionName !== lastSection) {
+        lines.push(`【${step.sectionName}】`)
+        lastSection = step.sectionName
+      }
+      lines.push(`${idx + 1}. ${step.instruction}`)
+      if (step.tip) {
+        lines.push(`   小贴士：${step.tip}`)
+      }
+    })
+  }
+
+  if (recipe.notes) {
+    lines.push('', `备注：${recipe.notes}`)
+  }
+
+  return lines.join('\n')
+}
+
+export function buildRecipeShareCardTitle (dishName: string, totalMinutes?: number | null): string {
+  const cleanName = dishName.trim()
+  if (!cleanName) return '分享一道好做的家常菜谱'
+  const duration = formatMinutesLabel(totalMinutes)
+  return duration ? `${cleanName} · 菜谱做法（约 ${duration}）` : `${cleanName} · 菜谱做法`
+}
+
+export function formatShareExpiryDate (expiresAt: string | null | undefined): string {
+  if (!expiresAt) return ''
+  const parsed = new Date(expiresAt)
+  if (Number.isNaN(parsed.getTime())) return ''
+  const month = parsed.getMonth() + 1
+  const day = parsed.getDate()
+  return `${month}月${day}日`
 }
 
 export function buildShoppingListShareText (items: ShoppingListItem[]): string {

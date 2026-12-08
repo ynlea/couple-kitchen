@@ -198,6 +198,50 @@
           <text class="adm-section__title">平台管理后台</text>
           <text class="adm-badge adm-badge--primary">管理员</text>
         </view>
+
+        <!-- 共享与分享功能服务端开关（审核安全控制） -->
+        <view class="adm-card journal-card ah-flag-card">
+          <view class="adm-card__head">
+            <view class="adm-card__title-wrap">
+              <view :class="['adm-icon-tray', authStore.sharingEnabled ? 'adm-icon-tray--accent' : 'adm-icon-tray--warm']">
+                <line-icon :name="authStore.sharingEnabled ? 'home-family' : 'security-check'" size="34rpx" />
+              </view>
+              <view>
+                <text class="adm-card__title">共享与分享能力开关</text>
+                <text class="adm-card__sub">
+                  {{ sharingUpdatedAtLabel ? `最近更新：${sharingUpdatedAtLabel}` : '实时控制全端分享与小家邀请码入口' }}
+                </text>
+              </view>
+            </view>
+            <text :class="['adm-badge', authStore.sharingEnabled ? 'adm-badge--accent' : 'adm-badge--primary']">
+              {{ authStore.sharingEnabled ? '已开启' : '审核安全态' }}
+            </text>
+          </view>
+
+          <text class="ah-flag-desc">
+            {{
+              authStore.sharingEnabled
+                ? '当前已开放菜谱微信分享、复制文字、创建/加入小家及家庭邀请码展示。提审前可一键关闭。'
+                : '当前已隐藏菜谱分享、复制文字、创建/加入小家及家庭邀请码；新号登录将自动进入个人默认空间。'
+            }}
+          </text>
+
+          <button
+            :class="['adm-btn', authStore.sharingEnabled ? '' : 'adm-btn--solid', 'ah-flag-btn']"
+            hover-class="adm-btn--pressed"
+            :disabled="isTogglingSharing"
+            @tap="handleToggleSharing"
+          >
+            <text>
+              {{
+                isTogglingSharing
+                  ? '正在同步服务端…'
+                  : (authStore.sharingEnabled ? '关闭开关（进入审核安全态）' : '开启共享与分享能力')
+              }}
+            </text>
+          </button>
+        </view>
+
         <view class="adm-nav-group journal-card">
           <button class="adm-nav-row" hover-class="adm-row--pressed" @tap="openRoute(ADMIN_PLATFORM_OVERVIEW_ROUTE)">
             <view class="adm-icon-tray">
@@ -279,7 +323,11 @@ import {
   PROFILE_ROUTE,
   buildAdminDishEditorRoute
 } from '../../constants/navigation'
-import { getAdminHouseholdOverview } from '../../services/admin'
+import {
+  getAdminHouseholdOverview,
+  getPlatformFeatureFlags,
+  updatePlatformFeatureFlags
+} from '../../services/admin'
 import { useAuthStore } from '../../stores/auth'
 import type { HouseholdOverview, HouseholdOverviewWindowDays } from '../../types/admin'
 import { ensureMainPageAccess } from '../../utils/auth-routing'
@@ -290,8 +338,17 @@ const windowDays = ref<HouseholdOverviewWindowDays>(7)
 const overview = ref<HouseholdOverview | null>(null)
 const isLoading = ref(false)
 const loadError = ref('')
+const isTogglingSharing = ref(false)
+const sharingUpdatedAt = ref<string | null>(null)
 
 const isPlatformAdmin = computed(() => authStore.user?.platformRole === 'admin')
+const sharingUpdatedAtLabel = computed(() => {
+  if (!sharingUpdatedAt.value) return ''
+  const date = new Date(sharingUpdatedAt.value)
+  if (Number.isNaN(date.getTime())) return ''
+  const pad = (n: number) => String(n).padStart(2, '0')
+  return `${date.getMonth() + 1}月${date.getDate()}日 ${pad(date.getHours())}:${pad(date.getMinutes())}`
+})
 const overviewTitle = computed(() =>
   overview.value?.household.name?.trim() || authStore.household?.name?.trim() || '我们的小家'
 )
@@ -320,6 +377,15 @@ async function loadOverview () {
       getAdminHouseholdOverview(authStore.accessToken, windowDays.value)
     ])
     overview.value = nextOverview
+
+    if (authStore.user?.platformRole === 'admin' && authStore.accessToken) {
+      void getPlatformFeatureFlags(authStore.accessToken)
+        .then(flags => {
+          authStore.setSharingEnabled(flags.sharingEnabled)
+          sharingUpdatedAt.value = flags.updatedAt
+        })
+        .catch(() => undefined)
+    }
   } catch (error) {
     loadError.value = error instanceof Error ? error.message : '加载小家概览失败'
   } finally {
@@ -337,6 +403,29 @@ function switchWindowDays (days: HouseholdOverviewWindowDays) {
 function openRoute (url: string) {
   triggerLightHaptic()
   Taro.navigateTo({ url })
+}
+
+async function handleToggleSharing () {
+  if (!authStore.accessToken || isTogglingSharing.value) return
+  triggerLightHaptic()
+  const nextEnabled = !authStore.sharingEnabled
+  isTogglingSharing.value = true
+  try {
+    const result = await updatePlatformFeatureFlags(authStore.accessToken, nextEnabled)
+    authStore.setSharingEnabled(result.sharingEnabled)
+    sharingUpdatedAt.value = result.updatedAt
+    Taro.showToast({
+      title: result.sharingEnabled ? '已开启共享与分享' : '已切回审核安全态',
+      icon: 'success'
+    })
+  } catch (error) {
+    Taro.showToast({
+      title: error instanceof Error ? error.message : '切换失败',
+      icon: 'none'
+    })
+  } finally {
+    isTogglingSharing.value = false
+  }
 }
 </script>
 
@@ -367,5 +456,22 @@ function openRoute (url: string) {
   align-items: center;
   justify-content: space-between;
   gap: 12rpx;
+}
+
+.ah-flag-card {
+  margin-bottom: 16rpx;
+}
+
+.ah-flag-desc {
+  display: block;
+  margin-top: 14rpx;
+  color: var(--text-secondary);
+  font-size: 23rpx;
+  line-height: 1.55;
+}
+
+.ah-flag-btn {
+  width: 100%;
+  margin-top: 18rpx;
 }
 </style>

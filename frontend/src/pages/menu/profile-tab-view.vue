@@ -1,5 +1,5 @@
 <template>
-  <page-shell current-tab="profile" page-title="我们" :embedded="true" :scrollable="false">
+  <page-shell current-tab="profile" :page-title="authStore.sharingEnabled ? '我们' : '我的'" :embedded="true" :scrollable="false">
     <!-- 游客态 -->
     <view v-if="isGuestMode" class="profile-page">
       <view class="guest-card journal-card">
@@ -10,7 +10,13 @@
           <line-icon name="home-family" size="68rpx" />
         </view>
         <text class="guest-card__title">欢迎来逛逛</text>
-        <text class="guest-card__desc">登录后创建你们的小家，一起点菜、记录每一餐和值得纪念的日子</text>
+        <text class="guest-card__desc">
+          {{
+            authStore.sharingEnabled
+              ? '登录后创建你们的小家，一起点菜、记录每一餐和值得纪念的日子'
+              : '登录后管理你的私房菜单、日常点餐与生活记录'
+          }}
+        </text>
         <button class="guest-card__action" hover-class="pf-btn--pressed" @tap="handleGuestLogin">
           微信登录，开始使用
         </button>
@@ -20,7 +26,7 @@
       <view class="nav-groups">
         <view class="nav-group journal-card">
           <button
-            v-for="feature in GUEST_FEATURES"
+            v-for="feature in guestFeatures"
             :key="feature.title"
             class="nav-row"
             hover-class="nav-row--pressed"
@@ -104,43 +110,47 @@
             <text class="couple-avatar__name">{{ userName }}</text>
           </view>
 
-          <view class="couple-cover__heart">
-            <line-icon name="heart" size="28rpx" />
-          </view>
+          <template v-if="authStore.sharingEnabled">
+            <view class="couple-cover__heart">
+              <line-icon name="heart" size="28rpx" />
+            </view>
 
-          <view v-if="partnerMember" class="couple-avatar" @tap="goToHousehold">
-            <view class="couple-avatar__ring couple-avatar__ring--partner">
-              <image
-                v-if="displayPartnerAvatarImageSrc"
-                class="couple-avatar__img"
-                :src="displayPartnerAvatarImageSrc"
-                mode="aspectFill"
-                @error="markPartnerAvatarFailed(partnerMember.avatarUrl, partnerMember.userId)"
-              />
-              <view v-else class="couple-avatar__fallback">
-                <line-icon name="profile" size="70rpx" />
+            <view v-if="partnerMember" class="couple-avatar" @tap="goToHousehold">
+              <view class="couple-avatar__ring couple-avatar__ring--partner">
+                <image
+                  v-if="displayPartnerAvatarImageSrc"
+                  class="couple-avatar__img"
+                  :src="displayPartnerAvatarImageSrc"
+                  mode="aspectFill"
+                  @error="markPartnerAvatarFailed(partnerMember.avatarUrl, partnerMember.userId)"
+                />
+                <view v-else class="couple-avatar__fallback">
+                  <line-icon name="profile" size="70rpx" />
+                </view>
               </view>
+              <text class="couple-avatar__name">{{ partnerName }}</text>
             </view>
-            <text class="couple-avatar__name">{{ partnerName }}</text>
-          </view>
 
-          <view v-else class="couple-avatar" @tap="goToHousehold">
-            <view class="couple-avatar__ring couple-avatar__ring--invite">
-              <line-icon name="plus" size="34rpx" />
+            <view v-else class="couple-avatar" @tap="goToHousehold">
+              <view class="couple-avatar__ring couple-avatar__ring--invite">
+                <line-icon name="plus" size="34rpx" />
+              </view>
+              <text class="couple-avatar__name couple-avatar__name--muted">等 TA 加入</text>
             </view>
-            <text class="couple-avatar__name couple-avatar__name--muted">等 TA 加入</text>
-          </view>
+          </template>
         </view>
 
         <view class="couple-cover__meta" @tap="openProfileEditor">
           <text class="couple-cover__home">{{ householdName }}</text>
-          <text class="couple-cover__sub">{{ memberCountText }} · 点头像可编辑资料</text>
+          <text class="couple-cover__sub">
+            {{ authStore.sharingEnabled ? `${memberCountText} · 点头像可编辑资料` : '点头像可编辑个人资料' }}
+          </text>
         </view>
 
         <view class="couple-cover__stats" hover-class="couple-cover__stats--pressed" @tap="goToRecords">
           <view class="couple-stat">
             <text class="couple-stat__num">{{ space.stats.totalOrders }}</text>
-            <text class="couple-stat__label">一起点餐</text>
+            <text class="couple-stat__label">{{ authStore.sharingEnabled ? '一起点餐' : '点餐记录' }}</text>
           </view>
           <view class="couple-stat__divider" />
           <view class="couple-stat">
@@ -175,10 +185,10 @@
               <line-icon name="home" size="38rpx" />
             </view>
             <view class="nav-row__body">
-              <text class="nav-row__title">家庭管理</text>
-              <text class="nav-row__desc">邀请码、角色与成员</text>
+              <text class="nav-row__title">{{ authStore.sharingEnabled ? '家庭管理' : '存储空间' }}</text>
+              <text class="nav-row__desc">{{ authStore.sharingEnabled ? '邀请码、角色与成员' : '图片配额与空间占用明细' }}</text>
             </view>
-            <text class="nav-row__pill">{{ space.members.length }} 人</text>
+            <text v-if="authStore.sharingEnabled" class="nav-row__pill">{{ space.members.length }} 人</text>
             <line-icon class="nav-row__arrow" name="arrow-right" size="26rpx" />
           </button>
 
@@ -386,13 +396,23 @@ interface GuestFeature {
   description: string
 }
 
-const GUEST_FEATURES: GuestFeature[] = [
-  { icon: 'home-family', title: '家庭空间', description: '和另一半共享一个小家' },
-  { icon: 'orders', title: '点单与订单', description: '记录你们一起吃的每一餐' },
-  { icon: 'period-tracker', title: '周期记录', description: '关心彼此的健康周期' },
-  { icon: 'note-journal', title: '手账与纪念日', description: '留住值得纪念的日子' },
-  { icon: 'toolbox', title: '百宝箱工具', description: '用药计算器、小药箱等' }
-]
+const guestFeatures = computed<GuestFeature[]>(() => (
+  authStore.sharingEnabled
+    ? [
+        { icon: 'home-family', title: '家庭空间', description: '和另一半共享一个小家' },
+        { icon: 'orders', title: '点单与订单', description: '记录你们一起吃的每一餐' },
+        { icon: 'period-tracker', title: '周期记录', description: '关心彼此的健康周期' },
+        { icon: 'note-journal', title: '手账与纪念日', description: '留住值得纪念的日子' },
+        { icon: 'toolbox', title: '百宝箱工具', description: '用药计算器、小药箱等' }
+      ]
+    : [
+        { icon: 'home-family', title: '私房菜单', description: '分类整理日常菜品与步骤做法' },
+        { icon: 'orders', title: '点单与订单', description: '记录日常每一餐与复盘心得' },
+        { icon: 'period-tracker', title: '周期记录', description: '记录与查看健康周期趋势' },
+        { icon: 'note-journal', title: '手账与纪念日', description: '留住值得纪念的重要日子' },
+        { icon: 'toolbox', title: '百宝箱工具', description: '用药计算器、小药箱等' }
+      ]
+))
 const { getSrc: getVariantAvatarSrc, markFailed: markAvatarImageFailed } = useVariantImage('display')
 const { getSrc: getPartnerAvatarSrc, markFailed: markPartnerAvatarFailed } = useVariantImage('display')
 const isProfileEditorOpen = ref(false)
@@ -449,6 +469,9 @@ function activateView () {
   const now = Date.now()
   if (now - lastActivatedAt < 120) return
   lastActivatedAt = now
+  if (!authStore.isAuthenticated) {
+    void authStore.refreshPublicConfig()
+  }
   void loadSpace()
   if (authStore.isAuthenticated) {
     void prefetchSubscriptionGrants()

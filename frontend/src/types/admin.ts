@@ -450,6 +450,11 @@ export interface PlatformAuditLog {
   target: PlatformAuditParty | null
 }
 
+export interface PlatformFeatureFlags {
+  sharingEnabled: boolean
+  updatedAt: string | null
+}
+
 export interface PlatformAuditListResponse {
   items: PlatformAuditLog[]
   total: number
@@ -459,6 +464,8 @@ export interface PlatformAuditListResponse {
 
 export const PLATFORM_AUDIT_ACTION_OPTIONS = [
   { value: '', label: '全部操作' },
+  { value: 'enable_sharing_features', label: '开启共享与分享' },
+  { value: 'disable_sharing_features', label: '关闭共享与分享' },
   { value: 'grant_platform_admin', label: '授予管理员' },
   { value: 'revoke_platform_admin', label: '撤销管理员' },
   { value: 'disable_web_login', label: '禁用网页登录' },

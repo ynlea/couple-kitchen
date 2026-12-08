@@ -19,7 +19,7 @@
 | 健康检查 | `/api/v1/health` | 服务健康状态与构建版本元数据 |
 | 认证与账号 | `/api/v1/auth` | 微信登录、邮箱绑定/密码登录、个人资料更新 |
 | 家庭空间 | `/api/v1/households` | 家庭创建、邀请码加入、成员管理与 800 MB 图片空间配额 |
-| 家庭菜单与菜谱 | `/api/v1/menu`、`/api/v1/recipes` | 分类菜单（隐藏空分类）、菜品详情与菜谱步骤图 |
+| 家庭菜单与菜谱 | `/api/v1/menu`、`/api/v1/recipes` | 分类菜单（隐藏空分类）、菜品详情、菜谱步骤图与微信临时分享预览 |
 | 订单与买菜 | `/api/v1/orders`、`/api/v1/shopping-list` | 点单、后厨接单与状态推进、按订单汇总导入买菜清单 |
 | 菜品评价 | `/api/v1/dish-reviews` | 评价打分、晒图与历史回顾 |
 | 伴侣手账与回忆 | `/api/v1/journal-events`、`/api/v1/anniversaries`、`/api/v1/couple-notes`、`/api/v1/date-wishes`、`/api/v1/weekly-journals`、`/api/v1/memory-exports` | 统一时光线、纪念日、小事备忘录、约会心愿、周记与 PDF 回忆录导出 |

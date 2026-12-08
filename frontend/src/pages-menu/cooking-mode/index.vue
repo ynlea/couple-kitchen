@@ -2,7 +2,7 @@
   <page-shell
     show-back
     :back-title="pageTitle"
-    :back-fallback-url="MENU_ROUTE"
+    :back-fallback-url="backFallbackUrl"
     :scrollable="false"
   >
     <template #headerAction>
@@ -223,6 +223,7 @@
                 <text v-for="tag in activeItem.dishTags" :key="tag" class="cm-norecipe__tag">{{ tag }}</text>
               </view>
               <button
+                v-if="!isSharedPreview"
                 class="cm-norecipe__btn"
                 @tap="openRecipeEditor(activeItem.dishId)"
               >
@@ -264,6 +265,7 @@
               <view class="cm-norecipe journal-card">
                 <text class="cm-norecipe__title">这道菜暂未填写具体步骤</text>
                 <button
+                  v-if="!isSharedPreview"
                   class="cm-norecipe__btn"
                   @tap="openRecipeEditor(activeItem.dishId)"
                 >
@@ -412,8 +414,8 @@ import Taro, { useDidHide, useDidShow, useLoad, useUnload } from '@tarojs/taro'
 import { computed, ref } from 'vue'
 import LineIcon from '../../components/line-icon/index.vue'
 import PageShell from '../../components/page-shell/index.vue'
-import { buildAdminRecipeEditorRoute, MENU_ROUTE } from '../../constants/navigation'
-import { getMenuDishDetail } from '../../services/menu'
+import { buildAdminRecipeEditorRoute, buildSharedDishRecipeRoute, MENU_ROUTE } from '../../constants/navigation'
+import { getMenuDishDetail, getSharedDishRecipe } from '../../services/menu'
 import { getOrderCookingPack } from '../../services/recipes'
 import { useAuthStore } from '../../stores/auth'
 import type { DishRecipe, DishRecipeStep, LatestAdjustReview } from '../../types/recipe'
@@ -453,7 +455,12 @@ const authStore = useAuthStore()
 
 const orderId = ref('')
 const initialDishId = ref('')
+const shareToken = ref('')
 const requestedServings = ref<number | null>(null)
+const isSharedPreview = computed(() => Boolean(shareToken.value))
+const backFallbackUrl = computed(() => (
+  shareToken.value ? buildSharedDishRecipeRoute(shareToken.value) : MENU_ROUTE
+))
 
 const isLoading = ref(true)
 const loadError = ref('')
@@ -484,6 +491,7 @@ const checkedIngredientCount = computed(() =>
 useLoad(options => {
   orderId.value = typeof options?.orderId === 'string' ? decodeURIComponent(options.orderId) : ''
   initialDishId.value = typeof options?.dishId === 'string' ? decodeURIComponent(options.dishId) : ''
+  shareToken.value = typeof options?.shareToken === 'string' ? decodeURIComponent(options.shareToken).trim() : ''
   if (typeof options?.servings === 'string' && Number(options.servings) > 0) {
     requestedServings.value = Number(options.servings)
   }
@@ -527,6 +535,27 @@ async function loadInitial () {
   loadError.value = ''
 
   try {
+    if (shareToken.value) {
+      const detail = await getSharedDishRecipe(shareToken.value)
+      const baseServings = Math.max(1, detail.recipe?.servings ?? 2)
+      const targetServings = requestedServings.value ?? baseServings
+      cookingItems.value = [{
+        key: detail.id,
+        dishId: detail.id,
+        dishName: detail.name,
+        dishDescription: detail.description,
+        dishTags: detail.tags,
+        orderQuantity: 1,
+        scale: Math.round((targetServings / baseServings) * 100) / 100,
+        recipe: detail.recipe ?? null,
+        latestAdjustReview: null,
+        activeStepIndex: 0,
+        checkedIngredientIds: []
+      }]
+      activeDishIndex.value = 0
+      return
+    }
+
     const allowed = await ensureMainPageAccess()
     if (!allowed || !authStore.accessToken) return
 

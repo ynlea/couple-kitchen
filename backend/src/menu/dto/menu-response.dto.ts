@@ -62,3 +62,19 @@ export class MenuCategoryResponseDto {
   @ApiProperty({ type: [MenuDishResponseDto] })
   dishes: MenuDishResponseDto[]
 }
+
+export class DishRecipeShareResponseDto {
+  @ApiProperty()
+  shareToken: string
+
+  @ApiProperty()
+  expiresAt: string
+}
+
+export class SharedDishRecipeResponseDto extends MenuDishDetailResponseDto {
+  @ApiProperty()
+  expiresAt: string
+
+  @ApiProperty({ enum: ['household', 'preview'] })
+  viewerScope: 'household' | 'preview'
+}
