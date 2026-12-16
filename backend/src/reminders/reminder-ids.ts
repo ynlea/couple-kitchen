@@ -46,6 +46,10 @@ export function healthCycleFireJobId (
   return ['fire', 'health_cycle', householdId, nextPeriodStart, String(offsetDays), userId].join(JOB_SEP)
 }
 
+export function healthCycleFireJobIdPrefix (householdId: string) {
+  return ['fire', 'health_cycle', householdId, ''].join(JOB_SEP)
+}
+
 export function medicineFireJobId (
   medicineId: string,
   baselineDate: string,

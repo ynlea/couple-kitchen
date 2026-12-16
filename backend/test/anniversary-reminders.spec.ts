@@ -43,7 +43,7 @@ describe('ReminderPlannerWorker', () => {
           quietHours: { start: '22:00', end: '08:00' }
         })
       } as unknown as NotificationPreferencesService,
-      { getForecast: jest.fn().mockResolvedValue({ nextPeriodStart: '2026-07-12' }) } as unknown as HealthCycleService,
+      { getForecastForHousehold: jest.fn().mockResolvedValue({ nextPeriodStart: '2026-07-12' }) } as unknown as HealthCycleService,
       {
         getCalculator: jest.fn().mockResolvedValue({
           list: [{
@@ -115,7 +115,7 @@ describe('ReminderPlannerWorker', () => {
           quietHours: { start: '22:00', end: '08:00' }
         })
       } as unknown as NotificationPreferencesService,
-      { getForecast: jest.fn().mockResolvedValue({ nextPeriodStart: '2026-07-12' }) } as unknown as HealthCycleService,
+      { getForecastForHousehold: jest.fn().mockResolvedValue({ nextPeriodStart: '2026-07-12' }) } as unknown as HealthCycleService,
       { getCalculator: jest.fn().mockResolvedValue({ list: [] }) } as unknown as ToolboxMedicinesService,
       { projectAnniversaryOccurrence: jest.fn() } as unknown as JournalEventProjectionService,
       {
@@ -127,6 +127,39 @@ describe('ReminderPlannerWorker', () => {
 
     await planner.plan(new Date('2026-07-11T02:00:00.000Z'))
     expect(scheduleAnniversaryFire).not.toHaveBeenCalled()
+  })
+
+  it('skips period reminders when the household has no recorded periods', async () => {
+    const scheduleHealthCycleFire = jest.fn()
+    const planner = new ReminderPlannerWorker(
+      { isEnabled: () => false } as unknown as ReminderQueues,
+      {
+        household: { findMany: jest.fn().mockResolvedValue([householdFixture()]) },
+        $transaction: jest.fn(async (fn: (tx: unknown) => Promise<unknown>) => fn({}))
+      } as unknown as PrismaService,
+      {
+        getRuntimeSettings: jest.fn().mockResolvedValue({
+          userId: 'user-1',
+          enabled: true,
+          anniversaryOffsets: [],
+          periodStartOffsets: [1, 0],
+          medicineRemainingDays: [],
+          quietHoursEnabled: false,
+          quietHours: { start: '22:00', end: '08:00' }
+        })
+      } as unknown as NotificationPreferencesService,
+      { getForecastForHousehold: jest.fn().mockResolvedValue(null) } as unknown as HealthCycleService,
+      { getCalculator: jest.fn().mockResolvedValue({ list: [] }) } as unknown as ToolboxMedicinesService,
+      { projectAnniversaryOccurrence: jest.fn() } as unknown as JournalEventProjectionService,
+      {
+        scheduleAnniversaryFire: jest.fn(),
+        scheduleHealthCycleFire,
+        scheduleMedicineFire: jest.fn()
+      } as unknown as ReminderSchedulerService
+    )
+
+    await planner.plan(new Date('2026-07-11T02:00:00.000Z'))
+    expect(scheduleHealthCycleFire).not.toHaveBeenCalled()
   })
 })
 
@@ -159,7 +192,8 @@ describe('ReminderFireWorker', () => {
           quietHours: { start: '22:00', end: '08:00' }
         }),
         isInQuietHours: jest.fn().mockReturnValue(false)
-      } as unknown as NotificationPreferencesService
+      } as unknown as NotificationPreferencesService,
+      { getForecastForHousehold: jest.fn().mockResolvedValue(null) } as unknown as HealthCycleService
     )
 
     await worker.handle({
@@ -214,7 +248,8 @@ describe('ReminderFireWorker', () => {
           quietHours: { start: '22:00', end: '08:00' }
         }),
         isInQuietHours: jest.fn().mockReturnValue(true)
-      } as unknown as NotificationPreferencesService
+      } as unknown as NotificationPreferencesService,
+      { getForecastForHousehold: jest.fn().mockResolvedValue(null) } as unknown as HealthCycleService
     )
 
     await expect(worker.handle({
@@ -279,7 +314,8 @@ describe('ReminderFireWorker', () => {
           quietHours: { start: '22:00', end: '08:00' }
         }),
         isInQuietHours: jest.fn().mockReturnValue(false)
-      } as unknown as NotificationPreferencesService
+      } as unknown as NotificationPreferencesService,
+      { getForecastForHousehold: jest.fn().mockResolvedValue(null) } as unknown as HealthCycleService
     )
 
     await worker.handle({
@@ -305,6 +341,135 @@ describe('ReminderFireWorker', () => {
     expect(updateMany).toHaveBeenCalledWith(expect.objectContaining({
       where: { id: 'note-1', reminderNotifiedAt: null, deletedAt: null }
     }))
+  })
+
+  it('publishes health-cycle reminder when the latest forecast still matches the scheduled date', async () => {
+    const publish = jest.fn().mockResolvedValue(undefined)
+    const worker = new ReminderFireWorker(
+      { isEnabled: () => false } as unknown as ReminderQueues,
+      {
+        household: { findUnique: jest.fn().mockResolvedValue({ timezone: 'Asia/Shanghai' }) }
+      } as unknown as PrismaService,
+      { publish } as unknown as NotificationsService,
+      {
+        getRuntimeSettings: jest.fn().mockResolvedValue({
+          userId: 'user-1',
+          enabled: true,
+          anniversaryOffsets: [],
+          periodStartOffsets: [1, 0],
+          medicineRemainingDays: [],
+          quietHoursEnabled: false,
+          quietHours: { start: '22:00', end: '08:00' }
+        }),
+        isInQuietHours: jest.fn().mockReturnValue(false)
+      } as unknown as NotificationPreferencesService,
+      {
+        getForecastForHousehold: jest.fn().mockResolvedValue({ nextPeriodStart: '2026-12-16' })
+      } as unknown as HealthCycleService
+    )
+
+    await worker.handle({
+      name: 'health_cycle',
+      data: {
+        householdId: 'household-1',
+        userId: 'user-1',
+        nextPeriodStart: '2026-12-16',
+        offsetDays: 1
+      },
+      token: 'token',
+      moveToDelayed: jest.fn()
+    } as never)
+
+    expect(publish).toHaveBeenCalledWith(expect.objectContaining({
+      kind: 'health_cycle_reminder',
+      dedupeKey: 'health-cycle:household-1:2026-12-16:1',
+      payload: expect.objectContaining({
+        expectedDate: '2026-12-16',
+        daysUntil: 1
+      })
+    }))
+  })
+
+  it('skips stale health-cycle reminders after the user records an early period start', async () => {
+    const publish = jest.fn().mockResolvedValue(undefined)
+    const moveToDelayed = jest.fn().mockResolvedValue(undefined)
+    const worker = new ReminderFireWorker(
+      { isEnabled: () => false } as unknown as ReminderQueues,
+      {
+        household: { findUnique: jest.fn().mockResolvedValue({ timezone: 'Asia/Shanghai' }) }
+      } as unknown as PrismaService,
+      { publish } as unknown as NotificationsService,
+      {
+        getRuntimeSettings: jest.fn().mockResolvedValue({
+          userId: 'user-1',
+          enabled: true,
+          anniversaryOffsets: [],
+          periodStartOffsets: [5, 1, 0],
+          medicineRemainingDays: [],
+          quietHoursEnabled: true,
+          quietHours: { start: '22:00', end: '08:00' }
+        }),
+        isInQuietHours: jest.fn().mockReturnValue(true)
+      } as unknown as NotificationPreferencesService,
+      {
+        getForecastForHousehold: jest.fn().mockResolvedValue({ nextPeriodStart: '2027-01-11' })
+      } as unknown as HealthCycleService
+    )
+
+    await worker.handle({
+      name: 'health_cycle',
+      data: {
+        householdId: 'household-1',
+        userId: 'user-1',
+        nextPeriodStart: '2026-12-16',
+        offsetDays: 0
+      },
+      token: 'token',
+      moveToDelayed
+    } as never)
+
+    expect(publish).not.toHaveBeenCalled()
+    expect(moveToDelayed).not.toHaveBeenCalled()
+  })
+
+  it('skips stale health-cycle reminders when no observed period remains', async () => {
+    const publish = jest.fn().mockResolvedValue(undefined)
+    const worker = new ReminderFireWorker(
+      { isEnabled: () => false } as unknown as ReminderQueues,
+      {
+        household: { findUnique: jest.fn().mockResolvedValue({ timezone: 'Asia/Shanghai' }) }
+      } as unknown as PrismaService,
+      { publish } as unknown as NotificationsService,
+      {
+        getRuntimeSettings: jest.fn().mockResolvedValue({
+          userId: 'user-1',
+          enabled: true,
+          anniversaryOffsets: [],
+          periodStartOffsets: [1, 0],
+          medicineRemainingDays: [],
+          quietHoursEnabled: false,
+          quietHours: { start: '22:00', end: '08:00' }
+        }),
+        isInQuietHours: jest.fn().mockReturnValue(false)
+      } as unknown as NotificationPreferencesService,
+      {
+        getForecastForHousehold: jest.fn().mockResolvedValue(null)
+      } as unknown as HealthCycleService
+    )
+
+    await worker.handle({
+      name: 'health_cycle',
+      data: {
+        householdId: 'household-1',
+        userId: 'user-1',
+        nextPeriodStart: '2026-12-16',
+        offsetDays: 1
+      },
+      token: 'token',
+      moveToDelayed: jest.fn()
+    } as never)
+
+    expect(publish).not.toHaveBeenCalled()
   })
 })
 

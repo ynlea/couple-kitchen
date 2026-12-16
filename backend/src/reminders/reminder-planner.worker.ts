@@ -163,12 +163,16 @@ export class ReminderPlannerWorker implements OnModuleInit, OnModuleDestroy {
     now: Date,
     preferences: Map<string, NotificationPreferenceRuntimeSettings>
   ) {
-    for (const member of household.members) {
+    const enabledMembers = household.members.filter(member => preferences.get(member.userId)?.enabled)
+    if (enabledMembers.length === 0) return
+
+    const forecast = await this.healthCycle.getForecastForHousehold(household.id)
+    if (!forecast?.nextPeriodStart) return
+    const nextPeriodStart = forecast.nextPeriodStart
+
+    for (const member of enabledMembers) {
       const preference = preferences.get(member.userId)
       if (!preference?.enabled) continue
-      const forecast = await this.healthCycle.getForecast(member.userId, {})
-      if (!forecast.nextPeriodStart) continue
-      const nextPeriodStart = forecast.nextPeriodStart
       for (const offset of preference.periodStartOffsets) {
         const fireDate = fireDateForOffset(nextPeriodStart, offset)
         if (calendarDayDiff(today, fireDate) < 0) continue

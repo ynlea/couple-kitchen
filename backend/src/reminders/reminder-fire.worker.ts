@@ -2,6 +2,7 @@ import { Injectable, Logger, OnModuleDestroy, OnModuleInit } from '@nestjs/commo
 import { CoupleNoteRemindAudience, CoupleNoteVisibility, NotificationChannel } from '@prisma/client'
 import { DelayedError, Job, Worker } from 'bullmq'
 import { addCalendarDays } from '../common/utils/timezone-date'
+import { HealthCycleService } from '../health-cycle/health-cycle.service'
 import { NotificationPreferencesService } from '../notifications/notification-preferences.service'
 import { NotificationsService } from '../notifications/notifications.service'
 import { PrismaService } from '../prisma/prisma.service'
@@ -35,7 +36,8 @@ export class ReminderFireWorker implements OnModuleInit, OnModuleDestroy {
     private readonly queues: ReminderQueues,
     private readonly prisma: PrismaService,
     private readonly notifications: NotificationsService,
-    private readonly preferences: NotificationPreferencesService
+    private readonly preferences: NotificationPreferencesService,
+    private readonly healthCycle: HealthCycleService
   ) {}
 
   onModuleInit () {
@@ -176,6 +178,10 @@ export class ReminderFireWorker implements OnModuleInit, OnModuleDestroy {
       select: { timezone: true }
     })
     if (!household) return
+
+    // 触发前重新核对最新预测，避免提前标记经期开始后仍推送队列里残留的旧预测提醒。
+    const forecast = await this.healthCycle.getForecastForHousehold(payload.householdId)
+    if (!forecast || forecast.nextPeriodStart !== payload.nextPeriodStart) return
 
     const now = new Date()
     const pref = await this.preferences.getRuntimeSettings(payload.userId)

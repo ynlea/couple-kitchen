@@ -12,6 +12,7 @@ import { CurrentSessionService } from '../src/auth/current-session.service'
 import { mapLegacyPainLevelToVNext } from '../src/health-cycle/health-cycle-migration'
 import { HealthCycleService } from '../src/health-cycle/health-cycle.service'
 import { PrismaService } from '../src/prisma/prisma.service'
+import { ReminderSchedulerService } from '../src/reminders/reminder-scheduler.service'
 
 type SettingsRecord = {
   id: string
@@ -683,6 +684,88 @@ describe('HealthCycleService vNext', () => {
         }
       }
     })
+  })
+
+  it('cancels queued health-cycle reminders when recording an early period start and tolerates queue errors', async () => {
+    jest.useFakeTimers().setSystemTime(new Date('2026-12-14T02:30:00.000Z'))
+    const previous = createPeriod({
+      id: 'period-prev',
+      startDate: new Date('2026-11-18T00:00:00.000Z'),
+      endDate: new Date('2026-11-22T00:00:00.000Z'),
+      cycleDays: 28,
+      periodDays: 5
+    })
+    const created = createPeriod({
+      id: 'period-early',
+      startDate: new Date('2026-12-14T00:00:00.000Z'),
+      endDate: new Date('2026-12-18T00:00:00.000Z'),
+      cycleDays: 28,
+      periodDays: 5
+    })
+    const cancelHealthCycleReminders = jest.fn().mockRejectedValueOnce(new Error('redis down'))
+    const prisma = {
+      healthCycleSettings: {
+        findUnique: jest.fn().mockResolvedValue(createSettings({ averageCycleDays: 28, averagePeriodDays: 5 }))
+      },
+      healthCyclePeriod: {
+        findMany: jest.fn()
+          .mockResolvedValueOnce([previous])
+          .mockResolvedValueOnce([created, previous])
+          .mockResolvedValueOnce([created, previous]),
+        create: jest.fn().mockResolvedValue(created),
+        update: jest.fn().mockResolvedValue({ ...previous, cycleDays: 26 })
+      }
+    } as unknown as PrismaService
+    const service = new HealthCycleService(
+      prisma,
+      createSessionService('owner'),
+      { cancelHealthCycleReminders } as unknown as ReminderSchedulerService
+    )
+
+    const result = await service.startPeriodEvent('user-1', { date: '2026-12-14' })
+
+    expect(result.period.startDate).toBe('2026-12-14')
+    expect(cancelHealthCycleReminders).toHaveBeenCalledWith('household-1')
+  })
+
+  it('returns null from getForecastForHousehold without observed periods and shifts forecast after early start', async () => {
+    const emptyPrisma = {
+      healthCycleSettings: {
+        findUnique: jest.fn().mockResolvedValue(null)
+      },
+      healthCyclePeriod: {
+        findMany: jest.fn().mockResolvedValue([])
+      }
+    } as unknown as PrismaService
+    const emptyService = new HealthCycleService(emptyPrisma, createSessionService('owner'))
+    expect(await emptyService.getForecastForHousehold('household-empty')).toBeNull()
+
+    const shiftedPrisma = {
+      healthCycleSettings: {
+        findUnique: jest.fn().mockResolvedValue(createSettings({ averageCycleDays: 28, smartPredictionEnabled: false }))
+      },
+      healthCyclePeriod: {
+        findMany: jest.fn().mockResolvedValue([
+          createPeriod({
+            id: 'period-early',
+            startDate: new Date('2026-12-14T00:00:00.000Z'),
+            endDate: new Date('2026-12-18T00:00:00.000Z'),
+            cycleDays: 28,
+            periodDays: 5
+          }),
+          createPeriod({
+            id: 'period-prev',
+            startDate: new Date('2026-11-18T00:00:00.000Z'),
+            endDate: new Date('2026-11-22T00:00:00.000Z'),
+            cycleDays: 26,
+            periodDays: 5
+          })
+        ])
+      }
+    } as unknown as PrismaService
+    const shiftedService = new HealthCycleService(shiftedPrisma, createSessionService('owner'))
+    const forecast = await shiftedService.getForecastForHousehold('household-1')
+    expect(forecast?.nextPeriodStart).toBe('2027-01-11')
   })
 })
 

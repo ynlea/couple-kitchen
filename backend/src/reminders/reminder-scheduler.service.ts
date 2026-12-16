@@ -8,6 +8,7 @@ import {
   coupleNoteFireJobIdPrefix,
   delayFromFireAt,
   healthCycleFireJobId,
+  healthCycleFireJobIdPrefix,
   medicineFireJobId,
   normalizeRemindTime
 } from './reminder-ids'
@@ -71,9 +72,20 @@ export class ReminderSchedulerService {
       this.logger.warn(`Skip cancel couple-note reminders; REDIS_URL missing (noteId=${noteId})`)
       return
     }
+    await this.removeFireJobsByPrefix(coupleNoteFireJobIdPrefix(noteId))
+  }
+
+  async cancelHealthCycleReminders (householdId: string) {
+    if (!this.queues.isEnabled()) {
+      this.logger.warn(`Skip cancel health-cycle reminders; REDIS_URL missing (householdId=${householdId})`)
+      return
+    }
+    await this.removeFireJobsByPrefix(healthCycleFireJobIdPrefix(householdId))
+  }
+
+  private async removeFireJobsByPrefix (prefix: string) {
     const queue = this.queues.getFireQueue()
     const jobs = await queue.getJobs(['delayed', 'waiting', 'prioritized', 'paused', 'wait'])
-    const prefix = coupleNoteFireJobIdPrefix(noteId)
     await Promise.all(
       jobs
         .filter(job => typeof job.id === 'string' && job.id.startsWith(prefix))

@@ -1,4 +1,4 @@
-import { BadRequestException, Injectable, NotFoundException } from '@nestjs/common'
+import { BadRequestException, Injectable, Logger, NotFoundException, Optional } from '@nestjs/common'
 import {
   HealthCycleDailyLog,
   HealthCycleFlowColor,
@@ -12,6 +12,7 @@ import {
 } from '@prisma/client'
 import { CurrentSessionService } from '../auth/current-session.service'
 import { PrismaService } from '../prisma/prisma.service'
+import { ReminderSchedulerService } from '../reminders/reminder-scheduler.service'
 import {
   CreateHealthCyclePeriodDto,
   DailyBriefingResponseDto,
@@ -207,9 +208,12 @@ const REMINDER_PRIORITY: Record<string, number> = {
 
 @Injectable()
 export class HealthCycleService {
+  private readonly logger = new Logger(HealthCycleService.name)
+
   constructor (
     private readonly prisma: PrismaService,
-    private readonly currentSessionService: CurrentSessionService
+    private readonly currentSessionService: CurrentSessionService,
+    @Optional() private readonly reminders?: ReminderSchedulerService
   ) {}
 
   async getSettings (userId: string): Promise<HealthCycleSettingsResponseDto> {
@@ -256,6 +260,14 @@ export class HealthCycleService {
       where: { householdId: membership.householdId },
       data
     })
+    if (
+      dto.averageCycleDays !== undefined ||
+      dto.averagePeriodDays !== undefined ||
+      dto.smartPredictionEnabled !== undefined ||
+      dto.timezone !== undefined
+    ) {
+      await this.clearQueuedPeriodReminders(membership.householdId)
+    }
     return this.toSettingsResponse(updated)
   }
 
@@ -428,6 +440,7 @@ export class HealthCycleService {
     }
 
     const refreshed = await this.recomputePeriodCaches(membership.householdId, settings, userId)
+    await this.clearQueuedPeriodReminders(membership.householdId)
     const targetPeriod = refreshed.find(period => period.id === targetId)
     if (!targetPeriod) {
       throw new NotFoundException('Updated period was not found after saving.')
@@ -479,6 +492,7 @@ export class HealthCycleService {
       }
     })
     const refreshed = await this.recomputePeriodCaches(membership.householdId, settings, userId)
+    await this.clearQueuedPeriodReminders(membership.householdId)
     const targetPeriod = refreshed.find(period => period.id === target.id)
     if (!targetPeriod) {
       throw new NotFoundException('Updated period was not found after saving.')
@@ -501,6 +515,7 @@ export class HealthCycleService {
       where: { id: periodId }
     })
     await this.recomputePeriodCaches(membership.householdId, settings, userId)
+    await this.clearQueuedPeriodReminders(membership.householdId)
     return {
       id: periodId,
       deleted: true
@@ -611,6 +626,7 @@ export class HealthCycleService {
         lastUpdatedByUserId: userId
       }
     })
+    await this.clearQueuedPeriodReminders(membership.householdId)
     return this.toPeriodResponse(period)
   }
 
@@ -637,6 +653,7 @@ export class HealthCycleService {
         lastUpdatedByUserId: userId
       }
     })
+    await this.clearQueuedPeriodReminders(membership.householdId)
     return this.toPeriodResponse(period)
   }
 
@@ -646,10 +663,20 @@ export class HealthCycleService {
     await this.prisma.healthCyclePeriod.delete({
       where: { id: periodId }
     })
+    await this.clearQueuedPeriodReminders(membership.householdId)
     return {
       id: periodId,
       deleted: true
     }
+  }
+
+  async getForecastForHousehold (
+    householdId: string
+  ): Promise<HealthCycleForecastResponseDto | null> {
+    const settings = await this.getSettingsForHouseholdOrDefault(householdId)
+    const periods = await this.findPeriods(householdId)
+    const forecast = this.buildHouseholdForecast(settings, periods)
+    return forecast ? this.toForecastResponse(forecast) : null
   }
 
   async getForecast (
@@ -805,6 +832,18 @@ export class HealthCycleService {
       },
       trends,
       weightSummary
+    }
+  }
+
+  private async clearQueuedPeriodReminders (householdId: string) {
+    if (!this.reminders) {
+      return
+    }
+    try {
+      // 经期记录或周期参数变化后，立即清理队列中基于旧预测生成的待发送提醒。
+      await this.reminders.cancelHealthCycleReminders(householdId)
+    } catch (error) {
+      this.logger.warn(`Failed to cancel health-cycle reminder jobs for household ${householdId}: ${error instanceof Error ? error.message : String(error)}`)
     }
   }
 

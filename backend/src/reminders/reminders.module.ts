@@ -5,19 +5,16 @@ import { NotificationsModule } from '../notifications/notifications.module'
 import { ToolboxModule } from '../toolbox/toolbox.module'
 import { ReminderFireWorker } from './reminder-fire.worker'
 import { ReminderPlannerWorker } from './reminder-planner.worker'
-import { ReminderQueues } from './reminder-queues'
 import { ReminderReconcileWorker } from './reminder-reconcile.worker'
-import { ReminderSchedulerService } from './reminder-scheduler.service'
+import { ReminderSchedulingModule } from './reminder-scheduling.module'
 
 @Module({
-  imports: [NotificationsModule, HealthCycleModule, JournalEventsModule, ToolboxModule],
+  imports: [ReminderSchedulingModule, NotificationsModule, HealthCycleModule, JournalEventsModule, ToolboxModule],
   providers: [
-    ReminderQueues,
-    ReminderSchedulerService,
     ReminderFireWorker,
     ReminderPlannerWorker,
     ReminderReconcileWorker
   ],
-  exports: [ReminderSchedulerService, ReminderQueues]
+  exports: [ReminderSchedulingModule]
 })
 export class RemindersModule {}
